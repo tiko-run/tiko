@@ -7,6 +7,7 @@ import {
   ListIndentDecrease,
   ListIndentIncrease,
   ListPlus,
+  ListTree,
   PinOff,
   X,
   type LucideIcon,
@@ -40,6 +41,8 @@ type Props = {
   onIndent: () => void
   onOutdent: () => void
   onAddChild: () => void
+  /** Offers the tasks under and linked to the row's task in its tracker; undefined without one. */
+  onBring?: () => void
   /** A press on the row, which may become a drag; the Gantt tracks the pointer from here. */
   onPress: (event: PointerEvent) => void
   /** A press on the row's blank space: a drag draws a lasso, a click picks the row. */
@@ -70,6 +73,7 @@ export function GanttLabel({
   onIndent,
   onOutdent,
   onAddChild,
+  onBring,
   onPress,
   onLasso,
   follow,
@@ -250,6 +254,9 @@ export function GanttLabel({
             Icon={follow ? PinOff : CalendarSync}
             onClick={() => onFollow(!follow)}
           />
+        )}
+        {onBring && (
+          <RowAction label={`Bring along with ${name}…`} Icon={ListTree} onClick={onBring} />
         )}
         <RowAction label={`Add a task under ${name}`} Icon={ListPlus} onClick={onAddChild} />
         {depth > 0 && (

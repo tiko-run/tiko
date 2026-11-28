@@ -76,6 +76,7 @@
     },
     "added": ["n1", "n2"],
     "moved": [],
+    "lines": 0,
     "already": 0,
     "deep": 0,
     "full": 0
@@ -170,6 +171,7 @@
     },
     "added": ["n1", "n2"],
     "moved": [],
+    "lines": 0,
     "already": 0,
     "deep": 0,
     "full": 0
@@ -257,6 +259,7 @@
     },
     "added": [],
     "moved": [],
+    "lines": 0,
     "already": 1,
     "deep": 0,
     "full": 0
@@ -331,6 +334,7 @@
     },
     "added": [],
     "moved": ["e"],
+    "lines": 0,
     "already": 0,
     "deep": 0,
     "full": 0
@@ -417,6 +421,7 @@
     },
     "added": [],
     "moved": ["e"],
+    "lines": 0,
     "already": 0,
     "deep": 0,
     "full": 0
@@ -552,6 +557,7 @@
     },
     "added": [],
     "moved": [],
+    "lines": 0,
     "already": 0,
     "deep": 1,
     "full": 0
@@ -607,7 +613,552 @@
     },
     "added": [],
     "moved": [],
+    "lines": 0,
     "already": 0,
+    "deep": 0,
+    "full": 0
+  },
+  {
+    "name": "a linked task lands after its task's branch, at its level",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "g",
+          "title": "G",
+          "start": "2026-12-01",
+          "end": "2026-12-07"
+        },
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true,
+          "parent": "g"
+        },
+        {
+          "id": "k",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-2",
+          "source": "jira",
+          "follow": true,
+          "parent": "h"
+        },
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-12-01",
+          "end": "2026-12-07"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "items": [
+      {
+        "key": "Q-1",
+        "source": "jira",
+        "of": "P-1",
+        "link": "out"
+      },
+      {
+        "key": "Q-2",
+        "source": "jira",
+        "of": "P-1",
+        "link": "out"
+      }
+    ],
+    "fresh": [],
+    "ids": ["n1", "n2"],
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "g",
+          "title": "G",
+          "start": "2026-12-01",
+          "end": "2026-12-07"
+        },
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true,
+          "parent": "g"
+        },
+        {
+          "id": "k",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-2",
+          "source": "jira",
+          "follow": true,
+          "parent": "h"
+        },
+        {
+          "id": "n1",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true,
+          "parent": "g"
+        },
+        {
+          "id": "n2",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-2",
+          "source": "jira",
+          "follow": true,
+          "parent": "g"
+        },
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-12-01",
+          "end": "2026-12-07"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "added": ["n1", "n2"],
+    "moved": [],
+    "lines": 0,
+    "already": 0,
+    "deep": 0,
+    "full": 0
+  },
+  {
+    "name": "a blocking link draws the line the wait goes",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "items": [
+      {
+        "key": "Q-1",
+        "source": "jira",
+        "of": "P-1",
+        "link": "in",
+        "line": true
+      },
+      {
+        "key": "Q-2",
+        "source": "jira",
+        "of": "P-1",
+        "link": "out",
+        "line": true
+      }
+    ],
+    "fresh": [],
+    "ids": ["n1", "n2"],
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "n1",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "n2",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-2",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l1",
+          "from": "n1",
+          "to": "h"
+        },
+        {
+          "id": "l2",
+          "from": "h",
+          "to": "n2"
+        }
+      ]
+    },
+    "added": ["n1", "n2"],
+    "moved": [],
+    "lines": 2,
+    "already": 0,
+    "deep": 0,
+    "full": 0
+  },
+  {
+    "name": "a linked task already in the plan gets only its line",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "o",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "items": [
+      {
+        "key": "Q-1",
+        "source": "jira",
+        "of": "P-1",
+        "link": "in",
+        "line": true
+      }
+    ],
+    "fresh": [],
+    "ids": [],
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "o",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l1",
+          "from": "o",
+          "to": "h"
+        }
+      ]
+    },
+    "added": [],
+    "moved": [],
+    "lines": 1,
+    "already": 1,
+    "deep": 0,
+    "full": 0
+  },
+  {
+    "name": "a line that is there already is not drawn twice",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "o",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "old",
+          "from": "o",
+          "to": "h"
+        }
+      ]
+    },
+    "items": [
+      {
+        "key": "Q-1",
+        "source": "jira",
+        "of": "P-1",
+        "link": "in",
+        "line": true
+      }
+    ],
+    "fresh": [],
+    "ids": [],
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "o",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "old",
+          "from": "o",
+          "to": "h"
+        }
+      ]
+    },
+    "added": [],
+    "moved": [],
+    "lines": 0,
+    "already": 1,
+    "deep": 0,
+    "full": 0
+  },
+  {
+    "name": "no line inside one branch",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "c",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true,
+          "parent": "h"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "items": [
+      {
+        "key": "Q-1",
+        "source": "jira",
+        "of": "P-1",
+        "link": "out",
+        "line": true
+      }
+    ],
+    "fresh": [],
+    "ids": [],
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        },
+        {
+          "id": "c",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "Q-1",
+          "source": "jira",
+          "follow": true,
+          "parent": "h"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "added": [],
+    "moved": [],
+    "lines": 0,
+    "already": 1,
+    "deep": 0,
+    "full": 0
+  },
+  {
+    "name": "a task under and linked lands under, once",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "items": [
+      {
+        "key": "P-2",
+        "source": "jira",
+        "of": "P-1"
+      },
+      {
+        "key": "P-2",
+        "source": "jira",
+        "of": "P-1",
+        "link": "out"
+      }
+    ],
+    "fresh": [],
+    "ids": ["n1", "n2"],
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "h",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-1",
+          "source": "jira",
+          "follow": true,
+          "collapsed": false
+        },
+        {
+          "id": "n1",
+          "title": "",
+          "start": "2026-12-01",
+          "end": "2026-12-07",
+          "key": "P-2",
+          "source": "jira",
+          "follow": true,
+          "parent": "h"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "added": ["n1"],
+    "moved": [],
+    "lines": 0,
+    "already": 1,
     "deep": 0,
     "full": 0
   }

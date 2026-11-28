@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import cases from '@/modules/gantt/bring.fixtures.json'
-import { land } from '@/modules/gantt/bring'
+import { land, type Brought } from '@/modules/gantt/bring'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { MAX_ROWS } from '@/modules/gantt/rows'
 
@@ -9,22 +9,35 @@ type Row = GanttContent['rows'][number]
 // The API lands the same way (spec 059, slice 4) and will read these cases too.
 const maker = (ids: string[]) => {
   const left = [...ids]
-  return ({ key, source }: { key: string; source: string }): Row => ({
-    id: left.shift()!,
-    title: '',
-    key,
-    source,
-    follow: true,
-    start: '2026-12-01',
-    end: '2026-12-07',
-  })
+  let links = 0
+  return {
+    row: ({ key, source }: { key: string; source: string }): Row => ({
+      id: left.shift()!,
+      title: '',
+      key,
+      source,
+      follow: true,
+      start: '2026-12-01',
+      end: '2026-12-07',
+    }),
+    linkId: () => `l${++links}`,
+  }
 }
 
-test.each(cases)('$name', ({ before, items, fresh, ids, after, added, moved, already, deep }) => {
-  const out = land(before as GanttContent, items, new Set(fresh), maker(ids))
-  expect(out.content).toEqual(after)
-  expect([out.added, out.moved, out.already, out.deep]).toEqual([added, moved, already, deep])
-})
+test.each(cases)(
+  '$name',
+  ({ before, items, fresh, ids, after, added, moved, lines, already, deep }) => {
+    const out = land(before as GanttContent, items as Brought[], new Set(fresh), maker(ids))
+    expect(out.content).toEqual(after)
+    expect([out.added, out.moved, out.lines, out.already, out.deep]).toEqual([
+      added,
+      moved,
+      lines,
+      already,
+      deep,
+    ])
+  },
+)
 
 test('nothing lands past the row limit', () => {
   const rows = Array.from({ length: MAX_ROWS }, (_, i) => ({

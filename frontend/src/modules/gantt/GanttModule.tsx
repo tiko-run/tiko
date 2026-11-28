@@ -96,6 +96,7 @@ import {
   type Row,
 } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { newId } from '@/lib/id'
 import { land, type Brought } from '@/modules/gantt/bring'
 import { BringWindow } from '@/modules/gantt/BringWindow'
 import { pushDependents, pushInGesture, type Gesture } from '@/modules/gantt/push'
@@ -334,7 +335,20 @@ export function GanttModule({
     asked: Task[]
     relations: Relations
     fresh: Set<string>
+    later?: boolean
   } | null>(null)
+  const askBring = (asked: Task[], fresh: Set<string>, later = false) =>
+    getRelations(
+      asked.map((t) => ({ key: t.key, source: t.source })),
+      true,
+    )
+      .then((relations) => {
+        if (Object.keys(relations.sources).length) setBring({ asked, relations, fresh, later })
+        else if (later) toast('Nothing under or linked to this task in the tracker')
+      })
+      .catch(() => {
+        if (later) toast('The tracker did not answer. Try again in a moment.')
+      })
   const addTasks = (list: Task[]) => {
     didOnboarding('gantt_task')
     host.addTasks(list)
@@ -345,15 +359,18 @@ export function GanttModule({
     onChange(next)
     const had = new Set(content.rows.map((r) => r.id))
     const fresh = new Set(next.rows.filter((r) => !had.has(r.id)).map((r) => r.id))
-    // Tasks under the new ones in their tracker are offered right after (spec 059).
-    getRelations(list.map((t) => ({ key: t.key, source: t.source })))
-      .then((relations) => {
-        if (Object.keys(relations.sources).length) setBring({ asked: list, relations, fresh })
-      })
-      .catch(() => {})
+    // Tasks under and linked to the new ones in their tracker are offered right after (spec 059).
+    askBring(list, fresh)
   }
   const landBring = (items: Brought[]) =>
-    land(content, items, bring?.fresh ?? new Set(), (task) => makeRow(content, task))
+    land(content, items, bring?.fresh ?? new Set(), {
+      row: (task) => makeRow(content, task),
+      linkId: newId,
+    })
+  const bringFor = (task: Task | undefined) =>
+    task && task.state === 'ok' && !readOnly ? () => askBring([task], new Set(), true) : undefined
+  const inPlan = (task: Task) =>
+    content.rows.some((r) => r.key === task.key && (!r.source || r.source === task.source))
   const bringAlong = (items: Brought[], tasks: Task[]) => {
     const before = content
     const out = landBring(items)
@@ -361,8 +378,12 @@ export function GanttModule({
     onChange(out.content)
     setBring(null)
     const count = out.added.length + out.moved.length
-    if (count === 0) return
-    toast(`Brought ${count} ${count === 1 ? 'task' : 'tasks'} along`, {
+    if (count === 0 && out.lines === 0) return
+    const what = [
+      count && `${count} ${count === 1 ? 'task' : 'tasks'}`,
+      out.lines && `${out.lines} ${out.lines === 1 ? 'line' : 'lines'}`,
+    ]
+    toast(`Brought ${what.filter(Boolean).join(' and ')} along`, {
       action: {
         label: 'Undo',
         onClick: () => {
@@ -633,6 +654,7 @@ export function GanttModule({
                       onIndent={() => onChange(indent(content, row.id))}
                       onOutdent={() => onChange(outdent(content, row.id))}
                       onAddChild={() => addChildRow(row.id)}
+                      onBring={bringFor(taskOf(row))}
                       onPress={(event) =>
                         rowDrag.press(
                           event,
@@ -691,10 +713,13 @@ export function GanttModule({
                     <BringWindow
                       relations={bring.relations}
                       asked={bring.asked}
+                      later={bring.later}
+                      inPlan={inPlan}
                       preview={(items) => {
                         const out = landBring(items)
                         return {
                           rows: out.added.length + out.moved.length,
+                          lines: out.lines,
                           already: out.already,
                           left: out.deep + out.full,
                         }

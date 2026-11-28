@@ -15,7 +15,7 @@ description: "Task list for bringing a task's children and links into a Gantt"
 
 ## Phase 2: Slice `bring-links`
 
-- [ ] T005 Link groups by type id and direction, siblings, dependency lines, the row's Bring along…
+- [x] T005 Link groups by type id and direction, siblings, dependency lines, the row's Bring along…
 
 ## Phase 3: Slice `bring-rules`
 

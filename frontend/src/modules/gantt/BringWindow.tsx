@@ -6,16 +6,20 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { PopoverContent } from '@/components/ui/popover'
 import type { Brought } from '@/modules/gantt/bring'
 
-/** One kind of added task: its tracker and type, the tasks, and their groups added up. */
-type Block = {
+type GroupSum = {
   id: string
-  title: string
-  keys: Set<string>
-  source: string
-  groups: { id: string; label: string; count: number }[]
+  label: string
+  kind: 'under' | 'link'
+  blocking: boolean
+  count: number
+  /** Tasks of the group the plan already has. */
+  planned: number
 }
 
-function blocks(relations: Relations, asked: Task[]): Block[] {
+/** One kind of asked task: its tracker and type, the tasks, and their groups added up. */
+type Block = { id: string; title: string; keys: Set<string>; source: string; groups: GroupSum[] }
+
+function blocks(relations: Relations, asked: Task[], inPlan: (t: Task) => boolean): Block[] {
   const typeOf = new Map(asked.map((t) => [`${t.source}:${t.key}`, t.type_name || 'Task']))
   const out = new Map<string, Block>()
   for (const [source, found] of Object.entries(relations.sources)) {
@@ -24,34 +28,47 @@ function blocks(relations: Relations, asked: Task[]): Block[] {
       const id = `${source}:${type.toLowerCase()}`
       const block = out.get(id) ?? { id, title: type, keys: new Set(), source, groups: [] }
       block.keys.add(of)
-      for (const g of groups.filter((g) => g.kind === 'under')) {
+      for (const g of groups) {
+        const planned = g.tasks.filter(inPlan).length
         const known = block.groups.find((x) => x.id === g.id)
-        if (known) known.count += g.count
-        else block.groups.push({ id: g.id, label: g.label, count: g.count })
+        if (known) {
+          known.count += g.count
+          known.planned += planned
+        } else block.groups.push({ ...g, planned })
       }
       out.set(id, block)
     }
   }
-  return [...out.values()].filter((b) => b.groups.length > 0)
+  return [...out.values()]
 }
 
-/** The tasks the ticked groups bring, each under the task it belongs to, in the tracker's order. */
-function chosen(relations: Relations, list: Block[], ticked: Record<string, Set<string>>) {
-  const items: Brought[] = []
+type Choice = { ticked: Set<string>; lines: Set<string> }
+
+/** The tasks the ticked groups bring, in the tracker's order: under groups first, then links. */
+function chosen(relations: Relations, list: Block[], choice: Record<string, Choice>) {
+  const under: Brought[] = []
+  const linked: Brought[] = []
   const tasks: Task[] = []
+  const underTasks: Task[] = []
   for (const block of list) {
+    const { ticked, lines } = choice[block.id]
     for (const { of, groups } of relations.sources[block.source] ?? []) {
       if (!block.keys.has(of)) continue
-      for (const g of groups) {
-        if (!ticked[block.id]?.has(g.id)) continue
+      for (const g of groups.filter((g) => ticked.has(g.id))) {
         for (const task of g.tasks) {
-          items.push({ key: task.key, source: task.source, of })
           tasks.push(task)
+          if (g.kind === 'under') {
+            under.push({ key: task.key, source: task.source, of })
+            underTasks.push(task)
+          } else {
+            const link = g.id.endsWith(':in') || g.id.endsWith('blocked_by') ? 'in' : 'out'
+            linked.push({ key: task.key, source: task.source, of, link, line: lines.has(g.id) })
+          }
         }
       }
     }
   }
-  return { items, tasks }
+  return { items: [...under, ...linked], tasks, underTasks }
 }
 
 /** What sits under the brought tasks themselves: one more level, children and sub-tasks. */
@@ -74,30 +91,49 @@ function below(next: Relations | undefined) {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
- * Asks, right after tasks were added to a Gantt, which of the tasks under them to bring along
- * (spec 059). `preview` says how many rows a choice would land, so the button matches the plan.
+ * Asks which tasks under or linked to the given ones to bring into the Gantt (spec 059): right
+ * after they were added, or for one row from its menu. `preview` lands a choice without writing,
+ * so the button says what the plan gets.
  */
 export function BringWindow({
   relations,
   asked,
+  later = false,
+  inPlan,
   preview,
   onBring,
   onClose,
 }: {
   relations: Relations
   asked: Task[]
-  preview: (items: Brought[]) => { rows: number; already: number; left: number }
+  /** Opened from a row's menu, for a task planned before, not right after adding it. */
+  later?: boolean
+  inPlan: (task: Task) => boolean
+  preview: (items: Brought[]) => { rows: number; lines: number; already: number; left: number }
   onBring: (items: Brought[], tasks: Task[]) => void
   onClose: () => void
 }) {
-  const list = blocks(relations, asked)
-  const [ticked, setTicked] = useState<Record<string, Set<string>>>(() =>
-    Object.fromEntries(list.map((b) => [b.id, new Set(['children'])])),
+  const list = blocks(relations, asked, inPlan)
+  const [choice, setChoice] = useState<Record<string, Choice>>(() =>
+    Object.fromEntries(
+      list.map((b) => [
+        b.id,
+        {
+          // Children first; a task with none starts with what else is under it.
+          ticked: new Set(
+            b.groups.some((g) => g.id === 'children')
+              ? ['children']
+              : b.groups.filter((g) => g.kind === 'under').map((g) => g.id),
+          ),
+          lines: new Set(b.groups.filter((g) => g.blocking).map((g) => g.id)),
+        },
+      ]),
+    ),
   )
   const [deeper, setDeeper] = useState(false)
-  const first = chosen(relations, list, ticked)
+  const first = chosen(relations, list, choice)
   // The next level is asked only once its box is ticked, and again when the choice changes.
-  const refs = first.tasks.map((t) => ({ key: t.key, source: t.source }))
+  const refs = first.underTasks.map((t) => ({ key: t.key, source: t.source }))
   const next = useQuery({
     queryKey: ['relations', refs],
     queryFn: () => getRelations(refs),
@@ -108,19 +144,25 @@ export function BringWindow({
   const waiting = deeper && refs.length > 0 && next.isPending
   const items = [...first.items, ...second.items]
   const counts = preview(items)
-  const toggle = (block: string, group: string, on: boolean) =>
-    setTicked((now) => {
-      const set = new Set(now[block])
+  const flip = (block: string, part: keyof Choice, group: string, on: boolean) =>
+    setChoice((now) => {
+      const set = new Set(now[block][part])
       if (on) set.add(group)
       else set.delete(group)
-      return { ...now, [block]: set }
+      return { ...now, [block]: { ...now[block], [part]: set } }
     })
+  const hasUnder = list.some((b) => b.groups.some((g) => g.kind === 'under'))
+  const action = counts.rows
+    ? `Add ${counts.rows}`
+    : counts.lines
+      ? `Draw ${plural(counts.lines, 'line')}`
+      : 'Add'
 
   return (
     <PopoverContent
       side="bottom"
       align="start"
-      className="flex w-96 flex-col gap-3 p-3 text-[13px]"
+      className="flex max-h-[70vh] w-96 flex-col gap-3 overflow-y-auto p-3 text-[13px]"
       onEscapeKeyDown={onClose}
       onInteractOutside={onClose}
       aria-label="Bring along"
@@ -131,25 +173,51 @@ export function BringWindow({
             Bring along with{' '}
             {block.keys.size === 1 ? [...block.keys][0] : `${block.keys.size} ${block.title}s`}?
           </div>
-          {block.groups.map((g) => (
-            <label key={g.id} className="flex items-center gap-2">
-              <Checkbox
-                checked={ticked[block.id]?.has(g.id) ?? false}
-                onCheckedChange={(on) => toggle(block.id, g.id, on === true)}
-              />
-              <span className="flex-1">{g.label}</span>
-              <span className="text-muted-foreground tabular-nums">{g.count}</span>
-            </label>
-          ))}
+          {(['under', 'link'] as const).map((kind) => {
+            const groups = block.groups.filter((g) => g.kind === kind)
+            if (!groups.length) return null
+            return (
+              <div key={kind} className="flex flex-col gap-1">
+                <div className="text-muted-foreground mt-1 text-[11px] font-medium tracking-wide uppercase">
+                  {kind === 'under' ? 'Under it' : 'Linked'}
+                </div>
+                {groups.map((g) => (
+                  <div key={g.id} className="flex flex-col gap-1">
+                    <label className="flex items-center gap-2">
+                      <Checkbox
+                        checked={choice[block.id].ticked.has(g.id)}
+                        onCheckedChange={(on) => flip(block.id, 'ticked', g.id, on === true)}
+                      />
+                      <span className="flex-1">{g.label}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {g.planned ? `${g.count - g.planned} new of ${g.count}` : g.count}
+                      </span>
+                    </label>
+                    {kind === 'link' && choice[block.id].ticked.has(g.id) && (
+                      <label className="text-muted-foreground flex items-center gap-2 pl-6">
+                        <Checkbox
+                          checked={choice[block.id].lines.has(g.id)}
+                          onCheckedChange={(on) => flip(block.id, 'lines', g.id, on === true)}
+                        />
+                        <span>as dependency lines</span>
+                      </label>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )
+          })}
         </div>
       ))}
-      <label className="flex items-center gap-2 border-t pt-2.5">
-        <Checkbox checked={deeper} onCheckedChange={(on) => setDeeper(on === true)} />
-        <span className="flex-1">And what is under them too</span>
-        <span className="text-muted-foreground tabular-nums">
-          {!deeper ? '' : next.isError ? 'not available' : waiting ? '…' : second.items.length}
-        </span>
-      </label>
+      {hasUnder && (
+        <label className="flex items-center gap-2 border-t pt-2.5">
+          <Checkbox checked={deeper} onCheckedChange={(on) => setDeeper(on === true)} />
+          <span className="flex-1">And what is under them too</span>
+          <span className="text-muted-foreground tabular-nums">
+            {!deeper ? '' : next.isError ? 'not available' : waiting ? '…' : second.items.length}
+          </span>
+        </label>
+      )}
       {(counts.already > 0 || counts.left > 0) && (
         <p className="text-muted-foreground">
           {[
@@ -163,15 +231,15 @@ export function BringWindow({
       )}
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          Just the tasks
+          {later ? 'Cancel' : 'Just the tasks'}
         </Button>
         <span className="flex-1" />
         <Button
           size="sm"
-          disabled={counts.rows === 0 || waiting}
+          disabled={(counts.rows === 0 && counts.lines === 0) || waiting}
           onClick={() => onBring(items, [...first.tasks, ...second.tasks])}
         >
-          Add {counts.rows}
+          {action}
         </Button>
       </div>
     </PopoverContent>
