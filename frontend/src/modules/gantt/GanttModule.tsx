@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from 'react'
 import { toast } from 'sonner'
-import type { Task } from '@/api/tasks'
+import { getRelations, type Relations, type Task } from '@/api/tasks'
 import { useReadOnly } from '@/canvas/readonly'
 import { taskRef, TasksContext } from '@/canvas/tasks-context'
 import { Button } from '@/components/ui/button'
@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { GanttAdd } from '@/modules/gantt/GanttAdd'
 import { GanttBar } from '@/modules/gantt/GanttBar'
 import { GanttColumns } from '@/modules/gantt/GanttColumns'
@@ -96,6 +96,8 @@ import {
   type Row,
 } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { land, type Brought } from '@/modules/gantt/bring'
+import { BringWindow } from '@/modules/gantt/BringWindow'
 import { pushDependents, pushInGesture, type Gesture } from '@/modules/gantt/push'
 import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
@@ -105,6 +107,7 @@ import {
   indent,
   liftRemove,
   removeBranch,
+  moveSubtree,
   foldAll,
   moveRows,
   movingRows,
@@ -327,15 +330,51 @@ export function GanttModule({
     )
   }
 
+  const [bring, setBring] = useState<{
+    asked: Task[]
+    relations: Relations
+    fresh: Set<string>
+  } | null>(null)
   const addTasks = (list: Task[]) => {
     didOnboarding('gantt_task')
     host.addTasks(list)
-    onChange(
-      addRows(
-        content,
-        list.map((task) => makeRow(content, { key: task.key, source: task.source })),
-      ),
+    const next = addRows(
+      content,
+      list.map((task) => makeRow(content, { key: task.key, source: task.source })),
     )
+    onChange(next)
+    const had = new Set(content.rows.map((r) => r.id))
+    const fresh = new Set(next.rows.filter((r) => !had.has(r.id)).map((r) => r.id))
+    // Tasks under the new ones in their tracker are offered right after (spec 059).
+    getRelations(list.map((t) => ({ key: t.key, source: t.source })))
+      .then((relations) => {
+        if (Object.keys(relations.sources).length) setBring({ asked: list, relations, fresh })
+      })
+      .catch(() => {})
+  }
+  const landBring = (items: Brought[]) =>
+    land(content, items, bring?.fresh ?? new Set(), (task) => makeRow(content, task))
+  const bringAlong = (items: Brought[], tasks: Task[]) => {
+    const before = content
+    const out = landBring(items)
+    host.addTasks(tasks)
+    onChange(out.content)
+    setBring(null)
+    const count = out.added.length + out.moved.length
+    if (count === 0) return
+    toast(`Brought ${count} ${count === 1 ? 'task' : 'tasks'} along`, {
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          // Back as before the bring when nothing else changed since; else only its own rows go.
+          const now = latest.current
+          if (now.rows === out.content.rows) return onChange(before)
+          let back = out.added.reduce((c, id) => removeBranch(c, id), now)
+          for (const id of out.moved) back = moveSubtree(back, id, null, 0)
+          onChange(back)
+        },
+      },
+    })
   }
   // Rows dropped on the board go in a column from the drop point, in plan order; a parent takes
   // its branch along, as it does when dragged inside the plan.
@@ -635,14 +674,36 @@ export function GanttModule({
                 className="mt-auto flex shrink-0 items-center gap-1 px-1"
                 style={{ height: FOOTER }}
               >
-                <GanttAdd
-                  disabled={full}
-                  onTasks={addTasks}
-                  onPlain={(title) => {
-                    didOnboarding('gantt_task')
-                    onChange(addRows(content, [makeRow(content, { title })]))
-                  }}
-                />
+                <Popover open={bring !== null}>
+                  <PopoverAnchor asChild>
+                    <div>
+                      <GanttAdd
+                        disabled={full}
+                        onTasks={addTasks}
+                        onPlain={(title) => {
+                          didOnboarding('gantt_task')
+                          onChange(addRows(content, [makeRow(content, { title })]))
+                        }}
+                      />
+                    </div>
+                  </PopoverAnchor>
+                  {bring && (
+                    <BringWindow
+                      relations={bring.relations}
+                      asked={bring.asked}
+                      preview={(items) => {
+                        const out = landBring(items)
+                        return {
+                          rows: out.added.length + out.moved.length,
+                          already: out.already,
+                          left: out.deep + out.full,
+                        }
+                      }}
+                      onBring={bringAlong}
+                      onClose={() => setBring(null)}
+                    />
+                  )}
+                </Popover>
               </div>
             </div>
             {planning.enabled && (
