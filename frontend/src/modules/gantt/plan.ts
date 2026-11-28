@@ -61,8 +61,10 @@ export function linkPath(x1: number, y1: number, x2: number, y2: number, rowHeig
     return { d: `M ${x1} ${y1} H ${turn} V ${y2} H ${x2}`, mid: { x: turn, y: (y1 + y2) / 2 } }
   }
   const between = y2 === y1 ? y1 + rowHeight / 2 : (y1 + y2) / 2
+  // A bar cut off by the range starts at 0: the line turns at the edge, not past it.
+  const back = Math.max(x2 - STUB, 0)
   return {
-    d: `M ${x1} ${y1} h ${STUB} V ${between} H ${x2 - STUB} V ${y2} H ${x2}`,
+    d: `M ${x1} ${y1} h ${STUB} V ${between} H ${back} V ${y2} H ${x2}`,
     mid: { x: (x1 + x2) / 2, y: between },
   }
 }

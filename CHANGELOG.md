@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A Gantt dependency line to a bar that starts before the shown dates no longer runs over the task names; it stays on the timeline.
 - A Gantt filter now finds a parent row by its own value: a goal owned by one team shows when you filter by that team, even when the rows under it belong to other teams.
 - `Enter` in the card field takes the suggestion you are typing toward, such as a field or a status, instead of sending the half-typed query. A finished word still sends it on the first `Enter`.
 - The list of recent inputs in a Gantt's Add opens under the field, so it no longer covers the tabs above it.

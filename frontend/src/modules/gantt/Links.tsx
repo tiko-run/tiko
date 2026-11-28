@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useRef, type PointerEvent } from 'react'
+import { useId, useRef, type PointerEvent } from 'react'
 import { linkConflict, linkPath, type Link } from '@/modules/gantt/plan'
 import { HEADER, ROW_HEIGHT } from '@/modules/gantt/rows'
 import type { Span } from '@/modules/gantt/timeline'
@@ -33,6 +33,7 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
     return [{ link, ...path, arrow, conflict: linkConflict(from.span, to.span) }]
   })
   const chosen = lines.find((line) => line.link.id === picked)
+  const clip = useId()
 
   return (
     <>
@@ -40,9 +41,14 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
         className="pointer-events-none absolute inset-x-0 z-10 overflow-visible"
         style={{ top: HEADER, height: 1 }}
       >
+        {/* Lines stay over the timeline, never over the task column or the field columns. */}
+        <clipPath id={clip}>
+          <rect x={0} y={-HEADER} width="100%" height={100_000} />
+        </clipPath>
         {lines.map(({ link, d, arrow, conflict }) => (
           <g
             key={link.id}
+            clipPath={`url(#${clip})`}
             data-testid="gantt-link"
             data-conflict={conflict || undefined}
             className={cn(
@@ -97,7 +103,7 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
           title="Remove the dependency"
           onClick={() => onRemove(chosen.link.id)}
           className="bg-card text-muted-foreground hover:text-foreground absolute z-20 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm"
-          style={{ left: chosen.mid.x, top: HEADER + chosen.mid.y }}
+          style={{ left: Math.max(chosen.mid.x, 8), top: HEADER + chosen.mid.y }}
         >
           <X className="size-3" />
         </button>
