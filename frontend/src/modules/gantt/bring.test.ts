@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import cases from '@/modules/gantt/bring.fixtures.json'
-import { land, type Brought } from '@/modules/gantt/bring'
+import { MAX_RULES, land, withRules, type Brought } from '@/modules/gantt/bring'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { MAX_ROWS } from '@/modules/gantt/rows'
 
@@ -51,4 +51,17 @@ test('nothing lands past the row limit', () => {
   const content = { ...(cases[0].before as GanttContent), rows }
   const out = land(content, [{ key: 'Q-1', source: 'jira', of: 'P-0' }], new Set(), maker(['n']))
   expect([out.full, out.added]).toEqual([1, []])
+})
+
+test('rules are saved, replaced and dropped; past twenty a new one is not kept', () => {
+  const plan = cases[0].before as GanttContent
+  const rule = { groups: [{ id: 'children', label: 'Child issues', on: true }] }
+  const saved = withRules(plan, { 'jira:epic': rule })
+  expect(saved.bring).toEqual({ 'jira:epic': rule })
+  expect(withRules(saved, { 'jira:epic': null })).not.toHaveProperty('bring')
+  const full = withRules(
+    plan,
+    Object.fromEntries(Array.from({ length: MAX_RULES }, (_, i) => [`jira:t${i}`, rule])),
+  )
+  expect(Object.keys(withRules(full, { 'jira:one-more': rule }).bring!)).toHaveLength(MAX_RULES)
 })

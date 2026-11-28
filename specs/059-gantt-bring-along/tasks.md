@@ -19,7 +19,7 @@ description: "Task list for bringing a task's children and links into a Gantt"
 
 ## Phase 3: Slice `bring-rules`
 
-- [ ] T006 Rules in the Gantt, the toast with Change, Bring along in the Gantt menu
+- [x] T006 Rules in the Gantt, the toast with Change, Bring along in the Gantt menu
 
 ## Phase 4: Slice `bring-api`
 

@@ -29,6 +29,9 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuSub,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -97,8 +100,16 @@ import {
 } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { newId } from '@/lib/id'
-import { land, type Brought } from '@/modules/gantt/bring'
-import { BringWindow } from '@/modules/gantt/BringWindow'
+import { land, withRules, type Brought, type Landed } from '@/modules/gantt/bring'
+import {
+  BringWindow,
+  below,
+  blocks,
+  chosen,
+  fromRule,
+  type Block,
+  type Rule,
+} from '@/modules/gantt/BringWindow'
 import { pushDependents, pushInGesture, type Gesture } from '@/modules/gantt/push'
 import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
@@ -336,19 +347,95 @@ export function GanttModule({
     relations: Relations
     fresh: Set<string>
     later?: boolean
+    /** Blocks to ask about; the others were brought by their rule. */
+    only?: Set<string>
   } | null>(null)
+  // A bring a rule does by itself lands after a tracker call: on the plan as it is by then.
+  const onChangeNow = useRef(onChange)
+  useEffect(() => {
+    onChangeNow.current = onChange
+  })
+  const plannedIn = (plan: GanttContent) => (task: Task) =>
+    plan.rows.some((r) => r.key === task.key && (!r.source || r.source === task.source))
+  const landOn = (plan: GanttContent, items: Brought[], fresh: ReadonlySet<string>) =>
+    land(plan, items, fresh, { row: (task) => makeRow(plan, task), linkId: newId })
+  const undoBring = (before: GanttContent, out: Landed) => {
+    // Back as before the bring when nothing else changed since; else only its own rows go.
+    const now = latest.current
+    if (now.rows === out.content.rows) return onChangeNow.current(before)
+    let back = out.added.reduce((c, id) => removeBranch(c, id), now)
+    for (const id of out.moved) back = moveSubtree(back, id, null, 0)
+    onChangeNow.current(back)
+  }
+  const told = (out: Landed) => {
+    const count = out.added.length + out.moved.length
+    return [
+      count && `${count} ${count === 1 ? 'task' : 'tasks'}`,
+      out.lines && `${out.lines} ${out.lines === 1 ? 'line' : 'lines'}`,
+    ]
+      .filter(Boolean)
+      .join(' and ')
+  }
   const askBring = (asked: Task[], fresh: Set<string>, later = false) =>
     getRelations(
       asked.map((t) => ({ key: t.key, source: t.source })),
       true,
     )
-      .then((relations) => {
-        if (Object.keys(relations.sources).length) setBring({ asked, relations, fresh, later })
-        else if (later) toast('Nothing under or linked to this task in the tracker')
+      .then(async (relations) => {
+        if (!Object.keys(relations.sources).length) {
+          if (later) toast('Nothing under or linked to this task in the tracker')
+          return
+        }
+        if (later) return setBring({ asked, relations, fresh, later })
+        const rules = latest.current.bring ?? {}
+        const list = blocks(relations, asked, plannedIn(latest.current))
+        const ruled = list.filter((b) => rules[b.id]?.groups.some((g) => g.on))
+        const rest = new Set(list.filter((b) => !ruled.includes(b)).map((b) => b.id))
+        if (ruled.length && !(await byRule(asked, relations, fresh, ruled, rules))) {
+          // The rule's bring does not fit the plan: ask instead.
+          return setBring({ asked, relations, fresh })
+        }
+        if (rest.size) setBring({ asked, relations, fresh, only: rest })
       })
       .catch(() => {
         if (later) toast('The tracker did not answer. Try again in a moment.')
       })
+  /** Brings what the plan's rules say for these blocks; false when it would not fit. */
+  const byRule = async (
+    asked: Task[],
+    relations: Relations,
+    fresh: Set<string>,
+    ruled: Block[],
+    rules: Record<string, Rule>,
+  ) => {
+    const first = chosen(
+      relations,
+      ruled,
+      Object.fromEntries(ruled.map((b) => [b.id, fromRule(b, rules[b.id])])),
+    )
+    const refs = first.underTasks.map((t) => ({ key: t.key, source: t.source }))
+    const deeper = ruled.some((b) => rules[b.id].deeper) && refs.length > 0
+    const second = deeper ? below(await getRelations(refs)) : { items: [], tasks: [] }
+    const before = latest.current
+    const out = landOn(before, [...first.items, ...second.items], fresh)
+    if (out.deep + out.full > 0) return false
+    host.addTasks([...first.tasks, ...second.tasks])
+    onChangeNow.current(out.content)
+    const what = told(out)
+    if (!what) return true
+    const keys = ruled.flatMap((b) => [...b.keys])
+    toast(`Added ${keys.length === 1 ? keys[0] : `${keys.length} tasks`} with ${what}`, {
+      action: { label: 'Undo', onClick: () => undoBring(before, out) },
+      cancel: {
+        label: 'Change',
+        onClick: () => {
+          undoBring(before, out)
+          setBring({ asked, relations, fresh, only: new Set(ruled.map((b) => b.id)) })
+        },
+      },
+    })
+    return true
+  }
   const addTasks = (list: Task[]) => {
     didOnboarding('gantt_task')
     host.addTasks(list)
@@ -362,40 +449,22 @@ export function GanttModule({
     // Tasks under and linked to the new ones in their tracker are offered right after (spec 059).
     askBring(list, fresh)
   }
-  const landBring = (items: Brought[]) =>
-    land(content, items, bring?.fresh ?? new Set(), {
-      row: (task) => makeRow(content, task),
-      linkId: newId,
-    })
+  const landBring = (items: Brought[]) => landOn(content, items, bring?.fresh ?? new Set())
   const bringFor = (task: Task | undefined) =>
     task && task.state === 'ok' && !readOnly ? () => askBring([task], new Set(), true) : undefined
-  const inPlan = (task: Task) =>
-    content.rows.some((r) => r.key === task.key && (!r.source || r.source === task.source))
-  const bringAlong = (items: Brought[], tasks: Task[]) => {
+  const inPlan = plannedIn(content)
+  const bringAlong = (items: Brought[], tasks: Task[], remember: Record<string, Rule | null>) => {
     const before = content
     const out = landBring(items)
     host.addTasks(tasks)
-    onChange(out.content)
+    onChange(withRules(out.content, remember))
     setBring(null)
-    const count = out.added.length + out.moved.length
-    if (count === 0 && out.lines === 0) return
-    const what = [
-      count && `${count} ${count === 1 ? 'task' : 'tasks'}`,
-      out.lines && `${out.lines} ${out.lines === 1 ? 'line' : 'lines'}`,
-    ]
-    toast(`Brought ${what.filter(Boolean).join(' and ')} along`, {
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          // Back as before the bring when nothing else changed since; else only its own rows go.
-          const now = latest.current
-          if (now.rows === out.content.rows) return onChange(before)
-          let back = out.added.reduce((c, id) => removeBranch(c, id), now)
-          for (const id of out.moved) back = moveSubtree(back, id, null, 0)
-          onChange(back)
-        },
-      },
-    })
+    const what = told(out)
+    if (what) {
+      toast(`Brought ${what} along`, {
+        action: { label: 'Undo', onClick: () => undoBring(before, out) },
+      })
+    }
   }
   // Rows dropped on the board go in a column from the drop point, in plan order; a parent takes
   // its branch along, as it does when dragged inside the plan.
@@ -714,6 +783,8 @@ export function GanttModule({
                       relations={bring.relations}
                       asked={bring.asked}
                       later={bring.later}
+                      only={bring.only}
+                      rules={content.bring}
                       inPlan={inPlan}
                       preview={(items) => {
                         const out = landBring(items)
@@ -1224,7 +1295,7 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
         <Diamond className="size-4" strokeWidth={1.75} />
         Milestone
       </Button>
-      {planning.enabled && (
+      {(planning.enabled || content.bring) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon-sm" variant="ghost" aria-label="More Gantt options">
@@ -1232,37 +1303,117 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side={side} align="end" className="w-52">
-            <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
-              Names of people
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={content.people ?? 'inline'}
-              onValueChange={(where) => {
-                const { people: _people, ...rest } = content
-                onChange(where === 'below' ? { ...content, people: 'below' } : rest)
-              }}
-            >
-              <DropdownMenuRadioItem value="inline">After the stage type</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="below">Under each stage</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              checked={Boolean(content.workingDays)}
-              onCheckedChange={(on) => {
-                const { workingDays: _working, ...rest } = content
-                onChange(on ? { ...content, workingDays: true } : rest)
-              }}
-            >
-              Working days only
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => openSettings('planning')}>
-              <Users className="size-4" strokeWidth={1.75} />
-              People…
-            </DropdownMenuItem>
+            {planning.enabled && (
+              <>
+                <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
+                  Names of people
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={content.people ?? 'inline'}
+                  onValueChange={(where) => {
+                    const { people: _people, ...rest } = content
+                    onChange(where === 'below' ? { ...content, people: 'below' } : rest)
+                  }}
+                >
+                  <DropdownMenuRadioItem value="inline">After the stage type</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="below">Under each stage</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={Boolean(content.workingDays)}
+                  onCheckedChange={(on) => {
+                    const { workingDays: _working, ...rest } = content
+                    onChange(on ? { ...content, workingDays: true } : rest)
+                  }}
+                >
+                  Working days only
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => openSettings('planning')}>
+                  <Users className="size-4" strokeWidth={1.75} />
+                  People…
+                </DropdownMenuItem>
+              </>
+            )}
+            {content.bring && (
+              <BringRules
+                rules={content.bring}
+                separated={planning.enabled}
+                onChange={(remember) => onChange(withRules(content, remember))}
+              />
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+    </>
+  )
+}
+
+/** The plan's bring-along rules (spec 059): what each task type brings, to change or drop. */
+function BringRules({
+  rules,
+  separated,
+  onChange,
+}: {
+  rules: NonNullable<GanttContent['bring']>
+  separated: boolean
+  onChange: (remember: Record<string, Rule | null>) => void
+}) {
+  const named = (id: string) => {
+    const type = id.slice(id.indexOf(':') + 1)
+    return type.charAt(0).toUpperCase() + type.slice(1)
+  }
+  return (
+    <>
+      {separated && <DropdownMenuSeparator />}
+      <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
+        Bring along
+      </DropdownMenuLabel>
+      {Object.entries(rules).map(([id, rule]) => {
+        const set = (change: Partial<Rule>) => onChange({ [id]: { ...rule, ...change } })
+        const group = (gid: string, change: { on?: boolean; line?: boolean }) =>
+          set({ groups: rule.groups.map((g) => (g.id === gid ? { ...g, ...change } : g)) })
+        return (
+          <DropdownMenuSub key={id}>
+            <DropdownMenuSubTrigger>With every {named(id)}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-60">
+              {rule.groups.map((g) => (
+                <DropdownMenuCheckboxItem
+                  key={g.id}
+                  checked={g.on}
+                  onSelect={(event) => event.preventDefault()}
+                  onCheckedChange={(on) => group(g.id, { on })}
+                >
+                  {g.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+              {rule.groups
+                .filter((g) => g.on && g.id.startsWith('link'))
+                .map((g) => (
+                  <DropdownMenuCheckboxItem
+                    key={`line-${g.id}`}
+                    checked={Boolean(g.line)}
+                    onSelect={(event) => event.preventDefault()}
+                    onCheckedChange={(line) => group(g.id, { line })}
+                  >
+                    {g.label}: as dependency lines
+                  </DropdownMenuCheckboxItem>
+                ))}
+              <DropdownMenuCheckboxItem
+                checked={Boolean(rule.deeper)}
+                onSelect={(event) => event.preventDefault()}
+                onCheckedChange={(deeper) => set({ deeper })}
+              >
+                And what is under them too
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onChange({ [id]: null })}>
+                Stop bringing along
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )
+      })}
     </>
   )
 }

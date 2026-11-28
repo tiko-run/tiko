@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { PopoverContent } from '@/components/ui/popover'
 import type { Brought } from '@/modules/gantt/bring'
+import type { GanttContent } from '@/modules/gantt/schema'
+
+export type Rule = NonNullable<GanttContent['bring']>[string]
 
 type GroupSum = {
   id: string
@@ -17,9 +20,15 @@ type GroupSum = {
 }
 
 /** One kind of asked task: its tracker and type, the tasks, and their groups added up. */
-type Block = { id: string; title: string; keys: Set<string>; source: string; groups: GroupSum[] }
+export type Block = {
+  id: string
+  title: string
+  keys: Set<string>
+  source: string
+  groups: GroupSum[]
+}
 
-function blocks(relations: Relations, asked: Task[], inPlan: (t: Task) => boolean): Block[] {
+export function blocks(relations: Relations, asked: Task[], inPlan: (t: Task) => boolean): Block[] {
   const typeOf = new Map(asked.map((t) => [`${t.source}:${t.key}`, t.type_name || 'Task']))
   const out = new Map<string, Block>()
   for (const [source, found] of Object.entries(relations.sources)) {
@@ -42,10 +51,45 @@ function blocks(relations: Relations, asked: Task[], inPlan: (t: Task) => boolea
   return [...out.values()]
 }
 
-type Choice = { ticked: Set<string>; lines: Set<string> }
+export type Choice = { ticked: Set<string>; lines: Set<string> }
 
 /** The tasks the ticked groups bring, in the tracker's order: under groups first, then links. */
-function chosen(relations: Relations, list: Block[], choice: Record<string, Choice>) {
+/** A block's choice as a rule of the plan: every group seen, ticked or not. */
+export function toRule(block: Block, choice: Choice, deeper: boolean): Rule {
+  return {
+    groups: block.groups.slice(0, 10).map((g) => ({
+      id: g.id,
+      label: g.label.slice(0, 100),
+      on: choice.ticked.has(g.id),
+      ...(choice.lines.has(g.id) ? { line: true } : {}),
+    })),
+    ...(deeper ? { deeper: true } : {}),
+  }
+}
+
+/** A rule as a choice; groups the rule does not know start as a new window would. */
+export function fromRule(block: Block, rule: Rule | undefined): Choice {
+  if (!rule) {
+    const under = block.groups.some((g) => g.id === 'children')
+      ? ['children']
+      : block.groups.filter((g) => g.kind === 'under').map((g) => g.id)
+    return {
+      ticked: new Set(under),
+      lines: new Set(block.groups.filter((g) => g.blocking).map((g) => g.id)),
+    }
+  }
+  const known = new Map(rule.groups.map((g) => [g.id, g]))
+  return {
+    ticked: new Set(block.groups.filter((g) => known.get(g.id)?.on).map((g) => g.id)),
+    lines: new Set(
+      block.groups
+        .filter((g) => (known.has(g.id) ? known.get(g.id)!.line : g.blocking))
+        .map((g) => g.id),
+    ),
+  }
+}
+
+export function chosen(relations: Relations, list: Block[], choice: Record<string, Choice>) {
   const under: Brought[] = []
   const linked: Brought[] = []
   const tasks: Task[] = []
@@ -72,7 +116,7 @@ function chosen(relations: Relations, list: Block[], choice: Record<string, Choi
 }
 
 /** What sits under the brought tasks themselves: one more level, children and sub-tasks. */
-function below(next: Relations | undefined) {
+export function below(next: Relations | undefined) {
   const items: Brought[] = []
   const tasks: Task[] = []
   for (const [, found] of Object.entries(next?.sources ?? {})) {
@@ -99,6 +143,8 @@ export function BringWindow({
   relations,
   asked,
   later = false,
+  only,
+  rules = {},
   inPlan,
   preview,
   onBring,
@@ -108,29 +154,24 @@ export function BringWindow({
   asked: Task[]
   /** Opened from a row's menu, for a task planned before, not right after adding it. */
   later?: boolean
+  /** Blocks to ask about; the others were brought by their rule. */
+  only?: Set<string>
+  /** The plan's rules, by block: they preset the choice and the remember box. */
+  rules?: Record<string, Rule>
   inPlan: (task: Task) => boolean
   preview: (items: Brought[]) => { rows: number; lines: number; already: number; left: number }
-  onBring: (items: Brought[], tasks: Task[]) => void
+  /** `remember` holds a rule per block, or null to drop one. */
+  onBring: (items: Brought[], tasks: Task[], remember: Record<string, Rule | null>) => void
   onClose: () => void
 }) {
-  const list = blocks(relations, asked, inPlan)
+  const list = blocks(relations, asked, inPlan).filter((b) => !only || only.has(b.id))
   const [choice, setChoice] = useState<Record<string, Choice>>(() =>
-    Object.fromEntries(
-      list.map((b) => [
-        b.id,
-        {
-          // Children first; a task with none starts with what else is under it.
-          ticked: new Set(
-            b.groups.some((g) => g.id === 'children')
-              ? ['children']
-              : b.groups.filter((g) => g.kind === 'under').map((g) => g.id),
-          ),
-          lines: new Set(b.groups.filter((g) => g.blocking).map((g) => g.id)),
-        },
-      ]),
-    ),
+    Object.fromEntries(list.map((b) => [b.id, fromRule(b, rules[b.id])])),
   )
-  const [deeper, setDeeper] = useState(false)
+  const [remember, setRemember] = useState<Set<string>>(
+    () => new Set(list.filter((b) => rules[b.id]).map((b) => b.id)),
+  )
+  const [deeper, setDeeper] = useState(() => list.some((b) => rules[b.id]?.deeper))
   const first = chosen(relations, list, choice)
   // The next level is asked only once its box is ticked, and again when the choice changes.
   const refs = first.underTasks.map((t) => ({ key: t.key, source: t.source }))
@@ -207,6 +248,22 @@ export function BringWindow({
               </div>
             )
           })}
+          {!later && (
+            <label className="text-muted-foreground flex items-center gap-2 pt-1">
+              <Checkbox
+                checked={remember.has(block.id)}
+                onCheckedChange={(on) =>
+                  setRemember((now) => {
+                    const next = new Set(now)
+                    if (on === true) next.add(block.id)
+                    else next.delete(block.id)
+                    return next
+                  })
+                }
+              />
+              <span>Do the same for every {block.title} in this plan</span>
+            </label>
+          )}
         </div>
       ))}
       {hasUnder && (
@@ -237,7 +294,17 @@ export function BringWindow({
         <Button
           size="sm"
           disabled={(counts.rows === 0 && counts.lines === 0) || waiting}
-          onClick={() => onBring(items, [...first.tasks, ...second.tasks])}
+          onClick={() =>
+            onBring(
+              items,
+              [...first.tasks, ...second.tasks],
+              Object.fromEntries(
+                list
+                  .filter((b) => !later && (remember.has(b.id) || rules[b.id]))
+                  .map((b) => [b.id, remember.has(b.id) ? toRule(b, choice[b.id], deeper) : null]),
+              ),
+            )
+          }
         >
           {action}
         </Button>

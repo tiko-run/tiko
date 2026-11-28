@@ -94,3 +94,37 @@ test('a blocking link brings its task with a line, unless the line is unticked',
     line: true,
   })
 })
+
+test('"Do the same" saves the choice as a rule of the plan, every group seen', () => {
+  const onBring = vi.fn()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Popover open>
+        <BringWindow
+          relations={relations}
+          asked={[task('P-1', 'Epic')]}
+          inPlan={() => false}
+          preview={(items) => ({ rows: items.length, lines: 0, already: 0, left: 0 })}
+          onBring={onBring}
+          onClose={() => {}}
+        />
+      </Popover>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(
+    screen
+      .getByText('Do the same for every Epic in this plan')
+      .closest('label')!
+      .querySelector('button')!,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Add 2' }))
+  expect(onBring.mock.calls[0][2]).toEqual({
+    'jira:epic': {
+      groups: [
+        { id: 'children', label: 'Child issues', on: true },
+        { id: 'subtasks', label: 'Sub-tasks', on: false },
+        { id: 'link:10000:in', label: 'is blocked by', on: false, line: true },
+      ],
+    },
+  })
+})

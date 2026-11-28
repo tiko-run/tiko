@@ -151,3 +151,21 @@ export function land(
   }
   return out
 }
+
+export const MAX_RULES = 20
+type Rules = NonNullable<GanttContent['bring']>
+
+/** The plan with these rules saved or, for null, dropped; past MAX_RULES new ones are not kept. */
+export function withRules(
+  content: GanttContent,
+  remember: Record<string, Rules[string] | null>,
+): GanttContent {
+  if (!Object.keys(remember).length) return content
+  const bring: Rules = { ...content.bring }
+  for (const [id, rule] of Object.entries(remember)) {
+    if (rule === null) delete bring[id]
+    else if (id in bring || Object.keys(bring).length < MAX_RULES) bring[id] = rule
+  }
+  const { bring: _old, ...rest } = content
+  return Object.keys(bring).length ? { ...rest, bring } : rest
+}

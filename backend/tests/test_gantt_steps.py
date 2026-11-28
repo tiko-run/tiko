@@ -381,3 +381,14 @@ def test_stage_removal_and_archived_ids_keep_the_rules():
     assert "Planning is off" in fails(content, {"op": "remove_stage", "id": "s1"})
     parent = plan(row("p", stages=stages[:1]), row("c", "p"))
     assert "hidden" in fails(parent, {"op": "remove_stage", "id": "s1"}, **PLANNED)
+
+
+def test_a_plan_keeps_its_bring_along_rules_within_limits():
+    from app.domain.modules import validate_module
+
+    rule = {"groups": [{"id": "children", "label": "Child issues", "on": True}], "deeper": True}
+    kept = validate_module("gantt", plan(row("a"), bring={"jira:epic": rule}))
+    assert kept["bring"]["jira:epic"]["groups"][0]["on"] is True
+    too_many = {f"jira:t{n}": rule for n in range(21)}
+    with pytest.raises(ValueError):
+        validate_module("gantt", plan(row("a"), bring=too_many))
