@@ -235,6 +235,118 @@
         "title": "BoardPage",
         "type": "object"
       },
+      "BringGroup": {
+        "properties": {
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "on": {
+            "default": false,
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "BringGroup",
+        "type": "object"
+      },
+      "BringRule": {
+        "properties": {
+          "deeper": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deeper"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/BringGroup"
+            },
+            "maxItems": 10,
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "title": "BringRule",
+        "type": "object"
+      },
+      "BroughtStep": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "deep": {
+            "title": "Deep",
+            "type": "integer"
+          },
+          "full": {
+            "title": "Full",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "moved": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Moved",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "moved",
+          "lines",
+          "already",
+          "deep",
+          "full",
+          "step"
+        ],
+        "title": "BroughtStep",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -1390,6 +1502,20 @@
       },
       "GanttOut": {
         "properties": {
+          "bring": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/BringRule"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bring"
+          },
           "end": {
             "format": "date",
             "title": "End",
@@ -1439,6 +1565,14 @@
       },
       "GanttWritten": {
         "properties": {
+          "brought": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BroughtStep"
+            },
+            "title": "Brought",
+            "type": "array"
+          },
           "created": {
             "items": {
               "$ref": "#/components/schemas/Made"
@@ -2281,6 +2415,85 @@
         "title": "Progress",
         "type": "object"
       },
+      "RelatedGroup": {
+        "properties": {
+          "blocking": {
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "under",
+              "link"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/FoundTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "blocking",
+          "count",
+          "tasks"
+        ],
+        "title": "RelatedGroup",
+        "type": "object"
+      },
+      "RelationsIn": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "title": "RelationsIn",
+        "type": "object"
+      },
+      "RelationsOut": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRelations"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "title": "RelationsOut",
+        "type": "object"
+      },
       "RemoveIn": {
         "properties": {
           "dry_run": {
@@ -2758,6 +2971,24 @@
             ],
             "title": "Branch"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bring"
+          },
           "date": {
             "anyOf": [
               {
@@ -2769,6 +3000,17 @@
               }
             ],
             "title": "Date"
+          },
+          "deeper": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deeper"
           },
           "done": {
             "anyOf": [
@@ -3087,6 +3329,32 @@
           "fetched_at"
         ],
         "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskRelations": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "key",
+          "groups"
+        ],
+        "title": "TaskRelations",
         "type": "object"
       },
       "Tracked": {
@@ -4899,6 +5167,93 @@
         "summary": "Read Workload",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/tasks/relations": {
+      "post": {
+        "description": "Tasks under and linked to the given ones in their tracker, by group, one level away; a\ntracker that knows no relations answers no groups.",
+        "operationId": "relations_tasks_relations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that stopped working"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The key may not do this, or keys are switched off"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found, or not among what the key reaches"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not match the schema"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Over a budget; see Retry-After"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Relations",
+        "tags": [
+          "tasks"
         ]
       }
     },

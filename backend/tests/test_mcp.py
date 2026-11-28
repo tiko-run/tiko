@@ -29,6 +29,7 @@ READ_TOOLS = [
     "read_board",
     "read_gantt",
     "read_planning",
+    "read_relations",
     "read_workload",
     "search_tasks",
 ]
@@ -112,6 +113,17 @@ def test_search_reads_the_demo_tasks(served):
         return await client.call_tool("search_tasks", {"source": "demo", "query": '"login"'})
 
     assert call(url, token, steps).structured_content["tasks"]
+
+
+def test_relations_read_the_demo_children(served):
+    app, url, admin = served
+    token = make_key(admin)["token"]
+
+    async def steps(client):
+        return await client.call_tool("read_relations", {"tasks": ["DEMO-4"]})
+
+    (task,) = call(url, token, steps).structured_content["tasks"]
+    assert [g["id"] for g in task["groups"]][0] == "children"
 
 
 def test_a_board_out_of_reach_is_a_tool_error(served):

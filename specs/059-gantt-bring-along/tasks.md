@@ -23,7 +23,7 @@ description: "Task list for bringing a task's children and links into a Gantt"
 
 ## Phase 4: Slice `bring-api`
 
-- [ ] T007 `read_relations`, `bring` and `deeper` on `add_row`, landing ported with the shared cases
+- [x] T007 `read_relations`, `bring` and `deeper` on `add_row`, landing ported with the shared cases
 
 ## Phase 5: Slice `bring-more-trackers`
 

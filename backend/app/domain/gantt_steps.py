@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.errors import ValidationFailed
+from app.domain.gantt_bring import Brought, Make, land
 from app.domain.modules import validate_module
 from app.domain.modules.gantt import (
     MAX_STAGE_PEOPLE,
@@ -27,6 +28,7 @@ date_ = date
 MAX_STEPS = 200
 MAX_ROWS = 200
 NEW_DAYS = 6
+MAX_BRING = 10
 
 Op = Literal[
     "add_row",
@@ -44,7 +46,19 @@ Op = Literal[
     "unlink",
 ]
 _FIELDS: dict[str, set[str]] = {
-    "add_row": {"id", "title", "task", "parent", "after", "start", "end", "follow", "done"},
+    "add_row": {
+        "id",
+        "title",
+        "task",
+        "parent",
+        "after",
+        "start",
+        "end",
+        "follow",
+        "done",
+        "bring",
+        "deeper",
+    },
     "update_row": {"id", "title", "task", "start", "end", "shift", "follow", "done", "values"},
     "move_row": {"id", "parent", "after"},
     "remove_row": {"id", "branch"},
@@ -106,6 +120,12 @@ class Step(BaseModel):
     # A link: `to` waits for `from`.
     from_: str | None = Field(default=None, alias="from", max_length=40)
     to: str | None = Field(default=None, max_length=40)
+    # A task row's related tasks to bring along, by group id from read_relations (spec 059),
+    # and one more level under the brought ones.
+    bring: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
+        default=None, min_length=1, max_length=MAX_BRING
+    )
+    deeper: bool | None = None
 
     model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
@@ -121,6 +141,10 @@ class Step(BaseModel):
             raise ValueError(f"{self.op} needs {', '.join(sorted(missing))}")
         if self.op == "add_row" and (self.title is None) == (self.task is None):
             raise ValueError("add_row takes a title or a task")
+        if self.bring is not None and self.task is None:
+            raise ValueError("bring takes a task row")
+        if self.deeper and self.bring is None:
+            raise ValueError("deeper takes bring")
         if self.op == "set_range" and not given:
             raise ValueError("set_range needs start, end or scale")
         return self
@@ -134,6 +158,26 @@ class Resolved(BaseModel):
     span: tuple[date, date] | None = None
 
 
+class BroughtTask(Brought):
+    """A related task the route found for a step, with the ids its row and line take, made by
+    the route so a retry or a dry run gives the same rows."""
+
+    id: str
+    line_id: str
+    span: tuple[date, date] | None = None
+
+
+class BroughtOut(BaseModel):
+    # Rows the step brought, and rows of this call it moved under their parent.
+    rows: list[str]
+    moved: list[str]
+    lines: int
+    # Left out: already planned elsewhere, too deep, or past the row limit.
+    already: int
+    deep: int
+    full: int
+
+
 class Context(BaseModel):
     """What the route resolved for the steps; it crosses to the room's process with them."""
 
@@ -144,6 +188,8 @@ class Context(BaseModel):
     fields: set[str] | None = None
     types: set[str] | None = None
     people: set[str] | None = None
+    # By step index, in landing order.
+    brought: dict[int, list[BroughtTask]] = {}
 
 
 class Result(BaseModel):
@@ -157,6 +203,8 @@ class Result(BaseModel):
     kept: list[str]
     # Rows moved later because they wait for a row the steps moved, in plan order.
     pushed: list[str] = []
+    # By step index, what an add_row with bring brought.
+    brought: dict[int, BroughtOut] = {}
 
 
 class _Failed(Exception):
@@ -192,6 +240,7 @@ class _Plan:
         self.created: dict[int, str] = {}
         self.kept: list[str] = []
         self.pushed: set[str] = set()
+        self.brought: dict[int, BroughtOut] = {}
 
     @property
     def rows(self) -> list[dict[str, Any]]:
@@ -296,6 +345,41 @@ class _Plan:
         self._place([row], step.parent, step.after if "after" in step.model_fields_set else ...)
         self.created[index] = step.id
         self.touched.add(step.id)
+        if step.bring is not None:
+            self._bring(index)
+
+    def _bring(self, index: int) -> None:
+        items = self.context.brought.get(index, [])
+
+        def row(item: Brought) -> dict[str, Any]:
+            assert isinstance(item, BroughtTask)
+            start, end = item.span or self._new_span()
+            return {
+                "id": item.id,
+                "title": "",
+                "key": item.key,
+                "source": item.source,
+                "follow": True,
+                "start": _iso(start),
+                "end": _iso(end),
+            }
+
+        def line_id(item: Brought) -> str:
+            assert isinstance(item, BroughtTask)
+            return item.line_id
+
+        fresh = set(self.created.values())
+        out = land(self.content, list(items), fresh, Make(row=row, link_id=line_id))
+        self.content = out.content
+        self.touched.update(out.added + out.moved)
+        self.brought[index] = BroughtOut(
+            rows=out.added,
+            moved=out.moved,
+            lines=out.lines,
+            already=out.already,
+            deep=out.deep,
+            full=out.full,
+        )
 
     def update_row(self, index: int, step: Step) -> None:
         assert step.id is not None
@@ -700,5 +784,10 @@ def apply(content: dict[str, Any], steps: list[Step], context: Context) -> Resul
     order = [r["id"] for r in plan.rows if r["id"] in plan.touched]
     pushed = [r["id"] for r in plan.rows if r["id"] in plan.pushed]
     return Result(
-        content=stored, touched=order, created=plan.created, kept=plan.kept, pushed=pushed
+        content=stored,
+        touched=order,
+        created=plan.created,
+        kept=plan.kept,
+        pushed=pushed,
+        brought=plan.brought,
     )
