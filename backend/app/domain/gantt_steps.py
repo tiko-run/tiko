@@ -155,6 +155,8 @@ class Result(BaseModel):
     created: dict[int, str]
     # Following rows a shift left on their tracker.
     kept: list[str]
+    # Rows moved later because they wait for a row the steps moved, in plan order.
+    pushed: list[str] = []
 
 
 class _Failed(Exception):
@@ -169,6 +171,18 @@ def _iso(value: date) -> str:
     return value.isoformat()
 
 
+def _branch_spans(rows: list[dict[str, Any]]) -> dict[str, tuple[date, date]]:
+    """Every row's bar: its own dates and everything under it."""
+    out = {r["id"]: (_days(r["start"]), _days(r["end"])) for r in rows}
+    # A subtree follows its row, so walking back finishes a child before its parent takes it in.
+    for r in reversed(rows):
+        parent = r.get("parent")
+        if parent in out:
+            up, own = out[parent], out[r["id"]]
+            out[parent] = (min(up[0], own[0]), max(up[1], own[1]))
+    return out
+
+
 class _Plan:
     def __init__(self, content: dict[str, Any], context: Context):
         self.content = {**content, "rows": [dict(r) for r in content.get("rows", [])]}
@@ -177,6 +191,7 @@ class _Plan:
         self.touched: set[str] = set()
         self.created: dict[int, str] = {}
         self.kept: list[str] = []
+        self.pushed: set[str] = set()
 
     @property
     def rows(self) -> list[dict[str, Any]]:
@@ -581,6 +596,64 @@ class _Plan:
             raise _Failed(f"{step.to} does not wait for {step.from_}")
         self.content["links"] = kept
 
+    def push(self, before: list[dict[str, Any]]) -> None:
+        """The web app's push (`push.ts`): a row waiting for one the step moved past its start
+        starts the day after; never earlier. A branch the step changed, a branch with a row that
+        follows its tracker and a link inside one branch stay. A circle pushes nothing."""
+        links = self.content["links"]
+        if not links:
+            return
+        was = _branch_spans(before)
+        old = {r["id"]: r for r in before}
+        edited = {
+            r["id"]
+            for r in self.rows
+            if (o := old.get(r["id"])) is None
+            or (o["start"], o["end"], o.get("stages") or [])
+            != (r["start"], r["end"], r.get("stages") or [])
+        }
+        parents = self._parents()
+        start_rows = list(self.rows)
+        start_touched = set(self.touched)
+        spans = _branch_spans(self.rows)
+        pushed: set[str] = set()
+        for _ in range(len(self.rows) + 1):
+            moved = False
+            for link in links:
+                came, goes = link["from"], link["to"]
+                if came not in spans or goes not in spans or came not in was:
+                    continue
+                end, start = spans[came][1], spans[goes][0]
+                if end <= was[came][1] or start > end:
+                    continue
+                if came in self._ancestors(goes) or goes in self._ancestors(came):
+                    continue
+                at = self._index(goes)
+                branch = self.rows[at : self._end(at)]
+                if any(
+                    r["id"] in edited or (r.get("follow") and r["id"] not in parents)
+                    for r in branch
+                ):
+                    continue
+                self._shift(at, (end - start).days + 1)
+                spans = _branch_spans(self.rows)
+                pushed.add(goes)
+                moved = True
+            if not moved:
+                self.pushed |= pushed
+                return
+        self.content["rows"] = start_rows
+        self.touched = start_touched
+
+    def _ancestors(self, row_id: str) -> set[str]:
+        by_id = {r["id"]: r for r in self.rows}
+        out: set[str] = set()
+        at = by_id.get(row_id, {}).get("parent")
+        while at and at not in out:
+            out.add(at)
+            at = by_id.get(at, {}).get("parent")
+        return out
+
     def clean(self) -> None:
         """The web app's clean-up after every change: a row cut into stages stops following,
         a leaf spans its stages, a plain leaf with stages is done when they all are."""
@@ -609,8 +682,10 @@ def apply(content: dict[str, Any], steps: list[Step], context: Context) -> Resul
     plan = _Plan(content, context)
     for index, step in enumerate(steps):
         try:
+            before = list(plan.rows)
             getattr(plan, step.op)(index, step)
             plan.clean()
+            plan.push(before)
             stored = validate_module("gantt", plan.content)
         except _Failed as failed:
             raise ValidationFailed(f"step {index} ({step.op}): {failed}") from None
@@ -620,4 +695,7 @@ def apply(content: dict[str, Any], steps: list[Step], context: Context) -> Resul
     if not steps:
         stored = validate_module("gantt", plan.content)
     order = [r["id"] for r in plan.rows if r["id"] in plan.touched]
-    return Result(content=stored, touched=order, created=plan.created, kept=plan.kept)
+    pushed = [r["id"] for r in plan.rows if r["id"] in plan.pushed]
+    return Result(
+        content=stored, touched=order, created=plan.created, kept=plan.kept, pushed=pushed
+    )

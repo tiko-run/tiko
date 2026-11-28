@@ -3161,6 +3161,14 @@
             "type": "array",
             "title": "Kept"
           },
+          "pushed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pushed",
+            "default": []
+          },
           "overwrote": {
             "items": {
               "type": "string"

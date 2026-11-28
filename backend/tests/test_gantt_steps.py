@@ -216,6 +216,50 @@ def test_the_clean_up_matches_the_web_app(case):
     assert work.content == case["after"]
 
 
+PUSHES = json.loads(
+    (Path(__file__).parents[2] / "frontend/src/modules/gantt/push.fixtures.json").read_text()
+)
+
+
+@pytest.mark.parametrize("case", PUSHES, ids=[c["name"] for c in PUSHES])
+def test_waiting_rows_are_pushed_as_the_web_app_pushes_them(case):
+    from app.domain.gantt_steps import _Plan
+
+    work = _Plan(case["after"], Context(today=TODAY))
+    work.push(case["before"]["rows"])
+    assert work.content == case["expected"]
+    assert sorted(work.pushed) == sorted(case["pushed"])
+
+
+def test_a_shift_pushes_the_rows_waiting_for_it_and_names_them():
+    content = plan(
+        row("a"),
+        row("b", start="2026-10-12", end="2026-10-16"),
+        row("c"),
+        links=[{"id": "l1", "from": "a", "to": "b"}],
+    )
+    result = run(content, {"op": "update_row", "id": "a", "shift": 5})
+    rows = {r["id"]: r for r in result.content["rows"]}
+    assert (rows["b"]["start"], rows["b"]["end"]) == ("2026-10-15", "2026-10-19")
+    assert result.pushed == ["b"]
+    assert "b" in result.touched
+
+
+def test_a_later_step_that_sets_the_waiting_row_wins():
+    content = plan(
+        row("a"),
+        row("b", start="2026-10-12", end="2026-10-16"),
+        links=[{"id": "l1", "from": "a", "to": "b"}],
+    )
+    result = run(
+        content,
+        {"op": "update_row", "id": "a", "shift": 5},
+        {"op": "update_row", "id": "b", "start": "2026-10-13", "end": "2026-10-20"},
+    )
+    b = result.content["rows"][1]
+    assert (b["start"], b["end"]) == ("2026-10-13", "2026-10-20")
+
+
 PLANNED = {"fields": set(), "types": {"design", "build"}, "people": {"mira", "ann"}}
 
 

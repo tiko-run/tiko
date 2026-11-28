@@ -1,0 +1,1325 @@
+[
+  {
+    "name": "a waiting row starts the day after the new end",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-09",
+          "end": "2026-10-13"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": ["b"]
+  },
+  {
+    "name": "slack takes a small move",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-10",
+          "end": "2026-10-14"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-10",
+          "end": "2026-10-14"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-10",
+          "end": "2026-10-14"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "moving left pulls nothing",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-03"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-03"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "a chain moves along",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-11",
+          "end": "2026-10-12"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "id": "l1",
+          "from": "b",
+          "to": "c"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-03",
+          "end": "2026-10-07"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-11",
+          "end": "2026-10-12"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "id": "l1",
+          "from": "b",
+          "to": "c"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-03",
+          "end": "2026-10-07"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-08",
+          "end": "2026-10-12"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-13",
+          "end": "2026-10-14"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "id": "l1",
+          "from": "b",
+          "to": "c"
+        }
+      ]
+    },
+    "pushed": ["b", "c"]
+  },
+  {
+    "name": "a row waiting for two starts after the later",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-01",
+          "end": "2026-10-06"
+        },
+        {
+          "id": "d",
+          "title": "D",
+          "start": "2026-10-07",
+          "end": "2026-10-09"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "d"
+        },
+        {
+          "id": "l1",
+          "from": "c",
+          "to": "d"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-01",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "d",
+          "title": "D",
+          "start": "2026-10-07",
+          "end": "2026-10-09"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "d"
+        },
+        {
+          "id": "l1",
+          "from": "c",
+          "to": "d"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-01",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "d",
+          "title": "D",
+          "start": "2026-10-11",
+          "end": "2026-10-13"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "d"
+        },
+        {
+          "id": "l1",
+          "from": "c",
+          "to": "d"
+        }
+      ]
+    },
+    "pushed": ["d"]
+  },
+  {
+    "name": "a pushed parent takes its branch and stages",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-06",
+          "end": "2026-10-09",
+          "parent": "p",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-10-06",
+              "end": "2026-10-07",
+              "people": []
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-10-08",
+              "end": "2026-10-09",
+              "people": []
+            }
+          ]
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-07"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-06",
+          "end": "2026-10-09",
+          "parent": "p",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-10-06",
+              "end": "2026-10-07",
+              "people": []
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-10-08",
+              "end": "2026-10-09",
+              "people": []
+            }
+          ]
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-07"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-08",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-08",
+          "end": "2026-10-11",
+          "parent": "p",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-10-08",
+              "end": "2026-10-09",
+              "people": []
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-10-10",
+              "end": "2026-10-11",
+              "people": []
+            }
+          ]
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "pushed": ["p"]
+  },
+  {
+    "name": "a child stretched past its parent pushes what waits for the parent",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-01",
+          "end": "2026-10-05",
+          "parent": "p"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "p",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-01",
+          "end": "2026-10-07",
+          "parent": "p"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "p",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-01",
+          "end": "2026-10-07",
+          "parent": "p"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-08",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "p",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": ["b"]
+  },
+  {
+    "name": "a row that follows its tracker stays",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10",
+          "key": "DEMO-1",
+          "source": "demo",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10",
+          "key": "DEMO-1",
+          "source": "demo",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10",
+          "key": "DEMO-1",
+          "source": "demo",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "a branch with a following row stays",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-06",
+          "end": "2026-10-08",
+          "parent": "p",
+          "key": "DEMO-2",
+          "source": "demo",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-06",
+          "end": "2026-10-08",
+          "parent": "p",
+          "key": "DEMO-2",
+          "source": "demo",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-06",
+          "end": "2026-10-08",
+          "parent": "p",
+          "key": "DEMO-2",
+          "source": "demo",
+          "follow": true
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "a row the change set itself stays",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-07",
+          "end": "2026-10-11"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-07",
+          "end": "2026-10-11"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "a circle pushes nothing",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-11",
+          "end": "2026-10-12"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "id": "l1",
+          "from": "b",
+          "to": "c"
+        },
+        {
+          "id": "l2",
+          "from": "c",
+          "to": "b"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-11",
+          "end": "2026-10-12"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "id": "l1",
+          "from": "b",
+          "to": "c"
+        },
+        {
+          "id": "l2",
+          "from": "c",
+          "to": "b"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-10-06",
+          "end": "2026-10-10"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-10-11",
+          "end": "2026-10-12"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "id": "l1",
+          "from": "b",
+          "to": "c"
+        },
+        {
+          "id": "l2",
+          "from": "c",
+          "to": "b"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "a link inside one branch is left alone",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-03",
+          "end": "2026-10-05",
+          "parent": "p"
+        },
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-10-01",
+          "end": "2026-10-02",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "p",
+          "to": "k"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-01",
+          "end": "2026-10-09"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-03",
+          "end": "2026-10-05",
+          "parent": "p"
+        },
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-10-01",
+          "end": "2026-10-02",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "p",
+          "to": "k"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-01",
+          "end": "2026-10-09"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-03",
+          "end": "2026-10-05",
+          "parent": "p"
+        },
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-10-01",
+          "end": "2026-10-02",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "p",
+          "to": "k"
+        }
+      ]
+    },
+    "pushed": []
+  }
+]

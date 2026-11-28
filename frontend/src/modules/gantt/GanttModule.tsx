@@ -96,6 +96,7 @@ import {
   type Row,
 } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { pushDependents, pushInGesture, type Gesture } from '@/modules/gantt/push'
 import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
@@ -219,11 +220,33 @@ export function GanttModule({
       rows: now.rows.map((r) => (ids.includes(r.id) ? withFollow(r, follow) : r)),
     })
   }
-  // Every change passes here, so no tree edit leaves a leaf apart from its stages, and a bar
-  // a person moved keeps the dates they gave it.
+  // Every change passes here, so no tree edit leaves a leaf apart from its stages, a bar a
+  // person moved keeps the dates they gave it, and rows waiting for it make way.
+  const gesture = useRef<Gesture | null>(null)
+  useEffect(() => {
+    const end = () => (gesture.current = null)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    return () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+    }
+  }, [])
   const onChange = (next: GanttContent) => {
-    const { content: kept, detached } = detachEdited(content, fitLeaves(syncDone(next)))
+    const fitted = fitLeaves(syncDone(next))
+    const { content: made, pushed } = gesture.current
+      ? pushInGesture(gesture.current, fitted)
+      : pushDependents(content, fitted)
+    const { content: kept, detached } = detachEdited(content, made)
     write(kept)
+    if (pushed.length > 0) {
+      toast(
+        pushed.length === 1
+          ? 'Moved 1 waiting bar later'
+          : `Moved ${pushed.length} waiting bars later`,
+        { id: 'gantt-pushed' },
+      )
+    }
     if (detached.length === 0) return
     toast(
       detached.length === 1
@@ -461,6 +484,8 @@ export function GanttModule({
     <DragStoreContext.Provider value={store}>
       <div
         ref={rootEl}
+        // A drag's pushes are measured from where it began; see pushInGesture.
+        onPointerDownCapture={() => (gesture.current = { base: content, moved: new Set() })}
         // A popover's keys bubble through React to the board's node, whose Esc deselects the Gantt
         // and whose arrows move it; they belong to the popover.
         onKeyDown={(event) => {

@@ -1466,6 +1466,14 @@
             "title": "Overwrote",
             "type": "array"
           },
+          "pushed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Pushed",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/RowOut"

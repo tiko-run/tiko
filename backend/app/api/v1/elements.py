@@ -145,6 +145,8 @@ class GanttWritten(BaseModel):
     created: list[Made]
     # Rows that follow their task and stayed on its dates when their branch shifted.
     kept: list[str]
+    # Rows moved later because they wait for a row the steps moved; they are in `rows` too.
+    pushed: list[str] = []
     # People's work the call changes or removes; a saved copy holds it.
     overwrote: list[str] = []
     dry_run: bool = False
@@ -324,6 +326,7 @@ def change_gantt(
         rows=_rows(result.content, result.touched, request),
         created=[Made(step=i, id=made) for i, made in sorted(result.created.items())],
         kept=result.kept,
+        pushed=result.pushed,
         overwrote=applied.overwrote,
         dry_run=body.dry_run,
     )

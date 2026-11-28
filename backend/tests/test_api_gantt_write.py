@@ -207,3 +207,27 @@ def test_a_missing_task_names_its_step_and_a_gantt_takes_x_and_y_together(app, a
         {"op": "add_row", "task": "DEMO-9999"},
     )
     assert missing.json()["error"]["message"].startswith("step 1 (add_row): ")
+
+
+def test_a_shift_pushes_the_rows_waiting_for_it(app, admin):
+    board_id = board(admin, "Plan", {"nodes": [], "edges": []})
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    made = key.post(
+        f"/api/v1/boards/{board_id}/modules",
+        json={"id": "q1", "title": "Q1", "start": "2026-10-01", "end": "2026-12-31"},
+    )
+    assert made.status_code == 201, made.json()
+    setup = steps(
+        key,
+        board_id,
+        "q1",
+        {"op": "add_row", "id": "a", "title": "Design", "start": "2026-10-05", "end": "2026-10-09"},
+        {"op": "add_row", "id": "b", "title": "Build", "start": "2026-10-12", "end": "2026-10-16"},
+        {"op": "link", "id": "l1", "from": "a", "to": "b"},
+    )
+    assert setup.status_code == 200, setup.json()
+    answer = steps(key, board_id, "q1", {"op": "update_row", "id": "a", "shift": 7})
+    assert answer.status_code == 200, answer.json()
+    assert answer.json()["pushed"] == ["b"]
+    rows = {r["id"]: r for r in plan(key, board_id, "q1")["rows"]}
+    assert (rows["b"]["start"], rows["b"]["end"]) == ("2026-10-17", "2026-10-21")
