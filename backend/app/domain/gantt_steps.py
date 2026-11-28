@@ -599,7 +599,7 @@ class _Plan:
     def push(self, before: list[dict[str, Any]]) -> None:
         """The web app's push (`push.ts`): a row waiting for one the step moved past its start
         starts the day after; never earlier. A branch the step changed, a branch with a row that
-        follows its tracker and a link inside one branch stay. A circle pushes nothing."""
+        follows its tracker, a link inside one branch and a line amber already stay."""
         links = self.content["links"]
         if not links:
             return
@@ -625,6 +625,9 @@ class _Plan:
                     continue
                 end, start = spans[came][1], spans[goes][0]
                 if end <= was[came][1] or start > end:
+                    continue
+                # A line that was amber already stays so: people left that overlap on purpose.
+                if goes in was and was[goes][0] <= was[came][1]:
                     continue
                 if came in self._ancestors(goes) or goes in self._ancestors(came):
                     continue

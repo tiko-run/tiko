@@ -1075,7 +1075,116 @@
     "pushed": []
   },
   {
-    "name": "a circle pushes nothing",
+    "name": "an amber line stays amber when its row moves on",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-02",
+          "end": "2026-10-09"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-03",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-02",
+          "end": "2026-10-06"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-02",
+          "end": "2026-10-09"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-03",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-02",
+          "end": "2026-10-06"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-02",
+          "end": "2026-10-09"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-03",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "pushed": []
+  },
+  {
+    "name": "a circle stops at its line that was amber already",
     "before": {
       "start": "2026-10-01",
       "end": "2026-12-31",
@@ -1179,14 +1288,14 @@
         {
           "id": "b",
           "title": "B",
-          "start": "2026-10-06",
-          "end": "2026-10-10"
+          "start": "2026-10-09",
+          "end": "2026-10-13"
         },
         {
           "id": "c",
           "title": "C",
-          "start": "2026-10-11",
-          "end": "2026-10-12"
+          "start": "2026-10-14",
+          "end": "2026-10-15"
         }
       ],
       "milestones": [],
@@ -1208,7 +1317,7 @@
         }
       ]
     },
-    "pushed": []
+    "pushed": ["b", "c"]
   },
   {
     "name": "a link inside one branch is left alone",

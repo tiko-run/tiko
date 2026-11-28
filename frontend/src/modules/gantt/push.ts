@@ -44,7 +44,7 @@ function ancestors(rows: Row[], id: string) {
 
 /**
  * Pushes later every row that waits for one the change moved or stretched past its start, so it
- * starts the day after; the wait never pulls a row earlier. A branch the person changed, a branch
+ * starts the day after; the wait never pulls a row earlier, and a line already amber stays so. A branch the person changed, a branch
  * with a row that follows its tracker and a link inside one branch stay as they are, their line
  * amber. The API does the same (backend/app/domain/gantt_steps.py, push.fixtures.json).
  */
@@ -66,7 +66,7 @@ export function pushDependents(
   let content = after
   let spans = branchSpans(content.rows)
   const pushed = new Set<string>()
-  // A wait that runs in a circle never settles; then nothing is pushed.
+  // A circle stops at its amber line; a change that still never settles pushes nothing.
   for (let pass = 0; pass <= after.rows.length; pass++) {
     let moved = false
     for (const link of content.links) {
@@ -74,6 +74,9 @@ export function pushDependents(
       const to = spans.get(link.to)
       const old = was.get(link.from)
       if (!from || !to || !old || from.end <= old.end || to.start > from.end) continue
+      // A line that was amber already stays so: people left that overlap there on purpose.
+      const wasTo = was.get(link.to)
+      if (wasTo && wasTo.start <= old.end) continue
       if (ancestors(content.rows, link.from).has(link.to)) continue
       if (ancestors(content.rows, link.to).has(link.from)) continue
       if (fixed(content.rows, link.to)) continue
