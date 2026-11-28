@@ -42,7 +42,7 @@
    `name` as in Planning (up to 80 characters), `teams` up to 10 of up to 40 characters, `key` optional: any stable id from the sender, such as an e-mail address or an employee number, up to 200 characters, compared exactly. At most 2000 people a delivery. A workspace holds at most 5000 people, archived included; a delivery that would pass it answers `422` and applies nothing.
 8. **Matching.**
    - With a `key`: the person with that key in the workspace. Keys are unique per workspace. An unknown key never falls back to the name: it is a new person.
-   - Without a `key`: by name ignoring case, only among people without a key: first this webhook's own, then hand-kept ones, archived included. More than one candidate, or the same name twice in the delivery, adds a new person instead of guessing.
+   - Without a `key`: by name ignoring case, only among people without a key: first this webhook's own, then hand-kept ones, archived included. More than one candidate, or the same name twice in the delivery, adds a new person instead of guessing. When only another webhook's person has the name, with a key or not, it is theirs (Decision 11), not a second person.
    - The same key twice in one delivery is a `422`.
    - Without keys a rename is the old person archived and a new one added; stages stay on the old person. The guide recommends keys for this reason.
 9. **The webhook owns name and teams.** People a webhook sent show "From <webhook name>" in the People list. Changing their name or teams by hand answers `409` naming the webhook; time off and stages stay hand-kept. Removing a webhook keeps its people and makes them ordinary, hand-kept ones.
@@ -51,11 +51,11 @@
 12. **The answer.** `{"added": 3, "changed": 2, "archived": 1, "unarchived": 0, "owned_elsewhere": 0}`, the same in the log.
 13. **Teams are names.** Teams stay free names, as in Planning today: a new name in a delivery is a new team.
 14. **Planning off.** A People and teams webhook can be made at any time; while Planning is off in its workspace a delivery answers `409` and is logged, and nothing changes.
-15. **Who sees what.** The webhook's name is the only trace a person carries: the `key` and the owner are stored but never sent to members, guests of a public link or a `.tiko` export. A `.tiko` import still adds time off to a webhook's person and never changes its name or teams.
+15. **Who sees what.** The webhook's name is the only trace a person carries: the `key` and the owner are stored but never sent to members, guests of a public link or a `.tiko` export. A `.tiko` import still adds time off to a webhook's person and never changes its name or teams. API v1 and MCP `read_planning` show the webhook's name too, so an agent knows where a person's name and teams change.
 
 ### By hand and in the guide
 
-16. **Import in Settings (slice 2).** Settings → Planning → People gets **Import…** for a workspace admin: a CSV file or a pasted table with `name` and `teams` (separated by `;`). It uses the same plan step, so the preview is what applies. Imported people are hand-kept and get no key. "Archive people who are not in the file" is off by default and archives only hand-kept people, never a webhook's or a tracker's.
+16. **Import in Settings (slice 2).** Settings → Planning → People gets **Import…** for a workspace admin: a CSV file or a pasted table with `name` and `teams` (separated by `;`). It uses the same plan step, so the preview is what applies. Imported people are hand-kept and get no key; a webhook's people are left as they are and counted as owned elsewhere. "Archive people who are not in the file" is off by default and archives only hand-kept people, never a webhook's or a tracker's.
 17. **Guide.** A page with the shape, `curl`, and a short Google Apps Script that sends a spreadsheet's rows on a time trigger (every 15 minutes), so a team keeps its list in a sheet and tiko follows. The privacy page says backups hold the keys.
 
 ### Who sees the people

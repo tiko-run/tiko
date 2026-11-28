@@ -16,4 +16,4 @@ description: "Task list for people and teams from a webhook"
 
 ## Phase 2: Slice `people-import`
 
-- [ ] T006 Import… in Settings on the same plan step
+- [x] T006 Import… in Settings on the same plan step

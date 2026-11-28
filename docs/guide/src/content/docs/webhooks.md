@@ -3,7 +3,7 @@ title: Webhooks
 description: Keep Planning's people and teams in step with a list your team already keeps.
 ---
 
-A webhook lets a script or a spreadsheet send tiko the workspace's people and their teams. The **Stages and people** list then follows that list: new people appear, changed teams change, people who left are archived. Nobody retypes the team in tiko.
+A webhook lets a script or a spreadsheet send tiko the workspace's people and their teams. The **Stages and people** list then follows that list: new people appear, changed teams change, people who left are archived. Nobody retypes the team in tiko. For a one-off list, **Import…** in **Settings → Stages and people** takes a pasted table or a CSV file by the same rules ([Stages and people](/gantt/stages/)).
 
 ## Make a webhook
 

@@ -2318,6 +2318,17 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "from_hook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Hook"
+          },
           "id": {
             "title": "Id",
             "type": "string"

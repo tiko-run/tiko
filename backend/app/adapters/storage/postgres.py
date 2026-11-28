@@ -1150,12 +1150,16 @@ class PgPlanningPeopleRepo(_Repo):
             ),
         )
 
-    def sync(self, plan: Callable[[list[PlanningPerson]], PeoplePlan]) -> PeoplePlan:
+    def sync(
+        self, plan: Callable[[list[PlanningPerson]], PeoplePlan], write: bool = True
+    ) -> PeoplePlan:
         """Plans against the list as it is and writes the plan in one transaction, one
         delivery at a time per workspace."""
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             planned = plan(self._all(conn))
+            if not write:
+                return planned
             for person in planned.added:
                 self._add(conn, person)
             for person in planned.changed:

@@ -50,11 +50,12 @@ def _unique(teams: list[str]) -> list[str]:
 def plan_people(
     current: list[PlanningPerson],
     delivery: PeopleDelivery,
-    hook_id: str,
+    hook_id: str | None,
     new_id: Callable[[], str],
 ) -> PeoplePlan:
     """What a delivery changes: matched by key, else by name among keyless people (this
-    webhook's own first, then hand-kept ones), never by guessing between two."""
+    webhook's own first, then hand-kept ones), never by guessing between two. Without a
+    webhook it is an import by hand: hand-kept people only, and those stay hand-kept."""
     sent_keys: set[str] = set()
     for index, sent in enumerate(delivery.people):
         if sent.key is not None and sent.key in sent_keys:
@@ -68,13 +69,18 @@ def plan_people(
     seen: set[str] = set()
 
     def by_name(name: str) -> PlanningPerson | None:
-        for owners in ({hook_id}, {None}):
-            found = [p for p in keyless if p.hook_id in owners and p.name.casefold() == name]
+        named = [p for p in keyless if p.name.casefold() == name]
+        for owner in dict.fromkeys((hook_id, None)):
+            found = [p for p in named if p.hook_id == owner]
             if len(found) == 1 and found[0].id not in seen:
                 return found[0]
             if found:
                 return None
-        return None
+        # Another webhook's person has the name, with a key or not: theirs, not a second one.
+        theirs = [
+            p for p in current if p.name.casefold() == name and p.hook_id not in (None, hook_id)
+        ]
+        return theirs[0] if theirs else None
 
     for sent in delivery.people:
         teams = _unique(sent.teams)
@@ -84,7 +90,7 @@ def plan_people(
             match = by_name(sent.name.casefold())
         else:
             match = None
-        if match is not None and match.hook_id not in (None, hook_id):
+        if match is not None and match.hook_id is not None and match.hook_id != hook_id:
             out.counts.owned_elsewhere += 1
             continue
         if match is None:
@@ -112,7 +118,9 @@ def plan_people(
             out.changed.append(changed)
     if delivery.missing == "archive":
         for person in current:
-            if person.hook_id == hook_id and person.id not in seen and not person.archived:
+            # An import by hand archives only people typed by hand, never a tracker's.
+            mine = person.hook_id == hook_id and (hook_id or person.source == "manual")
+            if mine and person.id not in seen and not person.archived:
                 out.changed.append(person.model_copy(update={"archived": True}))
                 out.counts.archived += 1
     out.counts.added = len(out.added)

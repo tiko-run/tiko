@@ -14,6 +14,7 @@ from app.domain.webhooks import HookIn
 from app.domain.workspaces import in_workspace
 from app.main import create_app
 from tests.conftest import signed_in
+from tests.test_api_keys import make_key, with_key
 from tests.test_membership import add_workspace
 from tests.test_people import invite, join
 
@@ -226,3 +227,38 @@ def test_a_board_file_adds_time_off_to_a_webhooks_person_and_nothing_else(app, a
     ann = people(admin)["Ann Lee"]
     assert (ann["name"], ann["teams"], ann["from_hook"]) == ("Ann Lee", ["Payments"], "Unit list")
     assert [o["start"] for o in ann["off"]] == ["2026-12-01"]
+
+
+def test_an_import_previews_then_applies_the_same(app, admin):
+    admin.post("/api/planning/people", json={"name": "Cid", "teams": []})
+    admin.post("/api/planning/people", json={"name": "Old", "teams": []})
+    body = {"people": [{"name": "cid", "teams": ["Core"]}, BOB], "archive_missing": True}
+    preview = admin.post("/api/planning/people/import", json={**body, "dry_run": True})
+    assert preview.status_code == 200, preview.json()
+    seen = preview.json()
+    assert (seen["added"], seen["changed"], seen["archived"]) == (["Bob Stone"], ["cid"], ["Old"])
+    assert "Bob Stone" not in people(admin)
+    applied = admin.post("/api/planning/people/import", json=body).json()
+    assert applied["counts"] == seen["counts"]
+    found = people(admin)
+    assert found["cid"]["teams"] == ["Core"] and found["Old"]["archived"]
+    assert found["Bob Stone"]["from_hook"] is None
+
+
+def test_an_import_leaves_a_webhooks_people_and_is_for_admins(app, admin):
+    hook_id, secret = make(admin)
+    deliver(app, hook_id, secret, {"people": [ANN]})
+    body = {"people": [{"name": "Ann Lee", "teams": ["Loans"]}], "archive_missing": True}
+    out = admin.post("/api/planning/people/import", json=body).json()
+    assert out["counts"]["owned_elsewhere"] == 1 and out["archived"] == []
+    assert people(admin)["Ann Lee"]["teams"] == ["Payments"]
+    member = join(app, invite(admin))
+    assert member.post("/api/planning/people/import", json=body).status_code == 403
+
+
+def test_read_planning_says_where_a_person_comes_from(app, admin):
+    hook_id, secret = make(admin)
+    deliver(app, hook_id, secret, {"people": [ANN]})
+    key = with_key(app, make_key(admin, scope="read")["token"])
+    (ann,) = key.get("/api/v1/planning").json()["people"]
+    assert ann["from_hook"] == "Unit list" and "key" not in ann

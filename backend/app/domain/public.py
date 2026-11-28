@@ -183,10 +183,18 @@ def public_board(
         tasks=guest_tasks(task_refs(record.doc, default_source), open_sources, base_url)[0],
         default_source=default_source,
         refresh_interval_s=refresh_interval_s,
-        planning=(
+        planning=_for_guest(
             planning.for_board(*stage_refs(record.doc), working_ranges(record.doc))
             if planning
             else None
         ),
         type_icons=type_icons or {},
     )
+
+
+def _for_guest(found: BoardPlanning | None) -> BoardPlanning | None:
+    """A webhook's name stays among the workspace's members (spec 060)."""
+    if found is None:
+        return None
+    people = [p.model_copy(update={"from_hook": None}) for p in found.people]
+    return found.model_copy(update={"people": people})

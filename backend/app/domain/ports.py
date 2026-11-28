@@ -418,9 +418,11 @@ class PlanningPeopleRepo(Protocol):
         """Name, teams and archived; time off changes through its own methods."""
         ...
 
-    def sync(self, plan: Callable[[list[PlanningPerson]], PeoplePlan]) -> PeoplePlan:
+    def sync(
+        self, plan: Callable[[list[PlanningPerson]], PeoplePlan], write: bool = True
+    ) -> PeoplePlan:
         """Runs `plan` on the list as stored and writes what it returns, all in one transaction
-        that no other delivery to the workspace overlaps."""
+        that no other delivery to the workspace overlaps; `write=False` only plans."""
         ...
 
     def set_archived(self, person_id: str, archived: bool) -> None: ...

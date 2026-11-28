@@ -249,3 +249,30 @@ export function parseTeams(text: string) {
     ),
   ].slice(0, 10)
 }
+
+const importedSchema = z.object({
+  counts: z.object({
+    added: z.number(),
+    changed: z.number(),
+    archived: z.number(),
+    unarchived: z.number(),
+    owned_elsewhere: z.number(),
+  }),
+  added: z.array(z.string()),
+  changed: z.array(z.string()),
+  archived: z.array(z.string()),
+  dry_run: z.boolean(),
+})
+export type Imported = z.infer<typeof importedSchema>
+
+/** People from a table, by the webhook's rules, kept by hand; a dry run only says what changes. */
+export function importPeople(input: {
+  people: { name: string; teams: string[] }[]
+  archive_missing: boolean
+  dry_run: boolean
+}) {
+  return fetchJson('/api/planning/people/import', importedSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}

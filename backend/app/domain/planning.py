@@ -25,7 +25,7 @@ from app.domain.ports import (
 )
 
 if TYPE_CHECKING:
-    from app.domain.people_sync import Counts, PeopleDelivery
+    from app.domain.people_sync import Counts, PeopleDelivery, PeoplePlan
 
 ENABLED_KEY = "planning_enabled"
 DAYS_OFF_KEY = "planning_days_off"
@@ -300,12 +300,7 @@ class Planning:
             return None
         return BoardPlanning(
             types=[t for t in self._types.all() if t.id in type_ids],
-            # A webhook's name stays in its workspace (spec 060).
-            people=[
-                p.model_copy(update={"from_hook": None})
-                for p in self._people.all()
-                if p.id in person_ids
-            ],
+            people=[p for p in self._people.all() if p.id in person_ids],
             fields=[f for f in self._fields.all() if f.id in field_ids],
             daysOff=[d for d in self._days_off() if any(s <= d <= e for s, e in ranges)],
         )
@@ -444,16 +439,22 @@ class Planning:
 
     def sync_people(self, delivery: "PeopleDelivery", hook_id: str) -> "Counts":
         """A webhook's delivery, all or nothing; open Gantts hear once, and only of a change."""
+        return self.import_people(delivery, hook_id).counts
+
+    def import_people(
+        self, delivery: "PeopleDelivery", hook_id: str | None = None, dry: bool = False
+    ) -> "PeoplePlan":
+        """A webhook's delivery, or an import by hand without one; a dry run only plans."""
         from app.domain.people_sync import plan_people
 
         if not self.enabled():
             raise Conflict("Planning is off in this workspace.")
         planned = self._people.sync(
-            lambda current: plan_people(current, delivery, hook_id, self._new_id)
+            lambda current: plan_people(current, delivery, hook_id, self._new_id), write=not dry
         )
-        if planned.added or planned.changed:
+        if not dry and (planned.added or planned.changed):
             self._changed()
-        return planned.counts
+        return planned
 
     def add_off(self, person_id: str, body: TimeOffIn) -> PlanningPerson:
         self._require_enabled()

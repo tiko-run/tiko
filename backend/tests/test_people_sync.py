@@ -12,7 +12,7 @@ HOOK = "h1"
 
 
 def person(pid: str, name: str, **more) -> PlanningPerson:
-    return PlanningPerson(id=pid, name=name, source="manual", **more)
+    return PlanningPerson(**{"id": pid, "name": name, "source": "manual", **more})
 
 
 def plan(current: list[PlanningPerson], people: list[dict], missing: str = "archive"):
@@ -99,3 +99,32 @@ def test_a_workspace_holds_at_most_its_cap(monkeypatch):
     current = [person("a", "Ann", hook_id=HOOK, archived=True)]
     with pytest.raises(DeliveryRefused, match="at most 2 people"):
         plan(current, [{"name": "Ann"}, {"name": "Bob"}, {"name": "Cid"}])
+
+
+def by_hand(current: list[PlanningPerson], people: list[dict], missing: str = "keep"):
+    ids = (f"n{n}" for n in itertools.count(1))
+    delivery = PeopleDelivery.model_validate({"people": people, "missing": missing})
+    return plan_people(current, delivery, None, lambda: next(ids))
+
+
+def test_a_name_another_webhook_has_is_theirs_not_a_second_one():
+    out = plan([person("d", "Dan", hook_id="other")], [{"name": "Dan"}])
+    assert not out.added and out.counts.owned_elsewhere == 1
+
+
+def test_an_import_by_hand_changes_hand_kept_people_and_keeps_them_hand_kept():
+    current = [person("c", "Cid"), person("w", "Wes", hook_id=HOOK)]
+    out = by_hand(current, [{"name": "cid", "teams": ["Core"]}, {"name": "Wes", "teams": ["X"]}])
+    assert [(p.id, p.teams, p.hook_id) for p in out.changed] == [("c", ["Core"], None)]
+    assert out.counts.owned_elsewhere == 1 and not out.added
+    assert [p.hook_id for p in by_hand([], [{"name": "New"}]).added] == [None]
+
+
+def test_an_import_archives_only_people_typed_by_hand():
+    current = [
+        person("m", "Mia"),
+        person("t", "Tom", source="tracker"),
+        person("w", "Wes", hook_id=HOOK),
+    ]
+    out = by_hand(current, [], missing="archive")
+    assert [p.id for p in out.changed] == ["m"] and out.counts.archived == 1
