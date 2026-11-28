@@ -6,10 +6,20 @@ import re
 import httpx
 
 _UNDER = re.compile(r"^(parent|cf\[(\d+)\]) in \(([^)]*)\)")
+_KEYS = re.compile(r"^key in \(([^)]*)\)")
+
+
+def asked_keys(jql: str) -> list[str] | None:
+    match = _KEYS.match(jql)
+    return [k.strip() for k in match.group(1).split(",")] if match else None
 
 
 def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
-    """`parent in (…)` and `cf[N] in (…)` match by that field; any other query matches all."""
+    """`key in (…)` matches those keys, `parent in (…)` and `cf[N] in (…)` by that field; any
+    other query matches all."""
+    keys_asked = asked_keys(jql)
+    if keys_asked is not None:
+        return [issues[k] for k in keys_asked if k in issues]
     match = _UNDER.match(jql)
     if not match:
         return list(issues.values())
@@ -140,5 +150,9 @@ class FakeJira:
         """Free JQL: "bad" in the query is a syntax error, anything else matches every issue."""
         if "bad" in jql:
             return httpx.Response(400, json={"errorMessages": ["Error in the JQL Query"]})
+        missing = [k for k in asked_keys(jql) or [] if k not in issues]
+        if missing:
+            error = f"An issue with key '{missing[0]}' does not exist for field 'key'."
+            return httpx.Response(400, json={"errorMessages": [error]})
         found = filtered(jql, issues)
         return httpx.Response(200, json={"issues": found[:limit], "total": len(found)})

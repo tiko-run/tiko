@@ -112,8 +112,15 @@ export function chosen(relations: Relations, list: Block[], choice: Record<strin
       }
     }
   }
-  return { items: [...under, ...linked], tasks, underTasks }
+  return { items: [...under, ...linked], under, linked, tasks, underTasks }
 }
+
+/** Landing order: children, the level under them, then linked tasks, so a task both under a
+ * child and linked lands in its branch. */
+export const inOrder = (
+  first: { under: Brought[]; linked: Brought[] },
+  second: { items: Brought[] },
+) => [...first.under, ...second.items, ...first.linked]
 
 /** What sits under the brought tasks themselves: one more level, children and sub-tasks. */
 export function below(next: Relations | undefined) {
@@ -183,7 +190,7 @@ export function BringWindow({
   })
   const second = deeper ? below(next.data) : { items: [], tasks: [] }
   const waiting = deeper && refs.length > 0 && next.isPending
-  const items = [...first.items, ...second.items]
+  const items = inOrder(first, second)
   const counts = preview(items)
   const flip = (block: string, part: keyof Choice, group: string, on: boolean) =>
     setChoice((now) => {

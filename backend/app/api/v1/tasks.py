@@ -10,8 +10,7 @@ from app.api.v1.elements import parse_refs
 from app.domain.batch import MAX_CARDS
 from app.domain.caldav import MAX_LIST_TASKS, PICKER_TASKS
 from app.domain.errors import JiraNotConfigured, ValidationFailed
-from app.domain.ports import KnowsRelations
-from app.domain.relations import group
+from app.domain.related_tasks import find_related
 from app.domain.sources import SOURCES
 from app.domain.tasks import MAX_SEARCH, Task, search_tasks
 
@@ -131,28 +130,26 @@ def relations(body: RelationsIn, request: Request) -> RelationsOut:
     """Tasks under and linked to the given ones in their tracker, by group, one level away; a
     tracker that knows no relations answers no groups."""
     asked = list(dict.fromkeys(parse_refs(body.tasks, request)))
-    providers = deps.providers(request)
-    snapshots = deps.snapshots(request)
-    found: dict[tuple[str, str], list[RelatedGroup]] = {}
-    for source in dict.fromkeys(s for s, _ in asked):
-        provider = providers.get(source)
-        if not isinstance(provider, KnowsRelations):
-            continue
-        keys = [k for s, k in asked if s == source]
-        related = provider.related(keys, True)
-        snapshots.put_many([r.task for r in related])
-        for item in group(related, keys):
-            found[(source, item.of)] = [
-                RelatedGroup(
-                    id=g.id,
-                    label=g.label,
-                    kind=g.kind,
-                    blocking=g.blocking,
-                    count=g.count,
-                    tasks=[_found(t) for t in g.tasks],
-                )
-                for g in item.groups
-            ]
+    found = find_related(
+        dict.fromkeys(asked, True), deps.providers(request), deps.snapshots(request)
+    )
     return RelationsOut(
-        tasks=[TaskRelations(source=s, key=k, groups=found.get((s, k), [])) for s, k in asked]
+        tasks=[
+            TaskRelations(
+                source=source,
+                key=key,
+                groups=[
+                    RelatedGroup(
+                        id=g.id,
+                        label=g.label,
+                        kind=g.kind,
+                        blocking=g.blocking,
+                        count=g.count,
+                        tasks=[_found(t) for t in g.tasks],
+                    )
+                    for g in found.get((source, key), [])
+                ],
+            )
+            for source, key in asked
+        ]
     )

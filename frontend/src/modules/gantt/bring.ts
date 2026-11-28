@@ -29,8 +29,9 @@ export type Landed = {
   /** Rows the bring made, and rows from the same Add it moved under their parent. */
   added: string[]
   moved: string[]
-  /** Dependency lines drawn. */
+  /** Dependency lines drawn, and their ids. */
   lines: number
+  lineIds: string[]
   /** Tasks left out: already planned elsewhere, too deep, or past the row limit. */
   already: number
   deep: number
@@ -81,6 +82,7 @@ export function land(
     added: [],
     moved: [],
     lines: 0,
+    lineIds: [],
     already: 0,
     deep: 0,
     full: 0,
@@ -94,6 +96,7 @@ export function land(
     if (next) {
       out.content = next
       out.lines++
+      out.lineIds.push(next.links[next.links.length - 1].id)
     }
   }
   for (const item of items) {
@@ -162,9 +165,11 @@ export function withRules(
 ): GanttContent {
   if (!Object.keys(remember).length) return content
   const bring: Rules = { ...content.bring }
+  // Removals first, so the room they free counts whatever order the batch has.
+  for (const [id, rule] of Object.entries(remember)) if (rule === null) delete bring[id]
   for (const [id, rule] of Object.entries(remember)) {
-    if (rule === null) delete bring[id]
-    else if (id in bring || Object.keys(bring).length < MAX_RULES) bring[id] = rule
+    if (rule !== null && (Object.hasOwn(bring, id) || Object.keys(bring).length < MAX_RULES))
+      bring[id] = rule
   }
   const { bring: _old, ...rest } = content
   return Object.keys(bring).length ? { ...rest, bring } : rest

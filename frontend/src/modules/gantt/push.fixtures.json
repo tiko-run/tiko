@@ -1430,5 +1430,253 @@
       ]
     },
     "pushed": []
+  },
+  {
+    "name": "a row under a pushed parent needs only what is left, child's link first",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-07",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "k"
+        },
+        {
+          "id": "l1",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-07",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "k"
+        },
+        {
+          "id": "l1",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-09",
+          "end": "2026-10-11"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-10",
+          "end": "2026-10-12",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "k"
+        },
+        {
+          "id": "l1",
+          "from": "a",
+          "to": "p"
+        }
+      ]
+    },
+    "pushed": ["p"]
+  },
+  {
+    "name": "a row under a pushed parent needs only what is left, parent's link first",
+    "before": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-05"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-07",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        },
+        {
+          "id": "l1",
+          "from": "a",
+          "to": "k"
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-06",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-07",
+          "end": "2026-10-09",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        },
+        {
+          "id": "l1",
+          "from": "a",
+          "to": "k"
+        }
+      ]
+    },
+    "expected": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-10-01",
+          "end": "2026-10-08"
+        },
+        {
+          "id": "p",
+          "title": "P",
+          "start": "2026-10-09",
+          "end": "2026-10-11"
+        },
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-10-10",
+          "end": "2026-10-12",
+          "parent": "p"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "l0",
+          "from": "a",
+          "to": "p"
+        },
+        {
+          "id": "l1",
+          "from": "a",
+          "to": "k"
+        }
+      ]
+    },
+    "pushed": ["p"]
   }
 ]

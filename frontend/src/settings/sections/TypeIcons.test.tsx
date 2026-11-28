@@ -14,6 +14,9 @@ test('an own icon wins, whatever the case; a known type keeps its icon; others g
   expect(typeIcon('Epic', own)).toBe(Layers)
   expect(typeIcon('Initiative', own)).toBe(CircleCheck)
   expect(typeIcon('Epic', { epic: 'no-such-icon' })).toBe(Layers)
+  // Names of Object's own members are no icons and no types.
+  expect(typeIcon('Epic', { epic: 'constructor' })).toBe(Layers)
+  expect(typeIcon('Constructor', {})).toBe(CircleCheck)
 })
 
 const settings = {

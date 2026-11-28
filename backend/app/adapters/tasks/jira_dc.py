@@ -438,7 +438,14 @@ class JiraDcProvider:
     def _linked(self, keys: list[str], limit: int) -> list[Related]:
         """Linked tasks of each key, grouped by link type and direction: on X a link with an
         outward issue Y reads "X <outward> Y", with an inward one "X <inward> Y"."""
-        _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
+        try:
+            _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
+        except InvalidJql:
+            # Jira refuses the whole search over one key it cannot find; ask for the rest.
+            keys = [t.key for t in self.poll(keys) if t.state == "ok"]
+            if not keys:
+                return []
+            _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
         found: list[tuple[str, str, str, bool, str]] = []
         for issue in issues:
             of = issue.get("key")

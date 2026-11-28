@@ -22,6 +22,8 @@ type Props = {
   rowHeight: number
 }
 
+const ARROW = 6
+
 /** Dependency lines over the rows; a conflicting one is drawn in the warning color. */
 export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }: Props) {
   const lines = links.flatMap((link) => {
@@ -29,7 +31,9 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
     const to = bars.get(link.to)
     if (!from || !to) return []
     const path = linkPath(from.right, from.y, to.left, to.y, rowHeight)
-    const arrow = `M ${to.left - 6} ${to.y - 3.5} L ${to.left} ${to.y} L ${to.left - 6} ${to.y + 3.5} z`
+    // A bar at the timeline's edge gets its arrow just inside, where the clip keeps it.
+    const tip = Math.max(to.left, ARROW)
+    const arrow = `M ${tip - ARROW} ${to.y - 3.5} L ${tip} ${to.y} L ${tip - ARROW} ${to.y + 3.5} z`
     return [{ link, ...path, arrow, conflict: linkConflict(from.span, to.span) }]
   })
   const chosen = lines.find((line) => line.link.id === picked)

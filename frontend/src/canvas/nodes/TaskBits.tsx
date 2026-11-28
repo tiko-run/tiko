@@ -72,9 +72,16 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
 /** The instance's own icons by lowercased type name, from Settings → Task source. */
 export const TypeIconsContext = createContext<Record<string, string>>({})
 
-export function typeIcon(typeName: string, own: Record<string, string>): LucideIcon {
+// Own keys only: a type or a saved icon named like `constructor` must not find Object's.
+const own = <T,>(map: Record<string, T>, key: string | undefined) =>
+  key !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
+
+/** The icon of a catalog name, or undefined for a name it does not have. */
+export const iconNamed = (name: string | undefined) => own(ICONS, name)
+
+export function typeIcon(typeName: string, chosen: Record<string, string>): LucideIcon {
   const name = typeName.toLowerCase()
-  return ICONS[own[name]] ?? TYPE_ICONS[name] ?? CircleCheck
+  return iconNamed(own(chosen, name)) ?? own(TYPE_ICONS, name) ?? CircleCheck
 }
 
 export function TypeIcon({ typeName }: { typeName: string }) {

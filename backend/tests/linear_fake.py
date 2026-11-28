@@ -121,7 +121,12 @@ class FakeLinear:
                 for i in self.issues.values()
                 if (i.get("parent") or {}).get("identifier") in wanted
             ]
-            return self._answer({"data": {"issues": {"nodes": found[: variables["first"]]}}})
+            # The cursor is just where the next page starts.
+            start = int(variables.get("after") or 0)
+            end = start + variables["first"]
+            info = {"hasNextPage": end < len(found), "endCursor": str(end)}
+            page = {"nodes": found[start:end], "pageInfo": info}
+            return self._answer({"data": {"issues": page}})
         if "issues(" in query:
             found = [self.issues[i] for i in variables["ids"] if i in self.issues]
             return self._answer({"data": {"issues": {"nodes": found}}})

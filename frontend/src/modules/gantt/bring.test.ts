@@ -64,4 +64,7 @@ test('rules are saved, replaced and dropped; past twenty a new one is not kept',
     Object.fromEntries(Array.from({ length: MAX_RULES }, (_, i) => [`jira:t${i}`, rule])),
   )
   expect(Object.keys(withRules(full, { 'jira:one-more': rule }).bring!)).toHaveLength(MAX_RULES)
+  // A removal in the same batch makes room, whichever comes first.
+  const swapped = withRules(full, { 'jira:new': rule, 'jira:t0': null }).bring!
+  expect([Object.keys(swapped).length, 'jira:new' in swapped]).toEqual([MAX_RULES, true])
 })

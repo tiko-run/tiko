@@ -1,5 +1,7 @@
 """Related tasks (spec 059): what trackers return one level away, grouped by tiko."""
 
+import json
+
 import httpx
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -208,3 +210,24 @@ def test_the_demo_epic_waits_for_a_bug(client: TestClient):
     groups = {g["id"]: g for g in answer["sources"]["demo"][0]["groups"]}
     assert groups["link:10000:in"]["blocking"] is True
     assert [t["key"] for t in groups["link:10000:in"]["tasks"]] == ["DEMO-2"]
+
+
+def test_a_key_jira_cannot_find_keeps_the_others_links():
+    issues = site()
+    issues["PLAN-2"]["fields"]["issuelinks"] = [{"type": BLOCKS, "inwardIssue": {"key": "PLAN-6"}}]
+    related = dc(FakeJira(issues)).related(["PLAN-2", "PLAN-99"], links=True)
+    assert [(r.of, r.task.key) for r in related if r.kind == "link"] == [("PLAN-2", "PLAN-6")]
+
+
+def test_linear_pages_sub_issues_past_its_page_size():
+    from tests.linear_fake import FakeLinear, issue
+    from tests.test_linear import provider as linear
+
+    fake = FakeLinear()
+    parent = {"identifier": "ENG-1", "title": "Title of ENG-1"}
+    fake.issues |= {f"ENG-{n}": issue(f"ENG-{n}", parent=parent) for n in range(10, 310)}
+    related = linear(fake).related(["acme/ENG-1"], links=False)
+    assert len(related) == 300
+    bodies = [json.loads(r.content) for r in fake.requests]
+    asked = [b for b in bodies if "parent: {id:" in b["query"]]
+    assert [b["variables"]["first"] for b in asked] == [250, 250]

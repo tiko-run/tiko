@@ -6,8 +6,9 @@ from pydantic import BaseModel, Field
 
 from app.api import deps
 from app.domain.caldav import CalDavSource, FindTasksIn, ListTasks
-from app.domain.ports import KnowsRelations, SnapshotRepo, TaskProvider
-from app.domain.relations import MAX_CALL, TaskGroups, group
+from app.domain.ports import SnapshotRepo, TaskProvider
+from app.domain.related_tasks import find_related
+from app.domain.relations import MAX_CALL, TaskGroups
 from app.domain.sources import resolve_task
 from app.domain.tasks import MAX_SEARCH, SOURCE_PATTERN, Task, search_tasks
 
@@ -78,19 +79,10 @@ def relations(
 ) -> RelationsOut:
     """Tasks one level away from the given ones, grouped (spec 059); a tracker that knows no
     relations answers none. The tasks join the snapshots, so brought rows refresh with the poll."""
-    keys: dict[str, list[str]] = {}
-    for ref in body.tasks:
-        keys.setdefault(ref.source, []).append(ref.key)
+    asked = {(ref.source, ref.key): body.links for ref in body.tasks}
     out: dict[str, list[TaskGroups]] = {}
-    for source, asked in keys.items():
-        provider = providers.get(source)
-        if not isinstance(provider, KnowsRelations):
-            continue
-        related = provider.related(asked, body.links)
-        snapshots.put_many([r.task for r in related])
-        found = group(related, asked)
-        if found:
-            out[source] = found
+    for (source, key), groups in find_related(asked, providers, snapshots).items():
+        out.setdefault(source, []).append(TaskGroups(of=key, groups=groups))
     return RelationsOut(sources=out)
 
 

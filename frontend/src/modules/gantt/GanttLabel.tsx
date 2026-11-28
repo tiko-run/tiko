@@ -245,7 +245,8 @@ export function GanttLabel({
       )}
       <span
         data-row-actions
-        className="bg-panel ml-auto hidden shrink-0 items-center group-hover/label:flex"
+        // Out of sight but in the tab order: hover or keyboard focus shows them.
+        className="bg-panel sr-only ml-auto shrink-0 items-center focus-within:not-sr-only focus-within:flex group-hover/label:not-sr-only group-hover/label:flex"
       >
         {url && <RowAction label={`Open ${name} in the tracker`} Icon={ExternalLink} href={url} />}
         {follow !== undefined && onFollow && (

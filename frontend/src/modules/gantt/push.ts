@@ -1,7 +1,7 @@
 import { spanOf } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import type { Span } from '@/modules/gantt/timeline'
-import { shiftBranch, subtreeEnd } from '@/modules/gantt/tree'
+import { depths, shiftBranch, subtreeEnd } from '@/modules/gantt/tree'
 
 type Row = GanttContent['rows'][number]
 
@@ -66,10 +66,13 @@ export function pushDependents(
   let content = after
   let spans = branchSpans(content.rows)
   const pushed = new Set<string>()
+  // A parent first: a row under it moves with it and then needs only what is left, if anything.
+  const depth = depths(after.rows)
+  const order = [...after.links].sort((a, b) => (depth.get(a.to) ?? 0) - (depth.get(b.to) ?? 0))
   // A circle stops at its amber line; a change that still never settles pushes nothing.
   for (let pass = 0; pass <= after.rows.length; pass++) {
     let moved = false
-    for (const link of content.links) {
+    for (const link of order) {
       const from = spans.get(link.from)
       const to = spans.get(link.to)
       const old = was.get(link.from)

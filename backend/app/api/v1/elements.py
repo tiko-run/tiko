@@ -35,7 +35,14 @@ from app.domain.batch import (
     NewGantt,
     Watch,
 )
-from app.domain.boards import BoardDoc, BoardName, create_board, rename_board, task_refs
+from app.domain.boards import (
+    BoardDoc,
+    BoardName,
+    ModuleNode,
+    create_board,
+    rename_board,
+    task_refs,
+)
 from app.domain.copies import Reason
 from app.domain.demo import board_limit
 from app.domain.errors import InvalidRef, NotApiElement, NotFound, TaskNotFound, ValidationFailed
@@ -48,7 +55,7 @@ from app.domain.gantt_steps import (
     Step,
 )
 from app.domain.ports import KnowsRelations
-from app.domain.relations import Group, group
+from app.domain.related_tasks import find_related
 from app.domain.sources import SOURCES, route_ref, valid_key
 from app.domain.tasks import Task, task_ref
 
@@ -332,6 +339,7 @@ def change_gantt(
         types=usable(plan.types),
         people=usable(plan.people),
         brought=_brought(body.steps, tasks, request),
+        tracked=_tracked(board_id, module_id, request),
     )
     call = GanttCall(module=module_id, steps=body.steps, context=context)
     batch = Batch(gantt=call, dry=body.dry_run)
@@ -351,11 +359,26 @@ def change_gantt(
     )
 
 
+def _tracked(board_id: str, module_id: str, request: Request) -> dict[str, tuple[date, date]]:
+    """Following rows' tracker dates from the snapshots the board keeps, by row id."""
+    record = request.app.state.boards.get(board_id)
+    node = next((n for n in (record.doc.nodes if record else []) if n.id == module_id), None)
+    if not isinstance(node, ModuleNode) or node.data.kind != "gantt":
+        return {}
+    tracker = deps.tracker(request)
+    rows = [r for r in node.data.content.get("rows", []) if r.get("follow") and r.get("key")]
+    refs = {r["id"]: task_ref(r.get("source") or tracker, r["key"]) for r in rows}
+    tasks = deps.snapshots(request).get_many(list(set(refs.values())))
+    spans = {row_id: _span(tasks[ref]) for row_id, ref in refs.items() if ref in tasks}
+    return {row_id: span for row_id, span in spans.items() if span}
+
+
 def _brought(
     steps: list[Step], tasks: dict[int, Resolved], request: Request
 ) -> dict[int, list[BroughtTask]]:
-    """Each bringing step's related tasks, in landing order: children, then linked, then the
-    level under the children. The tracker is asked once per tracker and level for all steps."""
+    """Each bringing step's related tasks, in landing order: children, the level under them,
+    then linked, so a task both under a child and linked lands in its branch. The tracker is
+    asked once per tracker and level for all steps."""
     asked = [(i, s, tasks[i]) for i, s in enumerate(steps) if s.bring is not None]
     if not asked:
         return {}
@@ -369,8 +392,9 @@ def _brought(
     for _, step, task in asked:
         wants = any(g.startswith("link:") for g in step.bring or [])
         links[(task.source, task.key)] = links.get((task.source, task.key), False) or wants
-    first = _related(links, request)
+    first = find_related(links, providers, deps.snapshots(request))
     out: dict[int, list[BroughtTask]] = {}
+    later: dict[int, list[BroughtTask]] = {}
     below: dict[int, list[tuple[str, str]]] = {}
     for i, step, task in asked:
         under: list[BroughtTask] = []
@@ -384,12 +408,13 @@ def _brought(
                     continue
                 way = "in" if g.id.endswith((":in", "blocked_by")) else "out"
                 linked.append(_brought_task(found, task.key, way, g.blocking))
-        out[i] = under + linked
+        out[i] = under
+        later[i] = linked
         if step.deeper:
             below[i] = [(b.source, b.key) for b in under]
     if below:
         wanted = {ref: False for refs in below.values() for ref in refs}
-        second = _related(wanted, request)
+        second = find_related(wanted, providers, deps.snapshots(request))
         for i, refs in below.items():
             out[i] += [
                 _brought_task(found, key)
@@ -398,25 +423,7 @@ def _brought(
                 if g.kind == "under"
                 for found in g.tasks
             ]
-    return out
-
-
-def _related(
-    asked: dict[tuple[str, str], bool], request: Request
-) -> dict[tuple[str, str], list[Group]]:
-    """Groups per (tracker, key), one call per tracker; links when any of its keys wants them."""
-    providers = deps.providers(request)
-    snapshots = deps.snapshots(request)
-    out: dict[tuple[str, str], list[Group]] = {}
-    for source in dict.fromkeys(s for s, _ in asked):
-        keys = [k for s, k in asked if s == source]
-        provider = providers.get(source)
-        if not isinstance(provider, KnowsRelations):
-            continue
-        related = provider.related(keys, any(asked[(source, k)] for k in keys))
-        snapshots.put_many([r.task for r in related])
-        out |= {(source, found.of): found.groups for found in group(related, keys)}
-    return out
+    return {i: items + later[i] for i, items in out.items()}
 
 
 def _brought_task(

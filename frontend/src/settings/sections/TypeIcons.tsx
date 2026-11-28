@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { saveSettings, type Settings } from '@/api/settings'
-import { ICONS } from '@/canvas/nodes/TaskBits'
+import { ICONS, iconNamed } from '@/canvas/nodes/TaskBits'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -16,17 +16,25 @@ function IconPicker({
   value,
   label,
   onPick,
+  disabled = false,
 }: {
   value: string
   label: string
   onPick: (icon: string) => void
+  disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const Icon = ICONS[value] ?? ICONS['circle-check']
+  const Icon = iconNamed(value) ?? ICONS['circle-check']
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="icon-sm" aria-label={label}>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label={label}
+          disabled={disabled}
+        >
           <Icon className="size-4" strokeWidth={1.75} />
         </Button>
       </PopoverTrigger>
@@ -90,6 +98,7 @@ export function TypeIcons({ settings }: { settings: Settings }) {
                 <IconPicker
                   value={chosen}
                   label={`Icon for ${type}`}
+                  disabled={save.isPending}
                   onPick={(next) => save.mutate({ ...icons, [type]: next })}
                 />
                 <span className="flex-1 truncate">{type}</span>

@@ -107,6 +107,7 @@ import {
   blocks,
   chosen,
   fromRule,
+  inOrder,
   type Block,
   type Rule,
 } from '@/modules/gantt/BringWindow'
@@ -343,6 +344,8 @@ export function GanttModule({
   }
 
   const [bring, setBring] = useState<{
+    /** A new window for every bring, so a choice never carries over to another task. */
+    id: number
     asked: Task[]
     relations: Relations
     fresh: Set<string>
@@ -350,6 +353,9 @@ export function GanttModule({
     /** Blocks to ask about; the others were brought by their rule. */
     only?: Set<string>
   } | null>(null)
+  const sessions = useRef(0)
+  const openBring = (next: Omit<NonNullable<typeof bring>, 'id'>) =>
+    setBring({ ...next, id: ++sessions.current })
   // A bring a rule does by itself lands after a tracker call: on the plan as it is by then.
   const onChangeNow = useRef(onChange)
   useEffect(() => {
@@ -365,6 +371,9 @@ export function GanttModule({
     if (now.rows === out.content.rows) return onChangeNow.current(before)
     let back = out.added.reduce((c, id) => removeBranch(c, id), now)
     for (const id of out.moved) back = moveSubtree(back, id, null, 0)
+    // Lines it drew between rows that stay go too.
+    const drawn = new Set(out.lineIds)
+    back = { ...back, links: back.links.filter((l) => !drawn.has(l.id)) }
     onChangeNow.current(back)
   }
   const told = (out: Landed) => {
@@ -386,16 +395,16 @@ export function GanttModule({
           if (later) toast('Nothing under or linked to this task in the tracker')
           return
         }
-        if (later) return setBring({ asked, relations, fresh, later })
+        if (later) return openBring({ asked, relations, fresh, later })
         const rules = latest.current.bring ?? {}
         const list = blocks(relations, asked, plannedIn(latest.current))
         const ruled = list.filter((b) => rules[b.id]?.groups.some((g) => g.on))
         const rest = new Set(list.filter((b) => !ruled.includes(b)).map((b) => b.id))
         if (ruled.length && !(await byRule(asked, relations, fresh, ruled, rules))) {
           // The rule's bring does not fit the plan: ask instead.
-          return setBring({ asked, relations, fresh })
+          return openBring({ asked, relations, fresh })
         }
-        if (rest.size) setBring({ asked, relations, fresh, only: rest })
+        if (rest.size) openBring({ asked, relations, fresh, only: rest })
       })
       .catch(() => {
         if (later) toast('The tracker did not answer. Try again in a moment.')
@@ -413,11 +422,18 @@ export function GanttModule({
       ruled,
       Object.fromEntries(ruled.map((b) => [b.id, fromRule(b, rules[b.id])])),
     )
-    const refs = first.underTasks.map((t) => ({ key: t.key, source: t.source }))
-    const deeper = ruled.some((b) => rules[b.id].deeper) && refs.length > 0
-    const second = deeper ? below(await getRelations(refs)) : { items: [], tasks: [] }
+    // One more level only under the blocks whose rule asks for it.
+    const deep = ruled.filter((b) => rules[b.id].deeper)
+    const refs = deep.length
+      ? chosen(
+          relations,
+          deep,
+          Object.fromEntries(deep.map((b) => [b.id, fromRule(b, rules[b.id])])),
+        ).underTasks.map((t) => ({ key: t.key, source: t.source }))
+      : []
+    const second = refs.length ? below(await getRelations(refs)) : { items: [], tasks: [] }
     const before = latest.current
-    const out = landOn(before, [...first.items, ...second.items], fresh)
+    const out = landOn(before, inOrder(first, second), fresh)
     if (out.deep + out.full > 0) return false
     host.addTasks([...first.tasks, ...second.tasks])
     onChangeNow.current(out.content)
@@ -430,7 +446,7 @@ export function GanttModule({
         label: 'Change',
         onClick: () => {
           undoBring(before, out)
-          setBring({ asked, relations, fresh, only: new Set(ruled.map((b) => b.id)) })
+          openBring({ asked, relations, fresh, only: new Set(ruled.map((b) => b.id)) })
         },
       },
     })
@@ -780,6 +796,7 @@ export function GanttModule({
                   </PopoverAnchor>
                   {bring && (
                     <BringWindow
+                      key={bring.id}
                       relations={bring.relations}
                       asked={bring.asked}
                       later={bring.later}

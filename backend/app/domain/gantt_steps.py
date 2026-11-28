@@ -190,6 +190,9 @@ class Context(BaseModel):
     people: set[str] | None = None
     # By step index, in landing order.
     brought: dict[int, list[BroughtTask]] = {}
+    # By row id, the dates the tracker holds for a following row's task, as the web app draws
+    # them; the plan takes them before the steps, so a push sees the bars people see.
+    tracked: dict[str, tuple[date, date]] = {}
 
 
 class Result(BaseModel):
@@ -236,11 +239,22 @@ class _Plan:
         self.content = {**content, "rows": [dict(r) for r in content.get("rows", [])]}
         self.content["links"] = list(content.get("links", []))
         self.context = context
+        self._follow()
         self.touched: set[str] = set()
         self.created: dict[int, str] = {}
         self.kept: list[str] = []
         self.pushed: set[str] = set()
         self.brought: dict[int, BroughtOut] = {}
+        # Rows this call made, by add_row or a bring: a later bring may still nest them.
+        self.made_rows: set[str] = set()
+
+    def _follow(self) -> None:
+        """The web app's followTracker: a following leaf without stages takes its task's dates."""
+        parents = self._parents()
+        for i, row in enumerate(self.rows):
+            span = self.context.tracked.get(row["id"])
+            if span and row.get("follow") and row["id"] not in parents and not row.get("stages"):
+                self.rows[i] = {**row, "start": _iso(span[0]), "end": _iso(span[1])}
 
     @property
     def rows(self) -> list[dict[str, Any]]:
@@ -344,6 +358,7 @@ class _Plan:
             row["done"] = True
         self._place([row], step.parent, step.after if "after" in step.model_fields_set else ...)
         self.created[index] = step.id
+        self.made_rows.add(step.id)
         self.touched.add(step.id)
         if step.bring is not None:
             self._bring(index)
@@ -368,9 +383,9 @@ class _Plan:
             assert isinstance(item, BroughtTask)
             return item.line_id
 
-        fresh = set(self.created.values())
-        out = land(self.content, list(items), fresh, Make(row=row, link_id=line_id))
+        out = land(self.content, list(items), self.made_rows, Make(row=row, link_id=line_id))
         self.content = out.content
+        self.made_rows.update(out.added)
         self.touched.update(out.added + out.moved)
         self.brought[index] = BroughtOut(
             rows=out.added,
@@ -701,6 +716,9 @@ class _Plan:
         start_touched = set(self.touched)
         spans = _branch_spans(self.rows)
         pushed: set[str] = set()
+        # A parent first: a row under it moves with it and then needs only what is left.
+        depth = self._depths()
+        links = sorted(links, key=lambda link: depth.get(link["to"], 0))
         for _ in range(len(self.rows) + 1):
             moved = False
             for link in links:
@@ -776,6 +794,10 @@ def apply(content: dict[str, Any], steps: list[Step], context: Context) -> Resul
             stored = validate_module("gantt", plan.content)
         except _Failed as failed:
             raise ValidationFailed(f"step {index} ({step.op}): {failed}") from None
+        except OverflowError:
+            raise ValidationFailed(
+                f"step {index} ({step.op}): a row would move past the last day there is"
+            ) from None
         except ValueError as invalid:
             reason = str(invalid).removeprefix("gantt: ")
             raise ValidationFailed(f"step {index} ({step.op}): {reason}") from None
