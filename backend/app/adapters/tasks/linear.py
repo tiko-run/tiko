@@ -22,6 +22,7 @@ from app.domain.errors import (
 )
 from app.domain.jql import JqlValue, JqlVocabulary
 from app.domain.linear_query import KEYWORDS, to_filter, vocabulary
+from app.domain.relations import CHILDREN, MAX_CALL, Related
 from app.domain.tasks import (
     LINEAR,
     MAX_SEARCH,
@@ -65,6 +66,14 @@ _ISSUES = (
     " filter: {id: {in: $ids}}) { nodes {" + _ISSUE_FIELDS + "} } }"
 )
 _ISSUE = "query($id: String!) { issue(id: $id) {" + _ISSUE_FIELDS + "} }"
+# Sub-issues of many issues at once; each names its parent, so the answer splits back.
+_CHILDREN = (
+    "query($ids: [ID!], $first: Int, $after: String) { issues(first: $first, after: $after,"
+    " filter: {parent: {id: {in: $ids}}}) { nodes {" + _ISSUE_FIELDS + "}"
+    " pageInfo { hasNextPage endCursor } } }"
+)
+# Linear takes at most this many issues a page.
+MAX_PAGE = 250
 _VIEWER = "{ viewer { name } organization { name urlKey previousUrlKeys } }"
 _PAGE_INFO = "pageInfo { hasNextPage }"
 _SEARCH = (
@@ -490,6 +499,51 @@ class LinearProvider:
             self._keep(issue["identifier"], issue)
             tasks.append(_task(f"{slug}/{issue['identifier']}", issue))
         return SearchResult(tasks, None if more else len(nodes), more=more)
+
+    def related(self, keys: list[str], links: bool) -> list[Related]:
+        """Sub-issues of each key, one level down (spec 059); links come in a later slice."""
+        asked = {k.partition("/")[2]: k for k in keys if self._mine(k.partition("/")[0])}
+        if not asked:
+            return []
+        slug = self._slug_now()
+        out: list[Related] = []
+        ids = sorted(asked)
+        for start in range(0, len(ids), PAGE):
+            out += self._children(ids[start : start + PAGE], asked, slug, MAX_CALL - len(out))
+            if len(out) >= MAX_CALL:
+                break
+        return out
+
+    def _children(
+        self, ids: list[str], asked: dict[str, str], slug: str, limit: int
+    ) -> list[Related]:
+        out: list[Related] = []
+        after: str | None = None
+        while len(out) < limit:
+            variables = {"ids": ids, "first": min(MAX_PAGE, limit - len(out)), "after": after}
+            data, _ = self._api.query(_CHILDREN, variables)
+            found = (data or {}).get("issues") or {}
+            for issue in found.get("nodes") or []:
+                if not isinstance(issue, dict) or not isinstance(issue.get("identifier"), str):
+                    continue
+                of = asked.get(((issue.get("parent") or {}).get("identifier")) or "")
+                if of is None or issue.get("trashed"):
+                    continue
+                self._keep(issue["identifier"], issue)
+                out.append(
+                    Related(
+                        task=_task(f"{slug}/{issue['identifier']}", issue),
+                        of=of,
+                        group=CHILDREN,
+                        label="Sub-issues",
+                        kind="under",
+                    )
+                )
+            page = found.get("pageInfo") or {}
+            after = page.get("endCursor")
+            if not page.get("hasNextPage") or not isinstance(after, str):
+                break
+        return out[:limit]
 
     def jql_vocabulary(self) -> JqlVocabulary:
         return vocabulary()

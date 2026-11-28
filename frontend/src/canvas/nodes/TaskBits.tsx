@@ -1,17 +1,63 @@
+import { createContext, useContext } from 'react'
 import {
   Bookmark,
   Bug,
   CircleCheck,
   CircleDot,
+  Compass,
+  FileText,
+  Flag,
+  FlaskConical,
+  Gem,
   GitPullRequest,
   Layers,
+  Lightbulb,
   ListTree,
+  Puzzle,
+  Rocket,
+  Shield,
+  Sparkles,
   SquareCheck,
+  Star,
+  Target,
+  TrendingUp,
+  Users,
+  Wrench,
+  Zap,
+  type LucideIcon,
 } from 'lucide-react'
 import type { Task } from '@/api/tasks'
 import { cn } from '@/lib/utils'
 
-const TYPE_ICONS = {
+/** Icons an admin can give a task type; the names are what Settings stores. */
+export const ICONS: Record<string, LucideIcon> = {
+  'square-check': SquareCheck,
+  bookmark: Bookmark,
+  bug: Bug,
+  layers: Layers,
+  'list-tree': ListTree,
+  'circle-dot': CircleDot,
+  'circle-check': CircleCheck,
+  'git-pull-request': GitPullRequest,
+  lightbulb: Lightbulb,
+  'flask-conical': FlaskConical,
+  target: Target,
+  flag: Flag,
+  rocket: Rocket,
+  star: Star,
+  zap: Zap,
+  shield: Shield,
+  wrench: Wrench,
+  'file-text': FileText,
+  users: Users,
+  compass: Compass,
+  gem: Gem,
+  puzzle: Puzzle,
+  sparkles: Sparkles,
+  'trending-up': TrendingUp,
+}
+
+const TYPE_ICONS: Record<string, LucideIcon> = {
   bug: Bug,
   story: Bookmark,
   task: SquareCheck,
@@ -23,8 +69,23 @@ const TYPE_ICONS = {
   'pull request': GitPullRequest,
 }
 
+/** The instance's own icons by lowercased type name, from Settings → Task source. */
+export const TypeIconsContext = createContext<Record<string, string>>({})
+
+// Own keys only: a type or a saved icon named like `constructor` must not find Object's.
+const own = <T,>(map: Record<string, T>, key: string | undefined) =>
+  key !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
+
+/** The icon of a catalog name, or undefined for a name it does not have. */
+export const iconNamed = (name: string | undefined) => own(ICONS, name)
+
+export function typeIcon(typeName: string, chosen: Record<string, string>): LucideIcon {
+  const name = typeName.toLowerCase()
+  return iconNamed(own(chosen, name)) ?? own(TYPE_ICONS, name) ?? CircleCheck
+}
+
 export function TypeIcon({ typeName }: { typeName: string }) {
-  const Icon = TYPE_ICONS[typeName.toLowerCase() as keyof typeof TYPE_ICONS] ?? CircleCheck
+  const Icon = typeIcon(typeName, useContext(TypeIconsContext))
   return <Icon aria-label={typeName || 'Issue'} className="size-3.5 shrink-0" strokeWidth={1.75} />
 }
 

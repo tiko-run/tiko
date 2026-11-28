@@ -18,6 +18,7 @@ from app.domain.errors import (
     TaskNotFound,
 )
 from app.domain.jql import JqlField, JqlValue, JqlVocabulary
+from app.domain.relations import CHILDREN, MAX_CALL, SUBTASKS, Related
 from app.domain.settings import JiraCredentials
 from app.domain.tasks import SearchResult, StatusCategory, Task, now_iso, tracker_day
 
@@ -57,6 +58,16 @@ def _name(value: dict | None, field: str = "name") -> str | None:
 class DateField(NamedTuple):
     id: str
     name: str
+    # "date", or a field that holds a task's parent: "epic_link", "parent_link".
+    role: str = "date"
+
+
+# Fields told apart by their type, not their name, which a site may translate.
+PARENT_FIELDS = {
+    "com.pyxis.greenhopper.jira:gh-epic-link": "epic_link",
+    "com.atlassian.jpo:jpo-custom-field-parent": "parent_link",
+}
+_KEY = re.compile(r"^[A-Z][A-Z0-9_]+-\d+$")
 
 
 class JiraDateFields:
@@ -103,6 +114,31 @@ class JiraPrefixes:
                 kept = sorted(self._known.items(), key=lambda item: item[1][0])
                 self._known = dict(kept[len(kept) // 2 :])
             self._known[(site, prefix)] = (now + ttl, known)
+
+
+def _site_field(item: object) -> DateField | None:
+    if not isinstance(item, dict) or item.get("custom") is not True:
+        return None
+    field_id, name = item.get("id"), item.get("name")
+    if not isinstance(field_id, str) or not isinstance(name, str):
+        return None
+    schema = item.get("schema") or {}
+    role = PARENT_FIELDS.get(schema.get("custom") or "")
+    if role:
+        return DateField(field_id, name, role)
+    # Jira's own date fields (created, due date, resolved) never hold a start.
+    return DateField(field_id, name) if schema.get("type") in DATE_TYPES else None
+
+
+def _parent_key(value: object) -> str | None:
+    """A parent field's value as a key: Epic Link holds the key, Parent Link may hold an object."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        for found in (value.get("key"), (value.get("data") or {}).get("key")):
+            if isinstance(found, str):
+                return found
+    return None
 
 
 def start_fields(fields: list[DateField], chosen: str | None) -> list[str]:
@@ -224,6 +260,13 @@ class JiraDcProvider:
     def date_fields(self) -> list[DateField]:
         """The site's date fields this token sees; none when Jira does not list them, so tasks
         still load."""
+        return [f for f in self._site_fields() if f.role == "date"]
+
+    def _parent_fields(self) -> list[DateField]:
+        """Epic Link and Parent Link where the site has them; Cloud keeps all in `parent`."""
+        return [f for f in self._site_fields() if f.role != "date"]
+
+    def _site_fields(self) -> list[DateField]:
         site = self._site()
         cached = self._date_fields.get(site)
         if cached is not None:
@@ -237,20 +280,8 @@ class JiraDcProvider:
             body = response.json() if response.status_code == 200 else None
         except ValueError:
             body = None
-        fields = (
-            [
-                DateField(item["id"], item["name"])
-                for item in body
-                if isinstance(item, dict)
-                and isinstance(item.get("id"), str)
-                and isinstance(item.get("name"), str)
-                # Jira's own date fields (created, due date, resolved) never hold a start.
-                and item.get("custom") is True
-                and (item.get("schema") or {}).get("type") in DATE_TYPES
-            ]
-            if isinstance(body, list)
-            else []
-        )
+        fields = [_site_field(item) for item in body] if isinstance(body, list) else []
+        fields = [f for f in fields if f is not None]
         self._date_fields.put(site, fields)
         return fields
 
@@ -350,6 +381,96 @@ class JiraDcProvider:
         )
         total = body.get("total")
         return SearchResult(tasks, total if isinstance(total, int) else len(tasks))
+
+    def _issues(self, jql: str, fields: list[str], limit: int) -> tuple[str, list[dict]]:
+        """Raw issues for a query, up to `limit`."""
+        base_url, response = self._request(
+            "POST", "/rest/api/2/search", json={"jql": jql, "fields": fields, "maxResults": limit}
+        )
+        issues = query_answer(response).get("issues")
+        return base_url, issues if isinstance(issues, list) else []
+
+    def related(self, keys: list[str], links: bool) -> list[Related]:
+        """Sub-tasks and children of each key, one level down: `parent` everywhere, plus Epic
+        Link and Parent Link where the site keeps them apart; linked tasks when asked."""
+        keys = [k for k in dict.fromkeys(keys) if _KEY.match(k)]
+        if not keys:
+            return []
+        starts = self._starts()
+        listed = ", ".join(keys)
+        queries = [(f"parent in ({listed})", "parent")] + [
+            (f"cf[{f.id.removeprefix('customfield_')}] in ({listed})", f.id)
+            for f in self._parent_fields()
+        ]
+        out: list[Related] = []
+        for jql, field in queries:
+            if len(out) >= MAX_CALL:
+                break
+            try:
+                base_url, issues = self._issues(
+                    f"{jql} ORDER BY key", FIELDS + starts + [field], MAX_CALL - len(out)
+                )
+            except InvalidJql:
+                # A field this token may not search: the other queries still answer.
+                continue
+            for issue in issues:
+                fields = issue.get("fields") or {}
+                raw = fields.get(field)
+                of = _parent_key(
+                    raw.get("key") if field == "parent" and isinstance(raw, dict) else raw
+                )
+                if of not in keys:
+                    continue
+                subtask = (fields.get("issuetype") or {}).get("subtask") is True
+                out.append(
+                    Related(
+                        task=_task(base_url, issue, starts),
+                        of=of,
+                        group=SUBTASKS if subtask else CHILDREN,
+                        label="Sub-tasks" if subtask else "Child issues",
+                        kind="under",
+                    )
+                )
+        if links and len(out) < MAX_CALL:
+            out += self._linked(keys, MAX_CALL - len(out))
+        return out
+
+    def _linked(self, keys: list[str], limit: int) -> list[Related]:
+        """Linked tasks of each key, grouped by link type and direction: on X a link with an
+        outward issue Y reads "X <outward> Y", with an inward one "X <inward> Y"."""
+        try:
+            _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
+        except InvalidJql:
+            # Jira refuses the whole search over one key it cannot find; ask for the rest.
+            keys = [t.key for t in self.poll(keys) if t.state == "ok"]
+            if not keys:
+                return []
+            _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
+        found: list[tuple[str, str, str, bool, str]] = []
+        for issue in issues:
+            of = issue.get("key")
+            if of not in keys:
+                continue
+            for link in (issue.get("fields") or {}).get("issuelinks") or []:
+                kind = link.get("type") or {}
+                for side, words in (("outwardIssue", "outward"), ("inwardIssue", "inward")):
+                    other = (link.get(side) or {}).get("key")
+                    if isinstance(other, str) and _KEY.match(other) and kind.get("id"):
+                        direction = "out" if words == "outward" else "in"
+                        label = kind.get(words) or kind.get("name") or "linked"
+                        # Jira marks no link as blocking; its default type is named Blocks.
+                        blocking = (kind.get("name") or "").lower() == "blocks"
+                        found.append((of, f"link:{kind['id']}:{direction}", label, blocking, other))
+        wanted = list(dict.fromkeys(f[4] for f in found))[:limit]
+        if not wanted:
+            return []
+        # The poll copes with keys the token cannot see, which a plain search refuses.
+        tasks = {t.key: t for t in self.poll(wanted) if t.state == "ok"}
+        return [
+            Related(task=tasks[other], of=of, group=group, label=label, kind="link", blocking=b)
+            for of, group, label, b, other in found
+            if other in tasks
+        ][:limit]
 
     def jql_vocabulary(self) -> JqlVocabulary:
         base_url = self._credentials().base_url

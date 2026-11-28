@@ -1,8 +1,39 @@
 """Made-up Jira DC responses for httpx.MockTransport."""
 
 import json
+import re
 
 import httpx
+
+_UNDER = re.compile(r"^(parent|cf\[(\d+)\]) in \(([^)]*)\)")
+_KEYS = re.compile(r"^key in \(([^)]*)\)")
+
+
+def asked_keys(jql: str) -> list[str] | None:
+    match = _KEYS.match(jql)
+    return [k.strip() for k in match.group(1).split(",")] if match else None
+
+
+def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
+    """`key in (…)` matches those keys, `parent in (…)` and `cf[N] in (…)` by that field; any
+    other query matches all."""
+    keys_asked = asked_keys(jql)
+    if keys_asked is not None:
+        return [issues[k] for k in keys_asked if k in issues]
+    match = _UNDER.match(jql)
+    if not match:
+        return list(issues.values())
+    keys = {k.strip() for k in match.group(3).split(",")}
+    field = f"customfield_{match.group(2)}" if match.group(2) else "parent"
+
+    def holds(found: dict) -> bool:
+        value = found["fields"].get(field)
+        if isinstance(value, dict):
+            value = value.get("key") or (value.get("data") or {}).get("key")
+        return value in keys
+
+    return [found for found in issues.values() if holds(found)]
+
 
 # Obviously fake, assembled so secret scanners do not flag it.
 TOKEN = "-".join(["fake", "pat", "for", "tests", "only"])
@@ -102,7 +133,7 @@ class FakeJira:
             jql = body["jql"]
             if not jql.startswith("key in ("):
                 return self._query(jql, body.get("maxResults", 50), issues)
-            keys = jql[jql.index("(") + 1 : jql.index(")")].split(",")
+            keys = [k.strip() for k in jql[jql.index("(") + 1 : jql.index(")")].split(",")]
             missing = [k for k in keys if k not in issues]
             if not isinstance(body.get("validateQuery", True), bool):
                 return httpx.Response(400, json={"errorMessages": ["Cannot deserialize value"]})
@@ -119,5 +150,9 @@ class FakeJira:
         """Free JQL: "bad" in the query is a syntax error, anything else matches every issue."""
         if "bad" in jql:
             return httpx.Response(400, json={"errorMessages": ["Error in the JQL Query"]})
-        found = list(issues.values())
+        missing = [k for k in asked_keys(jql) or [] if k not in issues]
+        if missing:
+            error = f"An issue with key '{missing[0]}' does not exist for field 'key'."
+            return httpx.Response(400, json={"errorMessages": [error]})
+        found = filtered(jql, issues)
         return httpx.Response(200, json={"issues": found[:limit], "total": len(found)})

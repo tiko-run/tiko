@@ -22,6 +22,8 @@ const settingsSchema = z.object({
   api_keys: z.boolean().default(false),
   /** Whether a key may change and remove everyone's work. */
   full_keys: z.boolean().default(false),
+  /** Icons for task types, by lowercased type name. */
+  type_icons: z.record(z.string(), z.string()).default({}),
   /** How many keys are live; sent to an admin only. */
   api_keys_live: z.number().nullish(),
   // Set in the environment by whoever deployed tiko; the form shows them read-only.
@@ -40,6 +42,8 @@ export type SettingsChange = {
   public_links?: boolean
   api_keys?: boolean
   full_keys?: boolean
+  // Replaces the whole map.
+  type_icons?: Record<string, string>
 }
 
 export function getSettings() {

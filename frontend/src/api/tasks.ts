@@ -100,3 +100,28 @@ export function getJqlValues(field: string, prefix: string, source?: string) {
     z.object({ values: z.array(z.object({ value: z.string(), label: z.string() })) }),
   ).then((body) => body.values)
 }
+
+const groupSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  kind: z.enum(['under', 'link']),
+  blocking: z.boolean().default(false),
+  count: z.number(),
+  tasks: z.array(taskSchema),
+})
+export type RelationGroup = z.infer<typeof groupSchema>
+const relationsSchema = z.object({
+  sources: z.record(
+    z.string(),
+    z.array(z.object({ of: z.string(), groups: z.array(groupSchema) })),
+  ),
+})
+export type Relations = z.infer<typeof relationsSchema>
+
+/** Tasks one level away from these in their trackers, grouped; a tracker without relations answers none. */
+export function getRelations(tasks: { key: string; source: string }[], links = false) {
+  return fetchJson('/api/tasks/relations', relationsSchema, {
+    method: 'POST',
+    body: JSON.stringify({ tasks, links }),
+  })
+}

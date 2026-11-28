@@ -60,6 +60,7 @@ def get_public_board(
         settings.base_url(),
         settings.refresh_interval_s(),
         request.app.state.planning,
+        settings.type_icons(),
     )
 
 

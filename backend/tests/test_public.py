@@ -60,6 +60,7 @@ def test_guest_reads_a_public_board(client):
         "default_source",
         "refresh_interval_s",
         "planning",
+        "type_icons",
     }
     # A new tiko has Planning on; a board without Gantts names nothing from it.
     assert body["planning"] == {"types": [], "people": [], "fields": [], "daysOff": []}
@@ -448,3 +449,10 @@ def test_looking_a_link_up_spends_nothing_of_the_guests():
         with pytest.raises(NotFound):
             links.board_for(None, "t", Members())
     assert links.find("t") == ("b", 1, "")
+
+
+def test_a_guest_gets_the_icons_for_task_types(client):
+    client.put("/api/settings", json={"type_icons": {"Hypothesis": "lightbulb"}})
+    token = publish(client, board_with(client, "DEMO-1"))
+    body = guest(client).get(f"/api/public/{token}").json()
+    assert body["type_icons"] == {"hypothesis": "lightbulb"}

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.domain.errors import ValidationFailed
-from app.domain.gantt_steps import Context, Resolved, Step, apply
+from app.domain.gantt_steps import BroughtTask, Context, Resolved, Step, apply
 
 TODAY = date(2026, 10, 12)
 
@@ -216,6 +216,50 @@ def test_the_clean_up_matches_the_web_app(case):
     assert work.content == case["after"]
 
 
+PUSHES = json.loads(
+    (Path(__file__).parents[2] / "frontend/src/modules/gantt/push.fixtures.json").read_text()
+)
+
+
+@pytest.mark.parametrize("case", PUSHES, ids=[c["name"] for c in PUSHES])
+def test_waiting_rows_are_pushed_as_the_web_app_pushes_them(case):
+    from app.domain.gantt_steps import _Plan
+
+    work = _Plan(case["after"], Context(today=TODAY))
+    work.push(case["before"]["rows"])
+    assert work.content == case["expected"]
+    assert sorted(work.pushed) == sorted(case["pushed"])
+
+
+def test_a_shift_pushes_the_rows_waiting_for_it_and_names_them():
+    content = plan(
+        row("a"),
+        row("b", start="2026-10-12", end="2026-10-16"),
+        row("c"),
+        links=[{"id": "l1", "from": "a", "to": "b"}],
+    )
+    result = run(content, {"op": "update_row", "id": "a", "shift": 5})
+    rows = {r["id"]: r for r in result.content["rows"]}
+    assert (rows["b"]["start"], rows["b"]["end"]) == ("2026-10-15", "2026-10-19")
+    assert result.pushed == ["b"]
+    assert "b" in result.touched
+
+
+def test_a_later_step_that_sets_the_waiting_row_wins():
+    content = plan(
+        row("a"),
+        row("b", start="2026-10-12", end="2026-10-16"),
+        links=[{"id": "l1", "from": "a", "to": "b"}],
+    )
+    result = run(
+        content,
+        {"op": "update_row", "id": "a", "shift": 5},
+        {"op": "update_row", "id": "b", "start": "2026-10-13", "end": "2026-10-20"},
+    )
+    b = result.content["rows"][1]
+    assert (b["start"], b["end"]) == ("2026-10-13", "2026-10-20")
+
+
 PLANNED = {"fields": set(), "types": {"design", "build"}, "people": {"mira", "ann"}}
 
 
@@ -337,3 +381,82 @@ def test_stage_removal_and_archived_ids_keep_the_rules():
     assert "Planning is off" in fails(content, {"op": "remove_stage", "id": "s1"})
     parent = plan(row("p", stages=stages[:1]), row("c", "p"))
     assert "hidden" in fails(parent, {"op": "remove_stage", "id": "s1"}, **PLANNED)
+
+
+def test_a_plan_keeps_its_bring_along_rules_within_limits():
+    from app.domain.modules import validate_module
+
+    rule = {"groups": [{"id": "children", "label": "Child issues", "on": True}], "deeper": True}
+    kept = validate_module("gantt", plan(row("a"), bring={"jira:epic": rule}))
+    assert kept["bring"]["jira:epic"]["groups"][0]["on"] is True
+    too_many = {f"jira:t{n}": rule for n in range(21)}
+    with pytest.raises(ValueError):
+        validate_module("gantt", plan(row("a"), bring=too_many))
+
+
+def test_a_push_past_the_last_day_names_its_step():
+    content = plan(
+        row("a"),
+        row("b", start="2026-10-12", end="2026-10-16"),
+        links=[{"id": "l1", "from": "a", "to": "b"}],
+    )
+    assert "past the last day" in fails(
+        content, {"op": "update_row", "id": "a", "end": "9999-12-31"}
+    )
+
+
+def _brought(key: str, of: str, row_id: str, link: str | None = None) -> BroughtTask:
+    return BroughtTask(key=key, source="jira", of=of, link=link, id=row_id, line_id=f"l-{row_id}")
+
+
+def _task_step(row_id: str, key: str, bring: list[str] | None = None) -> dict:
+    step = {"op": "add_row", "id": row_id, "task": key}
+    return step | ({"bring": bring} if bring else {})
+
+
+def test_only_rows_this_call_made_move_under_their_parent():
+    content = plan(row("c", key="PL-3", source="jira"))
+    tasks = {1: Resolved(key="PL-1", source="jira")}
+    result = run(
+        content,
+        {"op": "add_milestone", "id": "c", "date": "2026-10-20"},
+        _task_step("p", "PL-1", ["children"]),
+        tasks=tasks,
+        brought={1: [_brought("PL-3", "PL-1", "n1")]},
+    )
+    # Row c was already planned; a milestone sharing its id does not make it this call's.
+    assert ("c", None) in ids(result)
+    assert result.brought[1].already == 1
+
+
+def test_a_row_an_earlier_bring_made_nests_under_a_later_one():
+    tasks = {0: Resolved(key="AB-1", source="jira"), 1: Resolved(key="BC-1", source="jira")}
+    result = run(
+        plan(),
+        _task_step("a", "AB-1", ["link:10003:out"]),
+        _task_step("b", "BC-1", ["children"]),
+        tasks=tasks,
+        brought={
+            0: [_brought("CD-1", "AB-1", "c", link="out")],
+            1: [_brought("CD-1", "BC-1", "x")],
+        },
+    )
+    assert ("c", "b") in ids(result)
+    assert result.brought[1].moved == ["c"]
+
+
+def test_a_push_sees_the_tracker_dates_a_following_row_draws():
+    content = plan(
+        row("g"),
+        row(
+            "a1", "g", key="AB-1", source="jira", follow=True, start="2026-12-01", end="2026-12-07"
+        ),
+        row("a2", "g", start="2026-12-01", end="2026-12-05"),
+        row("b", start="2026-12-15", end="2026-12-18"),
+        links=[{"id": "l1", "from": "g", "to": "b"}],
+    )
+    step = {"op": "update_row", "id": "a2", "end": "2026-12-16"}
+    # On screen the goal already ends on the 20th, past b's start: the line was amber already.
+    shown = run(content, step, tracked={"a1": (date(2026, 12, 1), date(2026, 12, 20))})
+    assert shown.pushed == []
+    assert run(content, step).pushed == ["b"]

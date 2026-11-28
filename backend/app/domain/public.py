@@ -44,6 +44,8 @@ class PublicBoard(BaseModel):
     refresh_interval_s: int
     # Absent with Planning off: the guest's Gantt draws one bar per row.
     planning: BoardPlanning | None = None
+    # The instance's icons for task types, lowercased names; see SettingsView.
+    type_icons: dict[str, str] = {}
 
 
 class PublicLinks:
@@ -167,6 +169,7 @@ def public_board(
     base_url: str | None,
     refresh_interval_s: int,
     planning: Planning | None,
+    type_icons: dict[str, str] | None = None,
 ) -> PublicBoard:
     record = boards.get(board_id)
     if record is None:
@@ -185,4 +188,5 @@ def public_board(
             if planning
             else None
         ),
+        type_icons=type_icons or {},
     )

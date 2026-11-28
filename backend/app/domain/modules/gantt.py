@@ -96,6 +96,28 @@ class Link(_Strict):
     model_config = ConfigDict(extra="ignore", populate_by_name=True, serialize_by_alias=True)
 
 
+# Rules for bringing tasks along (spec 059), mirrored in frontend/src/modules/gantt/schema.ts.
+MAX_RULES = 20
+MAX_RULE_GROUPS = 10
+RuleText = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class BringGroup(_Strict):
+    # A group of related tasks as the tracker names it: `children`, `link:<type id>:out`.
+    id: RuleText
+    label: RuleText
+    # Brought by the rule; a group seen but left out is kept, so the menu can tick it.
+    on: bool = False
+    # Drawn as dependency lines.
+    line: bool | None = None
+
+
+class BringRule(_Strict):
+    groups: list[BringGroup] = Field(default_factory=list, max_length=MAX_RULE_GROUPS)
+    # One more level under the brought tasks.
+    deeper: bool | None = None
+
+
 class GanttContent(_Strict):
     start: date
     end: date
@@ -115,6 +137,8 @@ class GanttContent(_Strict):
         dict[FieldId, Annotated[list[Value], Field(min_length=1, max_length=MAX_FILTER_VALUES)]]
         | None
     ) = Field(default=None, max_length=MAX_FILTERS)
+    # By tracker and lowercased task type, `jira:hypothesis`: what adding such a task brings.
+    bring: dict[RuleText, BringRule] | None = Field(default=None, max_length=MAX_RULES)
 
     @model_validator(mode="after")
     def _rules(self) -> Self:

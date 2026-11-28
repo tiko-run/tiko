@@ -152,8 +152,9 @@ export default function PublicBoard({ token, onSignIn }: { token: string; onSign
       intervalS: data?.refresh_interval_s ?? 30,
       onLive: setLive,
       planning: data?.planning ?? null,
+      typeIcons: data?.type_icons ?? {},
     }),
-    [token, data?.room, data?.refresh_interval_s, data?.planning],
+    [token, data?.room, data?.refresh_interval_s, data?.planning, data?.type_icons],
   )
 
   if (isGone(board.error) || isGone(version.error)) {

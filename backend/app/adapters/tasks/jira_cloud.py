@@ -1,6 +1,13 @@
 import base64
 
-from app.adapters.tasks.jira_dc import FIELDS, JiraDcProvider, _json, _task, query_answer
+from app.adapters.tasks.jira_dc import (
+    FIELDS,
+    DateField,
+    JiraDcProvider,
+    _json,
+    _task,
+    query_answer,
+)
 from app.domain.errors import InvalidJql, JiraUnavailable
 from app.domain.settings import JiraCredentials
 from app.domain.tasks import MAX_SEARCH, SearchResult
@@ -28,6 +35,28 @@ class JiraCloudProvider(JiraDcProvider):
             raise JiraUnavailable(f"Jira returned {response.status_code}")
         issues = _json(response).get("issues", [])
         return base_url, issues if isinstance(issues, list) else []
+
+    def _parent_fields(self) -> list[DateField]:
+        # Cloud keeps epics, sub-tasks and higher levels in `parent`; Epic Link is deprecated.
+        return []
+
+    def _issues(self, jql: str, fields: list[str], limit: int) -> tuple[str, list[dict]]:
+        """Raw issues for a query, up to `limit`, page by page: search/jql has no total."""
+        out: list[dict] = []
+        token: str | None = None
+        base_url = ""
+        while len(out) < limit:
+            body: dict = {"jql": jql, "fields": fields, "maxResults": min(limit - len(out), 100)}
+            if token:
+                body["nextPageToken"] = token
+            base_url, response = self._request("POST", "/rest/api/2/search/jql", json=body)
+            answer = query_answer(response)
+            issues = answer.get("issues")
+            out += issues if isinstance(issues, list) else []
+            token = answer.get("nextPageToken")
+            if answer.get("isLast", True) or not isinstance(token, str) or not issues:
+                break
+        return base_url, out[:limit]
 
     def search(self, jql: str, limit: int) -> SearchResult:
         # search/jql answers an unknown field or value with an empty list; only parse names them.

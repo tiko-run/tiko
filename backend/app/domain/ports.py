@@ -23,6 +23,7 @@ if TYPE_CHECKING:
         StageType,
         TimeOff,
     )
+    from app.domain.relations import Related
     from app.domain.stickers import PackSticker, Sticker
     from app.domain.tasks import SearchResult, Task
     from app.domain.updates import Release, UpdaterStatus
@@ -61,6 +62,17 @@ class TaskProvider(Protocol):
         ...
 
     def jql_values(self, field: str, prefix: str) -> list[JqlValue]: ...
+
+
+@runtime_checkable
+class KnowsRelations(Protocol):
+    """A tracker that can say which tasks sit under others or are linked to them (spec 059)."""
+
+    source_id: str
+
+    def related(self, keys: list[str], links: bool) -> list[Related]:
+        """Tasks one level away from each key, at most MAX_CALL; links only when asked."""
+        ...
 
 
 @runtime_checkable

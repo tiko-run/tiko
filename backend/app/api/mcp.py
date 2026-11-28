@@ -16,6 +16,7 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api.v1 import boards, deps, elements, planning, tasks
+from app.api.v1 import tasks as tasks_api
 from app.api.v1.boards import BoardList, BoardOutline, BoardPage
 from app.api.v1.planning import PlanningOut
 from app.api.v1.tasks import SearchIn, SearchOut
@@ -38,6 +39,7 @@ READS = {
     "search_tasks",
     "read_gantt",
     "read_planning",
+    "read_relations",
     "read_workload",
 }
 
@@ -238,6 +240,26 @@ def create(app: FastAPI) -> TikoMCP:
             deps.search_budget(request)
             body = SearchIn(source=source, query=query, done=done, limit=limit)
             return tasks.search(body, request)
+
+        return _run(work)
+
+    @server.tool(annotations=_READ_ONLY)
+    def read_relations(
+        ctx: Context,
+        tasks: Annotated[
+            list[str],
+            Field(min_length=1, max_length=50, description="Task keys or links."),
+        ],
+    ) -> tasks_api.RelationsOut:
+        """Tasks under and linked to these in their tracker, by group, one level away: child
+        issues, sub-tasks, links by type and direction. Pass group ids to change_gantt's
+        add_row bring to add a task with them."""
+        request = _request(ctx, app)
+
+        def work() -> tasks_api.RelationsOut:
+            deps.read_budget(request)
+            deps.search_budget(request)
+            return tasks_api.relations(tasks_api.RelationsIn(tasks=tasks), request)
 
         return _run(work)
 
@@ -657,19 +679,26 @@ def create(app: FastAPI) -> TikoMCP:
         dry_run: Annotated[bool, _DRY] = False,
     ) -> dict[str, Any]:
         """Changes a Gantt plan with steps applied in order, all or none; an error names the
-        failing step. Rows, by the ids read_gantt gives or ids your earlier steps gave:
-        add_row (id, title or task as a key or link, parent, after: a sibling's id, null for
-        first, left out for last; start/end, follow), update_row (id; title, task, start, end,
+        failing step. Rows, by the ids read_gantt gives or ids your earlier steps gave: add_row
+        (id, title or task as a key or link, parent, after: a sibling's id, null for first, left
+        out for last; start/end, follow; bring: group ids from read_relations to add the task
+        with its child issues or linked tasks, blocking links with dependency lines, and deeper:
+        true for one more level under the children), update_row (id; title, task, start, end,
         shift in days for the row with its branch, follow, done, values by field id from
         read_planning, shown as columns), move_row (id, parent: null for the top level, after),
         remove_row (id; branch: true removes what is under it, otherwise it moves up a level),
-        set_range (start, end, scale). Plan: add_stage (row, type, start, end, people; ids
-        from read_planning), update_stage (id; type, start, end, people, done), remove_stage,
+        set_range (start, end, scale). Plan: add_stage (row, type, start, end, people; ids from
+        read_planning), update_stage (id; type, start, end, people, done), remove_stage,
         add_milestone (date, title), update_milestone, remove_milestone, link and unlink (from,
-        to: `to` waits for `from`). A row with `dates: tracker` follows its task: set
-        follow: false before giving it dates. At most 50 steps name a task. A key changes a
-        Gantt it added; a person's needs full access. tiko saves a copy of the board first
-        (see list_copies); calls in a row with no one else's edit between share that copy."""
+        to: `to` waits for `from`). When a step moves a row's end past the start of a row waiting
+        for it, that row and its branch move to start the day after, never earlier; not when a
+        step set it or it follows its tracker. The answer lists them in `pushed`, and what each
+        bring brought in `brought`. read_gantt shows the plan's bring rules; the web app applies
+        them, a call passes bring itself. A row with `dates: tracker` follows its task: set
+        follow: false before giving it dates. At most 50 steps name a task; brought tasks do not
+        count. A key changes a Gantt it added; a person's needs full access. tiko saves a copy of
+        the board first (see list_copies); calls in a row with no one else's edit between share
+        that copy."""
         body = elements.StepsIn(steps=steps, dry_run=dry_run)
         return write(
             ctx,

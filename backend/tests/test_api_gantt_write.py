@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.v1 import deps as v1_deps
 from app.config import Settings
 from app.main import create_app
 from tests.conftest import signed_in
@@ -207,3 +208,118 @@ def test_a_missing_task_names_its_step_and_a_gantt_takes_x_and_y_together(app, a
         {"op": "add_row", "task": "DEMO-9999"},
     )
     assert missing.json()["error"]["message"].startswith("step 1 (add_row): ")
+
+
+def test_a_shift_pushes_the_rows_waiting_for_it(app, admin):
+    board_id = board(admin, "Plan", {"nodes": [], "edges": []})
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    made = key.post(
+        f"/api/v1/boards/{board_id}/modules",
+        json={"id": "q1", "title": "Q1", "start": "2026-10-01", "end": "2026-12-31"},
+    )
+    assert made.status_code == 201, made.json()
+    setup = steps(
+        key,
+        board_id,
+        "q1",
+        {"op": "add_row", "id": "a", "title": "Design", "start": "2026-10-05", "end": "2026-10-09"},
+        {"op": "add_row", "id": "b", "title": "Build", "start": "2026-10-12", "end": "2026-10-16"},
+        {"op": "link", "id": "l1", "from": "a", "to": "b"},
+    )
+    assert setup.status_code == 200, setup.json()
+    answer = steps(key, board_id, "q1", {"op": "update_row", "id": "a", "shift": 7})
+    assert answer.status_code == 200, answer.json()
+    assert answer.json()["pushed"] == ["b"]
+    rows = {r["id"]: r for r in plan(key, board_id, "q1")["rows"]}
+    assert (rows["b"]["start"], rows["b"]["end"]) == ("2026-10-17", "2026-10-21")
+
+
+def _q1(key, board_id):
+    made = key.post(
+        f"/api/v1/boards/{board_id}/modules",
+        json={"id": "q1", "title": "Q1", "start": "2026-10-01", "end": "2026-12-31"},
+    )
+    assert made.status_code == 201, made.json()
+
+
+def test_a_key_reads_relations_by_group(app, admin):
+    key = with_key(app, make_key(admin, scope="read")["token"])
+    answer = key.post("/api/v1/tasks/relations", json={"tasks": ["DEMO-4", "DEMO-3"]})
+    assert answer.status_code == 200, answer.json()
+    found = answer.json()["tasks"]
+    assert [(t["key"], t["source"]) for t in found] == [("DEMO-4", "demo"), ("DEMO-3", "demo")]
+    groups = {g["id"]: g for g in found[0]["groups"]}
+    assert [t["key"] for t in groups["children"]["tasks"]] == ["DEMO-1", "DEMO-5", "DEMO-9"]
+    assert groups["link:10000:in"]["blocking"] and groups["link:10000:in"]["kind"] == "link"
+    assert found[1]["groups"] == []
+
+
+def test_add_row_brings_children_deeper_and_a_blocking_line(app, admin):
+    board_id = board(admin, "Plan", {"nodes": [], "edges": []})
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    _q1(key, board_id)
+    answer = steps(
+        key,
+        board_id,
+        "q1",
+        {"op": "add_row", "id": "e", "task": "DEMO-4", "bring": ["children", "link:10000:in"]},
+        {"op": "add_row", "id": "f", "task": "DEMO-7"},
+    )
+    assert answer.status_code == 200, answer.json()
+    body = answer.json()
+    (brought,) = body["brought"]
+    assert brought["step"] == 0 and len(brought["rows"]) == 4 and brought["lines"] == 1
+    assert {r["id"] for r in body["rows"]} >= set(brought["rows"]) | {"e", "f"}
+    gantt = plan(key, board_id, "q1")
+    rows = {r["key"]: r for r in gantt["rows"]}
+    assert [r["key"] for r in gantt["rows"]][:5] == [
+        "DEMO-4",
+        "DEMO-1",
+        "DEMO-5",
+        "DEMO-9",
+        "DEMO-2",
+    ]
+    assert {rows[k]["parent"] for k in ("DEMO-1", "DEMO-5", "DEMO-9")} == {"e"}
+    assert rows["DEMO-2"].get("parent") is None
+    # DEMO-4 is blocked by DEMO-2: the line runs from DEMO-2 to it.
+    assert [(link["from"], link["to"]) for link in gantt["links"]] == [(rows["DEMO-2"]["id"], "e")]
+    deeper = steps(
+        key,
+        board_id,
+        "q1",
+        {"op": "remove_row", "id": "e", "branch": True},
+        {"op": "add_row", "id": "e2", "task": "DEMO-4", "bring": ["children"], "deeper": True},
+    )
+    assert deeper.status_code == 200, deeper.json()
+    rows = {r["key"]: r for r in plan(key, board_id, "q1")["rows"]}
+    assert rows["DEMO-8"]["parent"] == rows["DEMO-1"]["id"]
+    assert deeper.json()["brought"][0]["already"] == 0
+
+
+def test_a_dry_run_brings_without_writing_and_bring_needs_a_task(app, admin):
+    board_id = board(admin, "Plan", {"nodes": [], "edges": []})
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    _q1(key, board_id)
+    url = f"/api/v1/boards/{board_id}/modules/q1"
+    step = {"op": "add_row", "task": "DEMO-4", "bring": ["children"]}
+    dry = key.patch(url, json={"steps": [step], "dry_run": True})
+    assert dry.status_code == 200, dry.json()
+    assert len(dry.json()["brought"][0]["rows"]) == 3
+    assert plan(key, board_id, "q1")["rows"] == []
+    plain = {"op": "add_row", "title": "X", "bring": ["children"]}
+    refused = key.patch(url, json={"steps": [plain]})
+    assert refused.status_code == 422, refused.json()
+
+
+def test_bringing_spends_one_more_search(app, admin, monkeypatch):
+    board_id = board(admin, "Plan", {"nodes": [], "edges": []})
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    _q1(key, board_id)
+    monkeypatch.setattr(v1_deps, "SEARCHES", 2)
+    plain = steps(key, board_id, "q1", {"op": "add_row", "task": "DEMO-3"})
+    assert plain.status_code == 200, plain.json()
+    # The task costs the last search; asking for what it brings is one past the budget.
+    bring = {"op": "add_row", "task": "DEMO-4", "bring": ["children"]}
+    refused = steps(key, board_id, "q1", bring)
+    assert code(refused) == "rate_limited"
+    assert [r["key"] for r in plan(key, board_id, "q1")["rows"]] == ["DEMO-3"]

@@ -35,11 +35,27 @@ from app.domain.batch import (
     NewGantt,
     Watch,
 )
-from app.domain.boards import BoardDoc, BoardName, create_board, rename_board, task_refs
+from app.domain.boards import (
+    BoardDoc,
+    BoardName,
+    ModuleNode,
+    create_board,
+    rename_board,
+    task_refs,
+)
 from app.domain.copies import Reason
 from app.domain.demo import board_limit
 from app.domain.errors import InvalidRef, NotApiElement, NotFound, TaskNotFound, ValidationFailed
-from app.domain.gantt_steps import MAX_STEPS, Context, Resolved, Step
+from app.domain.gantt_steps import (
+    MAX_STEPS,
+    BroughtOut,
+    BroughtTask,
+    Context,
+    Resolved,
+    Step,
+)
+from app.domain.ports import KnowsRelations
+from app.domain.related_tasks import find_related
 from app.domain.sources import SOURCES, route_ref, valid_key
 from app.domain.tasks import Task, task_ref
 
@@ -139,12 +155,20 @@ class Made(BaseModel):
     id: str
 
 
+class BroughtStep(BroughtOut):
+    step: int
+
+
 class GanttWritten(BaseModel):
     # The rows the steps touched, as read_gantt reads them, in plan order.
     rows: list[RowOut]
     created: list[Made]
     # Rows that follow their task and stayed on its dates when their branch shifted.
     kept: list[str]
+    # Rows moved later because they wait for a row the steps moved; they are in `rows` too.
+    pushed: list[str] = []
+    # What each add_row with bring brought; those rows are in `rows` too.
+    brought: list[BroughtStep] = []
     # People's work the call changes or removes; a saved copy holds it.
     overwrote: list[str] = []
     dry_run: bool = False
@@ -314,6 +338,8 @@ def change_gantt(
         fields=usable(plan.fields),
         types=usable(plan.types),
         people=usable(plan.people),
+        brought=_brought(body.steps, tasks, request),
+        tracked=_tracked(board_id, module_id, request),
     )
     call = GanttCall(module=module_id, steps=body.steps, context=context)
     batch = Batch(gantt=call, dry=body.dry_run)
@@ -324,8 +350,94 @@ def change_gantt(
         rows=_rows(result.content, result.touched, request),
         created=[Made(step=i, id=made) for i, made in sorted(result.created.items())],
         kept=result.kept,
+        pushed=result.pushed,
+        brought=[
+            BroughtStep(step=i, **out.model_dump()) for i, out in sorted(result.brought.items())
+        ],
         overwrote=applied.overwrote,
         dry_run=body.dry_run,
+    )
+
+
+def _tracked(board_id: str, module_id: str, request: Request) -> dict[str, tuple[date, date]]:
+    """Following rows' tracker dates from the snapshots the board keeps, by row id."""
+    record = request.app.state.boards.get(board_id)
+    node = next((n for n in (record.doc.nodes if record else []) if n.id == module_id), None)
+    if not isinstance(node, ModuleNode) or node.data.kind != "gantt":
+        return {}
+    tracker = deps.tracker(request)
+    rows = [r for r in node.data.content.get("rows", []) if r.get("follow") and r.get("key")]
+    refs = {r["id"]: task_ref(r.get("source") or tracker, r["key"]) for r in rows}
+    tasks = deps.snapshots(request).get_many(list(set(refs.values())))
+    spans = {row_id: _span(tasks[ref]) for row_id, ref in refs.items() if ref in tasks}
+    return {row_id: span for row_id, span in spans.items() if span}
+
+
+def _brought(
+    steps: list[Step], tasks: dict[int, Resolved], request: Request
+) -> dict[int, list[BroughtTask]]:
+    """Each bringing step's related tasks, in landing order: children, the level under them,
+    then linked, so a task both under a child and linked lands in its branch. The tracker is
+    asked once per tracker and level for all steps."""
+    asked = [(i, s, tasks[i]) for i, s in enumerate(steps) if s.bring is not None]
+    if not asked:
+        return {}
+    providers = deps.providers(request)
+    for i, _, task in asked:
+        if not isinstance(providers.get(task.source), KnowsRelations):
+            name = SOURCES[task.source].name
+            raise ValidationFailed(f"step {i} (add_row): {name} brings nothing along here")
+    search_budget(request)
+    links: dict[tuple[str, str], bool] = {}
+    for _, step, task in asked:
+        wants = any(g.startswith("link:") for g in step.bring or [])
+        links[(task.source, task.key)] = links.get((task.source, task.key), False) or wants
+    first = find_related(links, providers, deps.snapshots(request))
+    out: dict[int, list[BroughtTask]] = {}
+    later: dict[int, list[BroughtTask]] = {}
+    below: dict[int, list[tuple[str, str]]] = {}
+    for i, step, task in asked:
+        under: list[BroughtTask] = []
+        linked: list[BroughtTask] = []
+        for g in first.get((task.source, task.key), []):
+            if g.id not in (step.bring or []):
+                continue
+            for found in g.tasks:
+                if g.kind == "under":
+                    under.append(_brought_task(found, task.key))
+                    continue
+                way = "in" if g.id.endswith((":in", "blocked_by")) else "out"
+                linked.append(_brought_task(found, task.key, way, g.blocking))
+        out[i] = under
+        later[i] = linked
+        if step.deeper:
+            below[i] = [(b.source, b.key) for b in under]
+    if below:
+        wanted = {ref: False for refs in below.values() for ref in refs}
+        second = find_related(wanted, providers, deps.snapshots(request))
+        for i, refs in below.items():
+            out[i] += [
+                _brought_task(found, key)
+                for source, key in refs
+                for g in second.get((source, key), [])
+                if g.kind == "under"
+                for found in g.tasks
+            ]
+    return {i: items + later[i] for i, items in out.items()}
+
+
+def _brought_task(
+    task: Task, of: str, link: Literal["out", "in"] | None = None, line: bool = False
+) -> BroughtTask:
+    return BroughtTask(
+        key=task.key,
+        source=task.source,
+        of=of,
+        link=link,
+        line=line,
+        id=uuid.uuid4().hex,
+        line_id=uuid.uuid4().hex,
+        span=_span(task),
     )
 
 
@@ -534,6 +646,12 @@ def _status_now(source: str, key: str, request: Request) -> str:
         raise TaskNotFound(f"{source} has no task {key} that you can read.")
     deps.snapshots(request).put_many(found)
     return found[0].status_name
+
+
+def parse_refs(refs: list[str], request: Request) -> list[tuple[str, str]]:
+    """Each ref as (tracker, key), as a card's ref is read."""
+    providers, tracker = deps.providers(request), deps.tracker(request)
+    return [_parse(ref, providers, tracker, deps.prefix_choice(request)) for ref in refs]
 
 
 def _parse(

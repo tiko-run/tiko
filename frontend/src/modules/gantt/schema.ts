@@ -46,6 +46,26 @@ export const ganttSchema = z.object({
   columns: z.array(z.string()).optional(),
   filters: z.record(z.string(), z.array(z.string())).optional(),
   workingDays: z.boolean().optional(),
+  // By tracker and lowercased task type, `jira:hypothesis`: what adding such a task brings
+  // (spec 059). Mirrors BringRule in backend/app/domain/modules/gantt.py.
+  bring: z
+    .record(
+      z.string().min(1).max(100),
+      z.object({
+        groups: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(100),
+              label: z.string().min(1).max(100),
+              on: z.boolean().default(false),
+              line: z.boolean().optional(),
+            }),
+          )
+          .max(10),
+        deeper: z.boolean().optional(),
+      }),
+    )
+    .optional(),
 })
 
 export type GanttContent = z.infer<typeof ganttSchema>

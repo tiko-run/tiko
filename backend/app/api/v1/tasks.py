@@ -6,8 +6,11 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api import deps
 from app.api.v1.deps import read_budget, search_budget
+from app.api.v1.elements import parse_refs
+from app.domain.batch import MAX_CARDS
 from app.domain.caldav import MAX_LIST_TASKS, PICKER_TASKS
 from app.domain.errors import JiraNotConfigured, ValidationFailed
+from app.domain.related_tasks import find_related
 from app.domain.sources import SOURCES
 from app.domain.tasks import MAX_SEARCH, Task, search_tasks
 
@@ -91,4 +94,62 @@ def search(body: SearchIn, request: Request) -> SearchOut:
         total=len(result.tasks) if result.total is None else result.total,
         estimated=result.estimated,
         more=result.more,
+    )
+
+
+class RelationsIn(BaseModel):
+    # Keys or links, as a card or an add_row names its task.
+    tasks: list[str] = Field(min_length=1, max_length=MAX_CARDS)
+
+
+class RelatedGroup(BaseModel):
+    # Pass to add_row's bring: `children`, `subtasks`, `link:<type id>:out|in`, `link:blocks`.
+    id: str
+    label: str
+    # `under`: lands under the task; `link`: right after it, at its level.
+    kind: Literal["under", "link"]
+    # Brought with a dependency line: the tracker marks one task waiting for the other.
+    blocking: bool
+    # All the tracker has in the group; `tasks` holds the first 100.
+    count: int
+    tasks: list[FoundTask]
+
+
+class TaskRelations(BaseModel):
+    source: str
+    key: str
+    groups: list[RelatedGroup]
+
+
+class RelationsOut(BaseModel):
+    tasks: list[TaskRelations]
+
+
+@router.post("/relations")
+def relations(body: RelationsIn, request: Request) -> RelationsOut:
+    """Tasks under and linked to the given ones in their tracker, by group, one level away; a
+    tracker that knows no relations answers no groups."""
+    asked = list(dict.fromkeys(parse_refs(body.tasks, request)))
+    found = find_related(
+        dict.fromkeys(asked, True), deps.providers(request), deps.snapshots(request)
+    )
+    return RelationsOut(
+        tasks=[
+            TaskRelations(
+                source=source,
+                key=key,
+                groups=[
+                    RelatedGroup(
+                        id=g.id,
+                        label=g.label,
+                        kind=g.kind,
+                        blocking=g.blocking,
+                        count=g.count,
+                        tasks=[_found(t) for t in g.tasks],
+                    )
+                    for g in found.get((source, key), [])
+                ],
+            )
+            for source, key in asked
+        ]
     )

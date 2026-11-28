@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from app.domain.api_view import TaskOut, public_task
 from app.domain.errors import NotFound
-from app.domain.modules.gantt import GanttContent, Row
+from app.domain.modules.gantt import BringRule, GanttContent, Row
 from app.domain.tasks import Task, task_ref
 
 # A side the tracker has no date for is drawn this many days from the other (follow.ts).
@@ -118,6 +118,8 @@ class GanttOut(BaseModel):
     rows: list[RowOut]
     milestones: list[MilestoneOut]
     links: list[LinkOut]
+    # What adding a task of a type brings along in the web app, by `tracker:type` (spec 059).
+    bring: dict[str, BringRule] | None = None
 
 
 @dataclass
@@ -293,6 +295,7 @@ def gantt_view(
         rows=out,
         milestones=[MilestoneOut(id=m.id, date=m.date, title=m.title) for m in gantt.milestones],
         links=[LinkOut(from_=link.from_, to=link.to) for link in gantt.links],
+        bring=gantt.bring,
     )
 
 
