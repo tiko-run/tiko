@@ -123,7 +123,7 @@ class FakeJira:
             jql = body["jql"]
             if not jql.startswith("key in ("):
                 return self._query(jql, body.get("maxResults", 50), issues)
-            keys = jql[jql.index("(") + 1 : jql.index(")")].split(",")
+            keys = [k.strip() for k in jql[jql.index("(") + 1 : jql.index(")")].split(",")]
             missing = [k for k in keys if k not in issues]
             if not isinstance(body.get("validateQuery", True), bool):
                 return httpx.Response(400, json={"errorMessages": ["Cannot deserialize value"]})

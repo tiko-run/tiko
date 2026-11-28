@@ -392,7 +392,7 @@ class JiraDcProvider:
 
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Sub-tasks and children of each key, one level down: `parent` everywhere, plus Epic
-        Link and Parent Link where the site keeps them apart. Links come in slice 2."""
+        Link and Parent Link where the site keeps them apart; linked tasks when asked."""
         keys = [k for k in dict.fromkeys(keys) if _KEY.match(k)]
         if not keys:
             return []
@@ -431,7 +431,39 @@ class JiraDcProvider:
                         kind="under",
                     )
                 )
+        if links and len(out) < MAX_CALL:
+            out += self._linked(keys, MAX_CALL - len(out))
         return out
+
+    def _linked(self, keys: list[str], limit: int) -> list[Related]:
+        """Linked tasks of each key, grouped by link type and direction: on X a link with an
+        outward issue Y reads "X <outward> Y", with an inward one "X <inward> Y"."""
+        _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
+        found: list[tuple[str, str, str, bool, str]] = []
+        for issue in issues:
+            of = issue.get("key")
+            if of not in keys:
+                continue
+            for link in (issue.get("fields") or {}).get("issuelinks") or []:
+                kind = link.get("type") or {}
+                for side, words in (("outwardIssue", "outward"), ("inwardIssue", "inward")):
+                    other = (link.get(side) or {}).get("key")
+                    if isinstance(other, str) and _KEY.match(other) and kind.get("id"):
+                        direction = "out" if words == "outward" else "in"
+                        label = kind.get(words) or kind.get("name") or "linked"
+                        # Jira marks no link as blocking; its default type is named Blocks.
+                        blocking = (kind.get("name") or "").lower() == "blocks"
+                        found.append((of, f"link:{kind['id']}:{direction}", label, blocking, other))
+        wanted = list(dict.fromkeys(f[4] for f in found))[:limit]
+        if not wanted:
+            return []
+        # The poll copes with keys the token cannot see, which a plain search refuses.
+        tasks = {t.key: t for t in self.poll(wanted) if t.state == "ok"}
+        return [
+            Related(task=tasks[other], of=of, group=group, label=label, kind="link", blocking=b)
+            for of, group, label, b, other in found
+            if other in tasks
+        ][:limit]
 
     def jql_vocabulary(self) -> JqlVocabulary:
         base_url = self._credentials().base_url

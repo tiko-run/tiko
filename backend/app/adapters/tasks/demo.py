@@ -35,6 +35,14 @@ _CATEGORY: dict[str, StatusCategory] = {
 # What sits under what among the made-up tasks: the epic's stories and a story's sub-task.
 _UNDER = {"DEMO-4": ["DEMO-1", "DEMO-5", "DEMO-9"], "DEMO-1": ["DEMO-8"]}
 
+# Links among them: (task, how, other, blocking), as Jira's default Blocks and Relates read.
+_LINKS = [
+    ("DEMO-4", "is blocked by", "DEMO-2", True),
+    ("DEMO-2", "blocks", "DEMO-4", True),
+    ("DEMO-4", "relates to", "DEMO-6", False),
+    ("DEMO-6", "relates to", "DEMO-4", False),
+]
+
 # Made-up tasks so the whole scenario runs without a Jira instance.
 _SEED = [
     (
@@ -181,6 +189,21 @@ class DemoTaskProvider:
                         kind="under",
                     )
                 )
+        for key in dict.fromkeys(keys) if links else []:
+            for of, how, other, blocking in _LINKS:
+                if of == key:
+                    direction = "in" if how == "is blocked by" else "out"
+                    type_id = "10000" if blocking else "10003"
+                    out.append(
+                        Related(
+                            task=self._task(other, tasks),
+                            of=key,
+                            group=f"link:{type_id}:{direction}",
+                            label=how,
+                            kind="link",
+                            blocking=blocking,
+                        )
+                    )
         return out
 
     def set_status(self, key: str, status: str) -> Task:

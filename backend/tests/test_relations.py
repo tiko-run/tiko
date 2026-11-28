@@ -146,3 +146,30 @@ def test_linear_brings_sub_issues_of_many_issues_in_one_query():
         ("acme/ENG-1", "children", "acme/ENG-3", "Sub-issue"),
         ("acme/ENG-1", "children", "acme/ENG-4", "Sub-issue"),
     ]
+
+
+BLOCKS = {"id": "10000", "name": "Blocks", "inward": "is blocked by", "outward": "blocks"}
+RELATES = {"id": "10003", "name": "Relates", "inward": "relates to", "outward": "relates to"}
+
+
+def test_links_group_by_type_id_and_direction():
+    issues = site()
+    issues["PLAN-2"]["fields"]["issuelinks"] = [
+        {"type": BLOCKS, "inwardIssue": {"key": "PLAN-6"}},
+        {"type": RELATES, "outwardIssue": {"key": "PLAN-4"}},
+        {"type": BLOCKS, "outwardIssue": {"key": "GONE-1"}},
+    ]
+    related = [r for r in dc(FakeJira(issues)).related(["PLAN-2"], links=True) if r.kind == "link"]
+    assert [(r.group, r.label, r.blocking, r.task.key) for r in related] == [
+        ("link:10000:in", "is blocked by", True, "PLAN-6"),
+        ("link:10003:out", "relates to", False, "PLAN-4"),
+    ]
+
+
+def test_the_demo_epic_waits_for_a_bug(client: TestClient):
+    answer = client.post(
+        "/api/tasks/relations", json={"tasks": [{"key": "DEMO-4", "source": "demo"}], "links": True}
+    ).json()
+    groups = {g["id"]: g for g in answer["sources"]["demo"][0]["groups"]}
+    assert groups["link:10000:in"]["blocking"] is True
+    assert [t["key"] for t in groups["link:10000:in"]["tasks"]] == ["DEMO-2"]
