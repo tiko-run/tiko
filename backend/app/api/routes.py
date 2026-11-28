@@ -7,6 +7,7 @@ from app.api import (
     demo,
     files,
     folders,
+    hooks,
     invites,
     jql,
     live,
@@ -29,6 +30,7 @@ router.include_router(me.router)
 router.include_router(people.router)
 router.include_router(accounts.router)
 router.include_router(planning.router)
+router.include_router(hooks.router)
 router.include_router(invites.router)
 router.include_router(transfer.router)
 router.include_router(boards.router)

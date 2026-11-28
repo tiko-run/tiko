@@ -3,7 +3,7 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -14,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.domain.errors import NotFound, ValidationFailed
+from app.domain.errors import Conflict, NotFound, ValidationFailed
 from app.domain.ports import (
     PlanningFieldRepo,
     PlanningPeopleRepo,
@@ -23,6 +23,9 @@ from app.domain.ports import (
     PlanningViewRepo,
     SettingsRepo,
 )
+
+if TYPE_CHECKING:
+    from app.domain.people_sync import Counts, PeopleDelivery
 
 ENABLED_KEY = "planning_enabled"
 DAYS_OFF_KEY = "planning_days_off"
@@ -81,6 +84,11 @@ class PlanningPerson(BaseModel):
     source: Source
     archived: bool = False
     off: list[TimeOff] = []
+    # The name of the webhook that owns name and teams (spec 060); None for hand-kept people.
+    from_hook: str | None = None
+    # The sender's stable id and the owning webhook: stored, never sent to anyone.
+    key: str | None = Field(default=None, exclude=True)
+    hook_id: str | None = Field(default=None, exclude=True)
 
 
 class PlanningField(BaseModel):
@@ -292,7 +300,12 @@ class Planning:
             return None
         return BoardPlanning(
             types=[t for t in self._types.all() if t.id in type_ids],
-            people=[p for p in self._people.all() if p.id in person_ids],
+            # A webhook's name stays in its workspace (spec 060).
+            people=[
+                p.model_copy(update={"from_hook": None})
+                for p in self._people.all()
+                if p.id in person_ids
+            ],
             fields=[f for f in self._fields.all() if f.id in field_ids],
             daysOff=[d for d in self._days_off() if any(s <= d <= e for s, e in ranges)],
         )
@@ -413,11 +426,34 @@ class Planning:
 
     def change_person(self, person_id: str, body: PersonChange) -> PlanningPerson:
         self._require_enabled()
-        changed = self._person(person_id).model_copy(update=body.model_dump(exclude_none=True))
+        current = self._person(person_id)
+        changed = current.model_copy(update=body.model_dump(exclude_none=True))
         changed.teams = _unique(changed.teams)
-        self._people.update(changed)
+        if current.hook_id is not None:
+            # A webhook owns name and teams (spec 060); archiving stays a hand edit.
+            if (changed.name, changed.teams) != (current.name, _unique(current.teams)):
+                raise Conflict(
+                    f"{current.name} comes from the webhook {current.from_hook}: change the"
+                    " name and teams where it sends them from."
+                )
+            self._people.set_archived(person_id, changed.archived)
+        else:
+            self._people.update(changed)
         self._changed()
         return changed
+
+    def sync_people(self, delivery: "PeopleDelivery", hook_id: str) -> "Counts":
+        """A webhook's delivery, all or nothing; open Gantts hear once, and only of a change."""
+        from app.domain.people_sync import plan_people
+
+        if not self.enabled():
+            raise Conflict("Planning is off in this workspace.")
+        planned = self._people.sync(
+            lambda current: plan_people(current, delivery, hook_id, self._new_id)
+        )
+        if planned.added or planned.changed:
+            self._changed()
+        return planned.counts
 
     def add_off(self, person_id: str, body: TimeOffIn) -> PlanningPerson:
         self._require_enabled()

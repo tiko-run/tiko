@@ -11,6 +11,7 @@ from app.domain.api_keys import ApiKeys
 from app.domain.errors import KeyRefused
 from app.domain.ports import Attempts
 from app.domain.sessions import Sessions
+from app.domain.webhooks import WRONG_SECRETS, Webhooks
 
 COOKIE = "tiko_session"
 # Platform health checks must pass before anyone signs in.
@@ -33,6 +34,8 @@ BEFORE_NEW_PASSWORD = {"/api/me/password", "/api/auth/logout-all"}
 # Signed in by an API key and nothing else (spec 046).
 BY_KEY = ("/api/v1/", "/api/mcp")
 KEY_OPEN = {"/api/v1/openapi.json"}
+# Signed in by a webhook's secret and nothing else (spec 060).
+HOOKS = "/api/hooks/"
 # Requests with a key tiko does not know, per client address and minute.
 WRONG_KEYS = 30
 
@@ -66,12 +69,14 @@ class PasswordGate:
         metrics_token: str = "",
         api_keys: ApiKeys | None = None,
         attempts: Attempts | None = None,
+        webhooks: Webhooks | None = None,
     ) -> None:
         self.app = app
         self.sessions = sessions
         self.metrics_token = metrics_token
         self.api_keys = api_keys
         self.attempts = attempts
+        self.webhooks = webhooks
 
     def _scrapes(self, scope: Scope) -> bool:
         """A monitoring system reading /metrics with the token of the instance."""
@@ -89,6 +94,9 @@ class PasswordGate:
                 # The mount would answer with a redirect built from the address inside the proxy.
                 scope["path"], scope["raw_path"] = "/api/mcp/", b"/api/mcp/"
             await self._by_key(scope, receive, send)
+            return
+        if scope["path"].startswith(HOOKS):
+            await self._by_hook(scope, receive, send)
             return
         token = HTTPConnection(scope).cookies.get(COOKIE)
         person = self.sessions.resolve(token, time.time()) if token else None
@@ -147,13 +155,37 @@ class PasswordGate:
         state["person"], state["api_key"] = person, key
         await self.app(scope, receive, send)
 
-    async def _too_many_wrong(self, conn: HTTPConnection) -> bool:
+    async def _by_hook(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """A delivery: no cookie is read, so a page cannot send one in someone's name. A wrong
+        secret, id, a paused or removed webhook all answer the same."""
+        conn = HTTPConnection(scope)
+        hook_id = scope["path"].removeprefix(HOOKS)
+        sent = conn.headers.get("authorization", "")
+        token = sent[7:].strip() if sent[:7].lower() == "bearer " else ""
+        found = None
+        if self.webhooks is not None and scope["type"] == "http" and "/" not in hook_id:
+            found = await anyio.to_thread.run_sync(self.webhooks.resolve, hook_id, token)
+        if found is None:
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+                return
+            if await self._too_many_wrong(conn, "webhook-wrong", WRONG_SECRETS):
+                await _refuse(scope, receive, send, 429, "rate_limited", "Too many wrong secrets.")
+                return
+            await _refuse(scope, receive, send, 401, "auth_required", "Use the webhook's secret.")
+            return
+        scope.setdefault("state", {})["hook"] = found
+        await self.app(scope, receive, send)
+
+    async def _too_many_wrong(
+        self, conn: HTTPConnection, scope: str = "api-key-wrong", limit: int = WRONG_KEYS
+    ) -> bool:
         if self.attempts is None:
             return False
         # The web container's nginx works the client out and is the only way in to the API.
         address = conn.headers.get("x-real-ip") or (conn.client.host if conn.client else "")
         spent = await anyio.to_thread.run_sync(
-            self.attempts.spend, "api-key-wrong", address, WRONG_KEYS, 60.0, time.time()
+            self.attempts.spend, scope, address, limit, 60.0, time.time()
         )
         return spent is not None
 

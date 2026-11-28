@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.api.gate import BEFORE_NEW_PASSWORD, is_open
+from app.api.gate import BEFORE_NEW_PASSWORD, HOOKS, is_open
 from app.config import Settings
 from app.main import create_app
 from tests.conftest import PASSWORD
@@ -42,6 +42,9 @@ def test_the_first_admin_reaches_nothing_but_the_new_password(fresh):
         path = re.sub(r"\{[^}]+\}", "x", route)
         for method in operations:
             if not path.startswith("/api/") or _open(path, method.upper()):
+                continue
+            # A delivery signs in with its webhook's secret, never with this session.
+            if path.startswith(HOOKS):
                 continue
             answer = client.request(method, path, json={})
             assert answer.status_code == 403, (method, path)

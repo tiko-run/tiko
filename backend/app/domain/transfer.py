@@ -169,7 +169,9 @@ def export_board(
         # A task its tracker cannot be asked about here still carries what was last seen of it.
         known = [task.model_dump(mode="json") for task in tasks.values() if task.summary]
         zf.writestr("tasks.json", json.dumps(known, ensure_ascii=False))
-        zf.writestr("planning.json", planning.model_dump_json())
+        # A webhook's name stays in its workspace (spec 060).
+        shared = planning.model_dump_json(exclude={"people": {"__all__": {"from_hook"}}})
+        zf.writestr("planning.json", shared)
         for file_id, served in files.items():
             # Pictures are compressed already.
             zf.writestr(f"files/{file_id}", served.data, zipfile.ZIP_STORED)
