@@ -5,7 +5,7 @@ import json
 
 import httpx
 
-from tests.jira_fake import TOKEN, FakeJira
+from tests.jira_fake import TOKEN, FakeJira, filtered
 
 EMAIL = "alex.rivera@example.com"
 
@@ -67,7 +67,7 @@ class FakeJiraCloud(FakeJira):
         if body["jql"].lower().startswith("order by"):
             refused = ["Unbounded JQL queries are not allowed here."]
             return httpx.Response(400, json={"errorMessages": refused})
-        found = list(self.issues.values())
+        found = filtered(body["jql"], self.issues)
         page = found[: body["maxResults"]]
         if body.get("fields") == ["id"]:
             page = [{"id": str(n)} for n, _ in enumerate(page)]

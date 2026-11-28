@@ -1,8 +1,29 @@
 """Made-up Jira DC responses for httpx.MockTransport."""
 
 import json
+import re
 
 import httpx
+
+_UNDER = re.compile(r"^(parent|cf\[(\d+)\]) in \(([^)]*)\)")
+
+
+def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
+    """`parent in (…)` and `cf[N] in (…)` match by that field; any other query matches all."""
+    match = _UNDER.match(jql)
+    if not match:
+        return list(issues.values())
+    keys = {k.strip() for k in match.group(3).split(",")}
+    field = f"customfield_{match.group(2)}" if match.group(2) else "parent"
+
+    def holds(found: dict) -> bool:
+        value = found["fields"].get(field)
+        if isinstance(value, dict):
+            value = value.get("key") or (value.get("data") or {}).get("key")
+        return value in keys
+
+    return [found for found in issues.values() if holds(found)]
+
 
 # Obviously fake, assembled so secret scanners do not flag it.
 TOKEN = "-".join(["fake", "pat", "for", "tests", "only"])
@@ -119,5 +140,5 @@ class FakeJira:
         """Free JQL: "bad" in the query is a syntax error, anything else matches every issue."""
         if "bad" in jql:
             return httpx.Response(400, json={"errorMessages": ["Error in the JQL Query"]})
-        found = list(issues.values())
+        found = filtered(jql, issues)
         return httpx.Response(200, json={"issues": found[:limit], "total": len(found)})

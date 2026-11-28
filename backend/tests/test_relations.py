@@ -1,0 +1,134 @@
+"""Related tasks (spec 059): what trackers return one level away, grouped by tiko."""
+
+import httpx
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app.adapters.tasks.jira_cloud import JiraCloudProvider
+from app.adapters.tasks.jira_dc import JiraDcProvider
+from app.domain.relations import MAX_GROUP, Related, group
+from app.domain.settings import JiraCredentials
+from app.domain.tasks import Task
+from tests.jira_cloud_fake import EMAIL, FakeJiraCloud
+from tests.jira_fake import TOKEN, FakeJira, issue
+
+# Found by their type, whatever a site calls them.
+EPIC_LINK = {
+    "id": "customfield_10014",
+    "name": "Ссылка на эпик",
+    "custom": True,
+    "schema": {"type": "any", "custom": "com.pyxis.greenhopper.jira:gh-epic-link"},
+}
+PARENT_LINK = {
+    "id": "customfield_10018",
+    "name": "Parent Link",
+    "custom": True,
+    "schema": {"type": "any", "custom": "com.atlassian.jpo:jpo-custom-field-parent"},
+}
+
+
+def typed(key: str, type_name: str, subtask: bool = False, **fields) -> dict:
+    found = issue(key)
+    found["fields"]["issuetype"] = {"name": type_name, "subtask": subtask}
+    found["fields"].update(fields)
+    return found
+
+
+def site() -> dict[str, dict]:
+    return {
+        "PLAN-1": typed("PLAN-1", "Initiative"),
+        "PLAN-2": typed("PLAN-2", "Epic", customfield_10018={"data": {"key": "PLAN-1"}}),
+        "PLAN-3": typed("PLAN-3", "Story", customfield_10014="PLAN-2"),
+        "PLAN-4": typed("PLAN-4", "Story", customfield_10014="PLAN-2"),
+        "PLAN-5": typed("PLAN-5", "Sub-task", True, parent={"key": "PLAN-3"}),
+        "PLAN-6": typed("PLAN-6", "Story"),
+    }
+
+
+def dc(fake: FakeJira) -> JiraDcProvider:
+    creds = JiraCredentials(base_url="https://jira.example.com", token=SecretStr(TOKEN))
+    return JiraDcProvider(lambda: creds, httpx.Client(transport=httpx.MockTransport(fake)))
+
+
+def shape(related: list[Related]) -> set[tuple[str, str, str]]:
+    return {(r.of, r.group, r.task.key) for r in related}
+
+
+def test_data_center_finds_children_through_epic_link_parent_link_and_parent():
+    fake = FakeJira(site())
+    fake.fields = [EPIC_LINK, PARENT_LINK]
+    related = dc(fake).related(["PLAN-1", "PLAN-2", "PLAN-3"], links=False)
+    assert shape(related) == {
+        ("PLAN-1", "children", "PLAN-2"),
+        ("PLAN-2", "children", "PLAN-3"),
+        ("PLAN-2", "children", "PLAN-4"),
+        ("PLAN-3", "subtasks", "PLAN-5"),
+    }
+    # One search per mechanism, all keys at once.
+    searches = [r for r in fake.requests if r.url.path.endswith("/search")]
+    assert len(searches) == 3
+
+
+def test_a_site_without_epic_link_asks_parent_only():
+    fake = FakeJira(site())
+    assert shape(dc(fake).related(["PLAN-2", "PLAN-3"], links=False)) == {
+        ("PLAN-3", "subtasks", "PLAN-5")
+    }
+
+
+def test_keys_that_are_not_keys_never_reach_the_query():
+    fake = FakeJira(site())
+    assert dc(fake).related(['PLAN-1) OR (project = "X"'], links=False) == []
+    assert not [r for r in fake.requests if r.url.path.endswith("/search")]
+
+
+def test_cloud_reads_every_level_from_parent():
+    issues = site()
+    issues["PLAN-2"]["fields"]["parent"] = {"key": "PLAN-1"}
+    issues["PLAN-3"]["fields"]["parent"] = {"key": "PLAN-2"}
+    fake = FakeJiraCloud(issues)
+    fake.fields = [EPIC_LINK]
+    creds = JiraCredentials(
+        base_url="https://example.atlassian.net", token=SecretStr(TOKEN), email=EMAIL, kind="cloud"
+    )
+    cloud = JiraCloudProvider(lambda: creds, httpx.Client(transport=httpx.MockTransport(fake)))
+    assert shape(cloud.related(["PLAN-1", "PLAN-2", "PLAN-3"], links=False)) == {
+        ("PLAN-1", "children", "PLAN-2"),
+        ("PLAN-2", "children", "PLAN-3"),
+        ("PLAN-3", "subtasks", "PLAN-5"),
+    }
+
+
+def task(key: str) -> Task:
+    return Task(source="jira", key=key, url=f"https://x/{key}", fetched_at="now")
+
+
+def test_groups_count_everything_and_show_the_first_hundred():
+    related = [
+        Related(task=task(f"S-{n}"), of="E-1", group="children", label="Child issues", kind="under")
+        for n in range(MAX_GROUP + 20)
+    ] + [
+        Related(task=task("S-0"), of="E-1", group="children", label="Child issues", kind="under"),
+        Related(task=task("T-1"), of="E-2", group="subtasks", label="Sub-tasks", kind="under"),
+    ]
+    (first, second) = group(related, ["E-1", "E-2", "E-3"])
+    assert (first.of, first.groups[0].count, len(first.groups[0].tasks)) == ("E-1", 120, 100)
+    assert (second.of, second.groups[0].id) == ("E-2", "subtasks")
+
+
+def test_the_demo_epic_brings_its_stories(client: TestClient):
+    answer = client.post(
+        "/api/tasks/relations",
+        json={"tasks": [{"key": "DEMO-4", "source": "demo"}, {"key": "DEMO-3", "source": "demo"}]},
+    )
+    assert answer.status_code == 200, answer.json()
+    (epic,) = answer.json()["sources"]["demo"]
+    assert epic["of"] == "DEMO-4"
+    assert [t["key"] for t in epic["groups"][0]["tasks"]] == ["DEMO-1", "DEMO-5", "DEMO-9"]
+
+
+def test_a_tracker_without_relations_answers_none(client: TestClient):
+    answer = client.post(
+        "/api/tasks/relations", json={"tasks": [{"key": "owner/repo#1", "source": "github"}]}
+    )
+    assert answer.json() == {"sources": {}}

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from app.domain.errors import InvalidJql, TaskNotFound
 from app.domain.jql import JqlField, JqlValue, JqlVocabulary
 from app.domain.ports import DemoStatusRepo
+from app.domain.relations import CHILDREN, SUBTASKS, Related
 from app.domain.tasks import SearchResult, StatusCategory, Task, now_iso
 
 DEMO_HOST = "jira.example.com"
@@ -30,6 +31,9 @@ _CATEGORY: dict[str, StatusCategory] = {
     "Done": "done",
     "Closed": "done",
 }
+
+# What sits under what among the made-up tasks: the epic's stories and a story's sub-task.
+_UNDER = {"DEMO-4": ["DEMO-1", "DEMO-5", "DEMO-9"], "DEMO-1": ["DEMO-8"]}
 
 # Made-up tasks so the whole scenario runs without a Jira instance.
 _SEED = [
@@ -160,6 +164,24 @@ class DemoTaskProvider:
             )
             for key in keys
         ]
+
+    def related(self, keys: list[str], links: bool) -> list[Related]:
+        tasks = self._tasks
+        out = []
+        for key in dict.fromkeys(keys):
+            for child in _UNDER.get(key, []):
+                task = self._task(child, tasks)
+                subtask = task.type_name == "Sub-task"
+                out.append(
+                    Related(
+                        task=task,
+                        of=key,
+                        group=SUBTASKS if subtask else CHILDREN,
+                        label="Sub-tasks" if subtask else "Child issues",
+                        kind="under",
+                    )
+                )
+        return out
 
     def set_status(self, key: str, status: str) -> Task:
         """Lets smoke tests and demos change a status the way Jira would."""
