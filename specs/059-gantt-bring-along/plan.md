@@ -12,7 +12,7 @@
 - **Jira Data Center** (`jira_dc.py`): Epic Link and Parent Link are found in `/rest/api/2/field` by `schema.custom` (`com.pyxis.greenhopper.jira:gh-epic-link`, `com.atlassian.jpo:jpo-custom-field-parent`), widening the existing `JiraDateFields` cache, and queried as `cf[id] in (…)`, asking those fields back to know whose child each is. Sub-tasks and links come from one search `key in (…)` with `subtasks` and `issuelinks`; direction from `outwardIssue` / `inwardIssue`, group id from `type.id`. A probe on real 9.x and 10.x sites gates the slice: `cf[id] in (…)`, what Parent Link returns.
 - **Jira Cloud** (`jira_cloud.py`, overriding the Data Center method): `parent in (…)` covers epic children, sub-tasks and higher levels; sub-tasks told apart by `issuetype.subtask`. Paging by `nextPageToken` is new code: the adapter reads one page today.
 - **Demo** (`demo.py`): made-up relations for a few seed tasks.
-- **Linear** (slice 5): `children`, `relations` and `inverseRelations`, `related` merged into one group; read the schema by introspection first; chunk by about ten issues for the complexity limit.
+- **Linear**: sub-issues in slice 1, one query `issues(filter: {parent: {id: {in: identifiers}}})` per hundred keys, as the poll already filters by identifier. Slice 5: `relations` and `inverseRelations`, `related` merged into one group; read the schema by introspection first; chunk by about ten issues for the complexity limit.
 - **GitHub** (slice 5): `sub_issues`, `dependencies/blocked_by` and `blocking`, 100 per page.
 
 ## Web app

@@ -132,3 +132,17 @@ def test_a_tracker_without_relations_answers_none(client: TestClient):
         "/api/tasks/relations", json={"tasks": [{"key": "owner/repo#1", "source": "github"}]}
     )
     assert answer.json() == {"sources": {}}
+
+
+def test_linear_brings_sub_issues_of_many_issues_in_one_query():
+    from tests.linear_fake import FakeLinear, issue
+    from tests.test_linear import provider as linear
+
+    fake = FakeLinear()
+    parent = {"identifier": "ENG-1", "title": "Title of ENG-1"}
+    fake.issues |= {"ENG-3": issue("ENG-3", parent=parent), "ENG-4": issue("ENG-4", parent=parent)}
+    related = linear(fake).related(["acme/ENG-1", "acme/ENG-2", "other/ENG-9"], links=False)
+    assert [(r.of, r.group, r.task.key, r.task.type_name) for r in related] == [
+        ("acme/ENG-1", "children", "acme/ENG-3", "Sub-issue"),
+        ("acme/ENG-1", "children", "acme/ENG-4", "Sub-issue"),
+    ]

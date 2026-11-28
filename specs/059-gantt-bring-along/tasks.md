@@ -9,7 +9,7 @@ description: "Task list for bringing a task's children and links into a Gantt"
 ## Phase 1: Slice `bring-under`
 
 - [x] T001 Probe a real Data Center site: Epic Link and Parent Link by field type, `cf[id] in (…)`, `parent`
-- [x] T002 Port `KnowsRelations`, grouping and caps, Jira Data Center and Cloud, demo; `POST /api/tasks/relations`
+- [x] T002 Port `KnowsRelations`, grouping and caps, Jira Data Center and Cloud, Linear sub-issues, demo; `POST /api/tasks/relations`
 - [x] T003 Landing with shared cases, the window, the next level on demand, Undo
 - [x] T004 Guide, CHANGELOG
 
@@ -27,4 +27,4 @@ description: "Task list for bringing a task's children and links into a Gantt"
 
 ## Phase 5: Slice `bring-more-trackers`
 
-- [ ] T008 Linear, GitHub
+- [ ] T008 Linear links, GitHub

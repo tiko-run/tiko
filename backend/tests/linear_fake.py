@@ -114,6 +114,14 @@ class FakeLinear:
         if "cycles(" in query:
             nodes = [{"number": 12, "name": "Cycle 12"}, {"number": 13, "name": None}]
             return self._answer({"data": {"cycles": {"nodes": nodes}}})
+        if "issues(" in query and "parent: {id:" in query:
+            wanted = set(variables["ids"])
+            found = [
+                i
+                for i in self.issues.values()
+                if (i.get("parent") or {}).get("identifier") in wanted
+            ]
+            return self._answer({"data": {"issues": {"nodes": found[: variables["first"]]}}})
         if "issues(" in query:
             found = [self.issues[i] for i in variables["ids"] if i in self.issues]
             return self._answer({"data": {"issues": {"nodes": found}}})

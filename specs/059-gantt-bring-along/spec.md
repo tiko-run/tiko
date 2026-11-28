@@ -25,7 +25,7 @@
 2. **Group ids survive renames and languages.** `children` (one level down, not a sub-task: stories in an epic, epics under an initiative or a hypothesis; Linear and GitHub sub-issues), `subtasks` (Jira only), and for links the tracker's own link type id with a direction: `link:<type id>:out` or `:in` in Jira, `link:blocks` / `link:blocked_by` in GitHub, `link:blocks:out|in` and `link:related` in Linear. The label is the tracker's wording, kept for display only. In Jira an epic's stories are its `children` however the site stores them (Epic Link, parent, Parent Link); the adapter finds those fields by their type, not their name, so a translated site works.
 3. **Dependency or not is a tick, not a guess.** Each link group has "draw as dependency lines"; it starts ticked when the tracker marks the link as blocking (GitHub and Linear do; in Jira the link type named Blocks on an English site), and the person can tick any other group. The tick is saved with a rule.
 4. **One level per call, with caps.** The window asks for one level. "And what is under them too" asks for the next level only when its box is ticked, then shows its count. A call returns at most 500 tasks; a group shows at most 100 and says "100+" when it has more.
-5. **Trackers.** First slice Jira Data Center, Jira Cloud and the demo tracker (made-up groups, so the stand and the tests work without keys); later Linear and GitHub. The calls per tracker are in plan.md.
+5. **Trackers.** First slice Jira Data Center, Jira Cloud, Linear sub-issues and the demo tracker (made-up groups, so the stand and the tests work without keys); Linear links and GitHub later. The calls per tracker are in plan.md.
 
 ### Asking (prototype variant A)
 
@@ -67,11 +67,11 @@
 
 ## Slices
 
-1. `bring-under`: the port, demo, Jira Cloud and Data Center `children` and `subtasks`, the window, nesting, "what is under them too", re-nesting, Undo (Decisions 1, 2, 4–8, 10, 11, 15).
+1. `bring-under`: the port, demo, Jira Cloud and Data Center `children` and `subtasks`, Linear sub-issues, the window, nesting, "what is under them too", re-nesting, Undo (Decisions 1, 2, 4–8, 10, 11, 15).
 2. `bring-links`: link groups, siblings, dependency lines, the row's Bring along… (3, 9, 12).
 3. `bring-rules` (13, 14).
 4. `bring-api` (16).
-5. `bring-more-trackers`: Linear, GitHub.
+5. `bring-more-trackers`: Linear links, GitHub.
 
 ## Out of scope
 
