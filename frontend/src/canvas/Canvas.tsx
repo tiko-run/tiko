@@ -149,6 +149,8 @@ import { barNodes, withStyle, type Kind, type Style } from '@/canvas/selection-p
 import { ExpandModuleContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
 import { PlanningContext } from '@/planning/context'
+import { getSettings } from '@/api/settings'
+import { TypeIconsContext } from '@/canvas/nodes/TaskBits'
 import { findModule } from '@/modules/registry'
 import type { ModuleHost } from '@/modules/types'
 import { dialogOverBoard, useShortcut } from '@/lib/shortcuts'
@@ -241,6 +243,7 @@ const LIVE_NOTICE: Partial<Record<LiveStatus, string>> = {
   unsaved: 'Not saved yet. Changes are kept in this tab.',
   full: 'This board is full right now.',
 }
+const NO_ICONS: Record<string, string> = {}
 const GUEST_FULL = 'Many people are viewing this board. It updates every few seconds.'
 
 export function BoardCanvas({
@@ -258,6 +261,8 @@ export function BoardCanvas({
   const me =
     useQuery({ queryKey: ['auth'], queryFn: getAuthStatus, enabled: !guest }).data?.me ?? undefined
   const planningData = usePlanningQuery(!guest).data
+  const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings, enabled: !guest }).data
+  const typeIcons = (guest ? guest.typeIcons : settings?.type_icons) ?? NO_ICONS
   const queryClient = useQueryClient()
   useEffect(() => {
     const reread = () => queryClient.invalidateQueries({ queryKey: PLANNING_KEY })
@@ -1604,90 +1609,94 @@ export function BoardCanvas({
         <ReactionsContext.Provider value={reactions}>
           <VotingContext.Provider value={voting.host}>
             <PlanningContext.Provider value={planning}>
-              <BoardSourcesContext.Provider value={boardSources}>
-                <ReadOnlyContext.Provider value={readOnly}>
-                  <FarContext.Provider value={far}>
-                    <SelectedByContext.Provider value={live.selections}>
-                      <ModuleHostContext.Provider value={moduleHost}>
-                        <ExpandModuleContext.Provider value={setExpandedId}>
-                          {readOnly ? (
-                            surface
-                          ) : (
-                            <CanvasContextMenu
-                              target={menuTarget}
-                              onPlace={placeAt}
-                              onAddCards={addCards}
-                              onAddModule={addModule}
-                              onAddImages={(files, point) => void addImages(files, point)}
-                              onDelete={deleteSelection}
-                              cards={cardCounts}
-                              onCollapse={setCollapsed}
-                              onAddTimer={timerHolder && (() => addTimer({ holder: timerHolder }))}
-                            >
-                              {surface}
-                            </CanvasContextMenu>
-                          )}
-                          {expandedNode && (
-                            <ModuleExpanded
-                              node={expandedNode}
-                              readOnly={readOnly}
-                              onChange={(content) =>
-                                flow.updateNodeData(expandedNode.id, { content })
-                              }
-                              onClose={() => setExpandedId(null)}
-                            />
-                          )}
-                        </ExpandModuleContext.Provider>
-                      </ModuleHostContext.Provider>
-                    </SelectedByContext.Provider>
-                    {guest ? (
-                      // Timers on the board are its people's reminders: a guest sees them, nothing rings.
-                      <div ref={topOverlay} className="absolute top-4 right-4 z-10">
-                        {indicator}
-                      </div>
-                    ) : (
-                      <BoardTimers
+              <TypeIconsContext.Provider value={typeIcons}>
+                <BoardSourcesContext.Provider value={boardSources}>
+                  <ReadOnlyContext.Provider value={readOnly}>
+                    <FarContext.Provider value={far}>
+                      <SelectedByContext.Provider value={live.selections}>
+                        <ModuleHostContext.Provider value={moduleHost}>
+                          <ExpandModuleContext.Provider value={setExpandedId}>
+                            {readOnly ? (
+                              surface
+                            ) : (
+                              <CanvasContextMenu
+                                target={menuTarget}
+                                onPlace={placeAt}
+                                onAddCards={addCards}
+                                onAddModule={addModule}
+                                onAddImages={(files, point) => void addImages(files, point)}
+                                onDelete={deleteSelection}
+                                cards={cardCounts}
+                                onCollapse={setCollapsed}
+                                onAddTimer={
+                                  timerHolder && (() => addTimer({ holder: timerHolder }))
+                                }
+                              >
+                                {surface}
+                              </CanvasContextMenu>
+                            )}
+                            {expandedNode && (
+                              <ModuleExpanded
+                                node={expandedNode}
+                                readOnly={readOnly}
+                                onChange={(content) =>
+                                  flow.updateNodeData(expandedNode.id, { content })
+                                }
+                                onClose={() => setExpandedId(null)}
+                              />
+                            )}
+                          </ExpandModuleContext.Provider>
+                        </ModuleHostContext.Provider>
+                      </SelectedByContext.Provider>
+                      {guest ? (
+                        // Timers on the board are its people's reminders: a guest sees them, nothing rings.
+                        <div ref={topOverlay} className="absolute top-4 right-4 z-10">
+                          {indicator}
+                        </div>
+                      ) : (
+                        <BoardTimers
+                          nodes={nodes}
+                          tasks={tasks}
+                          onOpen={openTimer}
+                          onChange={updateTimer}
+                        >
+                          {indicator}
+                        </BoardTimers>
+                      )}
+                      <BoardSearch
+                        boardId={board.id}
                         nodes={nodes}
+                        edges={edges}
                         tasks={tasks}
-                        onOpen={openTimer}
-                        onChange={updateTimer}
-                      >
-                        {indicator}
-                      </BoardTimers>
-                    )}
-                    <BoardSearch
-                      boardId={board.id}
-                      nodes={nodes}
-                      edges={edges}
-                      tasks={tasks}
-                      onJump={jumpTo}
-                      onSelect={selectNodes}
-                    />
-                    {liveNotice && (
-                      <Alert
-                        variant={live.status === 'unsaved' ? 'destructive' : 'default'}
-                        className="absolute top-16 right-4 z-10 w-80"
-                      >
-                        <AlertDescription>{liveNotice}</AlertDescription>
-                      </Alert>
-                    )}
-                    {!readOnly && (
-                      <Toolbar
-                        tool={tool}
-                        onTool={setTool}
-                        onShape={(kind) => {
-                          setShapeKind(kind)
-                          setTool('shape')
-                        }}
-                        onAddCards={addCards}
-                        onAddModule={(kind) => addModule(kind, viewportCenter())}
-                        onImages={(files) => void addImages(files, viewportCenter())}
-                        onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                        onJump={jumpTo}
+                        onSelect={selectNodes}
                       />
-                    )}
-                  </FarContext.Provider>
-                </ReadOnlyContext.Provider>
-              </BoardSourcesContext.Provider>
+                      {liveNotice && (
+                        <Alert
+                          variant={live.status === 'unsaved' ? 'destructive' : 'default'}
+                          className="absolute top-16 right-4 z-10 w-80"
+                        >
+                          <AlertDescription>{liveNotice}</AlertDescription>
+                        </Alert>
+                      )}
+                      {!readOnly && (
+                        <Toolbar
+                          tool={tool}
+                          onTool={setTool}
+                          onShape={(kind) => {
+                            setShapeKind(kind)
+                            setTool('shape')
+                          }}
+                          onAddCards={addCards}
+                          onAddModule={(kind) => addModule(kind, viewportCenter())}
+                          onImages={(files) => void addImages(files, viewportCenter())}
+                          onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                        />
+                      )}
+                    </FarContext.Provider>
+                  </ReadOnlyContext.Provider>
+                </BoardSourcesContext.Provider>
+              </TypeIconsContext.Provider>
             </PlanningContext.Provider>
           </VotingContext.Provider>
         </ReactionsContext.Provider>

@@ -2,10 +2,10 @@ import json
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, Field, SecretStr, StringConstraints, field_validator
 
 from app.domain.caldav import CalDavAccount
 from app.domain.errors import JiraNotConfigured, SecretUnreadable, ValidationFailed
@@ -20,6 +20,10 @@ JiraKind = Literal["dc", "cloud"]
 DEFAULT_INTERVAL_S = 30
 # A kind guessed while the site was unreachable is asked again after this long.
 KIND_RETRY_S = 60
+MAX_TYPE_ICONS = 50
+# A task type's name to an icon's name; the web app knows the icons and draws its own for others.
+TypeName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+IconName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
 
 def normalize_base_url(value: str) -> str:
@@ -76,6 +80,8 @@ class SettingsIn(BaseModel):
     public_links: bool | None = None
     api_keys: bool | None = None
     full_keys: bool | None = None
+    # Replaces the whole map; names match a task's type whatever the case.
+    type_icons: dict[TypeName, IconName] | None = Field(default=None, max_length=MAX_TYPE_ICONS)
 
 
 class JiraView(BaseModel):
@@ -99,6 +105,8 @@ class SettingsView(BaseModel):
     api_keys: bool = False
     # Whether a key may change and remove everyone's work (spec 055); absent means off.
     full_keys: bool = False
+    # A task type's name, lowercased, to the icon cards and Gantt rows draw for it.
+    type_icons: dict[str, str] = Field(default_factory=dict)
     # Live keys in the workspace, for an admin only.
     api_keys_live: int | None = None
     # Fields set in the environment, which the API does not change.
@@ -220,6 +228,13 @@ class SettingsService:
     def full_keys(self) -> bool:
         return self._values().get("full_keys") == "1"
 
+    def type_icons(self) -> dict[str, str]:
+        try:
+            stored = json.loads(self._values().get("type_icons") or "{}")
+        except ValueError:
+            return {}
+        return stored if isinstance(stored, dict) else {}
+
     def set_api_keys(self, on: bool) -> None:
         self._repo.set_many({"api_keys": "1" if on else None})
 
@@ -241,6 +256,7 @@ class SettingsService:
             public_links=values.get("public_links") != "0",
             api_keys=values.get("api_keys") == "1",
             full_keys=values.get("full_keys") == "1",
+            type_icons=self.type_icons(),
             locked=sorted(self._env),
         )
 
@@ -278,6 +294,9 @@ class SettingsService:
             values["api_keys"] = "1" if change.api_keys else None
         if change.full_keys is not None:
             values["full_keys"] = "1" if change.full_keys else None
+        if change.type_icons is not None:
+            icons = {name.lower(): icon for name, icon in change.type_icons.items()}
+            values["type_icons"] = json.dumps(icons, sort_keys=True) if icons else None
         self._repo.set_many(values)
         if change.jira is not None and (plain := _clean(change.jira.token)) is not None:
             self.set_token(user_id, SecretStr(plain), change.jira.email)

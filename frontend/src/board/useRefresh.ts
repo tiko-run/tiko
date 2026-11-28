@@ -17,6 +17,8 @@ export type Guest = {
   onLive?: (live: boolean) => void
   /** The types and people its Gantts use; null with Planning off. */
   planning: BoardPlanning | null
+  /** The instance's icons for task types. */
+  typeIcons: Record<string, string>
 }
 
 /**

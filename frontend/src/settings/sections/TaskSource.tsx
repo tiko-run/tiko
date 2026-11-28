@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SectionHeader } from '@/settings/sections/Section'
+import { TypeIcons } from '@/settings/sections/TypeIcons'
 import { openSettings } from '@/settings/store'
 
 function ServerNote({ name }: { name: string }) {
@@ -239,6 +240,7 @@ export function TaskSource() {
         </Alert>
       )}
       {settings.isSuccess && <TaskSourceForm settings={settings.data} />}
+      {settings.isSuccess && <TypeIcons settings={settings.data} />}
     </div>
   )
 }

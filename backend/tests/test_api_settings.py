@@ -19,8 +19,24 @@ def test_defaults(client):
         "api_keys": True,
         "api_keys_live": 0,
         "full_keys": False,
+        "type_icons": {},
         "locked": [],
     }
+
+
+def test_type_icons_are_kept_by_lowercase_name_and_replaced_whole(client):
+    saved = client.put("/api/settings", json={"type_icons": {"Hypothesis": "lightbulb"}})
+    assert saved.status_code == 200, saved.json()
+    assert saved.json()["type_icons"] == {"hypothesis": "lightbulb"}
+    client.put("/api/settings", json={"type_icons": {"Initiative": "flag"}})
+    assert client.get("/api/settings").json()["type_icons"] == {"initiative": "flag"}
+    client.put("/api/settings", json={"type_icons": {}})
+    assert client.get("/api/settings").json()["type_icons"] == {}
+
+
+def test_a_type_icon_is_an_icon_name(client):
+    bad = client.put("/api/settings", json={"type_icons": {"Bug": "<svg>"}})
+    assert bad.status_code == 422
 
 
 def test_saving_token_needs_secret_key(client):

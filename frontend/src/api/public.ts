@@ -14,6 +14,7 @@ const publicBoardSchema = z.object({
   default_source: z.string(),
   refresh_interval_s: z.number(),
   planning: boardPlanningSchema.nullable(),
+  type_icons: z.record(z.string(), z.string()).default({}),
 })
 
 /** A board as a guest gets it through its public link: no sign-in, nothing about its people. */
