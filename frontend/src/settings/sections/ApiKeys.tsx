@@ -54,21 +54,30 @@ function lastUsed(key: ApiKey) {
   return `Last used ${shortDate(new Date(year, month - 1, date).getTime())}`
 }
 
-function TokenBox({ token, onDone }: { token: string; onDone: () => void }) {
+/** A secret shown once, with a copy button. */
+export function TokenBox({
+  token,
+  onDone,
+  what = 'key',
+}: {
+  token: string
+  onDone: () => void
+  what?: 'key' | 'secret'
+}) {
   const [copied, setCopied] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   const copy = async () => {
-    if (await copyLink(token, field.current, 'key')) setCopied(true)
+    if (await copyLink(token, field.current, what)) setCopied(true)
   }
   return (
     <div className="bg-accent/60 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-[13px]">Copy this key now. It is not shown again.</p>
+      <p className="text-[13px]">Copy this {what} now. It is not shown again.</p>
       <div className="flex gap-2">
         <Input
           ref={field}
           readOnly
           value={token}
-          aria-label="Key"
+          aria-label={what === 'key' ? 'Key' : 'Secret'}
           onFocus={(event) => event.target.select()}
           className="font-mono text-[12px]"
         />

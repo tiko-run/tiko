@@ -271,3 +271,20 @@ test("a person's workload shows the weeks and every stage", async () => {
   expect(within(link).getByText('Build')).toBeInTheDocument()
   expect(screen.getByText('Busy')).toBeInTheDocument()
 })
+
+test("a webhook's person shows where it comes from and keeps name and teams read-only", async () => {
+  const api = show('admin', true)
+  await screen.findByRole('textbox', { name: 'Name of Oleg' })
+  act(() =>
+    api.queryClient.setQueryData(['planning'], (was: { people: object[] }) => ({
+      ...was,
+      people: [{ ...people[0], name: 'Ann Lee', teams: ['Payments'], from_hook: 'Unit list' }],
+    })),
+  )
+  expect(await screen.findByText('From Unit list')).toBeInTheDocument()
+  expect(screen.getByText('Ann Lee')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Name of Ann Lee' })).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Teams of Ann Lee' })).toBeNull()
+  // Archiving stays a hand edit.
+  expect(screen.getByRole('button', { name: 'Archive Ann Lee' })).toBeEnabled()
+})

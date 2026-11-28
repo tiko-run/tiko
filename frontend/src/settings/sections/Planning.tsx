@@ -237,22 +237,37 @@ function People({ people, types }: { people: Person[]; types: StageType[] }) {
           {active.map((p) => (
             <li key={p.id} className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <Draft
-                  label={`Name of ${p.name}`}
-                  value={p.name}
-                  maxLength={80}
-                  required
-                  onSave={(next) => change.mutate({ id: p.id, name: next })}
-                  className="font-medium"
-                />
-                <Draft
-                  label={`Teams of ${p.name}`}
-                  placeholder="Teams"
-                  value={p.teams.join(', ')}
-                  onSave={(next) => change.mutate({ id: p.id, teams: parseTeams(next) })}
-                />
-                <span className="text-muted-foreground w-24 shrink-0 text-[12px]">
-                  {SOURCES[p.source]}
+                {p.from_hook ? (
+                  // The webhook owns name and teams: they change where it sends them from.
+                  <div
+                    className="flex min-w-0 flex-1 items-center gap-2 px-2.5"
+                    title={`Change the name and teams where the webhook ${p.from_hook} sends them from`}
+                  >
+                    <span className="truncate font-medium">{p.name}</span>
+                    <span className="text-muted-foreground truncate text-[13px]">
+                      {p.teams.join(', ')}
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <Draft
+                      label={`Name of ${p.name}`}
+                      value={p.name}
+                      maxLength={80}
+                      required
+                      onSave={(next) => change.mutate({ id: p.id, name: next })}
+                      className="font-medium"
+                    />
+                    <Draft
+                      label={`Teams of ${p.name}`}
+                      placeholder="Teams"
+                      value={p.teams.join(', ')}
+                      onSave={(next) => change.mutate({ id: p.id, teams: parseTeams(next) })}
+                    />
+                  </>
+                )}
+                <span className="text-muted-foreground w-24 shrink-0 truncate text-[12px]">
+                  {p.from_hook ? `From ${p.from_hook}` : SOURCES[p.source]}
                 </span>
                 <Button
                   size="icon"

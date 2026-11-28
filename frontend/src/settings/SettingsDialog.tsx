@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   UserRound,
   Users,
+  Webhook,
   X,
 } from 'lucide-react'
 import { useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
@@ -37,6 +38,7 @@ import { Profile } from '@/settings/sections/Profile'
 import { Security } from '@/settings/sections/Security'
 import { Sharing } from '@/settings/sections/Sharing'
 import { TaskSource } from '@/settings/sections/TaskSource'
+import { Webhooks } from '@/settings/sections/Webhooks'
 import { openSettings, useSettingsSection, type Section } from '@/settings/store'
 import { Scroller } from '@/components/Scroller'
 
@@ -51,7 +53,7 @@ type Entry = {
 
 const VISITOR_HIDDEN = new Set<Section>(['profile', 'security', 'tracker', 'api-keys'])
 // A public demo instance offers no API keys to anyone.
-const DEMO_HIDDEN = new Set<Section>(['api-keys'])
+const DEMO_HIDDEN = new Set<Section>(['api-keys', 'webhooks'])
 // A tracker token, API keys and everything of the Workspace group live in a workspace.
 const WORKSPACE_ONLY = new Set<Section>([
   'tracker',
@@ -60,6 +62,7 @@ const WORKSPACE_ONLY = new Set<Section>([
   'people',
   'sharing',
   'planning',
+  'webhooks',
 ])
 
 const GROUPS: { title: string; entries: Entry[] }[] = [
@@ -96,6 +99,13 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
         need: 'admin',
       },
       { id: 'sharing', label: 'Sharing', Icon: Link2, render: () => <Sharing />, need: 'admin' },
+      {
+        id: 'webhooks',
+        label: 'Webhooks',
+        Icon: Webhook,
+        render: () => <Webhooks />,
+        need: 'admin',
+      },
       {
         id: 'planning',
         label: 'Stages and people',

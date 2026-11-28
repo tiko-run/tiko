@@ -24,6 +24,8 @@ const personSchema = z.object({
   source: z.enum(['manual', 'tracker']),
   archived: z.boolean(),
   off: z.array(timeOffSchema),
+  /** The webhook that owns name and teams; null for people kept by hand (spec 060). */
+  from_hook: z.string().nullish(),
 })
 export type Person = z.infer<typeof personSchema>
 
