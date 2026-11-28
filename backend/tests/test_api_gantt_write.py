@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.v1 import deps as v1_deps
 from app.config import Settings
 from app.main import create_app
 from tests.conftest import signed_in
@@ -308,3 +309,17 @@ def test_a_dry_run_brings_without_writing_and_bring_needs_a_task(app, admin):
     plain = {"op": "add_row", "title": "X", "bring": ["children"]}
     refused = key.patch(url, json={"steps": [plain]})
     assert refused.status_code == 422, refused.json()
+
+
+def test_bringing_spends_one_more_search(app, admin, monkeypatch):
+    board_id = board(admin, "Plan", {"nodes": [], "edges": []})
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    _q1(key, board_id)
+    monkeypatch.setattr(v1_deps, "SEARCHES", 2)
+    plain = steps(key, board_id, "q1", {"op": "add_row", "task": "DEMO-3"})
+    assert plain.status_code == 200, plain.json()
+    # The task costs the last search; asking for what it brings is one past the budget.
+    bring = {"op": "add_row", "task": "DEMO-4", "bring": ["children"]}
+    refused = steps(key, board_id, "q1", bring)
+    assert code(refused) == "rate_limited"
+    assert [r["key"] for r in plan(key, board_id, "q1")["rows"]] == ["DEMO-3"]

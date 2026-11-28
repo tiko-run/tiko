@@ -6,7 +6,7 @@ from pydantic import SecretStr
 
 from app.adapters.tasks.jira_cloud import JiraCloudProvider
 from app.adapters.tasks.jira_dc import JiraDcProvider
-from app.domain.relations import MAX_GROUP, Related, group
+from app.domain.relations import MAX_CALL, MAX_GROUP, Related, group
 from app.domain.settings import JiraCredentials
 from app.domain.tasks import Task
 from tests.jira_cloud_fake import EMAIL, FakeJiraCloud
@@ -97,6 +97,41 @@ def test_cloud_reads_every_level_from_parent():
         ("PLAN-2", "children", "PLAN-3"),
         ("PLAN-3", "subtasks", "PLAN-5"),
     }
+
+
+def cloud(fake: FakeJiraCloud) -> JiraCloudProvider:
+    creds = JiraCredentials(
+        base_url="https://example.atlassian.net", token=SecretStr(TOKEN), email=EMAIL, kind="cloud"
+    )
+    return JiraCloudProvider(lambda: creds, httpx.Client(transport=httpx.MockTransport(fake)))
+
+
+def test_cloud_reads_children_page_by_page():
+    issues = {"PLAN-1": typed("PLAN-1", "Epic")}
+    for n in range(2, 152):
+        issues[f"PLAN-{n}"] = typed(f"PLAN-{n}", "Story", parent={"key": "PLAN-1"})
+    fake = FakeJiraCloud(issues)
+    related = cloud(fake).related(["PLAN-1"], links=False)
+    assert len(related) == 150
+    pages = [r for r in fake.requests if r.url.path.endswith("/search/jql")]
+    assert len(pages) == 2
+
+
+def test_thirty_epics_in_one_call_stop_at_the_call_cap():
+    issues: dict[str, dict] = {}
+    epics = [f"PLAN-{n}" for n in range(1, 31)]
+    for epic in epics:
+        issues[epic] = typed(epic, "Epic")
+        for n in range(20):
+            key = f"{epic}{n:02d}".replace("PLAN-", "STORY-")
+            issues[key] = typed(key, "Story", customfield_10014=epic)
+    fake = FakeJira(issues)
+    fake.fields = [EPIC_LINK]
+    related = dc(fake).related(epics, links=False)
+    assert len(related) == MAX_CALL
+    assert {r.of for r in related} <= set(epics)
+    searches = [r for r in fake.requests if r.url.path.endswith("/search")]
+    assert len(searches) == 2
 
 
 def task(key: str) -> Task:

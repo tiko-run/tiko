@@ -68,10 +68,15 @@ class FakeJiraCloud(FakeJira):
             refused = ["Unbounded JQL queries are not allowed here."]
             return httpx.Response(400, json={"errorMessages": refused})
         found = filtered(body["jql"], self.issues)
-        page = found[: body["maxResults"]]
+        # The token is just where the next page starts.
+        start = int(body.get("nextPageToken") or 0)
+        page = found[start : start + body["maxResults"]]
         if body.get("fields") == ["id"]:
             page = [{"id": str(n)} for n, _ in enumerate(page)]
-        return httpx.Response(200, json={"issues": page, "isLast": len(found) <= len(page)})
+        answer: dict = {"issues": page, "isLast": start + len(page) >= len(found)}
+        if not answer["isLast"]:
+            answer["nextPageToken"] = str(start + len(page))
+        return httpx.Response(200, json=answer)
 
 
 def _body(request: httpx.Request) -> dict:
