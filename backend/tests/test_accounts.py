@@ -310,6 +310,7 @@ def test_upgrade_from_v2026_10_9_opens_as_admin(tmp_path, monkeypatch, capsys):
         "token_state": "set",
         "kind": "dc",
         "start_field": None,
+        "child_links": [],
     }
 
     # Once the admin exists, the variable no longer opens anything and the log says why.

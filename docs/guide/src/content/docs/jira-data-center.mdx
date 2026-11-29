@@ -59,6 +59,10 @@ A card shows the task's start and due dates when Jira has them.
 - **Start date:** Jira has no start field of its own, so tiko reads the first filled field named Start date or Target start. Projects that keep the start in different fields both work without setup.
 - **Another field name:** if your site keeps the start in a field with another name, an admin picks that field in **Settings → Task source → Start date field**.
 
+## Links that count as children
+
+Some sites tie a goal to its parts with a link, such as "is parent of", instead of Epic Link or Parent Link. An admin picks such link types in **Settings → Task source → Links that count as children**, each direction in Jira's own words. When a task is added to a Gantt, tasks linked to it that way come with its child issues and land under it; a direction left unpicked stays an ordinary link. Jira Cloud works the same way.
+
 ## Other trackers
 
 The full list, with what is planned, is in [Task trackers](../trackers/). What the card tool takes for Jira is in [What you can add](../what-you-can-add/).

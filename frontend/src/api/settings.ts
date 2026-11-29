@@ -15,6 +15,8 @@ const settingsSchema = z.object({
     kind: jiraKind.nullable().default(null),
     /** The field a task's start is read from; null finds it by name. */
     start_field: z.string().nullable().default(null),
+    /** Link directions (`link:<id>:out`) whose tasks count as children. */
+    child_links: z.array(z.string()).default([]),
   }),
   /** Whether board owners may make a public link. */
   public_links: z.boolean(),
@@ -39,6 +41,8 @@ export type SettingsChange = {
   jira?: { base_url: string; token?: string }
   // Empty goes back to finding the field by name.
   jira_start_field?: string
+  // Replaces the whole list.
+  jira_child_links?: string[]
   public_links?: boolean
   api_keys?: boolean
   full_keys?: boolean
@@ -70,6 +74,13 @@ export type DateField = z.infer<typeof dateFieldsSchema>[number]
 /** The Jira site's own date fields, read with the admin's token. */
 export function getJiraDateFields() {
   return fetchJson('/api/settings/jira/date-fields', dateFieldsSchema)
+}
+
+const linkTypesSchema = z.array(z.object({ id: z.string(), name: z.string() }))
+
+/** The Jira site's link types, one item per direction in Jira's words. */
+export function getJiraLinkTypes() {
+  return fetchJson('/api/settings/jira/link-types', linkTypesSchema)
 }
 
 const trackerSchema = z.object({

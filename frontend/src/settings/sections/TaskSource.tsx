@@ -2,11 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { getJiraDateFields, getSettings, saveSettings, type Settings } from '@/api/settings'
+import {
+  getJiraDateFields,
+  getJiraLinkTypes,
+  getSettings,
+  saveSettings,
+  type Settings,
+} from '@/api/settings'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -58,16 +65,22 @@ function StartField({
             <ChevronDown strokeWidth={1.75} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        {/* A site may list dozens of date fields with long names: a fixed width, one line each,
+            and a scroll within the screen. */}
+        <DropdownMenuContent
+          align="start"
+          collisionPadding={8}
+          className="max-h-[min(var(--radix-dropdown-menu-content-available-height),22rem)] w-80 overflow-y-auto"
+        >
           <DropdownMenuRadioGroup
             value={value || AUTO}
             onValueChange={(id) => onChange(id === AUTO ? '' : id)}
           >
             <DropdownMenuRadioItem value={AUTO}>Auto</DropdownMenuRadioItem>
             {fields.data?.map((field) => (
-              <DropdownMenuRadioItem key={field.id} value={field.id}>
-                {field.name}
-                <span className="text-muted-foreground ml-auto pl-3 font-mono text-[11px]">
+              <DropdownMenuRadioItem key={field.id} value={field.id} title={field.name}>
+                <span className="min-w-0 flex-1 truncate">{field.name}</span>
+                <span className="text-muted-foreground shrink-0 pl-3 font-mono text-[11px]">
                   {field.id}
                 </span>
               </DropdownMenuRadioItem>
@@ -84,6 +97,74 @@ function StartField({
   )
 }
 
+/** Jira link directions whose tasks come as children when a task is added to a Gantt. */
+function ChildLinks({
+  site,
+  value,
+  onChange,
+}: {
+  site: string
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const types = useQuery({ queryKey: ['jira-link-types', site], queryFn: getJiraLinkTypes })
+  const names = new Map(types.data?.map((type) => [type.id, type.name]))
+  const shown = value.map((id) => names.get(id) ?? id).join(', ')
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label id="child-links-label">Links that count as children</Label>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-fit max-w-full"
+            aria-labelledby="child-links-label child-links-value"
+          >
+            <span id="child-links-value" className="truncate">
+              {shown || 'None'}
+            </span>
+            <ChevronDown strokeWidth={1.75} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          collisionPadding={8}
+          className="max-h-[min(var(--radix-dropdown-menu-content-available-height),22rem)] w-80 overflow-y-auto"
+        >
+          {[
+            ...(types.data ?? []),
+            // A saved type Jira no longer lists stays here by its id, so it can be removed.
+            ...(types.data
+              ? value.filter((id) => !names.has(id)).map((id) => ({ id, name: id }))
+              : []),
+          ].map((type) => {
+            const on = value.includes(type.id)
+            return (
+              <DropdownMenuCheckboxItem
+                key={type.id}
+                checked={on}
+                disabled={!on && value.length >= 10}
+                title={type.name}
+                onSelect={(event) => event.preventDefault()}
+                onCheckedChange={() =>
+                  onChange(on ? value.filter((id) => id !== type.id) : [...value, type.id])
+                }
+              >
+                <span className="min-w-0 flex-1 truncate">{type.name}</span>
+              </DropdownMenuCheckboxItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <p className="text-muted-foreground text-[13px]">
+        A task linked this way comes under its task when it is added to a Gantt, like a child issue.
+        {types.isError && ' Connect your own token in My tracker to pick link types.'}
+      </p>
+    </div>
+  )
+}
+
 function TaskSourceForm({ settings }: { settings: Settings }) {
   const providerLocked = settings.locked.includes('provider')
   const urlLocked = settings.locked.includes('jira_base_url')
@@ -92,6 +173,7 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
   const [baseUrl, setBaseUrl] = useState(settings.jira.base_url ?? '')
   const [intervalS, setIntervalS] = useState(String(settings.refresh_interval_s))
   const [startField, setStartField] = useState(settings.jira.start_field ?? '')
+  const [childLinks, setChildLinks] = useState(settings.jira.child_links)
   // A field belongs to the site it was read from: shown for the saved URL only.
   const sameSite =
     provider === 'jira' && !!settings.jira.base_url && baseUrl.trim() === settings.jira.base_url
@@ -102,12 +184,13 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
         provider,
         refresh_interval_s: Number(intervalS),
         ...(baseUrl.trim() && { jira: { base_url: baseUrl.trim() } }),
-        ...(sameSite && { jira_start_field: startField }),
+        ...(sameSite && { jira_start_field: startField, jira_child_links: childLinks }),
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['settings'], saved)
       // A new site clears the choice on the server; the form follows, so a later save keeps it.
       setStartField(saved.jira.start_field ?? '')
+      setChildLinks(saved.jira.child_links)
       // Cards resolve through the selected provider, so re-read open boards.
       void queryClient.invalidateQueries({ queryKey: ['board'] })
       void queryClient.invalidateQueries({ queryKey: ['refresh'] })
@@ -207,6 +290,13 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
             site={settings.jira.base_url ?? ''}
             value={startField}
             onChange={setStartField}
+          />
+        )}
+        {sameSite && (
+          <ChildLinks
+            site={settings.jira.base_url ?? ''}
+            value={childLinks}
+            onChange={setChildLinks}
           />
         )}
       </fieldset>

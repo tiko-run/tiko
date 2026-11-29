@@ -160,7 +160,8 @@ def field_sources(person: CurrentPerson, request: Request) -> list[FieldSource]:
     """The task sources a Gantt column can read fields from (spec 061)."""
     return [
         FieldSource(id=s, name=SOURCES[s].name if s in SOURCES else s)
-        for s in _field_sources(request)
+        # The demo tracker last: a connected tracker is the one people mean.
+        for s in sorted(_field_sources(request), key=lambda s: s == "demo")
     ]
 
 

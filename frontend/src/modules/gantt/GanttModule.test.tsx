@@ -946,7 +946,8 @@ test('a new field from the picker becomes a column', async () => {
   try {
     renderGantt({}, tree(), FIELDS)
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
-    const field = screen.getByLabelText('New field')
+    fireEvent.click(screen.getByRole('button', { name: 'New field' }))
+    const field = screen.getByLabelText('Name of the new field')
     fireEvent.change(field, { target: { value: 'Budget code' } })
     fireEvent.submit(field)
     await vi.waitFor(() => expect(current().columns).toEqual(['f7', 'f9']))

@@ -231,3 +231,67 @@ def test_linear_pages_sub_issues_past_its_page_size():
     bodies = [json.loads(r.content) for r in fake.requests]
     asked = [b for b in bodies if "parent: {id:" in b["query"]]
     assert [b["variables"]["first"] for b in asked] == [250, 250]
+
+
+PARENT = {"id": "10500", "name": "Hierarchy", "inward": "is child of", "outward": "is parent of"}
+
+
+def with_child_links(fake: FakeJira, *groups: str) -> JiraDcProvider:
+    creds = JiraCredentials(
+        base_url="https://jira.example.com", token=SecretStr(TOKEN), child_links=groups
+    )
+    return JiraDcProvider(lambda: creds, httpx.Client(transport=httpx.MockTransport(fake)))
+
+
+def test_chosen_link_direction_brings_children_without_links_asked():
+    issues = site()
+    issues["PLAN-1"]["fields"]["issuelinks"] = [
+        {"type": PARENT, "outwardIssue": {"key": "PLAN-6"}},
+        {"type": RELATES, "outwardIssue": {"key": "PLAN-4"}},
+    ]
+    issues["PLAN-6"]["fields"]["issuelinks"] = [{"type": PARENT, "inwardIssue": {"key": "PLAN-1"}}]
+    provider = with_child_links(FakeJira(issues), "link:10500:out")
+    related = provider.related(["PLAN-1", "PLAN-6"], links=False)
+    assert [(r.of, r.group, r.label, r.kind, r.task.key) for r in related] == [
+        ("PLAN-1", "children", "Child issues", "under", "PLAN-6")
+    ]
+    with_links = shape(provider.related(["PLAN-1", "PLAN-6"], links=True))
+    assert with_links == {
+        ("PLAN-1", "children", "PLAN-6"),
+        ("PLAN-1", "link:10003:out", "PLAN-4"),
+        ("PLAN-6", "link:10500:in", "PLAN-1"),
+    }
+
+
+def test_a_task_both_parent_child_and_link_child_counts_once():
+    issues = site()
+    issues["PLAN-1"]["fields"]["issuelinks"] = [{"type": PARENT, "outwardIssue": {"key": "PLAN-2"}}]
+    fake = FakeJira(issues)
+    fake.fields = [PARENT_LINK]
+    related = with_child_links(fake, "link:10500:out").related(["PLAN-1"], links=False)
+    [groups] = group(related, ["PLAN-1"])
+    assert [(g.id, g.count) for g in groups.groups] == [("children", 1)]
+
+
+def test_no_child_links_no_link_search():
+    fake = FakeJira(site())
+    dc(fake).related(["PLAN-1"], links=False)
+    assert not [r for r in fake.requests if b"issuelinks" in r.content]
+
+
+def test_a_sub_task_also_linked_as_a_child_stays_a_sub_task():
+    issues = site()
+    issues["PLAN-3"]["fields"]["issuelinks"] = [{"type": PARENT, "outwardIssue": {"key": "PLAN-5"}}]
+    related = with_child_links(FakeJira(issues), "link:10500:out").related(["PLAN-3"], links=False)
+    assert shape(related) == {("PLAN-3", "subtasks", "PLAN-5")}
+
+
+def test_link_types_in_a_wrong_shape_are_jira_unavailable():
+    import pytest
+
+    from app.domain.errors import JiraUnavailable
+
+    fake = FakeJira(site())
+    fake.link_types = 42  # type: ignore[assignment]
+    with pytest.raises(JiraUnavailable):
+        dc(fake).link_types()

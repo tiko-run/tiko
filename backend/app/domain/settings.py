@@ -23,6 +23,9 @@ KIND_RETRY_S = 60
 MAX_TYPE_ICONS = 50
 # A task type's name to an icon's name; the web app knows the icons and draws its own for others.
 TypeName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+MAX_CHILD_LINKS = 10
+# A Jira link type and the direction read from the task, as spec 059 names link groups.
+LinkGroup = Annotated[str, StringConstraints(pattern=r"^link:\d+:(in|out)$")]
 IconName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
 
@@ -77,6 +80,8 @@ class SettingsIn(BaseModel):
     jira: JiraIn | None = None
     # The Jira field a task's start is read from; empty goes back to finding it by name.
     jira_start_field: str | None = Field(default=None, max_length=100, pattern=r"^[\w.]*$")
+    # Link directions whose tasks count as children (spec 062); replaces the whole list.
+    jira_child_links: list[LinkGroup] | None = Field(default=None, max_length=MAX_CHILD_LINKS)
     public_links: bool | None = None
     api_keys: bool | None = None
     full_keys: bool | None = None
@@ -89,6 +94,7 @@ class JiraView(BaseModel):
     token_state: TokenState
     kind: JiraKind | None = None
     start_field: str | None = None
+    child_links: list[str] = Field(default_factory=list)
 
 
 LockedField = Literal["provider", "jira_base_url"]
@@ -122,6 +128,8 @@ class JiraCredentials:
     kind: JiraKind = "dc"
     # The admin's choice of the start date field; None finds it by name.
     start_field: str | None = None
+    # Link groups (`link:<id>:out`) whose tasks come as children.
+    child_links: tuple[str, ...] = ()
 
 
 class SettingsService:
@@ -235,6 +243,14 @@ class SettingsService:
             return {}
         return stored if isinstance(stored, dict) else {}
 
+    @staticmethod
+    def _child_links(values: Mapping[str, str | None]) -> list[str]:
+        try:
+            stored = json.loads(values.get("jira_child_links") or "[]")
+        except ValueError:
+            return []
+        return [g for g in stored if isinstance(g, str)] if isinstance(stored, list) else []
+
     def set_api_keys(self, on: bool) -> None:
         self._repo.set_many({"api_keys": "1" if on else None})
 
@@ -252,6 +268,7 @@ class SettingsService:
                 token_state=self.token_state(user_id),
                 kind=self.jira_kind(),
                 start_field=values.get("jira_start_field") or None,
+                child_links=self._child_links(values),
             ),
             public_links=values.get("public_links") != "0",
             api_keys=values.get("api_keys") == "1",
@@ -286,6 +303,10 @@ class SettingsService:
             # A field id means nothing on another site.
             if change.jira.base_url != current.get("jira_base_url"):
                 values["jira_start_field"] = None
+                values["jira_child_links"] = None
+        if change.jira_child_links is not None:
+            links = list(dict.fromkeys(change.jira_child_links))
+            values["jira_child_links"] = json.dumps(links) if links else None
         if change.jira_start_field is not None:
             values["jira_start_field"] = change.jira_start_field or None
         if change.public_links is not None:
@@ -435,10 +456,15 @@ class SettingsService:
         if secret is None:
             raise JiraNotConfigured("Connect your Jira token in Settings → My tracker.")
         # The choice belongs to the site it was made on, not to one an admin is testing.
-        start_field = self._values().get("jira_start_field") if url == stored_url else None
+        values = self._values()
+        same_site = url == stored_url
+        start_field = values.get("jira_start_field") if same_site else None
+        child_links = tuple(self._child_links(values)) if same_site else ()
         kind = self.jira_kind(url) or "dc"
         if kind == "dc":
-            return JiraCredentials(base_url=url, token=secret, start_field=start_field)
+            return JiraCredentials(
+                base_url=url, token=secret, start_field=start_field, child_links=child_links
+            )
         self._require_https_for_cloud(url)
         cloud_email = (email or "").strip() or stored_email
         if not cloud_email and plain is not None:
@@ -446,7 +472,12 @@ class SettingsService:
         if not cloud_email:
             raise JiraNotConfigured("Connect your Jira token in Settings → My tracker.")
         return JiraCredentials(
-            base_url=url, token=secret, email=cloud_email, kind="cloud", start_field=start_field
+            base_url=url,
+            token=secret,
+            email=cloud_email,
+            kind="cloud",
+            start_field=start_field,
+            child_links=child_links,
         )
 
     def caldav_account(self, user_id: str) -> tuple[TokenState, CalDavAccount | None]:

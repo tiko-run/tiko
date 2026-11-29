@@ -26,6 +26,7 @@ import {
   setValue,
   splitOptions,
   toggleColumn,
+  trackerLabel,
   trackerValues,
 } from '@/modules/gantt/fields'
 import { HEADER, type Row } from '@/modules/gantt/rows'
@@ -117,7 +118,10 @@ export function GanttColumns({
 
 /** A tracker's value: read only, never a parent's (spec 061). */
 function TrackerCell({ field, items }: { field: Field; items: string[] }) {
-  const text = items.map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i)).join(', ')
+  const text = items
+    .map((i) => trackerLabel(field, i))
+    .map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i))
+    .join(', ')
   return (
     <div
       title={`${text ? `${text}. ` : ''}From ${sourceName(field.source ?? '')}: ${field.name}`}
@@ -218,34 +222,19 @@ function ColumnPicker({
   useEffect(() => {
     latest.current = content
   }, [content])
-  const [name, setName] = useState('')
-  const [type, setType] = useState<FieldType>('text')
-  const [options, setOptions] = useState('')
-  const [saving, setSaving] = useState(false)
+  // The list of fields, or one of the two ways to add one in its place.
+  const [view, setView] = useState<'list' | 'new' | 'tracker'>('list')
   const columns = content.columns ?? []
   const full = columns.length >= MAX_COLUMNS
-  const create = async (event: FormEvent) => {
-    event.preventDefault()
-    const trimmed = name.trim()
-    const choices = splitOptions(options)
-    if (!trimmed || saving || full || (type === 'list' && !choices.length)) return
-    setSaving(true)
-    try {
-      const created = await addField(trimmed, type, type === 'list' ? choices : [])
-      storeField(queryClient, created)
-      setName('')
-      setOptions('')
-      setType('text')
-      onChange(toggleColumn(latest.current, created.id))
-    } catch (error) {
-      toastError(error as Error)
-    } finally {
-      setSaving(false)
-    }
+  // `active`: the form that asked is still open, so it may go back to the list.
+  const show = (created: Field, active: boolean) => {
+    storeField(queryClient, created)
+    onChange(toggleColumn(latest.current, created.id))
+    if (active) setView('list')
   }
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => !open && setView('list')}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -261,151 +250,211 @@ function ColumnPicker({
         side="bottom"
         align="start"
         collisionPadding={8}
-        className="max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto p-3"
+        className="max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto p-2"
       >
-        <div className="flex flex-col gap-2 text-[13px]">
-          <div className="font-semibold">Columns</div>
-          <div role="group" aria-label="Fields" className="flex flex-col">
-            {fields
-              .filter((f) => !f.archived)
-              .map((f) => {
-                const shown = columns.includes(f.id)
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={shown}
-                    disabled={!shown && full}
-                    onClick={() => onChange(toggleColumn(content, f.id))}
-                    className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
-                  >
-                    <Check className={cn('size-3.5', !shown && 'invisible')} />
-                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                    {f.kind === 'tracker' && (
-                      <span className="text-muted-foreground shrink-0 text-[11px]">
-                        {sourceName(f.source ?? '')}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
+        <div className="flex flex-col gap-1 text-[13px]">
+          <div className="flex items-center justify-between px-2 py-1">
+            <span className="font-semibold">Columns</span>
+            <span className="text-muted-foreground text-[12px] tabular-nums">
+              {columns.length} / {MAX_COLUMNS}
+            </span>
           </div>
-          <form onSubmit={create} className="flex flex-col gap-1.5">
-            <div className="flex gap-1.5">
-              <Input
-                aria-label="New field"
-                placeholder="New field, e.g. Quarter"
-                maxLength={40}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="h-8"
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={
-                  !name.trim() ||
-                  saving ||
-                  full ||
-                  (type === 'list' && !splitOptions(options).length)
-                }
-              >
-                Add
-              </Button>
-            </div>
-            <ToggleGroup
-              type="single"
-              size="sm"
-              variant="outline"
-              aria-label="Type of the new field"
-              value={type}
-              onValueChange={(next) => next && setType(next as FieldType)}
-            >
-              <ToggleGroupItem value="text">Text</ToggleGroupItem>
-              <ToggleGroupItem value="number">Number</ToggleGroupItem>
-              <ToggleGroupItem value="list">List</ToggleGroupItem>
-            </ToggleGroup>
-            {type === 'list' && (
-              <Input
-                aria-label="Options of the new field"
-                placeholder="Options, e.g. Q1, Q2, Q3"
-                value={options}
-                onChange={(event) => setOptions(event.target.value)}
-                className="h-8"
-              />
-            )}
-          </form>
-          <FromTracker
-            disabled={full}
-            added={fields.filter((f) => f.kind === 'tracker' && !f.archived)}
-            onAdd={(created) => {
-              storeField(queryClient, created)
-              onChange(toggleColumn(latest.current, created.id))
-              // Cached tasks have not read the new field yet: read them again now.
-              void queryClient.invalidateQueries({ queryKey: ['refresh'] })
-            }}
-          />
-          <p className="text-muted-foreground text-[12px]">
-            Up to {MAX_COLUMNS} columns. Fields are shared by every board; an empty cell of your own
-            field shows the parent row's value.
-          </p>
+          {view === 'list' && (
+            <>
+              <div role="group" aria-label="Fields" className="flex flex-col">
+                {fields
+                  .filter((f) => !f.archived)
+                  .map((f) => {
+                    const shown = columns.includes(f.id)
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        aria-pressed={shown}
+                        disabled={!shown && full}
+                        onClick={() => onChange(toggleColumn(content, f.id))}
+                        className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
+                      >
+                        <Check className={cn('size-3.5 shrink-0', !shown && 'invisible')} />
+                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        {f.kind === 'tracker' && (
+                          <span className="text-muted-foreground shrink-0 text-[11px]">
+                            {sourceName(f.source ?? '')}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+              </div>
+              <div className="grid grid-cols-2 gap-1 border-t pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={full}
+                  onClick={() => setView('new')}
+                >
+                  <Plus className="size-3.5" />
+                  New field
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={full}
+                  onClick={() => setView('tracker')}
+                >
+                  <Plus className="size-3.5" />
+                  From tracker
+                </Button>
+              </div>
+            </>
+          )}
+          {view === 'new' && <NewField full={full} onCancel={() => setView('list')} onAdd={show} />}
+          {view === 'tracker' && (
+            <FromTracker
+              added={fields.filter((f) => f.kind === 'tracker' && !f.archived)}
+              full={full}
+              onBack={() => setView('list')}
+              onAdd={(created, active) => {
+                show(created, active)
+                // Cached tasks have not read the new field yet: read them again now.
+                void queryClient.invalidateQueries({ queryKey: ['refresh'] })
+              }}
+            />
+          )}
         </div>
       </PopoverContent>
     </Popover>
   )
 }
 
-/** A field of a connected tracker as a column: pick the tracker, find the field by name. */
-function FromTracker({
-  disabled,
-  added,
+/** False once the component is gone, so a late answer does not move a form opened after it. */
+function useAlive() {
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  return alive
+}
+
+/** A field of your own: a name, a type, and options for a list. */
+function NewField({
+  full,
+  onCancel,
   onAdd,
 }: {
-  disabled: boolean
+  full: boolean
+  onCancel: () => void
+  onAdd: (field: Field, active: boolean) => void
+}) {
+  const alive = useAlive()
+  const [name, setName] = useState('')
+  const [type, setType] = useState<FieldType>('text')
+  const [options, setOptions] = useState('')
+  const [saving, setSaving] = useState(false)
+  const choices = splitOptions(options)
+  const ready = Boolean(name.trim()) && !saving && !full && (type !== 'list' || choices.length > 0)
+  const create = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!ready) return
+    setSaving(true)
+    try {
+      const created = await addField(name.trim(), type, type === 'list' ? choices : [])
+      onAdd(created, alive.current)
+    } catch (error) {
+      toastError(error as Error)
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <form onSubmit={create} className="flex flex-col gap-2 border-t px-1 pt-2">
+      <Input
+        autoFocus
+        aria-label="Name of the new field"
+        placeholder="Name, e.g. Quarter"
+        maxLength={40}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        className="h-8"
+      />
+      <ToggleGroup
+        type="single"
+        size="sm"
+        variant="outline"
+        aria-label="Type of the new field"
+        value={type}
+        onValueChange={(next) => next && setType(next as FieldType)}
+        className="w-full"
+      >
+        <ToggleGroupItem value="text" className="flex-1">
+          Text
+        </ToggleGroupItem>
+        <ToggleGroupItem value="number" className="flex-1">
+          Number
+        </ToggleGroupItem>
+        <ToggleGroupItem value="list" className="flex-1">
+          List
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {type === 'list' && (
+        <Input
+          aria-label="Options of the new field"
+          placeholder="Options, e.g. Q1, Q2, Q3"
+          value={options}
+          onChange={(event) => setOptions(event.target.value)}
+          className="h-8"
+        />
+      )}
+      <div className="flex justify-end gap-1">
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!ready}>
+          Add
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** A field of a connected tracker as a column: pick the tracker, find the field by name. */
+function FromTracker({
+  added,
+  full,
+  onBack,
+  onAdd,
+}: {
   /** Tracker fields the workspace already has: offered no more. */
   added: Field[]
-  onAdd: (field: Field) => void
+  full: boolean
+  onBack: () => void
+  onAdd: (field: Field, active: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const alive = useAlive()
   const [source, setSource] = useState('')
   const [query, setQuery] = useState('')
-  const sources = useQuery({
-    queryKey: ['field-sources'],
-    queryFn: listFieldSources,
-    enabled: open,
-  })
+  const sources = useQuery({ queryKey: ['field-sources'], queryFn: listFieldSources })
   const picked = source || sources.data?.[0]?.id || ''
   const found = useQuery({
     queryKey: ['tracker-fields', picked, query.trim()],
     queryFn: () => findTrackerFields(picked, query.trim()),
-    enabled: open && Boolean(picked),
+    enabled: Boolean(picked),
   })
   const add = async (id: string) => {
     try {
-      onAdd(await addTrackerField(picked, id))
-      setQuery('')
+      const created = await addTrackerField(picked, id)
+      onAdd(created, alive.current)
     } catch (error) {
       toastError(error as Error)
     }
   }
-  if (!open) {
-    return (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-      >
-        From a tracker…
-      </Button>
-    )
-  }
   return (
-    <div role="group" aria-label="From a tracker" className="flex flex-col gap-1.5 border-t pt-2">
-      {sources.data?.length === 1 && (
-        <p className="text-muted-foreground text-[12px]">From {sources.data[0].name}</p>
-      )}
+    <div role="group" aria-label="From tracker" className="flex flex-col gap-2 border-t px-1 pt-2">
       {(sources.data?.length ?? 0) > 1 && (
         <select
           aria-label="Tracker"
@@ -421,25 +470,28 @@ function FromTracker({
         </select>
       )}
       <Input
+        autoFocus
         aria-label="Find a tracker field"
-        placeholder="Find a field by name"
+        placeholder={
+          sources.data?.length === 1 ? `Find a field in ${sources.data[0].name}` : 'Find a field'
+        }
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         className="h-8"
       />
-      <div className="flex max-h-48 flex-col overflow-y-auto">
+      <div className="-mx-1 flex max-h-56 flex-col overflow-y-auto">
         {found.data?.map((f) => {
           const have = added.some((a) => a.source === picked && a.tracker_field === f.id)
           return (
             <button
               key={f.id}
               type="button"
-              disabled={disabled || have}
+              disabled={have || full}
               onClick={() => void add(f.id)}
               className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
             >
-              <span>{f.name}</span>
-              <span className="text-muted-foreground text-[11px]">
+              <span className="truncate">{f.name}</span>
+              <span className="text-muted-foreground truncate text-[11px]">
                 {have ? 'Already a field' : `${f.type} · ${f.id}`}
                 {!have && f.project ? ` · project ${f.project}` : ''}
               </span>
@@ -449,6 +501,11 @@ function FromTracker({
         {found.data?.length === 0 && (
           <p className="text-muted-foreground px-2 py-1 text-[12px]">No field matches.</p>
         )}
+      </div>
+      <div className="flex justify-start">
+        <Button type="button" size="sm" variant="ghost" onClick={onBack}>
+          Back
+        </Button>
       </div>
     </div>
   )

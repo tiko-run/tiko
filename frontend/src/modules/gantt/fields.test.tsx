@@ -9,6 +9,7 @@ import {
   setValue,
   splitOptions,
   toggleColumn,
+  trackerLabel,
   trackerValues,
 } from '@/modules/gantt/fields'
 import type { Task } from '@/api/tasks'
@@ -210,7 +211,7 @@ describe('tracker fields', () => {
       </QueryClientProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'From a tracker…' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'From tracker' }))
     fireEvent.click(await screen.findByRole('button', { name: /Quarter/ }))
     await waitFor(() => expect(changed.at(-1)?.columns).toEqual(['tq']))
     expect(fetchMock).toHaveBeenCalledWith(
@@ -271,4 +272,9 @@ describe('review rules', () => {
     expect(trackerValues(field, task('https://jira.example.com/browse/A-1'))).toEqual(['Q1'])
     expect(trackerValues(field, task('https://old.example.com/browse/A-1'))).toEqual([])
   })
+})
+
+it('a tracker date reads in words, other values as they are', () => {
+  expect(trackerLabel({ type: 'date' }, '2026-12-08')).toMatch(/^Dec 8/)
+  expect(trackerLabel({ type: 'option' }, '2026-12-08')).toBe('2026-12-08')
 })

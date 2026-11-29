@@ -528,9 +528,30 @@ class JiraDcProvider:
         issues = query_answer(response).get("issues")
         return base_url, issues if isinstance(issues, list) else []
 
+    def link_types(self) -> list[tuple[str, str]]:
+        """Each link type of the site twice, as (group id, Jira's words) per direction."""
+        _, response = self._request("GET", "/rest/api/2/issueLinkType")
+        if response.status_code != 200:
+            raise JiraUnavailable(f"Jira returned {response.status_code}")
+        kinds = _json(response).get("issueLinkTypes")
+        if kinds is None:
+            kinds = []
+        if not isinstance(kinds, list):
+            raise JiraUnavailable("Jira answered with something other than link types")
+        out: list[tuple[str, str]] = []
+        for kind in kinds:
+            if not isinstance(kind, dict) or not str(kind.get("id") or "").isdigit():
+                continue
+            for words, direction in (("outward", "out"), ("inward", "in")):
+                label = kind.get(words) or kind.get("name")
+                if isinstance(label, str) and label:
+                    out.append((f"link:{kind['id']}:{direction}", label))
+        return out
+
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Sub-tasks and children of each key, one level down: `parent` everywhere, plus Epic
-        Link and Parent Link where the site keeps them apart; linked tasks when asked."""
+        Link and Parent Link where the site keeps them apart, plus links the admin counts as
+        children (spec 062); other linked tasks when asked."""
         keys = [k for k in dict.fromkeys(keys) if _KEY.match(k)]
         if not keys:
             return []
@@ -569,13 +590,33 @@ class JiraDcProvider:
                         kind="under",
                     )
                 )
-        if links and len(out) < MAX_CALL:
-            out += self._linked(keys, MAX_CALL - len(out))
+        child_links = set(self._credentials().child_links)
+        if (links or child_links) and len(out) < MAX_CALL:
+            only = None if links else child_links
+            # A sub-task or child also linked as a child stays where its parent field put it.
+            under = {(r.of, r.task.key) for r in out}
+            for found in self._linked(keys, MAX_CALL - len(out), only):
+                if found.group in child_links:
+                    if (found.of, found.task.key) in under:
+                        continue
+                    out.append(
+                        found.model_copy(
+                            update={
+                                "group": CHILDREN,
+                                "label": "Child issues",
+                                "kind": "under",
+                                "blocking": False,
+                            }
+                        )
+                    )
+                else:
+                    out.append(found)
         return out
 
-    def _linked(self, keys: list[str], limit: int) -> list[Related]:
+    def _linked(self, keys: list[str], limit: int, only: set[str] | None = None) -> list[Related]:
         """Linked tasks of each key, grouped by link type and direction: on X a link with an
-        outward issue Y reads "X <outward> Y", with an inward one "X <inward> Y"."""
+        outward issue Y reads "X <outward> Y", with an inward one "X <inward> Y". `only` keeps
+        the given groups, so the limit is spent on them."""
         try:
             _, issues = self._issues(f"key in ({', '.join(keys)})", ["issuelinks"], len(keys))
         except InvalidJql:
@@ -599,6 +640,8 @@ class JiraDcProvider:
                         # Jira marks no link as blocking; its default type is named Blocks.
                         blocking = (kind.get("name") or "").lower() == "blocks"
                         found.append((of, f"link:{kind['id']}:{direction}", label, blocking, other))
+        if only is not None:
+            found = [f for f in found if f[1] in only]
         wanted = list(dict.fromkeys(f[4] for f in found))[:limit]
         if not wanted:
             return []

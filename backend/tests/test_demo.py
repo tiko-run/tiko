@@ -134,6 +134,7 @@ def test_a_visitor_works_on_the_demo_tasks_next_to_a_tracker(jira_app):
         "token_state": "none",
         "kind": None,
         "start_field": None,
+        "child_links": [],
     }
     assert ann.get("/api/me/tracker").json() == {
         "provider": "demo",
