@@ -21,12 +21,12 @@ description: "Task list for Gantt columns from tracker fields"
 
 ## Phase 3: Slice `tracker-columns`
 
-- [ ] T008 Stand check: unknown field ids, DC sprint string, Advanced Roadmaps team shape
-- [ ] T009 `KnowsFields` port, `Task.fields`, Jira DC and Cloud short types and renderers, ids in every read path
-- [ ] T010 Demo source fields
-- [ ] T011 Picker route and "From a tracker" in the column picker; read-only cells
-- [ ] T012 API v1, MCP `read_gantt`, `.tiko` tracker fields, guide, CHANGELOG
+- [ ] T008 Stand check (not run: no Jira at hand; unknown ids are never sent, sprint strings and team shapes are read defensively): unknown field ids, DC sprint string, Advanced Roadmaps team shape
+- [x] T009 `KnowsFields` port, `Task.fields`, Jira DC and Cloud short types and renderers, ids in every read path
+- [x] T010 Demo source fields
+- [x] T011 Picker route and "From a tracker" in the column picker; read-only cells
+- [x] T012 API v1, MCP `read_gantt`, `.tiko` tracker fields, guide, CHANGELOG
 
 ## Phase 4: Slice `tracker-filters`
 
-- [ ] T013 Filters and saved views on tracker columns, by item
+- [x] T013 Filters and saved views on tracker columns, by item

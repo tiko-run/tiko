@@ -313,7 +313,7 @@ export function GanttModule({
     ...new Set(content.rows.flatMap((row) => taskOf(row)?.assignee_name ?? [])),
   ].sort()
   const full = content.rows.length >= MAX_ROWS
-  const visible = shownRows(content, planning)
+  const visible = shownRows(content, planning, taskOf)
   const filtered = activeFilters(content, planning.enabled) !== null
   const nested = !readOnly && content.rows.some((r) => r.parent)
   const indexOf = new Map(content.rows.map((r, i) => [r.id, i]))
@@ -648,7 +648,12 @@ export function GanttModule({
             className={cn('shrink-0', expanded && 'bg-card sticky top-0 left-0 z-40')}
             style={expanded ? { width } : undefined}
           >
-            <GanttFilters content={content} planning={planning} onChange={onChange} />
+            <GanttFilters
+              content={content}
+              planning={planning}
+              taskOf={taskOf}
+              onChange={onChange}
+            />
           </div>
         )}
         <div className="flex min-h-0 flex-1">
@@ -825,6 +830,7 @@ export function GanttModule({
                 visible={visible.map(({ row }) => row)}
                 selected={selection}
                 fields={planning.fields}
+                taskOf={taskOf}
                 rowHeight={height}
                 lane={lane}
                 stickTop={expanded ? stickTop : undefined}

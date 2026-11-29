@@ -266,6 +266,10 @@ def test_a_member_adds_renames_and_archives_a_field(client: TestClient) -> None:
         "archived": False,
         "type": "text",
         "options": [],
+        "kind": "own",
+        "source": None,
+        "site": None,
+        "tracker_field": None,
     }
     path = f"/api/planning/fields/{quarter['id']}"
     assert ann.patch(path, json={"name": "Qtr"}).json()["name"] == "Qtr"

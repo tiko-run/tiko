@@ -24,6 +24,8 @@ export const taskSchema = z.object({
   due: z.string().nullable().optional(),
   start_field: z.string().nullable().optional(),
   due_field: z.string().nullable().optional(),
+  /** Tracker fields shown as Gantt columns, by the tracker's field id (spec 061). */
+  fields: z.record(z.string(), z.array(z.string())).optional(),
 })
 
 export type Task = z.infer<typeof taskSchema>

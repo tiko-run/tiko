@@ -3050,6 +3050,11 @@
             "type": "boolean",
             "title": "Archived"
           },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "own"
+          },
           "type": {
             "type": "string",
             "title": "Type",
@@ -3062,6 +3067,17 @@
             "type": "array",
             "title": "Options",
             "default": []
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           }
         },
         "type": "object",

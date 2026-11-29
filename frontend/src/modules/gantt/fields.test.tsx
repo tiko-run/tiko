@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ADD_COLUMN_WIDTH,
   cellValue,
@@ -10,10 +10,11 @@ import {
   splitOptions,
   toggleColumn,
 } from '@/modules/gantt/fields'
+import type { Task } from '@/api/tasks'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { GanttColumns } from '@/modules/gantt/GanttColumns'
 
 const row = (id: string, extra: Partial<Row> = {}): Row => ({
@@ -113,13 +114,21 @@ describe('columns', () => {
 })
 
 describe('typed fields', () => {
-  const est = { id: 'est', name: 'Estimate', archived: false, type: 'number' as const, options: [] }
+  const est = {
+    id: 'est',
+    name: 'Estimate',
+    archived: false,
+    type: 'number',
+    options: [],
+    kind: 'own' as const,
+  }
   const qtr = {
     id: 'qtr',
     name: 'Quarter',
     archived: false,
-    type: 'list' as const,
+    type: 'list',
     options: ['Q1', 'Q2'],
+    kind: 'own' as const,
   }
 
   it('a cell takes only what fits its field', () => {
@@ -160,5 +169,85 @@ describe('typed fields', () => {
     fireEvent.change(number, { target: { value: 'soon' } })
     fireEvent.blur(number)
     expect(saved).toHaveLength(1)
+  })
+})
+
+describe('tracker fields', () => {
+  const quarter = {
+    id: 'tq',
+    name: 'Quarter',
+    archived: false,
+    type: 'option',
+    options: [],
+    kind: 'tracker' as const,
+    source: 'demo',
+    tracker_field: 'quarter',
+  }
+
+  it('a tracker field is found by name and becomes a column', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/planning/field-sources')
+        return Response.json([{ id: 'demo', name: 'the demo tracker' }])
+      if (url.startsWith('/api/planning/field-sources/demo/fields'))
+        return Response.json([{ id: 'quarter', name: 'Quarter', type: 'option', project: null }])
+      if (url === '/api/planning/fields/tracker') return Response.json(quarter)
+      return Response.json({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const changed: GanttContent[] = []
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GanttColumns
+          content={content}
+          visible={[]}
+          fields={[]}
+          rowHeight={34}
+          lane={0}
+          onChange={(next) => changed.push(next)}
+          onRow={() => {}}
+        />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'From a tracker…' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Quarter/ }))
+    await waitFor(() => expect(changed.at(-1)?.columns).toEqual(['tq']))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/planning/fields/tracker',
+      expect.objectContaining({ body: '{"source":"demo","field":"quarter"}' }),
+    )
+    vi.unstubAllGlobals()
+  })
+
+  it('a tracker cell shows the task value, read only and never the parent one', () => {
+    const plain = {
+      ...content,
+      columns: ['tq'],
+      rows: [
+        row('g'),
+        row('a', { parent: 'g', key: 'DEMO-1' }),
+        row('b', { parent: 'g', key: 'DEMO-2' }),
+      ],
+    }
+    const task = (key: string, values: string[]) =>
+      ({ key, state: 'ok', fields: { quarter: values } }) as unknown as Task
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GanttColumns
+          content={plain}
+          visible={plain.rows}
+          fields={[quarter]}
+          taskOf={(r) => (r.key ? task(r.key, r.key === 'DEMO-1' ? ['Q1', 'Q2'] : []) : undefined)}
+          rowHeight={34}
+          lane={0}
+          onChange={() => {}}
+          onRow={() => {}}
+        />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText('Q1, Q2')).toBeInTheDocument()
+    expect(screen.getByTitle('Q1, Q2. From the demo tracker: Quarter')).toBeInTheDocument()
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(screen.getAllByTitle('From the demo tracker: Quarter')).toHaveLength(2)
   })
 })

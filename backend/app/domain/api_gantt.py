@@ -129,6 +129,8 @@ class Names:
     types: dict[str, str] = field(default_factory=dict)
     people: dict[str, str] = field(default_factory=dict)
     fields: dict[str, str] = field(default_factory=dict)
+    # A tracker field's id to the tracker's field id: its cells show the task's value (spec 061).
+    tracker: dict[str, str] = field(default_factory=dict)
 
 
 def tracker_span(task: Task | None) -> Tracked | None:
@@ -258,6 +260,17 @@ def gantt_view(
                 ]
             values = []
             for field_id in gantt.columns or []:
+                if field_id in names.tracker:
+                    items = task.fields.get(names.tracker[field_id], []) if task else []
+                    if task is not None and task.state == "ok" and items:
+                        values.append(
+                            ValueOut(
+                                field=named(names.fields, field_id),
+                                value=", ".join(items),
+                                inherited=False,
+                            )
+                        )
+                    continue
                 found = value(row, field_id)
                 if found:
                     values.append(

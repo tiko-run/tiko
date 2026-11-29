@@ -93,6 +93,9 @@ class Task(BaseModel):
     due: date | None = None
     start_field: str | None = None
     due_field: str | None = None
+    # Tracker fields a workspace shows as Gantt columns (spec 061), by the tracker's field id:
+    # each value as text, several for a multi-value field. A missing id means not read yet.
+    fields: dict[str, list[str]] = {}
 
     @model_validator(mode="after")
     def _start_before_due(self) -> "Task":
@@ -166,6 +169,17 @@ def parse_ref(ref: str, base_host: str) -> str:
 
 
 MAX_SEARCH = 100
+
+
+class TrackerField(BaseModel):
+    """A short field a tracker offers for a Gantt column (spec 061)."""
+
+    id: str
+    name: str
+    # How its values read: option, options, cascade, user, number, date, text, sprint, team.
+    type: str
+    # The one project a field belongs to, as team-managed projects in Jira Cloud have.
+    project: str | None = None
 
 
 class SearchResult(NamedTuple):

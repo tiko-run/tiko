@@ -1,7 +1,17 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Plus } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { addField, storeField, type Field, type FieldType } from '@/api/planning'
+import {
+  addField,
+  addTrackerField,
+  findTrackerFields,
+  listFieldSources,
+  storeField,
+  type Field,
+  type FieldType,
+} from '@/api/planning'
+import type { Task } from '@/api/tasks'
+import { sourceName } from '@/sources/registry'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -29,6 +39,8 @@ type Props = {
   /** Rows picked in the task column, tinted here too. */
   selected?: ReadonlySet<string>
   fields: Field[]
+  /** The row's task, for columns read from its tracker. */
+  taskOf?: (row: Row) => Task | undefined
   rowHeight: number
   /** Height of the Time off lane, kept empty here so cells stay level with their rows. */
   lane: number
@@ -44,6 +56,7 @@ export function GanttColumns({
   visible,
   selected,
   fields,
+  taskOf,
   rowHeight,
   lane,
   stickTop,
@@ -76,6 +89,13 @@ export function GanttColumns({
         <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
           <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
             {columns.map((id) => {
+              const field = fieldOf(id)
+              if (field?.kind === 'tracker') {
+                const task = taskOf?.(row)
+                const items =
+                  task?.state === 'ok' ? (task.fields?.[field.tracker_field ?? ''] ?? []) : []
+                return <TrackerCell key={id} field={field} items={items} />
+              }
               const { value, own } = cellValue(content.rows, row, id)
               return (
                 <Cell
@@ -92,6 +112,20 @@ export function GanttColumns({
           </div>
         </Shift>
       ))}
+    </div>
+  )
+}
+
+/** A tracker's value: read only, never a parent's (spec 061). */
+function TrackerCell({ field, items }: { field: Field; items: string[] }) {
+  const text = items.map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i)).join(', ')
+  return (
+    <div
+      title={`${text ? `${text}. ` : ''}From ${sourceName(field.source ?? '')}: ${field.name}`}
+      className="text-muted-foreground flex h-full items-center justify-center truncate border-r px-1.5 text-center"
+      style={{ width: COLUMN_WIDTH }}
+    >
+      <span className="truncate">{text}</span>
     </div>
   )
 }
@@ -283,6 +317,15 @@ function ColumnPicker({
               />
             )}
           </form>
+          <FromTracker
+            disabled={full}
+            onAdd={(created) => {
+              storeField(queryClient, created)
+              onChange(toggleColumn(content, created.id))
+              // Cached tasks have not read the new field yet: read them again now.
+              void queryClient.invalidateQueries({ queryKey: ['refresh'] })
+            }}
+          />
           <p className="text-muted-foreground text-[12px]">
             Up to {MAX_COLUMNS} columns. Fields are shared by every board; an empty cell shows the
             parent row's value.
@@ -290,5 +333,89 @@ function ColumnPicker({
         </div>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** A field of a connected tracker as a column: pick the tracker, find the field by name. */
+function FromTracker({ disabled, onAdd }: { disabled: boolean; onAdd: (field: Field) => void }) {
+  const [open, setOpen] = useState(false)
+  const [source, setSource] = useState('')
+  const [query, setQuery] = useState('')
+  const sources = useQuery({
+    queryKey: ['field-sources'],
+    queryFn: listFieldSources,
+    enabled: open,
+  })
+  const picked = source || sources.data?.[0]?.id || ''
+  const found = useQuery({
+    queryKey: ['tracker-fields', picked, query.trim()],
+    queryFn: () => findTrackerFields(picked, query.trim()),
+    enabled: open && Boolean(picked),
+  })
+  const add = async (id: string) => {
+    try {
+      onAdd(await addTrackerField(picked, id))
+      setQuery('')
+    } catch (error) {
+      toastError(error as Error)
+    }
+  }
+  if (!open) {
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
+        From a tracker…
+      </Button>
+    )
+  }
+  return (
+    <div role="group" aria-label="From a tracker" className="flex flex-col gap-1.5 border-t pt-2">
+      {(sources.data?.length ?? 0) > 1 && (
+        <select
+          aria-label="Tracker"
+          value={picked}
+          onChange={(event) => setSource(event.target.value)}
+          className="bg-card h-8 rounded-md border px-2"
+        >
+          {sources.data!.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <Input
+        aria-label="Find a tracker field"
+        placeholder="Find a field by name"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        className="h-8"
+      />
+      <div className="flex max-h-48 flex-col overflow-y-auto">
+        {found.data?.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            disabled={disabled}
+            onClick={() => void add(f.id)}
+            className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
+          >
+            <span>{f.name}</span>
+            <span className="text-muted-foreground text-[11px]">
+              {f.type} · {f.id}
+              {f.project ? ` · project ${f.project}` : ''}
+            </span>
+          </button>
+        ))}
+        {found.data?.length === 0 && (
+          <p className="text-muted-foreground px-2 py-1 text-[12px]">No field matches.</p>
+        )}
+      </div>
+    </div>
   )
 }

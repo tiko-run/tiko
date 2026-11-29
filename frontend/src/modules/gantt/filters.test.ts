@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Person } from '@/api/planning'
+import type { Task } from '@/api/tasks'
 import {
   activeFilters,
   filterOptions,
@@ -164,4 +165,39 @@ describe('filterOptions', () => {
 
 it('splits a value into trimmed parts', () => {
   expect(parts(' Q4 ,Q1,, ')).toEqual(['Q4', 'Q1'])
+})
+
+describe('filters on a tracker column', () => {
+  const owner = {
+    id: 'own',
+    name: 'Owner',
+    archived: false,
+    type: 'user',
+    options: [],
+    kind: 'tracker' as const,
+    source: 'jira',
+    tracker_field: 'customfield_1',
+  }
+  const withField: PlanningState = { ...planning, fields: [owner] }
+  const plan = {
+    ...gantt({ own: ['Doe, John'] }),
+    rows: [row('a', { key: 'DEV-1' }), row('b', { key: 'DEV-2' }), row('c')],
+  }
+  const values: Record<string, string[]> = { 'DEV-1': ['Doe, John'], 'DEV-2': ['Ann Lee'] }
+  const taskOf = (r: Row) =>
+    r.key
+      ? ({ state: 'ok', fields: { customfield_1: values[r.key] } } as unknown as Task)
+      : undefined
+
+  it('matches each value whole, a comma inside included', () => {
+    expect(shownRows(plan, withField, taskOf).map(({ row }) => row.id)).toEqual(['a'])
+    expect(filterOptions(plan, withField, 'own', taskOf).map((o) => o.value)).toEqual([
+      'Ann Lee',
+      'Doe, John',
+    ])
+  })
+
+  it('lets every row through without the tasks at hand', () => {
+    expect(shownRows(plan, withField)).toHaveLength(3)
+  })
 })

@@ -856,8 +856,22 @@ test('the keyboard opens and closes the time off popover', async () => {
 const FIELDS: PlanningState = {
   ...PLANNING,
   fields: [
-    { id: 'priority', name: 'Priority', archived: false, type: 'text' as const, options: [] },
-    { id: 'f7', name: 'Quarter', archived: false, type: 'text' as const, options: [] },
+    {
+      id: 'priority',
+      name: 'Priority',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+      kind: 'own' as const,
+    },
+    {
+      id: 'f7',
+      name: 'Quarter',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+      kind: 'own' as const,
+    },
   ],
 }
 const tree = (extra: Partial<GanttContent> = {}): GanttContent => ({
@@ -945,7 +959,14 @@ const VIEWS: PlanningState = {
   ...FIELDS,
   fields: [
     ...FIELDS.fields,
-    { id: 'team', name: 'Team', archived: false, type: 'text' as const, options: [] },
+    {
+      id: 'team',
+      name: 'Team',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+      kind: 'own' as const,
+    },
   ],
   views: [{ id: 'v1', name: 'Next quarter', filters: { f7: ['Q1'] } }],
 }

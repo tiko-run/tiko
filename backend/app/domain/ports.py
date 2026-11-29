@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     )
     from app.domain.relations import Related
     from app.domain.stickers import PackSticker, Sticker
-    from app.domain.tasks import SearchResult, Task
+    from app.domain.tasks import SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
     from app.domain.webhooks import Delivery, StoredHook, Webhook
@@ -74,6 +74,20 @@ class KnowsRelations(Protocol):
 
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Tasks one level away from each key, at most MAX_CALL; links only when asked."""
+        ...
+
+
+@runtime_checkable
+class KnowsFields(Protocol):
+    """A tracker that offers short fields for Gantt columns, read with every task (spec 061)."""
+
+    source_id: str
+
+    @property
+    def base_host(self) -> str: ...
+
+    def short_fields(self) -> list[TrackerField]:
+        """The short fields the person's token sees on the site."""
         ...
 
 

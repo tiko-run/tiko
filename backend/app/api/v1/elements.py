@@ -337,7 +337,9 @@ def change_gantt(
         today=date.today(),
         tasks=tasks,
         fields={
-            f.id: FieldRule(type=f.type, options=f.options) for f in plan.fields if not f.archived
+            f.id: FieldRule(type=f.type, options=f.options, tracker=f.kind == "tracker")
+            for f in plan.fields
+            if not f.archived
         }
         if plan.enabled
         else None,
@@ -462,6 +464,11 @@ def _rows(content: dict, touched: list[str], request: Request) -> list[RowOut]:
             types={t.id: t.name for t in view.types},
             people={p.id: p.name for p in view.people},
             fields={f.id: f.name for f in view.fields},
+            tracker={
+                f.id: f.tracker_field
+                for f in view.fields
+                if f.kind == "tracker" and f.tracker_field
+            },
         )
     wanted = set(touched)
     return [r for r in gantt_view(content, tasks, tracker, names).rows if r.id in wanted]

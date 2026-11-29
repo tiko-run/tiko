@@ -1017,7 +1017,8 @@ class PgPlanningFieldRepo(_Repo):
     def all(self) -> list[PlanningField]:
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT id, name, archived, type, options FROM planning_fields ORDER BY position"
+                "SELECT id, name, archived, type, options, kind, source, site, tracker_field"
+                " FROM planning_fields ORDER BY position"
             ).fetchall()
         return [PlanningField(**{**r, "options": json.loads(r["options"])}) for r in rows]
 
@@ -1025,9 +1026,9 @@ class PgPlanningFieldRepo(_Repo):
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "INSERT INTO planning_fields"
-                " (workspace_id, id, name, archived, type, options, position)"
-                " SELECT %s, %s, %s, %s, %s, %s::jsonb,"
+                "INSERT INTO planning_fields (workspace_id, id, name, archived, type, options,"
+                " kind, source, site, tracker_field, position)"
+                " SELECT %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s,"
                 " (SELECT COALESCE(MAX(position), 0) + 1 FROM planning_fields)"
                 " WHERE (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
                 (
@@ -1037,6 +1038,10 @@ class PgPlanningFieldRepo(_Repo):
                     field.archived,
                     field.type,
                     json.dumps(field.options, ensure_ascii=False),
+                    field.kind,
+                    field.source,
+                    field.site,
+                    field.tracker_field,
                     limit,
                 ),
             )

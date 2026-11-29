@@ -478,3 +478,9 @@ def test_a_push_sees_the_tracker_dates_a_following_row_draws():
     shown = run(content, step, tracked={"a1": (date(2026, 12, 1), date(2026, 12, 20))})
     assert shown.pushed == []
     assert run(content, step).pushed == ["b"]
+
+
+def test_a_tracker_field_takes_no_value():
+    content = PLAN | {"columns": ["q"]}
+    step = {"op": "update_row", "id": "a", "values": {"q": "Q1"}}
+    assert "what the tracker says" in fails(content, step, fields={"q": FieldRule(tracker=True)})

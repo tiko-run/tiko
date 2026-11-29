@@ -432,3 +432,24 @@ def test_stages_without_a_type_still_ask_for_planning_when_it_is_off(client):
         client, pack({"manifest.json": manifest(), "board.json": untyped_gantt()})
     )
     assert [note["kind"] for note in response.json()["notes"]] == ["planning_off"]
+
+
+def test_a_tracker_field_stays_one_only_on_a_source_read_here(client):
+    client.patch("/api/planning", json={"enabled": True})
+    tracker = {"kind": "tracker", "type": "option", "source": "demo", "tracker_field": "quarter"}
+    planning = {
+        "fields": [
+            {"id": "far-q", "name": "Quarter", **tracker, "site": "jira.example.com"},
+            {"id": "far-x", "name": "Squad", **tracker, "site": "jira.elsewhere.example"},
+        ]
+    }
+    board = gantt("t", "p", "far-q")
+    board["data"]["content"]["columns"] = ["far-q", "far-x"]
+    doc = {"nodes": [board]}
+    response = import_file(
+        client, pack({"manifest.json": manifest(), "board.json": doc, "planning.json": planning})
+    )
+    assert response.status_code == 201, response.text
+    fields = {f["name"]: f for f in client.get("/api/planning").json()["fields"]}
+    assert (fields["Quarter"]["kind"], fields["Quarter"]["tracker_field"]) == ("tracker", "quarter")
+    assert (fields["Squad"]["kind"], fields["Squad"]["tracker_field"]) == ("own", None)

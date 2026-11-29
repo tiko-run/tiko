@@ -186,16 +186,22 @@ class BroughtOut(BaseModel):
 class FieldRule(BaseModel):
     """What a cell of a field may hold, as Planning says (spec 061)."""
 
-    type: Literal["text", "number", "list"] = "text"
+    type: str = "text"
     options: list[str] = []
+    # A tracker field's cells show the tracker's value and take none from here.
+    tracker: bool = False
 
     def fits(self, value: str) -> bool:
         """Whether a cell may take the value; board documents keep any string as it came."""
+        if self.tracker:
+            return False
         if self.type == "number":
             return bool(_NUMBER.match(value))
         return value in self.options if self.type == "list" else True
 
     def takes(self) -> str:
+        if self.tracker:
+            return "nothing: it shows what the tracker says"
         if self.type == "number":
             return "a number, such as 3 or 2.5"
         return "one of: " + ", ".join(self.options) if self.type == "list" else "text"
