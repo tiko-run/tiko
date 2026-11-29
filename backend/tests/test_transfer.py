@@ -205,7 +205,7 @@ def test_gantt_planning_is_matched_by_name_and_the_rest_is_added(client):
             },
             {"id": "far-kim", "name": "Kim", "teams": ["Core"], "source": "manual"},
         ],
-        "fields": [{"id": "far-risk", "name": "Risk"}],
+        "fields": [{"id": "far-risk", "name": "Risk", "type": "list", "options": ["High", "Low"]}],
     }
     doc = {"nodes": [gantt("far-build", "far-sam", "far-risk")]}
     doc["nodes"][0]["data"]["content"]["rows"][0]["stages"][0]["people"].append("far-kim")
@@ -221,6 +221,8 @@ def test_gantt_planning_is_matched_by_name_and_the_rest_is_added(client):
     after = client.get("/api/planning").json()
     kim = next(p for p in after["people"] if p["name"] == "Kim")
     risk = next(f for f in after["fields"] if f["name"] == "Risk")
+    # A typed field arrives with its type and options.
+    assert (risk["type"], risk["options"]) == ("list", ["High", "Low"])
     sam_after = next(p for p in after["people"] if p["id"] == sam["id"])
     # Time off that overlaps Sam's own is skipped; the rest is added.
     assert [(o["start"], o["end"]) for o in sam_after["off"]] == [
@@ -430,3 +432,49 @@ def test_stages_without_a_type_still_ask_for_planning_when_it_is_off(client):
         client, pack({"manifest.json": manifest(), "board.json": untyped_gantt()})
     )
     assert [note["kind"] for note in response.json()["notes"]] == ["planning_off"]
+
+
+def test_a_tracker_field_stays_one_only_on_a_source_read_here(client):
+    client.patch("/api/planning", json={"enabled": True})
+    tracker = {"kind": "tracker", "type": "option", "source": "demo", "tracker_field": "quarter"}
+    planning = {
+        "fields": [
+            {"id": "far-q", "name": "Quarter", **tracker, "site": "jira.example.com"},
+            {"id": "far-x", "name": "Squad", **tracker, "site": "jira.elsewhere.example"},
+        ]
+    }
+    board = gantt("t", "p", "far-q")
+    board["data"]["content"]["columns"] = ["far-q", "far-x"]
+    doc = {"nodes": [board]}
+    response = import_file(
+        client, pack({"manifest.json": manifest(), "board.json": doc, "planning.json": planning})
+    )
+    assert response.status_code == 201, response.text
+    fields = {f["name"]: f for f in client.get("/api/planning").json()["fields"]}
+    assert (fields["Quarter"]["kind"], fields["Quarter"]["tracker_field"]) == ("tracker", "quarter")
+    assert (fields["Squad"]["kind"], fields["Squad"]["tracker_field"]) == ("own", None)
+
+
+def test_an_imported_own_field_never_lands_on_a_tracker_field(client):
+    client.patch("/api/planning", json={"enabled": True})
+    tracker = client.post(
+        "/api/planning/fields/tracker", json={"source": "demo", "field": "quarter"}
+    )
+    planning = {"fields": [{"id": "far-q", "name": "Quarter"}]}
+    board = gantt("t", "p", "far-q")
+    response = import_file(
+        client,
+        pack(
+            {
+                "manifest.json": manifest(),
+                "board.json": {"nodes": [board]},
+                "planning.json": planning,
+            }
+        ),
+    )
+    assert response.status_code == 201, response.text
+    content = client.get(f"/api/boards/{response.json()['board']['id']}").json()["doc"]["nodes"][0][
+        "data"
+    ]["content"]
+    assert content["columns"] != [tracker.json()["id"]]
+    assert list(content["rows"][0]["values"].values()) == ["High"]

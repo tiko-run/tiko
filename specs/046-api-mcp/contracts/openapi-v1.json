@@ -1258,8 +1258,37 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "default": "own",
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "type": {
+            "default": "text",
+            "title": "Type",
             "type": "string"
           }
         },

@@ -51,6 +51,7 @@ from app.domain.gantt_steps import (
     BroughtOut,
     BroughtTask,
     Context,
+    FieldRule,
     Resolved,
     Step,
 )
@@ -335,7 +336,13 @@ def change_gantt(
     context = Context(
         today=date.today(),
         tasks=tasks,
-        fields=usable(plan.fields),
+        fields={
+            f.id: FieldRule(type=f.type, options=f.options, tracker=f.kind == "tracker")
+            for f in plan.fields
+            if not f.archived
+        }
+        if plan.enabled
+        else None,
         types=usable(plan.types),
         people=usable(plan.people),
         brought=_brought(body.steps, tasks, request),
@@ -457,6 +464,11 @@ def _rows(content: dict, touched: list[str], request: Request) -> list[RowOut]:
             types={t.id: t.name for t in view.types},
             people={p.id: p.name for p in view.people},
             fields={f.id: f.name for f in view.fields},
+            tracker={
+                f.id: (f.tracker_field, f.site)
+                for f in view.fields
+                if f.kind == "tracker" and f.tracker_field
+            },
         )
     wanted = set(touched)
     return [r for r in gantt_view(content, tasks, tracker, names).rows if r.id in wanted]

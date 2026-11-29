@@ -1017,19 +1017,33 @@ class PgPlanningFieldRepo(_Repo):
     def all(self) -> list[PlanningField]:
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT id, name, archived FROM planning_fields ORDER BY position"
+                "SELECT id, name, archived, type, options, kind, source, site, tracker_field"
+                " FROM planning_fields ORDER BY position"
             ).fetchall()
-        return [PlanningField(**r) for r in rows]
+        return [PlanningField(**{**r, "options": json.loads(r["options"])}) for r in rows]
 
     def add(self, field: PlanningField, limit: int) -> bool:
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "INSERT INTO planning_fields (workspace_id, id, name, archived, position)"
-                " SELECT %s, %s, %s, %s,"
+                "INSERT INTO planning_fields (workspace_id, id, name, archived, type, options,"
+                " kind, source, site, tracker_field, position)"
+                " SELECT %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s,"
                 " (SELECT COALESCE(MAX(position), 0) + 1 FROM planning_fields)"
                 " WHERE (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
-                (self._ws, field.id, field.name, field.archived, limit),
+                (
+                    self._ws,
+                    field.id,
+                    field.name,
+                    field.archived,
+                    field.type,
+                    json.dumps(field.options, ensure_ascii=False),
+                    field.kind,
+                    field.source,
+                    field.site,
+                    field.tracker_field,
+                    limit,
+                ),
             )
             return cursor.rowcount == 1
 
@@ -1037,18 +1051,30 @@ class PgPlanningFieldRepo(_Repo):
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "UPDATE planning_fields SET name = %s, archived = false WHERE id = %s"
-                " AND (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
+                "UPDATE planning_fields SET name = %s, archived = false"
+                " WHERE id = %s AND (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
                 (field.name, field.id, limit),
             )
             return cursor.rowcount == 1
 
-    def update(self, field: PlanningField) -> None:
+    def update(self, field: PlanningField, options: bool = False) -> None:
         with self._tx() as conn:
-            conn.execute(
-                "UPDATE planning_fields SET name = %s, archived = %s WHERE id = %s",
-                (field.name, field.archived, field.id),
-            )
+            if options:
+                conn.execute(
+                    "UPDATE planning_fields SET name = %s, archived = %s, options = %s::jsonb"
+                    " WHERE id = %s",
+                    (
+                        field.name,
+                        field.archived,
+                        json.dumps(field.options, ensure_ascii=False),
+                        field.id,
+                    ),
+                )
+            else:
+                conn.execute(
+                    "UPDATE planning_fields SET name = %s, archived = %s WHERE id = %s",
+                    (field.name, field.archived, field.id),
+                )
 
 
 class PgPlanningStageRepo(_Repo):

@@ -330,3 +330,26 @@ def test_a_row_with_stages_is_done_by_its_stages_not_its_flag():
         for r in view(content(staged("a", False, True, True), staged("b", True, True, False)))
     }
     assert out["a"]["done"] is True and "done" not in out["b"]
+
+
+def test_a_tracker_column_shows_the_tasks_value_and_never_a_parents():
+    names = Names(fields={"q": "Quarter"}, tracker={"q": ("quarter", "tracker.example")})
+    gantt = content(
+        {"id": "g", "title": "Goal", "start": "2026-10-05", "end": "2026-10-09"},
+        ROW | {"parent": "g"},
+        ROW | {"id": "b", "key": "DEMO-2", "parent": "g"},
+        columns=["q"],
+    )
+    rows = view(
+        gantt,
+        [task(fields={"quarter": ["Q1", "Q2"]}), task("DEMO-2", fields={"quarter": []})],
+        names,
+    )
+    values = {r.id: [(v.value, v.inherited) for v in r.values or []] for r in rows}
+    assert values == {"g": [], "a": [("Q1, Q2", False)], "b": []}
+
+
+def test_a_tracker_column_shows_nothing_from_another_site():
+    names = Names(fields={"q": "Quarter"}, tracker={"q": ("quarter", "old.example")})
+    rows = view(content(ROW, columns=["q"]), [task(fields={"quarter": ["Q1"]})], names)
+    assert rows[0].values is None or rows[0].values == []

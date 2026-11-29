@@ -76,7 +76,11 @@ def providers(request: Request) -> dict[str, TaskProvider]:
     if tracker(request) == "jira":
         settings: SettingsService = request.app.state.settings
         try:
-            jira = request.app.state.jira(settings.jira_credentials(current_person(request).id))
+            planning = request.app.state.planning
+            jira = request.app.state.jira(
+                settings.jira_credentials(current_person(request).id),
+                lambda host: planning.tracker_fields("jira", host),
+            )
         except JiraNotConfigured as exc:
             jira = jira_not_connected(settings.base_url(), exc)
         found[jira.source_id] = jira

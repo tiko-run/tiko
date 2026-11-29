@@ -20,7 +20,14 @@ from app.domain.errors import (
 from app.domain.jql import JqlField, JqlValue, JqlVocabulary
 from app.domain.relations import CHILDREN, MAX_CALL, SUBTASKS, Related
 from app.domain.settings import JiraCredentials
-from app.domain.tasks import SearchResult, StatusCategory, Task, now_iso, tracker_day
+from app.domain.tasks import (
+    SearchResult,
+    StatusCategory,
+    Task,
+    TrackerField,
+    now_iso,
+    tracker_day,
+)
 
 DUE_FIELD = "duedate"
 FIELDS = ["summary", "status", "issuetype", "assignee", "priority", "updated", DUE_FIELD]
@@ -58,8 +65,109 @@ def _name(value: dict | None, field: str = "name") -> str | None:
 class DateField(NamedTuple):
     id: str
     name: str
-    # "date", or a field that holds a task's parent: "epic_link", "parent_link".
+    # "date", a field that holds a task's parent ("epic_link", "parent_link"), or "short": a
+    # field a Gantt column may show (spec 061).
     role: str = "date"
+    # How a short field's values read, as `TrackerField.type`; a custom date field is "date".
+    kind: str = "date"
+    # The one project a team-managed field belongs to (Jira Cloud).
+    project: str | None = None
+
+
+class Reading(list[str]):
+    """The extra fields a read asks Jira for: the start fields, then the tracker fields of
+    Gantt columns (spec 061), each with its kind so the answer can be read."""
+
+    def __init__(self, starts: list[str], extra: dict[str, str] | None = None) -> None:
+        self.starts = list(starts)
+        self.extra = dict(extra or {})
+        super().__init__(self.starts + [f for f in self.extra if f not in self.starts])
+
+
+# Short custom fields by the last part of their schema type (spec 061).
+_CUSTOM_KINDS = {
+    "select": "option",
+    "radiobuttons": "option",
+    "multiselect": "options",
+    "multicheckboxes": "options",
+    "labels": "options",
+    "cascadingselect": "cascade",
+    "userpicker": "user",
+    "multiuserpicker": "user",
+    "grouppicker": "user",
+    "multigrouppicker": "user",
+    "float": "number",
+    "datepicker": "date",
+    "datetime": "date",
+    "textfield": "text",
+    "url": "text",
+    "gh-sprint": "sprint",
+    "rm-teams-custom-field-team": "team",
+    "atlassian-team": "team",
+}
+# Jira's own fields worth a column; summary, description and the like never are.
+_SYSTEM_KINDS = {
+    "labels": "options",
+    "components": "options",
+    "fixVersions": "options",
+    "versions": "options",
+    "priority": "option",
+    "resolution": "option",
+    "assignee": "user",
+    "reporter": "user",
+    "duedate": "date",
+}
+# A value is cut here and a field gives at most this many: a cell shows a few words.
+MAX_VALUE = 200
+MAX_VALUES = 20
+_SPRINT_NAME = re.compile(r"name=(.*?)(?=,\w+=|\]$)")
+_SPRINT_STATE = re.compile(r"state=([^,\]]*)")
+
+
+def _text(value: object) -> str | None:
+    """One item of a field's value as words: an option, a name, a person, a number."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return str(int(value)) if float(value).is_integer() else str(value)
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        for key in ("value", "displayName", "name", "title"):
+            if isinstance(value.get(key), str) and value[key]:
+                return value[key]
+    return None
+
+
+def _sprint(items: list) -> list[str]:
+    """The active sprint, else the last one; DC may give each as a `…[name=…,state=…]` string."""
+    sprints: list[tuple[str, str]] = []
+    for item in items:
+        if isinstance(item, dict) and isinstance(item.get("name"), str):
+            sprints.append((item["name"], str(item.get("state") or "")))
+        elif isinstance(item, str) and (name := _SPRINT_NAME.search(item)):
+            state = _SPRINT_STATE.search(item)
+            sprints.append((name.group(1), state.group(1) if state else ""))
+    active = [n for n, s in sprints if s.lower() == "active"]
+    return active[:1] or [n for n, _ in sprints[-1:]]
+
+
+def read_value(kind: str, value: object) -> list[str]:
+    """A field's value as text items for a cell (spec 061); empty when the field is empty."""
+    items = value if isinstance(value, list) else [value]
+    if kind == "sprint":
+        out = _sprint(items)
+    elif kind == "date":
+        day = tracker_day(value) if isinstance(value, str) else None
+        out = [day.isoformat()] if day else []
+    elif kind == "cascade" and isinstance(value, dict):
+        parent, child = _text(value), _text(value.get("child"))
+        out = [f"{parent} / {child}" if child else parent] if parent else []
+    else:
+        out = [t for t in (_text(i) for i in items) if t]
+    return [t[:MAX_VALUE] for t in out[:MAX_VALUES]]
 
 
 # Fields told apart by their type, not their name, which a site may translate.
@@ -117,17 +225,26 @@ class JiraPrefixes:
 
 
 def _site_field(item: object) -> DateField | None:
-    if not isinstance(item, dict) or item.get("custom") is not True:
+    if not isinstance(item, dict):
         return None
     field_id, name = item.get("id"), item.get("name")
     if not isinstance(field_id, str) or not isinstance(name, str):
         return None
+    if item.get("custom") is not True:
+        kind = _SYSTEM_KINDS.get(field_id)
+        return DateField(field_id, name, "short", kind) if kind else None
     schema = item.get("schema") or {}
-    role = PARENT_FIELDS.get(schema.get("custom") or "")
+    custom = schema.get("custom") or ""
+    role = PARENT_FIELDS.get(custom)
     if role:
         return DateField(field_id, name, role)
+    project = ((item.get("scope") or {}).get("project") or {}).get("id")
+    project = str(project) if project else None
     # Jira's own date fields (created, due date, resolved) never hold a start.
-    return DateField(field_id, name) if schema.get("type") in DATE_TYPES else None
+    if schema.get("type") in DATE_TYPES:
+        return DateField(field_id, name, "date", "date", project)
+    kind = _CUSTOM_KINDS.get(custom.rsplit(":", 1)[-1])
+    return DateField(field_id, name, "short", kind, project) if kind else None
 
 
 def _parent_key(value: object) -> str | None:
@@ -152,6 +269,8 @@ def start_fields(fields: list[DateField], chosen: str | None) -> list[str]:
 
 
 def to_task(base_url: str, issue: dict, starts: list[str] | tuple[str, ...] = ()) -> Task:
+    reading = starts if isinstance(starts, Reading) else Reading(list(starts))
+    starts = reading.starts
     fields = issue["fields"]
     status = fields.get("status") or {}
     category = (status.get("statusCategory") or {}).get("key", "new")
@@ -173,6 +292,7 @@ def to_task(base_url: str, issue: dict, starts: list[str] | tuple[str, ...] = ()
         start_field=start_field,
         due=due,
         due_field=DUE_FIELD if due else None,
+        fields={f: read_value(kind, fields.get(f)) for f, kind in reading.extra.items()},
     )
 
 
@@ -224,8 +344,11 @@ class JiraDcProvider:
         client: httpx.Client,
         date_fields: JiraDateFields | None = None,
         prefixes: JiraPrefixes | None = None,
+        wanted: Callable[[str], list[str]] | None = None,
     ) -> None:
         self._credentials = credentials
+        # The tracker field ids a workspace shows as Gantt columns on a site (spec 061).
+        self._wanted = wanted
         self._client = client
         self._vocabulary: tuple[str, float, JqlVocabulary] | None = None
         self._date_fields = date_fields or JiraDateFields()
@@ -264,7 +387,15 @@ class JiraDcProvider:
 
     def _parent_fields(self) -> list[DateField]:
         """Epic Link and Parent Link where the site has them; Cloud keeps all in `parent`."""
-        return [f for f in self._site_fields() if f.role != "date"]
+        return [f for f in self._site_fields() if f.role in ("epic_link", "parent_link")]
+
+    def short_fields(self) -> list[TrackerField]:
+        """Fields a Gantt column may show, as the token sees them on the site (spec 061)."""
+        return [
+            TrackerField(id=f.id, name=f.name, type=f.kind, project=f.project)
+            for f in self._site_fields()
+            if f.role in ("date", "short")
+        ]
 
     def _site_fields(self) -> list[DateField]:
         site = self._site()
@@ -285,8 +416,15 @@ class JiraDcProvider:
         self._date_fields.put(site, fields)
         return fields
 
-    def _starts(self) -> list[str]:
-        return start_fields(self.date_fields(), self._credentials().start_field)
+    def _starts(self) -> Reading:
+        """What every read asks for besides `FIELDS`: start fields and the columns' fields that
+        the site has, so an id the token cannot see is never sent."""
+        starts = start_fields(self.date_fields(), self._credentials().start_field)
+        wanted = self._wanted(self.base_host) if self._wanted else []
+        if not wanted:
+            return Reading(starts)
+        kinds = {f.id: f.kind for f in self._site_fields() if f.role in ("date", "short")}
+        return Reading(starts, {f: kinds[f] for f in wanted if f in kinds})
 
     @property
     def base_host(self) -> str:

@@ -4,6 +4,7 @@ import platform
 import random
 import ssl
 import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -467,9 +468,11 @@ def create_app(
     jira_date_fields = JiraDateFields()
     jira_prefixes = JiraPrefixes()
 
-    def jira(creds: JiraCredentials) -> JiraDcProvider:
+    def jira(
+        creds: JiraCredentials, wanted: Callable[[str], list[str]] | None = None
+    ) -> JiraDcProvider:
         kind = JiraCloudProvider if creds.kind == "cloud" else JiraDcProvider
-        return kind(lambda: creds, client, jira_date_fields, jira_prefixes)
+        return kind(lambda: creds, client, jira_date_fields, jira_prefixes, wanted)
 
     # Built per request from the signed-in person's own token.
     app.state.jira = jira

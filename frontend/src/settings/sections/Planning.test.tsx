@@ -16,8 +16,22 @@ const people = [
 ]
 
 const fields = [
-  { id: 'priority', name: 'Priority', archived: false },
-  { id: 'f7', name: 'Quarter', archived: false },
+  {
+    id: 'priority',
+    name: 'Priority',
+    archived: false,
+    type: 'text' as const,
+    options: [],
+    kind: 'own' as const,
+  },
+  {
+    id: 'f7',
+    name: 'Quarter',
+    archived: false,
+    type: 'text' as const,
+    options: [],
+    kind: 'own' as const,
+  },
 ]
 const week = (start: string, stages = 0, overlap = false, off = false) => ({
   start,

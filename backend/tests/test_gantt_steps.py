@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.domain.errors import ValidationFailed
-from app.domain.gantt_steps import BroughtTask, Context, Resolved, Step, apply
+from app.domain.gantt_steps import BroughtTask, Context, FieldRule, Resolved, Step, apply
 
 TODAY = date(2026, 10, 12)
 
@@ -160,21 +160,40 @@ def test_remove_row_lifts_its_children_or_takes_its_branch():
     assert [i for i, _ in ids(branch)] == ["g", "a", "x"] and branch.content["links"] == []
 
 
+TWO = {"team": FieldRule(), "size": FieldRule()}
+
+
 def test_values_only_on_columns_and_with_planning_on():
     content = PLAN | {"columns": ["team"]}
     step = {"op": "update_row", "id": "a", "values": {"team": "Core"}}
-    assert run(content, step, fields={"team", "size"}).content["rows"][1]["values"] == {
-        "team": "Core"
-    }
+    assert run(content, step, fields=TWO).content["rows"][1]["values"] == {"team": "Core"}
     assert "Planning is off" in fails(content, step)
     other = {"op": "update_row", "id": "a", "values": {"size": "L"}}
-    assert "not a column" in fails(content, other, fields={"team", "size"})
+    assert "not a column" in fails(content, other, fields=TWO)
     cleared = run(
         content | {"rows": [row("a", values={"team": "Core"})]},
         {"op": "update_row", "id": "a", "values": {"team": None}},
-        fields={"team"},
+        fields={"team": FieldRule()},
     )
     assert "values" not in cleared.content["rows"][0]
+
+
+def test_a_typed_field_takes_only_what_fits():
+    content = PLAN | {"columns": ["est", "size"]}
+    fields = {"est": FieldRule(type="number"), "size": FieldRule(type="list", options=["S", "M"])}
+
+    def put(field: str, value: str) -> dict:
+        return {"op": "update_row", "id": "a", "values": {field: value}}
+
+    assert run(content, put("est", "2.5"), fields=fields).content["rows"][1]["values"] == {
+        "est": "2.5"
+    }
+    assert "a number" in fails(content, put("est", "two"), fields=fields)
+    assert "a number" in fails(content, put("est", "\uff11\uff12"), fields=fields)
+    assert "one of: S, M" in fails(content, put("size", "XL"), fields=fields)
+    assert run(content, put("size", "M"), fields=fields).content["rows"][1]["values"] == {
+        "size": "M"
+    }
 
 
 def test_done_on_plain_leaves_only():
@@ -260,7 +279,7 @@ def test_a_later_step_that_sets_the_waiting_row_wins():
     assert (b["start"], b["end"]) == ("2026-10-13", "2026-10-20")
 
 
-PLANNED = {"fields": set(), "types": {"design", "build"}, "people": {"mira", "ann"}}
+PLANNED = {"fields": {}, "types": {"design", "build"}, "people": {"mira", "ann"}}
 
 
 def test_stages_are_added_kept_in_order_and_the_leaf_spans_them():
@@ -460,3 +479,9 @@ def test_a_push_sees_the_tracker_dates_a_following_row_draws():
     shown = run(content, step, tracked={"a1": (date(2026, 12, 1), date(2026, 12, 20))})
     assert shown.pushed == []
     assert run(content, step).pushed == ["b"]
+
+
+def test_a_tracker_field_takes_no_value():
+    content = PLAN | {"columns": ["q"]}
+    step = {"op": "update_row", "id": "a", "values": {"q": "Q1"}}
+    assert "what the tracker says" in fails(content, step, fields={"q": FieldRule(tracker=True)})

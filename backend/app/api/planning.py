@@ -4,8 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from app.api import deps
 from app.api.deps import CurrentPerson, WorkspaceAdmin, members
-from app.domain.errors import ValidationFailed
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.members import Members
 from app.domain.people_sync import MAX_DELIVERY, Counts, DeliveryRefused, PeopleDelivery
 from app.domain.planning import (
@@ -30,6 +31,9 @@ from app.domain.planning import (
     ViewIn,
     Workload,
 )
+from app.domain.ports import KnowsFields
+from app.domain.sources import SOURCES
+from app.domain.tasks import TrackerField
 
 router = APIRouter(prefix="/planning", tags=["planning"])
 
@@ -135,6 +139,61 @@ def remove_off(
 @router.post("/fields")
 def add_field(body: FieldIn, person: CurrentPerson, service: PlanningDep) -> PlanningField:
     return service.add_field(body)
+
+
+class TrackerFieldIn(BaseModel):
+    source: str = Field(min_length=1, max_length=40)
+    field: str = Field(min_length=1, max_length=200)
+
+
+class FieldSource(BaseModel):
+    id: str
+    name: str
+
+
+def _field_sources(request: Request) -> dict[str, KnowsFields]:
+    return {p.source_id: p for p in deps.providers(request).values() if isinstance(p, KnowsFields)}
+
+
+@router.get("/field-sources")
+def field_sources(person: CurrentPerson, request: Request) -> list[FieldSource]:
+    """The task sources a Gantt column can read fields from (spec 061)."""
+    return [
+        FieldSource(id=s, name=SOURCES[s].name if s in SOURCES else s)
+        for s in _field_sources(request)
+    ]
+
+
+@router.get("/field-sources/{source}/fields")
+def source_fields(
+    source: str,
+    person: CurrentPerson,
+    request: Request,
+    q: Annotated[str, Query(max_length=100)] = "",
+) -> list[TrackerField]:
+    """A source's short fields, found by name or id; at most 100."""
+    provider = _field_sources(request).get(source)
+    if provider is None:
+        raise NotFound("This tracker offers no fields.")
+    words = q.strip().casefold()
+    found = [
+        f for f in provider.short_fields() if words in f.name.casefold() or words in f.id.casefold()
+    ]
+    return sorted(found, key=lambda f: f.name.casefold())[:100]
+
+
+@router.post("/fields/tracker")
+def add_tracker_field(
+    body: TrackerFieldIn, person: CurrentPerson, service: PlanningDep, request: Request
+) -> PlanningField:
+    provider = _field_sources(request).get(body.source)
+    if provider is None:
+        raise NotFound("This tracker offers no fields.")
+    found = next((f for f in provider.short_fields() if f.id == body.field), None)
+    if found is None:
+        raise NotFound("The tracker has no such field, or your token does not see it.")
+    label = SOURCES[body.source].name if body.source in SOURCES else body.source
+    return service.add_tracker_field(found, body.source, label, provider.base_host)
 
 
 @router.patch("/fields/{field_id}")

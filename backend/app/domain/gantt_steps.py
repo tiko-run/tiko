@@ -6,6 +6,7 @@ the web app runs on every change (`GanttModule.tsx`: detachEdited, fitLeaves, sy
 module's own validation.
 """
 
+import re
 from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
@@ -87,6 +88,10 @@ _NEEDS: dict[str, set[str]] = {
     "link": {"from_", "to"},
     "unlink": {"from_", "to"},
 }
+
+
+# A cell of a number field: digits, an optional sign and decimal point, as typed.
+_NUMBER = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
 
 
 class Step(BaseModel):
@@ -178,14 +183,38 @@ class BroughtOut(BaseModel):
     full: int
 
 
+class FieldRule(BaseModel):
+    """What a cell of a field may hold, as Planning says (spec 061)."""
+
+    type: str = "text"
+    options: list[str] = []
+    # A tracker field's cells show the tracker's value and take none from here.
+    tracker: bool = False
+
+    def fits(self, value: str) -> bool:
+        """Whether a cell may take the value; board documents keep any string as it came."""
+        if self.tracker:
+            return False
+        if self.type == "number":
+            return bool(_NUMBER.match(value))
+        return value in self.options if self.type == "list" else True
+
+    def takes(self) -> str:
+        if self.tracker:
+            return "nothing: it shows what the tracker says"
+        if self.type == "number":
+            return "a number, such as 3 or 2.5"
+        return "one of: " + ", ".join(self.options) if self.type == "list" else "text"
+
+
 class Context(BaseModel):
     """What the route resolved for the steps; it crosses to the room's process with them."""
 
     today: date
     # By step index.
     tasks: dict[int, Resolved] = {}
-    # Ids this key may use anew; None when Planning is off.
-    fields: set[str] | None = None
+    # Ids this key may use anew; None when Planning is off. A field id maps to its rule.
+    fields: dict[str, FieldRule] | None = None
     types: set[str] | None = None
     people: set[str] | None = None
     # By step index, in landing order.
@@ -473,8 +502,11 @@ class _Plan:
                 raise _Failed(f"field {field_id} not found")
             if field_id not in shown:
                 raise _Failed(f"field {field_id} is not a column of this plan")
+            rule = known[field_id]
             if value is None:
                 out.pop(field_id, None)
+            elif not rule.fits(value):
+                raise _Failed(f"field {field_id} takes {rule.takes()}")
             else:
                 out[field_id] = value
         if out:

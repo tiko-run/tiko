@@ -144,6 +144,8 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         "hook_id": "none",
         "code": "1f525",
         "prefix": "CORE",
+        # Task sources are the instance's, not a workspace's: any one walks its routes.
+        "source": "demo",
         "token": token,
         "workspace": me["workspace"]["id"],
         "markers": [

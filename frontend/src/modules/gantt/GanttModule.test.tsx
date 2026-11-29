@@ -856,8 +856,22 @@ test('the keyboard opens and closes the time off popover', async () => {
 const FIELDS: PlanningState = {
   ...PLANNING,
   fields: [
-    { id: 'priority', name: 'Priority', archived: false },
-    { id: 'f7', name: 'Quarter', archived: false },
+    {
+      id: 'priority',
+      name: 'Priority',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+      kind: 'own' as const,
+    },
+    {
+      id: 'f7',
+      name: 'Quarter',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+      kind: 'own' as const,
+    },
   ],
 }
 const tree = (extra: Partial<GanttContent> = {}): GanttContent => ({
@@ -920,7 +934,13 @@ test('the column picker shows and hides a field', () => {
 
 test('a new field from the picker becomes a column', async () => {
   const fetchMock = vi.fn(async () =>
-    Response.json({ id: 'f9', name: 'Budget code', archived: false }),
+    Response.json({
+      id: 'f9',
+      name: 'Budget code',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+    }),
   )
   vi.stubGlobal('fetch', fetchMock)
   try {
@@ -937,7 +957,17 @@ test('a new field from the picker becomes a column', async () => {
 
 const VIEWS: PlanningState = {
   ...FIELDS,
-  fields: [...FIELDS.fields, { id: 'team', name: 'Team', archived: false }],
+  fields: [
+    ...FIELDS.fields,
+    {
+      id: 'team',
+      name: 'Team',
+      archived: false,
+      type: 'text' as const,
+      options: [],
+      kind: 'own' as const,
+    },
+  ],
   views: [{ id: 'v1', name: 'Next quarter', filters: { f7: ['Q1'] } }],
 }
 

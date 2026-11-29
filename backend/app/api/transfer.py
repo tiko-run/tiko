@@ -14,7 +14,7 @@ from app.domain.boards import task_refs
 from app.domain.demo import board_limit
 from app.domain.errors import FileTooLarge, NotFound, TooManyAttempts
 from app.domain.files import Files
-from app.domain.ports import BoardRepo, SnapshotRepo
+from app.domain.ports import BoardRepo, KnowsFields, SnapshotRepo
 from app.domain.transfer import (
     MAX_UPLOAD_BYTES,
     MEDIA_TYPE,
@@ -123,8 +123,16 @@ async def import_file(
     async with _IMPORTING:
         data = await _body(request)
 
-        return await anyio.to_thread.run_sync(
-            lambda: import_board(
-                person, read_bundle(data), boards, files, snapshots, planning, tracker, limit
+        def run() -> ImportOut:
+            # Tracker fields stay tracker fields only on a source this instance reads (spec 061);
+            # building the providers may ask Jira, so it runs off the event loop.
+            sites = frozenset(
+                (p.source_id, p.base_host)
+                for p in deps.providers(request).values()
+                if isinstance(p, KnowsFields)
             )
-        )
+            return import_board(
+                person, read_bundle(data), boards, files, snapshots, planning, tracker, limit, sites
+            )
+
+        return await anyio.to_thread.run_sync(run)

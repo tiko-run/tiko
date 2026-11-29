@@ -26,6 +26,7 @@ from app.domain.ports import (
 
 if TYPE_CHECKING:
     from app.domain.people_sync import Counts, PeopleDelivery, PeoplePlan
+    from app.domain.tasks import TrackerField
 
 ENABLED_KEY = "planning_enabled"
 DAYS_OFF_KEY = "planning_days_off"
@@ -39,9 +40,17 @@ PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 Team = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Teams = Annotated[list[Team], Field(max_length=10)]
 Source = Literal["manual", "tracker"]
+FieldType = Literal["text", "number", "list"]
+# No comma: options are typed as one comma-separated line.
+Option = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40, pattern=r"^[^,]+$")
+]
+Options = Annotated[list[Option], Field(max_length=50)]
 
 MAX_OFF = 100
 MAX_FIELDS = 50
+# Tracker fields a source reads with every task, per site (spec 061).
+MAX_TRACKER_FIELDS = 20
 MAX_VIEWS = 100
 MAX_DAYS_OFF = 400
 MAX_WEEKS = 26
@@ -97,6 +106,17 @@ class PlanningField(BaseModel):
     id: str
     name: str
     archived: bool = False
+    # `own`: values typed in tiko; `tracker`: read from a task source (spec 061).
+    kind: Literal["own", "tracker"] = "own"
+    # Set when the field is made and never changed; older fields are text. A tracker field
+    # keeps the tracker's type, such as `option` or `user`.
+    type: str = "text"
+    # The choices of a list field, in their order.
+    options: list[str] = []
+    # A tracker field's task source, that source's site host and the tracker's field id.
+    source: str | None = None
+    site: str | None = None
+    tracker_field: str | None = None
 
 
 class SavedView(BaseModel):
@@ -209,10 +229,42 @@ class TimeOffIn(BaseModel):
         return self
 
 
+def _distinct(options: list[str]) -> list[str]:
+    seen: set[str] = set()
+    for option in options:
+        if option.casefold() in seen:
+            raise ValueError(f"The option {option} is there twice.")
+        seen.add(option.casefold())
+    return options
+
+
+def _free_name(name: str, taken: set[str], label: str) -> str:
+    """The name, or the name with a label and then a number added until no field has it."""
+    if name.casefold() not in taken:
+        return name
+    for n in range(1, 100):
+        tail = f" ({label})" if n == 1 else f" ({label} {n})"
+        candidate = f"{name[: 40 - len(tail)]}{tail}"
+        if candidate.casefold() not in taken:
+            return candidate
+    return name
+
+
 class FieldIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: FieldName
+    type: FieldType = "text"
+    options: Options = []
+
+    @model_validator(mode="after")
+    def _options(self) -> "FieldIn":
+        if self.type == "list" and not self.options:
+            raise ValueError("A list field needs at least one option.")
+        if self.type != "list" and self.options:
+            raise ValueError("Only a list field has options.")
+        _distinct(self.options)
+        return self
 
 
 class FieldChange(BaseModel):
@@ -220,6 +272,16 @@ class FieldChange(BaseModel):
 
     name: FieldName | None = None
     archived: bool | None = None
+    # A list field's choices as a whole; cells keep a removed one as text.
+    options: Options | None = None
+
+    @model_validator(mode="after")
+    def _options(self) -> "FieldChange":
+        if self.options is not None:
+            if not self.options:
+                raise ValueError("A list field needs at least one option.")
+            _distinct(self.options)
+        return self
 
 
 class ViewIn(BaseModel):
@@ -325,7 +387,11 @@ class Planning:
         self._settings.set_many({ENABLED_KEY: "1"})
 
     def adopt(
-        self, types: list[StageType], people: list[PlanningPerson], fields: list[PlanningField]
+        self,
+        types: list[StageType],
+        people: list[PlanningPerson],
+        fields: list[PlanningField],
+        sites: frozenset[tuple[str, str]] = frozenset(),
     ) -> "Adopted":
         """Takes lists from another instance: each is matched here by name, the missing ones
         are added. Nothing here changes, except a known person gains time off that does not
@@ -372,15 +438,22 @@ class Planning:
                     break
                 have.append(kept)
             out.people[p.id] = found.id
-        mine_fields = {f.name.casefold(): f for f in self._fields.all() if not f.archived}
+        mine_fields = {
+            f.name.casefold(): f for f in self._fields.all() if not f.archived and f.kind == "own"
+        }
         for f in fields:
+            if f.kind == "tracker":
+                found = self._adopt_tracker(f, sites, out)
+                if found is not None:
+                    out.fields[f.id] = found.id
+                continue
             try:
-                body = FieldIn(name=f.name)
+                body = FieldIn(name=f.name, type=f.type, options=f.options)
             except ValidationError:
                 continue
             found = mine_fields.get(body.name.casefold())
             if found is None:
-                found = PlanningField(id=self._new_id(), name=body.name)
+                found = PlanningField(id=self._new_id(), **body.model_dump())
                 if not self._fields.add(found, MAX_FIELDS):
                     out.full.append(f.name)
                     continue
@@ -484,27 +557,122 @@ class Planning:
     def add_field(self, body: FieldIn) -> PlanningField:
         self._require_enabled()
         self._check_field_name(body.name, None)
-        field = PlanningField(id=self._new_id(), name=body.name)
+        field = PlanningField(id=self._new_id(), **body.model_dump())
         if not self._fields.add(field, MAX_FIELDS):
             raise ValidationFailed(f"Planning can have up to {MAX_FIELDS} active fields.")
         self._changed()
         return field
+
+    def _adopt_tracker(
+        self, f: PlanningField, sites: frozenset[tuple[str, str]], out: "Adopted"
+    ) -> PlanningField | None:
+        """The same tracker field when this workspace has it, else a new one on a source this
+        instance reads, else a text field: an imported column never shows another field's values."""
+        same = (f.source, f.site, f.tracker_field)
+        for mine in self._fields.all():
+            if not mine.archived and (mine.source, mine.site, mine.tracker_field) == same:
+                return mine
+        taken = {m.name.casefold() for m in self._fields.all() if not m.archived}
+        name = f.name[:40].strip()
+        if not name:
+            return None
+        name = _free_name(name, taken, "2")
+        readable = (
+            f.source is not None
+            and f.site is not None
+            and (f.source, f.site) in sites
+            and not self._tracker_full(f.source, f.site)
+        )
+        field = (
+            f.model_copy(update={"id": self._new_id(), "name": name, "archived": False})
+            if readable and f.tracker_field
+            else PlanningField(id=self._new_id(), name=name)
+        )
+        if not self._fields.add(field, MAX_FIELDS):
+            out.full.append(f.name)
+            return None
+        out.added.append(name)
+        return field
+
+    def add_tracker_field(
+        self, found: "TrackerField", source: str, label: str, site: str
+    ) -> PlanningField:
+        """A column read from a tracker; its name gets the source's when the plain one is taken."""
+        self._require_enabled()
+        fields = self._fields.all()
+        same = [
+            f
+            for f in fields
+            if not f.archived and f.kind == "tracker" and (f.source, f.site) == (source, site)
+        ]
+        if any(f.tracker_field == found.id for f in same):
+            raise ValidationFailed(f"{found.name} is already a field.")
+        if len(same) >= MAX_TRACKER_FIELDS:
+            raise ValidationFailed(
+                f"A tracker gives at most {MAX_TRACKER_FIELDS} fields: archive one first."
+            )
+        name = _free_name(
+            found.name[:40].strip() or found.id,
+            {f.name.casefold() for f in fields if not f.archived},
+            label,
+        )
+        field = PlanningField(
+            id=self._new_id(),
+            name=name,
+            kind="tracker",
+            type=found.type,
+            source=source,
+            site=site,
+            tracker_field=found.id,
+        )
+        if not self._fields.add(field, MAX_FIELDS):
+            raise ValidationFailed(f"Planning can have up to {MAX_FIELDS} active fields.")
+        self._changed()
+        return field
+
+    def _tracker_full(self, source: str | None, site: str | None) -> bool:
+        active = [
+            f
+            for f in self._fields.all()
+            if f.kind == "tracker" and not f.archived and (f.source, f.site) == (source, site)
+        ]
+        return len(active) >= MAX_TRACKER_FIELDS
+
+    def tracker_fields(self, source: str, site: str) -> list[str]:
+        """The tracker's field ids a source reads with every task on this site."""
+        if not self.enabled():
+            return []
+        return [
+            f.tracker_field
+            for f in self._fields.all()
+            if f.kind == "tracker"
+            and not f.archived
+            and (f.source, f.site) == (source, site)
+            and f.tracker_field
+        ][:MAX_TRACKER_FIELDS]
 
     def change_field(self, field_id: str, body: FieldChange) -> PlanningField:
         self._require_enabled()
         current = next((f for f in self._fields.all() if f.id == field_id), None)
         if current is None:
             raise NotFound("No such field.")
+        if body.options is not None and (current.kind, current.type) != ("own", "list"):
+            raise ValidationFailed(f"{current.name} is not a list field, so it has no options.")
         changed = current.model_copy(update=body.model_dump(exclude_none=True))
         if not changed.archived:
             self._check_field_name(changed.name, field_id)
         if current.archived and not changed.archived:
+            if changed.kind == "tracker" and self._tracker_full(changed.source, changed.site):
+                raise ValidationFailed(
+                    f"A tracker gives at most {MAX_TRACKER_FIELDS} fields: archive one first."
+                )
             if not self._fields.restore(changed, MAX_FIELDS):
                 raise ValidationFailed(
                     f"Planning can have up to {MAX_FIELDS} active fields: archive one first."
                 )
         else:
-            self._fields.update(changed)
+            # Only what the request names is written: a rename never puts back old options.
+            self._fields.update(changed, options=body.options is not None)
         self._changed()
         return changed
 

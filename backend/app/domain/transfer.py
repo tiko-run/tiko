@@ -330,6 +330,7 @@ def import_board(
     planning: Planning,
     default_source: str,
     limit: int | None = None,
+    sites: frozenset[tuple[str, str]] = frozenset(),
 ) -> ImportOut:
     """A new board from the file, owned by the person. Nothing is left behind when it fails."""
     doc = deepcopy(bundle.doc)
@@ -341,7 +342,7 @@ def import_board(
         _add_pictures(doc, bundle, files, person.id, board_id, notes)
         # Checked before Planning is touched, so a board that cannot be saved adds nothing there.
         check_doc(BoardDoc.model_validate(doc))
-        _adopt_planning(doc, bundle.planning, planning, notes)
+        _adopt_planning(doc, bundle.planning, planning, notes, sites)
         final = BoardDoc.model_validate(doc)
         boards.save(board_id, 1, final)
         _seed_tasks(final, bundle.tasks, snapshots, default_source)
@@ -426,7 +427,11 @@ def _add_pictures(
 
 
 def _adopt_planning(
-    doc: dict[str, Any], lists: PlanningLists, planning: Planning, notes: list[Note]
+    doc: dict[str, Any],
+    lists: PlanningLists,
+    planning: Planning,
+    notes: list[Note],
+    sites: frozenset[tuple[str, str]] = frozenset(),
 ) -> None:
     types, people, fields = planning_refs(BoardDoc.model_validate(doc))
     # Stages with no type still need Planning to be drawn apart from their row.
@@ -457,6 +462,7 @@ def _adopt_planning(
         [t for t in lists.types if t.id in types],
         [p for p in lists.people if p.id in people],
         [f for f in lists.fields if f.id in fields],
+        sites,
     )
     _remap_planning(doc, adopted.types, adopted.people, adopted.fields)
     if adopted.added:

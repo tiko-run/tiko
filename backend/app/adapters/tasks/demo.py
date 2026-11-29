@@ -5,7 +5,7 @@ from app.domain.errors import InvalidJql, TaskNotFound
 from app.domain.jql import JqlField, JqlValue, JqlVocabulary
 from app.domain.ports import DemoStatusRepo
 from app.domain.relations import CHILDREN, SUBTASKS, Related
-from app.domain.tasks import SearchResult, StatusCategory, Task, now_iso
+from app.domain.tasks import SearchResult, StatusCategory, Task, TrackerField, now_iso
 
 DEMO_HOST = "jira.example.com"
 _QUOTED = re.compile(r'"([^"]*)"')
@@ -97,6 +97,25 @@ def _dates(key: str) -> dict:
     }
 
 
+# Made-up tracker fields, so Gantt columns from a tracker work without keys (spec 061).
+DEMO_FIELDS = [
+    TrackerField(id="team", name="Team", type="option"),
+    TrackerField(id="quarter", name="Quarter", type="option"),
+    TrackerField(id="points", name="Story points", type="number"),
+]
+_TEAMS = ("Payments", "Core", "Web")
+
+
+def _demo_fields(key: str) -> dict[str, list[str]]:
+    """Each demo task's own values, the same on every read."""
+    n = int(key.rpartition("-")[2] or 0)
+    return {
+        "team": [_TEAMS[n % len(_TEAMS)]],
+        "quarter": [f"Q{n % 4 + 1}"],
+        "points": [str(n % 5 + 1)] if n % 3 else [],
+    }
+
+
 class DemoTaskProvider:
     base_host = DEMO_HOST
     source_id = "demo"
@@ -143,9 +162,13 @@ class DemoTaskProvider:
             status_category=_CATEGORY.get(fields["status_name"], "new"),
             url=f"https://{DEMO_HOST}/browse/{key}",
             fetched_at=now_iso(),
+            fields=_demo_fields(key),
             **fields,
             **_dates(key),
         )
+
+    def short_fields(self) -> list[TrackerField]:
+        return list(DEMO_FIELDS)
 
     def has_prefix(self, prefix: str) -> bool:
         return any(key.rpartition("-")[0] == prefix for key in self._seed)

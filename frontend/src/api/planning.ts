@@ -29,10 +29,22 @@ const personSchema = z.object({
 })
 export type Person = z.infer<typeof personSchema>
 
+export const FIELD_TYPES = ['text', 'number', 'list'] as const
+export type FieldType = (typeof FIELD_TYPES)[number]
+
 const fieldSchema = z.object({
   id: z.string(),
   name: z.string(),
   archived: z.boolean(),
+  /** Set when the field is made (spec 061); a list cell holds one of `options`. */
+  // A tracker field keeps the tracker's type, such as `option` or `user`.
+  type: z.string().default('text'),
+  options: z.array(z.string()).default([]),
+  /** `tracker`: the cells show the task's value from `source` and take none. */
+  kind: z.enum(['own', 'tracker']).default('own'),
+  source: z.string().nullish(),
+  site: z.string().nullish(),
+  tracker_field: z.string().nullish(),
 })
 export type Field = z.infer<typeof fieldSchema>
 
@@ -111,14 +123,17 @@ export function changePerson(
   })
 }
 
-export function addField(name: string) {
+export function addField(name: string, type: FieldType = 'text', options: string[] = []) {
   return fetchJson('/api/planning/fields', fieldSchema, {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(type === 'text' ? { name } : { name, type, options }),
   })
 }
 
-export function changeField(id: string, change: { name?: string; archived?: boolean }) {
+export function changeField(
+  id: string,
+  change: { name?: string; archived?: boolean; options?: string[] },
+) {
   return fetchJson(`/api/planning/fields/${encodeURIComponent(id)}`, fieldSchema, {
     method: 'PATCH',
     body: JSON.stringify(change),
@@ -273,5 +288,36 @@ export function importPeople(input: {
   return fetchJson('/api/planning/people/import', importedSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+  })
+}
+
+const fieldSourceSchema = z.object({ id: z.string(), name: z.string() })
+export type FieldSource = z.infer<typeof fieldSourceSchema>
+
+const trackerFieldSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.string(),
+  project: z.string().nullish(),
+})
+export type TrackerField = z.infer<typeof trackerFieldSchema>
+
+/** Task sources a Gantt column can read fields from. */
+export function listFieldSources() {
+  return fetchJson('/api/planning/field-sources', z.array(fieldSourceSchema))
+}
+
+export function findTrackerFields(source: string, q: string) {
+  const query = new URLSearchParams({ q })
+  return fetchJson(
+    `/api/planning/field-sources/${encodeURIComponent(source)}/fields?${query}`,
+    z.array(trackerFieldSchema),
+  )
+}
+
+export function addTrackerField(source: string, field: string) {
+  return fetchJson('/api/planning/fields/tracker', fieldSchema, {
+    method: 'POST',
+    body: JSON.stringify({ source, field }),
   })
 }

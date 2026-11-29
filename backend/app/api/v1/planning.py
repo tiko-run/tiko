@@ -44,6 +44,13 @@ class FieldOut(BaseModel):
     id: str
     name: str
     archived: bool
+    # `own`, or `tracker`: its cells show the task's value from `source` and take none.
+    kind: str = "own"
+    # `text`, `number` or `list`; a cell of a list field holds one of `options`. A tracker
+    # field keeps the tracker's type, such as `option` or `user`.
+    type: str = "text"
+    options: list[str] = []
+    source: str | None = None
 
 
 class PlanningOut(BaseModel):
@@ -117,7 +124,18 @@ def read(person: Person, key: KeyIdentity, request: Request) -> PlanningOut:
         enabled=True,
         types=[TypeOut(id=t.id, name=t.name, archived=t.archived) for t in types],
         people=[_person_out(p, today) for p in people],
-        fields=[FieldOut(id=f.id, name=f.name, archived=f.archived) for f in fields],
+        fields=[
+            FieldOut(
+                id=f.id,
+                name=f.name,
+                archived=f.archived,
+                kind=f.kind,
+                type=f.type,
+                options=f.options,
+                source=f.source,
+            )
+            for f in fields
+        ],
         days_off=[d for d in days if d >= today],
     )
 

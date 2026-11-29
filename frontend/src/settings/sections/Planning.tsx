@@ -37,6 +37,7 @@ import { Switch } from '@/components/ui/switch'
 import { formatDate, parseDay } from '@/modules/gantt/timeline'
 import { offDates } from '@/modules/gantt/timeoff'
 import { cn } from '@/lib/utils'
+import { splitOptions } from '@/modules/gantt/fields'
 import { toastError } from '@/lib/toast'
 import { ImportPeople } from '@/settings/sections/ImportPeople'
 import { stageColors } from '@/planning/colors'
@@ -355,7 +356,15 @@ function Fields({ fields }: { fields: Field[] }) {
   // The last change sent per field: an older answer arriving late must not undo a newer one.
   const sent = useRef(new Map<string, number>())
   const change = useMutation({
-    mutationFn: async ({ id, ...rest }: { id: string; name?: string; archived?: boolean }) => {
+    mutationFn: async ({
+      id,
+      ...rest
+    }: {
+      id: string
+      name?: string
+      archived?: boolean
+      options?: string[]
+    }) => {
       const turn = (sent.current.get(id) ?? 0) + 1
       sent.current.set(id, turn)
       return { turn, saved: await changeField(id, rest) }
@@ -366,7 +375,7 @@ function Fields({ fields }: { fields: Field[] }) {
     onError: toastError,
   })
   const add = useMutation({
-    mutationFn: addField,
+    mutationFn: (name: string) => addField(name),
     onSuccess: (saved) => {
       replace(saved)
       setName('')
@@ -395,6 +404,21 @@ function Fields({ fields }: { fields: Field[] }) {
               required
               onSave={(next) => change.mutate({ id: f.id, name: next })}
             />
+            {f.type === 'list' ? (
+              <Draft
+                label={`Options of field ${f.name}`}
+                value={f.options.join(', ')}
+                required
+                onSave={(next) => {
+                  const options = splitOptions(next)
+                  if (options.length) change.mutate({ id: f.id, options })
+                }}
+              />
+            ) : (
+              f.type === 'number' && (
+                <span className="text-muted-foreground shrink-0 px-1 text-[12px]">Number</span>
+              )
+            )}
             <Button
               size="icon"
               variant="ghost"

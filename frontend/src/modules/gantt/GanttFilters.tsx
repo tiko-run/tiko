@@ -13,6 +13,7 @@ import {
   TEAM,
   toggleFilter,
   withFilters,
+  type TaskOf,
 } from '@/modules/gantt/filters'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { cn } from '@/lib/utils'
@@ -23,11 +24,13 @@ import { Scroller } from '@/components/Scroller'
 type Props = {
   content: GanttContent
   planning: PlanningState
+  /** The row's task, for filters on columns read from its tracker. */
+  taskOf?: TaskOf
   onChange: (content: GanttContent) => void
 }
 
 /** Saved views as pills, the Gantt's filters as chips, "+ Filter" and "Save as view". */
-export function GanttFilters({ content, planning, onChange }: Props) {
+export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
   const filters = content.filters ?? {}
   const keys = Object.keys(filters)
   const current = planning.views.find((view) => sameFilters(view.filters, filters))
@@ -71,7 +74,13 @@ export function GanttFilters({ content, planning, onChange }: Props) {
           key={key}
           className="bg-accent inline-flex h-6 shrink-0 items-center rounded-[3px] pl-2"
         >
-          <FilterPicker content={content} planning={planning} onChange={onChange} start={key}>
+          <FilterPicker
+            content={content}
+            planning={planning}
+            taskOf={taskOf}
+            onChange={onChange}
+            start={key}
+          >
             <button type="button" className="hover:underline">
               <span className="text-muted-foreground">{nameOf(key)}:</span>{' '}
               {filters[key].map((value) => labelOf(key, value)).join(', ')}
@@ -87,7 +96,7 @@ export function GanttFilters({ content, planning, onChange }: Props) {
           </button>
         </span>
       ))}
-      <FilterPicker content={content} planning={planning} onChange={onChange}>
+      <FilterPicker content={content} planning={planning} taskOf={taskOf} onChange={onChange}>
         <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
           <Plus className="size-3.5" />
           Filter
@@ -107,6 +116,7 @@ function without(filters: Record<string, string[]>, key: string) {
 function FilterPicker({
   content,
   planning,
+  taskOf,
   onChange,
   start,
   children,
@@ -117,7 +127,7 @@ function FilterPicker({
     { id: PERSON, name: 'Person' },
   ]
   const chosen = content.filters?.[key ?? ''] ?? []
-  const options = key ? filterOptions(content, planning, key) : []
+  const options = key ? filterOptions(content, planning, key, taskOf) : []
   return (
     <Popover onOpenChange={(open) => open && setKey(start ?? null)}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>

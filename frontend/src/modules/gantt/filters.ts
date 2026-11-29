@@ -1,4 +1,6 @@
-import type { Filters } from '@/api/planning'
+import type { Field, Filters } from '@/api/planning'
+import type { Task } from '@/api/tasks'
+import { trackerValues } from '@/modules/gantt/fields'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { visibleRows, type TreeRow } from '@/modules/gantt/tree'
@@ -34,11 +36,29 @@ function inherited(byId: Map<string, Row>, row: Row, field: string) {
   return ''
 }
 
-/** One field's values match any of them, different fields must all match. */
-function rowMatches(row: Row, filters: Filters, byId: Map<string, Row>, planning: PlanningState) {
+export type TaskOf = (row: Row) => Task | undefined
+
+/** A tracker field's values on the row's task, each item whole: "Doe, John" stays one. */
+export function trackerItems(field: Field, row: Row, taskOf: TaskOf) {
+  return trackerValues(field, taskOf(row))
+}
+
+/** One field's values match any of them, different fields must all match. Without the tasks
+ * at hand a tracker field's filter lets every row through. */
+function rowMatches(
+  row: Row,
+  filters: Filters,
+  byId: Map<string, Row>,
+  planning: PlanningState,
+  taskOf?: TaskOf,
+) {
   const people = (row.stages ?? []).flatMap((stage) => stage.people)
   return Object.entries(filters).every(([key, wanted]) => {
     if (key === PERSON) return people.some((id) => wanted.includes(id))
+    const field = planning.fields.find((f) => f.id === key)
+    if (field?.kind === 'tracker') {
+      return !taskOf || trackerItems(field, row, taskOf).some((item) => wanted.includes(item))
+    }
     if (parts(inherited(byId, row, key)).some((part) => wanted.includes(part))) return true
     // A team takes part where one of its people has a stage, whatever the row's own team.
     if (key !== TEAM) return false
@@ -48,7 +68,11 @@ function rowMatches(row: Row, filters: Filters, byId: Map<string, Row>, planning
 }
 
 /** Rows to draw: the open ones that match the filters, with the parents of every match. */
-export function shownRows(content: GanttContent, planning: PlanningState): TreeRow[] {
+export function shownRows(
+  content: GanttContent,
+  planning: PlanningState,
+  taskOf?: TaskOf,
+): TreeRow[] {
   const all = visibleRows(content.rows)
   const filters = activeFilters(content, planning.enabled)
   if (!filters) return all
@@ -56,7 +80,7 @@ export function shownRows(content: GanttContent, planning: PlanningState): TreeR
   const keep = new Set<string>()
   // A parent is tested too: a team often owns the whole item, while its children carry their own.
   content.rows.forEach((row) => {
-    if (!rowMatches(row, filters, byId, planning)) return
+    if (!rowMatches(row, filters, byId, planning, taskOf)) return
     for (let at: Row | undefined = row; at && !keep.has(at.id);) {
       keep.add(at.id)
       at = at.parent ? byId.get(at.parent) : undefined
@@ -70,8 +94,17 @@ export function filterOptions(
   content: GanttContent,
   planning: PlanningState,
   key: string,
+  taskOf?: TaskOf,
 ): { value: string; label: string }[] {
   const chosen = content.filters?.[key] ?? []
+  const field = planning.fields.find((f) => f.id === key)
+  if (field?.kind === 'tracker') {
+    const values = new Set(chosen)
+    if (taskOf) {
+      for (const row of content.rows) trackerItems(field, row, taskOf).forEach((v) => values.add(v))
+    }
+    return [...values].sort((a, b) => a.localeCompare(b)).map((value) => ({ value, label: value }))
+  }
   if (key === PERSON) {
     const used = new Set([...content.rows.flatMap((r) => r.stages ?? []).flatMap((s) => s.people)])
     return planning.people
