@@ -70,12 +70,14 @@ function Deliveries({ hook }: { hook: Webhook }) {
 function HookRow({
   hook,
   onSecret,
-  showing,
+  held,
+  hold,
 }: {
   hook: Webhook
   onSecret: (secret: string) => void
-  // A secret on screen is not copied yet: no other one may replace it.
-  showing: boolean
+  // One secret at a time, from its request until Done: no other one may replace it.
+  held: boolean
+  hold: (on: boolean) => void
 }) {
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: WEBHOOKS })
@@ -87,8 +89,12 @@ function HookRow({
   })
   const secret = useMutation({
     mutationFn: () => replaceSecret(hook.id),
+    onMutate: () => hold(true),
     onSuccess: (made) => onSecret(made.secret),
-    onError: toastError,
+    onError: (error) => {
+      hold(false)
+      toastError(error)
+    },
   })
   const remove = useMutation({
     mutationFn: () => removeWebhook(hook.id),
@@ -123,7 +129,7 @@ function HookRow({
         <Button
           size="icon"
           variant="ghost"
-          disabled={busy || showing}
+          disabled={busy || held}
           aria-label={`New secret for ${hook.name}`}
           title="A new secret; the old one stops working at once"
           onClick={() => secret.mutate()}
@@ -159,15 +165,24 @@ export function Webhooks() {
   const hooks = useQuery({ queryKey: WEBHOOKS, queryFn: listWebhooks })
   const [name, setName] = useState('')
   const [secret, setSecret] = useState<string | null>(null)
+  const [held, hold] = useState(false)
   const make = useMutation({
     mutationFn: () => makeWebhook(name.trim()),
+    onMutate: () => hold(true),
     onSuccess: (made) => {
       setName('')
       setSecret(made.secret)
       void queryClient.invalidateQueries({ queryKey: WEBHOOKS })
     },
-    onError: toastError,
+    onError: (error) => {
+      hold(false)
+      toastError(error)
+    },
   })
+  const done = () => {
+    setSecret(null)
+    hold(false)
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (name.trim()) make.mutate()
@@ -185,11 +200,11 @@ export function Webhooks() {
         </a>
         .
       </p>
-      {secret && <TokenBox token={secret} what="secret" onDone={() => setSecret(null)} />}
+      {secret && <TokenBox token={secret} what="secret" onDone={done} />}
       {(hooks.data?.length ?? 0) > 0 && (
         <ul className="flex flex-col gap-2">
           {hooks.data!.map((hook) => (
-            <HookRow key={hook.id} hook={hook} onSecret={setSecret} showing={secret !== null} />
+            <HookRow key={hook.id} hook={hook} onSecret={setSecret} held={held} hold={hold} />
           ))}
         </ul>
       )}
@@ -202,7 +217,7 @@ export function Webhooks() {
           onChange={(event) => setName(event.target.value)}
           className="flex-1"
         />
-        <Button type="submit" disabled={!name.trim() || make.isPending || secret !== null}>
+        <Button type="submit" disabled={!name.trim() || held}>
           <Plus className="size-4" />
           Add webhook
         </Button>

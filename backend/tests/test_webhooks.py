@@ -144,11 +144,13 @@ def test_bad_bodies_change_nothing_and_name_no_one(app, admin):
     assert not_json.status_code == 422
     not_text = deliver(app, hook_id, secret, None, content=b"\xff")
     assert not_text.status_code == 422
+    too_long = deliver(app, hook_id, secret, None, content=b'{"people":' + b"9" * 5000 + b"}")
+    assert too_long.status_code == 422
     big = deliver(app, hook_id, secret, None, content=b" " * (1024 * 1024 + 1))
     assert big.status_code == 413
     assert people(admin) == {}
     entries = log(admin, hook_id)
-    assert [e["code"] for e in entries] == [413, 422, 422, 422, 422]
+    assert [e["code"] for e in entries] == [413, 422, 422, 422, 422, 422]
     assert "Ann" not in str(entries) and "ann@example.com" not in str(entries)
 
 

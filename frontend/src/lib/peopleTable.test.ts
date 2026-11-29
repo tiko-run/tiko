@@ -41,3 +41,7 @@ test('a delimiter inside a quoted heading does not pick the split', () => {
     { name: 'Ann', teams: ['Core'] },
   ])
 })
+
+test('blank lines before the heading do not hide its delimiter', () => {
+  expect(parsePeople('\n\nname\tteams\nAnn\tCore').rows).toEqual([{ name: 'Ann', teams: ['Core'] }])
+})

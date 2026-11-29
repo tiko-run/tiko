@@ -36,14 +36,17 @@ function records(text: string, delimiter: string): string[][] | null {
   return out.filter((r) => r.some((cell) => cell.trim() !== ''))
 }
 
-/** The first row with its quoted parts left out, so a delimiter inside a heading counts not. */
+/** The first nonblank row with its quoted parts left out, so a delimiter inside a heading
+ * counts not. */
 function header(text: string): string {
   let out = ''
   let quoted = false
   for (const c of text) {
     if (c === '"') quoted = !quoted
-    else if (!quoted && (c === '\n' || c === '\r')) break
-    else if (!quoted) out += c
+    else if (!quoted && (c === '\n' || c === '\r')) {
+      if (out.trim()) break
+      out = ''
+    } else if (!quoted) out += c
   }
   return out
 }

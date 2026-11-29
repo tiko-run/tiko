@@ -68,10 +68,13 @@ async def deliver(hook_id: str, request: Request, service: WebhooksDep) -> Count
         await anyio.to_thread.run_sync(service.log, hook, 413, {"error": "body: over 1 MB"})
         raise
     try:
-        delivery = PeopleDelivery.model_validate(json.loads(raw or b"null"))
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        # Any decoder ValueError: bad JSON, not UTF-8, a number too long to read.
+        sent = json.loads(raw or b"null")
+    except ValueError:
         await anyio.to_thread.run_sync(service.log, hook, 422, {"error": "body: not JSON"})
         raise ValidationFailed("body: not JSON") from None
+    try:
+        delivery = PeopleDelivery.model_validate(sent)
     except ValidationError as invalid:
         reason = _where(invalid)
         await anyio.to_thread.run_sync(service.log, hook, 422, {"error": reason})
