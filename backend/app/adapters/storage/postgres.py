@@ -38,6 +38,7 @@ from app.domain.folders import Folder
 from app.domain.invites import Invite
 from app.domain.members import BoardRole, Member, MemberUser, ShareRole
 from app.domain.onboarding import Onboarding
+from app.domain.people_sync import PeoplePlan
 from app.domain.planning import (
     IndexedStage,
     PlanningField,
@@ -49,6 +50,7 @@ from app.domain.planning import (
 from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
+from app.domain.webhooks import Deliveries, Delivery, StoredHook, Webhook
 from app.domain.workspaces import current_workspace
 from app.observability import DB_HELD, DB_HELD_BY_KIND, DB_WAIT
 
@@ -1094,13 +1096,18 @@ class PgPlanningViewRepo(_Repo):
 class PgPlanningPeopleRepo(_Repo):
     def all(self) -> list[PlanningPerson]:
         with self._tx() as conn:
-            rows = conn.execute(
-                "SELECT id, name, teams, source, archived FROM planning_people ORDER BY position"
-            ).fetchall()
-            offs = conn.execute(
-                "SELECT id, person_id, start_day, end_day FROM planning_off"
-                " ORDER BY start_day, end_day, id"
-            ).fetchall()
+            return self._all(conn)
+
+    def _all(self, conn: psycopg.Connection) -> list[PlanningPerson]:
+        rows = conn.execute(
+            "SELECT p.id, p.name, p.teams, p.source, p.archived, p.key, p.hook_id,"
+            " h.name AS hook_name FROM planning_people p"
+            " LEFT JOIN webhooks h ON h.id = p.hook_id ORDER BY p.position"
+        ).fetchall()
+        offs = conn.execute(
+            "SELECT id, person_id, start_day, end_day FROM planning_off"
+            " ORDER BY start_day, end_day, id"
+        ).fetchall()
         off: dict[str, list[TimeOff]] = {}
         for o in offs:
             off.setdefault(o["person_id"], []).append(
@@ -1114,32 +1121,74 @@ class PgPlanningPeopleRepo(_Repo):
                 source=r["source"],
                 archived=r["archived"],
                 off=off.get(r["id"], []),
+                key=r["key"],
+                hook_id=r["hook_id"],
+                from_hook=r["hook_name"],
             )
             for r in rows
         ]
 
     def add(self, person: PlanningPerson) -> None:
         with self._tx() as conn:
-            conn.execute(
-                "INSERT INTO planning_people"
-                " (workspace_id, id, name, teams, source, archived, position)"
-                " VALUES (%s, %s, %s, %s::jsonb, %s, %s,"
-                " (SELECT COALESCE(MAX(position), 0) + 1 FROM planning_people))",
-                (
-                    self._ws,
-                    person.id,
-                    person.name,
-                    json.dumps(person.teams, ensure_ascii=False),
-                    person.source,
-                    person.archived,
-                ),
-            )
+            self._add(conn, person)
 
-    def update(self, person: PlanningPerson) -> None:
+    def _add(self, conn: psycopg.Connection, person: PlanningPerson) -> None:
+        conn.execute(
+            "INSERT INTO planning_people"
+            " (workspace_id, id, name, teams, source, archived, key, hook_id, position)"
+            " VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s, %s,"
+            " (SELECT COALESCE(MAX(position), 0) + 1 FROM planning_people))",
+            (
+                self._ws,
+                person.id,
+                person.name,
+                json.dumps(person.teams, ensure_ascii=False),
+                person.source,
+                person.archived,
+                person.key,
+                person.hook_id,
+            ),
+        )
+
+    def sync(
+        self, plan: Callable[[list[PlanningPerson]], PeoplePlan], write: bool = True
+    ) -> PeoplePlan:
+        """Plans against the list as it is and writes the plan in one transaction, one
+        delivery at a time per workspace."""
+        with self._tx() as conn:
+            _lock_workspace(conn, self._ws)
+            planned = plan(self._all(conn))
+            if not write:
+                return planned
+            for person in planned.added:
+                self._add(conn, person)
+            for person in planned.changed:
+                conn.execute(
+                    "UPDATE planning_people SET name = %s, teams = %s::jsonb, archived = %s,"
+                    " key = %s, hook_id = %s WHERE id = %s",
+                    (
+                        person.name,
+                        json.dumps(person.teams, ensure_ascii=False),
+                        person.archived,
+                        person.key,
+                        person.hook_id,
+                        person.id,
+                    ),
+                )
+        return planned
+
+    def set_archived(self, person_id: str, archived: bool) -> None:
         with self._tx() as conn:
             conn.execute(
+                "UPDATE planning_people SET archived = %s WHERE id = %s", (archived, person_id)
+            )
+
+    def update(self, person: PlanningPerson) -> bool:
+        with self._tx() as conn:
+            # The guard holds even when a delivery claims the person between read and write.
+            done = conn.execute(
                 "UPDATE planning_people SET name = %s, teams = %s::jsonb, archived = %s"
-                " WHERE id = %s",
+                " WHERE id = %s AND hook_id IS NULL",
                 (
                     person.name,
                     json.dumps(person.teams, ensure_ascii=False),
@@ -1147,6 +1196,7 @@ class PgPlanningPeopleRepo(_Repo):
                     person.id,
                 ),
             )
+            return done.rowcount > 0
 
     def add_off(self, person_id: str, off: TimeOff, limit: int) -> bool:
         with self._tx() as conn:
@@ -1869,6 +1919,113 @@ class PgApiKeyRepo:
             ).rowcount
 
 
+class PgWebhookRepo:
+    """The webhooks table is global; every query names the workspace or the secret it means."""
+
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    def _tx(self, workspace: str | None = None):
+        return self._db.transaction(workspace, sys._getframe(1).f_code.co_qualname)
+
+    def add(self, hook: Webhook, token_hash: str, workspace: str, by: str, limit: int) -> bool:
+        with self._tx() as conn:
+            _lock_workspace(conn, workspace)
+            cursor = conn.execute(
+                "INSERT INTO webhooks (id, token_hash, workspace_id, name, kind, paused,"
+                " created_at, created_by) SELECT %s, %s, %s, %s, %s, %s, %s, %s"
+                " WHERE (SELECT COUNT(*) FROM webhooks WHERE workspace_id = %s) < %s",
+                (
+                    hook.id,
+                    token_hash,
+                    workspace,
+                    hook.name,
+                    hook.kind,
+                    hook.paused,
+                    hook.created_at,
+                    by,
+                    workspace,
+                    limit,
+                ),
+            )
+            return cursor.rowcount == 1
+
+    def list(self, workspace: str) -> list[Webhook]:
+        with self._tx() as conn:
+            rows = conn.execute(
+                "SELECT id, name, kind, paused, created_at FROM webhooks"
+                " WHERE workspace_id = %s ORDER BY created_at, id",
+                (workspace,),
+            ).fetchall()
+        return [_hook(r) for r in rows]
+
+    def by_hash(self, token_hash: str) -> StoredHook | None:
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT id, name, kind, paused, created_at, workspace_id FROM webhooks"
+                " WHERE token_hash = %s",
+                (token_hash,),
+            ).fetchone()
+        return StoredHook(hook=_hook(row), workspace_id=row["workspace_id"]) if row else None
+
+    def update(self, hook: Webhook) -> None:
+        with self._tx() as conn:
+            conn.execute(
+                "UPDATE webhooks SET name = %s, paused = %s WHERE id = %s",
+                (hook.name, hook.paused, hook.id),
+            )
+
+    def set_secret(self, hook_id: str, token_hash: str) -> None:
+        with self._tx() as conn:
+            conn.execute("UPDATE webhooks SET token_hash = %s WHERE id = %s", (token_hash, hook_id))
+
+    def remove(self, hook_id: str) -> None:
+        with self._tx() as conn:
+            conn.execute("DELETE FROM webhooks WHERE id = %s", (hook_id,))
+
+    def add_delivery(self, hook_id: str, workspace: str, delivery: Delivery, keep: int) -> None:
+        with self._tx(workspace) as conn:
+            conn.execute(
+                "INSERT INTO webhook_deliveries (workspace_id, webhook_id, at, code, summary)"
+                " VALUES (%s, %s, %s, %s, %s::jsonb)",
+                (workspace, hook_id, delivery.at, delivery.code, json.dumps(delivery.summary)),
+            )
+            conn.execute(
+                "DELETE FROM webhook_deliveries WHERE webhook_id = %s AND id NOT IN"
+                " (SELECT id FROM webhook_deliveries WHERE webhook_id = %s"
+                " ORDER BY id DESC LIMIT %s)",
+                (hook_id, hook_id, keep),
+            )
+
+    def deliveries(self, hook_id: str) -> Deliveries:
+        with self._tx(current_workspace.get()) as conn:
+            rows = conn.execute(
+                "SELECT at, code, summary FROM webhook_deliveries WHERE webhook_id = %s"
+                " ORDER BY id DESC",
+                (hook_id,),
+            ).fetchall()
+        return [
+            Delivery(
+                at=str(r["at"]),
+                code=r["code"],
+                summary=r["summary"]
+                if isinstance(r["summary"], dict)
+                else json.loads(r["summary"]),
+            )
+            for r in rows
+        ]
+
+
+def _hook(row: dict) -> Webhook:
+    return Webhook(
+        id=row["id"],
+        name=row["name"],
+        kind=row["kind"],
+        paused=row["paused"],
+        created_at=str(row["created_at"]),
+    )
+
+
 class PgApiElementRepo(_Repo):
     def of_board(self, board_id: str) -> dict[str, str]:
         with self._tx() as conn:
@@ -2428,6 +2585,7 @@ KnownBrowsers = PgKnownBrowsers
 PrefixChoiceRepo = PgPrefixChoiceRepo
 SessionRepo = PgSessionRepo
 ApiKeyRepo = PgApiKeyRepo
+WebhookRepo = PgWebhookRepo
 ApiElementRepo = PgApiElementRepo
 BoardCopies = PgBoardCopies
 InviteRepo = PgInviteRepo

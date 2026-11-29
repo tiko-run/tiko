@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from app.domain.jql import JqlValue, JqlVocabulary
     from app.domain.members import BoardRole, Member, ShareRole
     from app.domain.onboarding import Onboarding
+    from app.domain.people_sync import PeoplePlan
     from app.domain.planning import (
         IndexedStage,
         PlanningField,
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from app.domain.tasks import SearchResult, Task
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
+    from app.domain.webhooks import Delivery, StoredHook, Webhook
 
 
 class TaskProvider(Protocol):
@@ -412,15 +414,55 @@ class PlanningPeopleRepo(Protocol):
 
     def add(self, person: PlanningPerson) -> None: ...
 
-    def update(self, person: PlanningPerson) -> None:
-        """Name, teams and archived; time off changes through its own methods."""
+    def update(self, person: PlanningPerson) -> bool:
+        """Name, teams and archived of a person no webhook owns; False, and nothing stored,
+        when one does. Time off changes through its own methods."""
         ...
+
+    def sync(
+        self, plan: Callable[[list[PlanningPerson]], PeoplePlan], write: bool = True
+    ) -> PeoplePlan:
+        """Runs `plan` on the list as stored and writes what it returns, all in one transaction
+        that no other delivery to the workspace overlaps; `write=False` only plans."""
+        ...
+
+    def set_archived(self, person_id: str, archived: bool) -> None: ...
 
     def add_off(self, person_id: str, off: TimeOff, limit: int) -> bool:
         """False, and nothing stored, when the person already has `limit` ranges."""
         ...
 
     def remove_off(self, person_id: str, off_id: str) -> None: ...
+
+
+class WebhookRepo(Protocol):
+    """Webhooks are global, found by the secret's hash; their deliveries live in a workspace."""
+
+    def add(self, hook: Webhook, token_hash: str, workspace: str, by: str, limit: int) -> bool:
+        """False, and nothing stored, when the workspace already has `limit` webhooks."""
+        ...
+
+    def list(self, workspace: str) -> list[Webhook]: ...
+
+    def by_hash(self, token_hash: str) -> StoredHook | None: ...
+
+    def update(self, hook: Webhook) -> None:
+        """Name and paused."""
+        ...
+
+    def set_secret(self, hook_id: str, token_hash: str) -> None: ...
+
+    def remove(self, hook_id: str) -> None:
+        """Its people stay, hand-kept; its deliveries go."""
+        ...
+
+    def add_delivery(self, hook_id: str, workspace: str, delivery: Delivery, keep: int) -> None:
+        """Logs a delivery and keeps the webhook's last `keep`."""
+        ...
+
+    def deliveries(self, hook_id: str) -> list[Delivery]:
+        """Newest first."""
+        ...
 
 
 class PlanningFieldRepo(Protocol):

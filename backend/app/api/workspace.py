@@ -91,6 +91,12 @@ class WorkspaceScope:
         if scope["type"] == "lifespan":
             await self.app(scope, receive, send)
             return
+        hook = scope.get("state", {}).get("hook")
+        if hook is not None:
+            # A delivery works in its webhook's workspace and nowhere else (spec 060).
+            with in_workspace(hook.workspace_id):
+                await self.app(scope, receive, send)
+            return
         key: KeyIdentity | None = scope.get("state", {}).get("api_key")
         if key is not None:
             workspace, refused = await anyio.to_thread.run_sync(self._by_key, scope, key)

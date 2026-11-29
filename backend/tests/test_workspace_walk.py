@@ -139,8 +139,9 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         "sticker_id": sticker["id"],
         "round_id": round_id,
         "copy_id": copy_id,
-        # A demo instance offers no API keys, so there is none to aim at.
+        # A demo instance offers no API keys or webhooks, so there is none to aim at.
         "key_id": "none",
+        "hook_id": "none",
         "code": "1f525",
         "prefix": "CORE",
         "token": token,
@@ -256,6 +257,7 @@ def test_nothing_of_a_trashed_board_reaches_anyone(app):
         target = {name: "nope" for name in ("person_id", "off_id", "type_id", "field_id")}
         target |= {"view_id": "nope", "invite_id": "nope", "key": "DEMO-1", "file_id": "nope"}
         target |= {"sticker_id": "nope", "round_id": "nope", "copy_id": "nope", "code": "1f525"}
+        target |= {"hook_id": "nope"}
         target |= own | {"markers": ["trashed-board", "note-trashed", board, token]}
         owner_like = client in (ann, admin)
 

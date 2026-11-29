@@ -10,6 +10,7 @@ export const SECTIONS = [
   'task-source',
   'people',
   'sharing',
+  'webhooks',
   'privacy',
   'accounts',
 ] as const

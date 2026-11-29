@@ -36,6 +36,8 @@ class PersonOut(BaseModel):
     teams: list[str]
     archived: bool
     off: list[Away]
+    # The webhook that owns name and teams: change them where it sends them from (spec 060).
+    from_hook: str | None = None
 
 
 class FieldOut(BaseModel):
@@ -83,6 +85,7 @@ def _person_out(person: PlanningPerson, today: date) -> PersonOut:
         teams=person.teams,
         archived=person.archived,
         off=[Away(start=o.start, end=o.end) for o in person.off if o.end >= today],
+        from_hook=person.from_hook,
     )
 
 

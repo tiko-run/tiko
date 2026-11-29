@@ -133,7 +133,7 @@ export default defineConfig({
                   ],
                 },
                 { label: 'Trackers', items: ['trackers', 'jira-data-center', 'jira-cloud', 'github-issues', 'linear', 'caldav'] },
-                { label: 'API', items: ['ai-agents', 'api', 'api-keys'] },
+                { label: 'API', items: ['ai-agents', 'api', 'api-keys', 'webhooks'] },
                 {
                   label: 'Self-hosting',
                   items: ['configuration', 'updates', 'data-and-upgrades', 'monitoring', 'demo'],

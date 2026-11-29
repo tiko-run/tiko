@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Tell task types apart at a glance: give your own types, such as Hypothesis or Initiative, or types your tracker names in another language, their own icon in Settings → Task source. Cards and Gantt rows show it for everyone, guests of a public link too. See [Adding tasks](https://docs.tiko.run/adding-tasks/#read-a-card).
 - Plan a goal with everything under it in one step: add an epic or an initiative to a Gantt, and tiko offers the tasks under it in Jira or the sub-issues in Linear, with their counts, to add nested under it, one more level down if you like. Linked tasks come too if you tick them, with what blocks the goal drawn as dependency lines, and any row can bring along what is new later. Say once that every hypothesis comes with its epics, and the plan remembers it for everyone on the board. Your AI agent can add a goal with everything under it the same way. See [Gantt](https://docs.tiko.run/gantt/#plan-tasks).
 
+- Keep Planning's people and teams in step with the list your team already keeps: an admin makes a webhook in Settings → Webhooks, and a script or a Google Sheet sends it the team. New people appear, changed teams follow, people who left are archived with their stages kept, and nobody retypes the team in tiko. For a one-off list, paste a table or pick a CSV file in Import…, and see who changes before anything does. See [Webhooks](https://docs.tiko.run/webhooks/).
+
 ### Changed
 
 - The MCP tool `remove_elements` now answers what it removed, arrows that went with the elements included, instead of a line of text.

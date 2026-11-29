@@ -135,6 +135,7 @@ def test_a_member_adds_renames_and_archives_a_person(client: TestClient) -> None
         "source": "manual",
         "archived": False,
         "off": [],
+        "from_hook": None,
     }
     oleg = ann.post("/api/planning/people", json={"name": "Oleg", "source": "tracker"}).json()
     assert oleg["source"] == "tracker" and oleg["teams"] == []

@@ -2,9 +2,12 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPerson, WorkspaceAdmin, members
+from app.domain.errors import ValidationFailed
 from app.domain.members import Members
+from app.domain.people_sync import MAX_DELIVERY, Counts, DeliveryRefused, PeopleDelivery
 from app.domain.planning import (
     MAX_WEEKS,
     DaysOff,
@@ -12,6 +15,7 @@ from app.domain.planning import (
     FieldIn,
     PersonChange,
     PersonIn,
+    PersonName,
     Planning,
     PlanningChange,
     PlanningField,
@@ -19,6 +23,7 @@ from app.domain.planning import (
     PlanningView,
     SavedView,
     StageType,
+    Teams,
     TimeOffIn,
     TypeChange,
     TypeIn,
@@ -63,6 +68,47 @@ def change_type(
 @router.post("/people")
 def add_person(body: PersonIn, person: CurrentPerson, service: PlanningDep) -> PlanningPerson:
     return service.add_person(body)
+
+
+class ImportedPerson(BaseModel):
+    name: PersonName
+    teams: Teams = []
+
+
+class ImportIn(BaseModel):
+    people: list[ImportedPerson] = Field(max_length=MAX_DELIVERY)
+    # People typed by hand who are not in the file are archived.
+    archive_missing: bool = False
+    # Answers what would change, and changes nothing.
+    dry_run: bool = False
+
+
+class ImportOut(BaseModel):
+    counts: Counts
+    added: list[str]
+    changed: list[str]
+    archived: list[str]
+    dry_run: bool
+
+
+@router.post("/people/import")
+def import_people(body: ImportIn, admin: WorkspaceAdmin, service: PlanningDep) -> ImportOut:
+    """People from a file or a pasted table, by the webhook's rules, kept by hand (spec 060)."""
+    delivery = PeopleDelivery(
+        people=[p.model_dump() for p in body.people],
+        missing="archive" if body.archive_missing else "keep",
+    )
+    try:
+        planned = service.import_people(delivery, dry=body.dry_run)
+    except DeliveryRefused as refused:
+        raise ValidationFailed(str(refused)) from None
+    return ImportOut(
+        counts=planned.counts,
+        added=[p.name for p in planned.added],
+        changed=[p.name for p in planned.changed if not p.archived],
+        archived=[p.name for p in planned.changed if p.archived],
+        dry_run=body.dry_run,
+    )
 
 
 @router.patch("/people/{person_id}")

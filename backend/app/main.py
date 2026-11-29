@@ -75,6 +75,7 @@ from app.domain.updates import OneClickUpdate, UpdateService
 from app.domain.upgrade import adopt_orphans, bootstrap_admin
 from app.domain.usage import Deploy, HostOs, Privacy
 from app.domain.voting import Voting
+from app.domain.webhooks import Webhooks
 from app.domain.workspaces import Memberships, current_workspace
 from app.observability import (
     DEMO_LIMIT,
@@ -334,6 +335,7 @@ def create_app(
         offered=not settings.tiko_demo,
         full_allowed=lambda: app.state.settings.full_keys(),
     )
+    app.state.webhooks = Webhooks(storage.WebhookRepo(db), attempts, offered=not settings.tiko_demo)
     app.state.sessions = Sessions(
         storage.SessionRepo(db),
         app.state.live,
@@ -397,6 +399,7 @@ def create_app(
         metrics_token=metrics_token,
         api_keys=app.state.api_keys,
         attempts=attempts,
+        webhooks=app.state.webhooks,
     )
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)

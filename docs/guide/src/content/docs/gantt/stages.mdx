@@ -30,6 +30,8 @@ Each stage can name the people planned for it. They come from one list for the w
 - **Pick someone:** type a name in a stage's popover to pick someone from the list.
 - **Add someone new:** a name nobody has yet offers **Add "Name" to people**.
 - **From tracker:** assignees of the tasks in this Gantt who are not in the list show as **From tracker**. Picking one adds them; nobody is imported until you pick them.
+- **From a table:** an admin chooses **Import…** above the list and pastes a table from a spreadsheet or picks a CSV file with the columns `name` and `teams` (teams separated by `;`). tiko shows who would be added, changed and archived before anything changes. People with the same name get the table's teams; **Archive people added by hand who are not in the table** is off unless ticked.
+- **From a list your team keeps:** a [webhook](/webhooks/) keeps the people and their teams in step with a spreadsheet or a script.
 
 The tracker's assignee and the stage's people are independent: the tracker says who owns the task now, a stage says who is planned for that phase.
 

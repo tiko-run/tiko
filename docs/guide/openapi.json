@@ -4127,6 +4127,17 @@
             },
             "type": "array",
             "title": "Off"
+          },
+          "from_hook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Hook"
           }
         },
         "type": "object",
