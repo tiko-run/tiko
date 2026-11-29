@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, CalendarRange, Plus, X } from 'lucide-react'
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Me } from '@/api/auth'
 import {
   addField,
@@ -353,8 +353,10 @@ function Fields({ fields }: { fields: Field[] }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const replace = (saved: Field) => storeField(queryClient, saved)
+  // The last change sent per field: an older answer arriving late must not undo a newer one.
+  const sent = useRef(new Map<string, number>())
   const change = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       ...rest
     }: {
@@ -362,8 +364,14 @@ function Fields({ fields }: { fields: Field[] }) {
       name?: string
       archived?: boolean
       options?: string[]
-    }) => changeField(id, rest),
-    onSuccess: replace,
+    }) => {
+      const turn = (sent.current.get(id) ?? 0) + 1
+      sent.current.set(id, turn)
+      return { turn, saved: await changeField(id, rest) }
+    },
+    onSuccess: ({ turn, saved }) => {
+      if (sent.current.get(saved.id) === turn) replace(saved)
+    },
     onError: toastError,
   })
   const add = useMutation({

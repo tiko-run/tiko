@@ -1,10 +1,12 @@
 # Plan: Gantt columns from tracker fields
 
-## Storage (Postgres, migration `017`)
+## Storage (Postgres)
 
-- `planning_fields` gains `kind` (`own` default, `tracker`), `type` (`text` default, `number`, `list`, or the tracker's type), `options` jsonb (list options), `source`, `site` and `tracker_field` (null for own fields).
-- `standard` is set to `false` for Priority, Size and Team and stops guarding archive. `_seed` stays `ON CONFLICT DO NOTHING`: with no delete it never brings a row back, so seeding on start is harmless and existing workspaces keep their rows.
-- The field cap counts `WHERE NOT archived` instead of `WHERE NOT standard`; Restore runs the same count.
+A merged migration is never edited; each slice that changes the schema adds its own.
+
+- `017` (slice 1): `standard` is set to `false` for Priority, Size and Team and stops guarding archive. `_seed` stays `ON CONFLICT DO NOTHING`: with no delete it never brings a row back, so existing workspaces keep their rows. The field cap counts `WHERE NOT archived`; Restore runs the same count.
+- `018` (slice 2): `planning_fields` gains `type` (`text` default, `number`, `list`) and `options` jsonb.
+- `019` (slice 3): `planning_fields` gains `kind` (`own` default, `tracker`), `source`, `site` and `tracker_field`.
 - `task_snapshots.data` holds `fields: {field_id: [str]}` next to `rows`; no schema change.
 
 ## Domain
