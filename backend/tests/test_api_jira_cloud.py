@@ -40,6 +40,7 @@ def test_connect_resolve_and_refresh(cloud, fake):
         "token_state": "set",
         "kind": "cloud",
         "start_field": None,
+        "child_links": [],
     }
     task = cloud.post("/api/tasks/resolve", json={"ref": "dev-1"}).json()["task"]
     assert (task["source"], task["url"]) == ("jira", f"{CLOUD}/browse/DEV-1")

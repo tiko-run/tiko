@@ -14,6 +14,7 @@ const settings = {
     token_state: 'set',
     kind: 'dc',
     start_field: 'customfield_10022',
+    child_links: ['link:10500:out'],
   },
   public_links: true,
   locked: [],
@@ -25,6 +26,11 @@ function show(saved = settings) {
       return Response.json([
         { id: 'customfield_10015', name: 'Start date' },
         { id: 'customfield_10022', name: 'Target start' },
+      ])
+    if (url === '/api/settings/jira/link-types')
+      return Response.json([
+        { id: 'link:10500:out', name: 'is parent of' },
+        { id: 'link:10500:in', name: 'is child of' },
       ])
     return Response.json(init?.method === 'PUT' ? saved : settings)
   })
@@ -56,4 +62,18 @@ test('a new Jira URL hides the field until it is saved', async () => {
   const url = await screen.findByLabelText('Base URL')
   fireEvent.change(url, { target: { value: 'https://other.example.com' } })
   expect(screen.queryByText('Start date field')).not.toBeInTheDocument()
+})
+
+test('links that count as children show by name and save with the form', async () => {
+  const fetchMock = show()
+  expect(await screen.findByText('is parent of')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/settings',
+      expect.objectContaining({ method: 'PUT' }),
+    ),
+  )
+  const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+  expect(JSON.parse(String(put[1]!.body)).jira_child_links).toEqual(['link:10500:out'])
 })

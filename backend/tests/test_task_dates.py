@@ -159,6 +159,30 @@ def test_start_field_is_dropped_with_another_site(jira_client):
     assert jira_client.put("/api/settings", json={"jira_start_field": "a b"}).status_code == 422
 
 
+def test_admin_picks_links_that_count_as_children(jira_client, fake_jira):
+    connect(jira_client)
+    fake_jira.link_types = [
+        {"id": "10500", "name": "Hierarchy", "inward": "is child of", "outward": "is parent of"},
+        {"id": "x", "name": "Broken"},
+    ]
+    assert jira_client.get("/api/settings/jira/link-types").json() == [
+        {"id": "link:10500:out", "name": "is parent of"},
+        {"id": "link:10500:in", "name": "is child of"},
+    ]
+    saved = jira_client.put(
+        "/api/settings", json={"jira_child_links": ["link:10500:out", "link:10500:out"]}
+    )
+    assert saved.json()["jira"]["child_links"] == ["link:10500:out"]
+    wrong = jira_client.put("/api/settings", json={"jira_child_links": ["blocks"]})
+    assert wrong.status_code == 422
+    too_many = [f"link:{n}:out" for n in range(11)]
+    assert jira_client.put("/api/settings", json={"jira_child_links": too_many}).status_code == 422
+    moved = jira_client.put(
+        "/api/settings", json={"jira": {"base_url": "https://other.example.com"}}
+    )
+    assert moved.json()["jira"]["child_links"] == []
+
+
 def test_field_list_is_kept_per_token():
     fake = FakeJira()
     fake.fields = [START]

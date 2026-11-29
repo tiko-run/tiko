@@ -23,7 +23,7 @@ const settings = {
   provider: 'jira',
   refresh_interval_s: 30,
   secret_key_configured: true,
-  jira: { base_url: null, token_state: 'none', kind: null, start_field: null },
+  jira: { base_url: null, token_state: 'none', kind: null, start_field: null, child_links: [] },
   public_links: true,
   api_keys: false,
   full_keys: false,

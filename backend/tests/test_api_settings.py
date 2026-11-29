@@ -14,7 +14,13 @@ def test_defaults(client):
         "provider": "demo",
         "refresh_interval_s": 30,
         "secret_key_configured": False,
-        "jira": {"base_url": None, "token_state": "none", "kind": None, "start_field": None},
+        "jira": {
+            "base_url": None,
+            "token_state": "none",
+            "kind": None,
+            "start_field": None,
+            "child_links": [],
+        },
         "public_links": True,
         "api_keys": True,
         "api_keys_live": 0,
@@ -52,6 +58,7 @@ def test_connect_and_resolve_real_card(jira_client):
         "token_state": "set",
         "kind": "dc",
         "start_field": None,
+        "child_links": [],
     }
     task = jira_client.post("/api/tasks/resolve", json={"ref": "dev-1"}).json()["task"]
     assert task["url"] == "https://jira.example.com/browse/DEV-1"

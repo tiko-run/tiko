@@ -80,6 +80,8 @@ class FakeJira:
         self.requests: list[httpx.Request] = []
         # Project keys beyond those of the issues, as GET /project/{key} finds them.
         self.projects: set[str] = set()
+        # Link types as GET /issueLinkType lists them.
+        self.link_types: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -113,6 +115,8 @@ class FakeJira:
                     ]
                 },
             )
+        if path.endswith("/rest/api/2/issueLinkType"):
+            return httpx.Response(200, json={"issueLinkTypes": self.link_types})
         if path.endswith("/rest/api/2/field"):
             return httpx.Response(200, json=self.fields)
         if path.endswith("/myself"):
