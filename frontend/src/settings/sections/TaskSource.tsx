@@ -58,16 +58,22 @@ function StartField({
             <ChevronDown strokeWidth={1.75} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        {/* A site may list dozens of date fields with long names: a fixed width, one line each,
+            and a scroll within the screen. */}
+        <DropdownMenuContent
+          align="start"
+          collisionPadding={8}
+          className="max-h-[min(var(--radix-dropdown-menu-content-available-height),22rem)] w-80 overflow-y-auto"
+        >
           <DropdownMenuRadioGroup
             value={value || AUTO}
             onValueChange={(id) => onChange(id === AUTO ? '' : id)}
           >
             <DropdownMenuRadioItem value={AUTO}>Auto</DropdownMenuRadioItem>
             {fields.data?.map((field) => (
-              <DropdownMenuRadioItem key={field.id} value={field.id}>
-                {field.name}
-                <span className="text-muted-foreground ml-auto pl-3 font-mono text-[11px]">
+              <DropdownMenuRadioItem key={field.id} value={field.id} title={field.name}>
+                <span className="min-w-0 flex-1 truncate">{field.name}</span>
+                <span className="text-muted-foreground shrink-0 pl-3 font-mono text-[11px]">
                   {field.id}
                 </span>
               </DropdownMenuRadioItem>
