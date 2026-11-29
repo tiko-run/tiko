@@ -467,11 +467,15 @@ class WebhookRepo(Protocol):
 
 class PlanningFieldRepo(Protocol):
     def all(self) -> list[PlanningField]:
-        """The standard fields first, then the others in the order they were added."""
+        """In the order they were added, the seeded ones first."""
         ...
 
     def add(self, field: PlanningField, limit: int) -> bool:
-        """False, and nothing stored, when there are `limit` fields besides the standard ones."""
+        """False, and nothing stored, when `limit` fields are active."""
+        ...
+
+    def restore(self, field: PlanningField, limit: int) -> bool:
+        """Stores the field active again; False, and nothing stored, when `limit` are active."""
         ...
 
     def update(self, field: PlanningField) -> None: ...

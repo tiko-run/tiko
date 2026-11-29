@@ -8,10 +8,10 @@ description: "Task list for Gantt columns from tracker fields"
 
 ## Phase 1: Slice `columns-10`
 
-- [ ] T001 10 columns per Gantt (backend and web)
-- [ ] T002 Archived fields out of the 50; Restore checks the cap with a reason
-- [ ] T003 Priority, Size and Team ordinary and archivable (migration 017), Team keeps its people's-teams filter
-- [ ] T004 Guide, CHANGELOG
+- [x] T001 10 columns per Gantt (backend and web)
+- [x] T002 Archived fields out of the 50; Restore checks the cap with a reason
+- [x] T003 Priority, Size and Team ordinary and archivable (migration 017), Team keeps its people's-teams filter
+- [x] T004 Guide, CHANGELOG
 
 ## Phase 2: Slice `column-types`
 

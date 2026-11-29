@@ -1,6 +1,6 @@
 # Feature Specification: Gantt columns from tracker fields
 
-**Status**: G1 approved 2026-11-29; architecture review and EGM review applied; awaits G2.
+**Status**: G1 and G2 approved 2026-11-29; architecture review and EGM review applied.
 
 **Input**: Teams plan in Gantt with facts their tracker already keeps: the leading team, a unit, an estimate, a quarter, a planned launch date. Today a Gantt column is free text typed by hand, so these facts are retyped and drift from the tracker. Teams also want a column to hold a number or one value out of a list, not only text. What one team keeps in its tracker another does not, so tiko names no field: people pick the fields they need.
 

@@ -88,8 +88,8 @@ describe('columns', () => {
   })
 
   it(`stop at ${MAX_COLUMNS}`, () => {
-    const full = { ...content, columns: ['a', 'b', 'c', 'd', 'e', 'f'] }
-    expect(toggleColumn(full, 'g').columns).toEqual(full.columns)
+    const full = { ...content, columns: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] }
+    expect(toggleColumn(full, 'k').columns).toEqual(full.columns)
   })
 
   it('take room only with Planning on', () => {
