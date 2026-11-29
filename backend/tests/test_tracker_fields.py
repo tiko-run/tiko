@@ -132,7 +132,7 @@ def client() -> TestClient:
 
 def test_a_demo_field_becomes_a_read_only_column(client: TestClient):
     sources = client.get("/api/planning/field-sources").json()
-    assert {"id": "demo", "name": "the demo tracker"} in sources
+    assert sources[-1] == {"id": "demo", "name": "the demo tracker"}
     found = client.get("/api/planning/field-sources/demo/fields", params={"q": "quar"}).json()
     assert [f["id"] for f in found] == ["quarter"]
     field = client.post("/api/planning/fields/tracker", json={"source": "demo", "field": "quarter"})

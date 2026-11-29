@@ -211,7 +211,7 @@ describe('tracker fields', () => {
       </QueryClientProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'From a tracker…' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'From tracker' }))
     fireEvent.click(await screen.findByRole('button', { name: /Quarter/ }))
     await waitFor(() => expect(changed.at(-1)?.columns).toEqual(['tq']))
     expect(fetchMock).toHaveBeenCalledWith(
