@@ -4,12 +4,17 @@ import {
   cellValue,
   COLUMN_WIDTH,
   columnsWidth,
+  fits,
   MAX_COLUMNS,
   setValue,
+  splitOptions,
   toggleColumn,
 } from '@/modules/gantt/fields'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { GanttColumns } from '@/modules/gantt/GanttColumns'
 
 const row = (id: string, extra: Partial<Row> = {}): Row => ({
   id,
@@ -104,5 +109,56 @@ describe('columns', () => {
     expect(mine.columns).toEqual(other.columns)
     expect(cellValue(other.rows, other.rows[0], 'f7').value).toBe('Q3')
     expect(cellValue(mine.rows, at('child'), 'f7').value).toBe('Q4')
+  })
+})
+
+describe('typed fields', () => {
+  const est = { id: 'est', name: 'Estimate', archived: false, type: 'number' as const, options: [] }
+  const qtr = {
+    id: 'qtr',
+    name: 'Quarter',
+    archived: false,
+    type: 'list' as const,
+    options: ['Q1', 'Q2'],
+  }
+
+  it('a cell takes only what fits its field', () => {
+    expect(fits(est, '2.5')).toBe(true)
+    expect(fits(est, 'two')).toBe(false)
+    expect(fits(qtr, 'Q2')).toBe(true)
+    expect(fits(qtr, 'Q9')).toBe(false)
+    expect(fits(qtr, '')).toBe(true)
+    expect(splitOptions(' Q1, q1 ,, Q2 ')).toEqual(['Q1', 'Q2'])
+  })
+
+  it('a list cell picks an option and keeps a removed one shown', () => {
+    const saved: Row[] = []
+    const plain = {
+      ...content,
+      columns: ['qtr', 'est'],
+      rows: [row('a', { values: { qtr: 'Q0' } })],
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GanttColumns
+          content={plain}
+          visible={plain.rows}
+          fields={[qtr, est]}
+          rowHeight={34}
+          lane={0}
+          onChange={() => {}}
+          onRow={(r) => saved.push(r)}
+        />
+      </QueryClientProvider>,
+    )
+    const cell = screen.getByRole('combobox', { name: 'Quarter of a' }) as HTMLSelectElement
+    expect(cell.value).toBe('Q0')
+    fireEvent.change(cell, { target: { value: 'Q2' } })
+    expect(saved.at(-1)?.values).toEqual({ qtr: 'Q2' })
+    const number = screen.getByRole('textbox', { name: 'Estimate of a' })
+    fireEvent.focus(number)
+    fireEvent.change(number, { target: { value: 'soon' } })
+    fireEvent.blur(number)
+    expect(saved).toHaveLength(1)
   })
 })

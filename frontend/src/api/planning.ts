@@ -29,10 +29,16 @@ const personSchema = z.object({
 })
 export type Person = z.infer<typeof personSchema>
 
+export const FIELD_TYPES = ['text', 'number', 'list'] as const
+export type FieldType = (typeof FIELD_TYPES)[number]
+
 const fieldSchema = z.object({
   id: z.string(),
   name: z.string(),
   archived: z.boolean(),
+  /** Set when the field is made (spec 061); a list cell holds one of `options`. */
+  type: z.enum(FIELD_TYPES).default('text'),
+  options: z.array(z.string()).default([]),
 })
 export type Field = z.infer<typeof fieldSchema>
 
@@ -111,14 +117,17 @@ export function changePerson(
   })
 }
 
-export function addField(name: string) {
+export function addField(name: string, type: FieldType = 'text', options: string[] = []) {
   return fetchJson('/api/planning/fields', fieldSchema, {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(type === 'text' ? { name } : { name, type, options }),
   })
 }
 
-export function changeField(id: string, change: { name?: string; archived?: boolean }) {
+export function changeField(
+  id: string,
+  change: { name?: string; archived?: boolean; options?: string[] },
+) {
   return fetchJson(`/api/planning/fields/${encodeURIComponent(id)}`, fieldSchema, {
     method: 'PATCH',
     body: JSON.stringify(change),

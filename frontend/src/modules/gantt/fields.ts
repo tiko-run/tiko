@@ -1,4 +1,5 @@
 import type { Row } from '@/modules/gantt/rows'
+import type { Field } from '@/api/planning'
 import type { GanttContent } from '@/modules/gantt/schema'
 
 // Mirror MAX_COLUMNS, MAX_VALUES and the value length in backend/app/domain/modules/gantt.py.
@@ -50,4 +51,20 @@ export function toggleColumn(content: GanttContent, field: string): GanttContent
       : columns
   const { columns: _columns, ...rest } = content
   return next.length ? { ...rest, columns: next } : rest
+}
+
+/** Whether a cell may take the text; board documents keep any string as it came. */
+export function fits(field: Pick<Field, 'type' | 'options'> | undefined, text: string) {
+  if (!text || !field || field.type === 'text') return true
+  if (field.type === 'number') return /^-?\d+(\.\d+)?$/.test(text)
+  return field.options.includes(text)
+}
+
+/** Options typed as one line, comma-separated, without blanks or repeats. */
+export function splitOptions(text: string) {
+  const seen = new Set<string>()
+  return text
+    .split(',')
+    .map((o) => o.trim().slice(0, 40))
+    .filter((o) => o && !seen.has(o.toLowerCase()) && seen.add(o.toLowerCase()))
 }

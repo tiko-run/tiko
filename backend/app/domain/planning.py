@@ -39,6 +39,9 @@ PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 Team = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Teams = Annotated[list[Team], Field(max_length=10)]
 Source = Literal["manual", "tracker"]
+FieldType = Literal["text", "number", "list"]
+Option = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+Options = Annotated[list[Option], Field(max_length=50)]
 
 MAX_OFF = 100
 MAX_FIELDS = 50
@@ -97,6 +100,10 @@ class PlanningField(BaseModel):
     id: str
     name: str
     archived: bool = False
+    # Set when the field is made and never changed (spec 061); older fields are text.
+    type: FieldType = "text"
+    # The choices of a list field, in their order.
+    options: list[str] = []
 
 
 class SavedView(BaseModel):
@@ -209,10 +216,30 @@ class TimeOffIn(BaseModel):
         return self
 
 
+def _distinct(options: list[str]) -> list[str]:
+    seen: set[str] = set()
+    for option in options:
+        if option.casefold() in seen:
+            raise ValueError(f"The option {option} is there twice.")
+        seen.add(option.casefold())
+    return options
+
+
 class FieldIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: FieldName
+    type: FieldType = "text"
+    options: Options = []
+
+    @model_validator(mode="after")
+    def _options(self) -> "FieldIn":
+        if self.type == "list" and not self.options:
+            raise ValueError("A list field needs at least one option.")
+        if self.type != "list" and self.options:
+            raise ValueError("Only a list field has options.")
+        _distinct(self.options)
+        return self
 
 
 class FieldChange(BaseModel):
@@ -220,6 +247,16 @@ class FieldChange(BaseModel):
 
     name: FieldName | None = None
     archived: bool | None = None
+    # A list field's choices as a whole; cells keep a removed one as text.
+    options: Options | None = None
+
+    @model_validator(mode="after")
+    def _options(self) -> "FieldChange":
+        if self.options is not None:
+            if not self.options:
+                raise ValueError("A list field needs at least one option.")
+            _distinct(self.options)
+        return self
 
 
 class ViewIn(BaseModel):
@@ -375,12 +412,12 @@ class Planning:
         mine_fields = {f.name.casefold(): f for f in self._fields.all() if not f.archived}
         for f in fields:
             try:
-                body = FieldIn(name=f.name)
+                body = FieldIn(name=f.name, type=f.type, options=f.options)
             except ValidationError:
                 continue
             found = mine_fields.get(body.name.casefold())
             if found is None:
-                found = PlanningField(id=self._new_id(), name=body.name)
+                found = PlanningField(id=self._new_id(), **body.model_dump())
                 if not self._fields.add(found, MAX_FIELDS):
                     out.full.append(f.name)
                     continue
@@ -484,7 +521,7 @@ class Planning:
     def add_field(self, body: FieldIn) -> PlanningField:
         self._require_enabled()
         self._check_field_name(body.name, None)
-        field = PlanningField(id=self._new_id(), name=body.name)
+        field = PlanningField(id=self._new_id(), **body.model_dump())
         if not self._fields.add(field, MAX_FIELDS):
             raise ValidationFailed(f"Planning can have up to {MAX_FIELDS} active fields.")
         self._changed()
@@ -495,6 +532,8 @@ class Planning:
         current = next((f for f in self._fields.all() if f.id == field_id), None)
         if current is None:
             raise NotFound("No such field.")
+        if body.options is not None and current.type != "list":
+            raise ValidationFailed(f"{current.name} is not a list field, so it has no options.")
         changed = current.model_copy(update=body.model_dump(exclude_none=True))
         if not changed.archived:
             self._check_field_name(changed.name, field_id)

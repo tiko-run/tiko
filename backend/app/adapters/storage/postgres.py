@@ -1017,19 +1017,28 @@ class PgPlanningFieldRepo(_Repo):
     def all(self) -> list[PlanningField]:
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT id, name, archived FROM planning_fields ORDER BY position"
+                "SELECT id, name, archived, type, options FROM planning_fields ORDER BY position"
             ).fetchall()
-        return [PlanningField(**r) for r in rows]
+        return [PlanningField(**{**r, "options": json.loads(r["options"])}) for r in rows]
 
     def add(self, field: PlanningField, limit: int) -> bool:
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "INSERT INTO planning_fields (workspace_id, id, name, archived, position)"
-                " SELECT %s, %s, %s, %s,"
+                "INSERT INTO planning_fields"
+                " (workspace_id, id, name, archived, type, options, position)"
+                " SELECT %s, %s, %s, %s, %s, %s::jsonb,"
                 " (SELECT COALESCE(MAX(position), 0) + 1 FROM planning_fields)"
                 " WHERE (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
-                (self._ws, field.id, field.name, field.archived, limit),
+                (
+                    self._ws,
+                    field.id,
+                    field.name,
+                    field.archived,
+                    field.type,
+                    json.dumps(field.options, ensure_ascii=False),
+                    limit,
+                ),
             )
             return cursor.rowcount == 1
 
@@ -1037,17 +1046,23 @@ class PgPlanningFieldRepo(_Repo):
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "UPDATE planning_fields SET name = %s, archived = false WHERE id = %s"
-                " AND (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
-                (field.name, field.id, limit),
+                "UPDATE planning_fields SET name = %s, archived = false, options = %s::jsonb"
+                " WHERE id = %s AND (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
+                (field.name, json.dumps(field.options, ensure_ascii=False), field.id, limit),
             )
             return cursor.rowcount == 1
 
     def update(self, field: PlanningField) -> None:
         with self._tx() as conn:
             conn.execute(
-                "UPDATE planning_fields SET name = %s, archived = %s WHERE id = %s",
-                (field.name, field.archived, field.id),
+                "UPDATE planning_fields SET name = %s, archived = %s, options = %s::jsonb"
+                " WHERE id = %s",
+                (
+                    field.name,
+                    field.archived,
+                    json.dumps(field.options, ensure_ascii=False),
+                    field.id,
+                ),
             )
 
 

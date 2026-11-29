@@ -205,7 +205,7 @@ def test_gantt_planning_is_matched_by_name_and_the_rest_is_added(client):
             },
             {"id": "far-kim", "name": "Kim", "teams": ["Core"], "source": "manual"},
         ],
-        "fields": [{"id": "far-risk", "name": "Risk"}],
+        "fields": [{"id": "far-risk", "name": "Risk", "type": "list", "options": ["High", "Low"]}],
     }
     doc = {"nodes": [gantt("far-build", "far-sam", "far-risk")]}
     doc["nodes"][0]["data"]["content"]["rows"][0]["stages"][0]["people"].append("far-kim")
@@ -221,6 +221,8 @@ def test_gantt_planning_is_matched_by_name_and_the_rest_is_added(client):
     after = client.get("/api/planning").json()
     kim = next(p for p in after["people"] if p["name"] == "Kim")
     risk = next(f for f in after["fields"] if f["name"] == "Risk")
+    # A typed field arrives with its type and options.
+    assert (risk["type"], risk["options"]) == ("list", ["High", "Low"])
     sam_after = next(p for p in after["people"] if p["id"] == sam["id"])
     # Time off that overlaps Sam's own is skipped; the rest is added.
     assert [(o["start"], o["end"]) for o in sam_after["off"]] == [

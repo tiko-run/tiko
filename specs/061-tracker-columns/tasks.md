@@ -15,9 +15,9 @@ description: "Task list for Gantt columns from tracker fields"
 
 ## Phase 2: Slice `column-types`
 
-- [ ] T005 Field kind, type and options in storage, domain, Settings
-- [ ] T006 Number and list cells in the Gantt; type checks in the web app and Gantt writes
-- [ ] T007 `.tiko`, API v1, MCP and the OpenAPI contract; guide, CHANGELOG
+- [x] T005 Field kind, type and options in storage, domain, Settings
+- [x] T006 Number and list cells in the Gantt; type checks in the web app and Gantt writes
+- [x] T007 `.tiko`, API v1, MCP and the OpenAPI contract; guide, CHANGELOG
 
 ## Phase 3: Slice `tracker-columns`
 

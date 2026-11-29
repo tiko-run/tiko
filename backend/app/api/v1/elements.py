@@ -51,6 +51,7 @@ from app.domain.gantt_steps import (
     BroughtOut,
     BroughtTask,
     Context,
+    FieldRule,
     Resolved,
     Step,
 )
@@ -335,7 +336,11 @@ def change_gantt(
     context = Context(
         today=date.today(),
         tasks=tasks,
-        fields=usable(plan.fields),
+        fields={
+            f.id: FieldRule(type=f.type, options=f.options) for f in plan.fields if not f.archived
+        }
+        if plan.enabled
+        else None,
         types=usable(plan.types),
         people=usable(plan.people),
         brought=_brought(body.steps, tasks, request),

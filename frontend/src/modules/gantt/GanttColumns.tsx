@@ -1,17 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Plus } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { addField, storeField, type Field } from '@/api/planning'
+import { addField, storeField, type Field, type FieldType } from '@/api/planning'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   ADD_COLUMN_WIDTH,
   cellValue,
   COLUMN_WIDTH,
   MAX_COLUMNS,
+  fits,
   MAX_VALUE,
   setValue,
+  splitOptions,
   toggleColumn,
 } from '@/modules/gantt/fields'
 import { HEADER, type Row } from '@/modules/gantt/rows'
@@ -48,7 +51,8 @@ export function GanttColumns({
   onRow,
 }: Props) {
   const columns = content.columns ?? []
-  const nameOf = (id: string) => fields.find((f) => f.id === id)?.name ?? 'Unknown'
+  const fieldOf = (id: string) => fields.find((f) => f.id === id)
+  const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
   return (
     <div data-gantt-columns className="flex shrink-0 flex-col border-r">
       <div
@@ -76,6 +80,7 @@ export function GanttColumns({
               return (
                 <Cell
                   key={id}
+                  field={fieldOf(id)}
                   label={`${nameOf(id)} of ${row.title || row.key || 'row'}`}
                   value={own ? value : ''}
                   inherited={own ? '' : value}
@@ -91,13 +96,18 @@ export function GanttColumns({
   )
 }
 
-/** Typed straight in; saved on blur or Enter, Escape keeps the old value. */
+const CELL =
+  'placeholder:text-muted-foreground hover:bg-accent focus:bg-card focus:ring-primary h-full min-w-0 truncate border-r bg-transparent px-1.5 text-center outline-none focus:ring-1 focus:ring-inset'
+
+/** Typed straight in, or picked for a list field; saved on blur or Enter, Escape keeps the old value. */
 function Cell({
+  field,
   label,
   value,
   inherited,
   onSave,
 }: {
+  field?: Field
   label: string
   value: string
   inherited: string
@@ -106,15 +116,40 @@ function Cell({
   // Null while not typing, so a value changed by someone else shows at once.
   const [draft, setDraft] = useState<string | null>(null)
   const cancel = useRef(false)
+  if (field?.type === 'list') {
+    // A value no longer among the options stays shown until someone picks another.
+    const choices =
+      value && !field.options.includes(value) ? [value, ...field.options] : field.options
+    return (
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onSave(event.target.value)}
+        className={cn(CELL, 'appearance-none', !value && 'text-muted-foreground')}
+        style={{ width: COLUMN_WIDTH }}
+      >
+        <option value="">{inherited}</option>
+        {choices.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    )
+  }
   const save = () => {
     const next = (draft ?? value).trim()
     setDraft(null)
-    if (!cancel.current && next !== value) onSave(next)
+    const ok = fits(field, next)
+    if (!cancel.current && ok && next !== value) onSave(next)
+    if (!ok && !cancel.current)
+      toastError(new Error(`${field?.name} takes a number, such as 3 or 2.5`))
     cancel.current = false
   }
   return (
     <input
       aria-label={label}
+      inputMode={field?.type === 'number' ? 'decimal' : undefined}
       value={draft ?? value}
       placeholder={inherited}
       maxLength={MAX_VALUE}
@@ -125,7 +160,7 @@ function Cell({
         if (event.key === 'Escape') cancel.current = true
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur()
       }}
-      className="placeholder:text-muted-foreground hover:bg-accent focus:bg-card focus:ring-primary h-full min-w-0 truncate border-r bg-transparent px-1.5 text-center outline-none focus:ring-1 focus:ring-inset"
+      className={CELL}
       style={{ width: COLUMN_WIDTH }}
     />
   )
@@ -142,18 +177,23 @@ function ColumnPicker({
 }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
+  const [type, setType] = useState<FieldType>('text')
+  const [options, setOptions] = useState('')
   const [saving, setSaving] = useState(false)
   const columns = content.columns ?? []
   const full = columns.length >= MAX_COLUMNS
   const create = async (event: FormEvent) => {
     event.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed || saving || full) return
+    const choices = splitOptions(options)
+    if (!trimmed || saving || full || (type === 'list' && !choices.length)) return
     setSaving(true)
     try {
-      const created = await addField(trimmed)
+      const created = await addField(trimmed, type, type === 'list' ? choices : [])
       storeField(queryClient, created)
       setName('')
+      setOptions('')
+      setType('text')
       onChange(toggleColumn(content, created.id))
     } catch (error) {
       toastError(error as Error)
@@ -198,18 +238,50 @@ function ColumnPicker({
                 )
               })}
           </div>
-          <form onSubmit={create} className="flex gap-1.5">
-            <Input
-              aria-label="New field"
-              placeholder="New field, e.g. Quarter"
-              maxLength={40}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="h-8"
-            />
-            <Button type="submit" size="sm" disabled={!name.trim() || saving || full}>
-              Add
-            </Button>
+          <form onSubmit={create} className="flex flex-col gap-1.5">
+            <div className="flex gap-1.5">
+              <Input
+                aria-label="New field"
+                placeholder="New field, e.g. Quarter"
+                maxLength={40}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="h-8"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={
+                  !name.trim() ||
+                  saving ||
+                  full ||
+                  (type === 'list' && !splitOptions(options).length)
+                }
+              >
+                Add
+              </Button>
+            </div>
+            <ToggleGroup
+              type="single"
+              size="sm"
+              variant="outline"
+              aria-label="Type of the new field"
+              value={type}
+              onValueChange={(next) => next && setType(next as FieldType)}
+            >
+              <ToggleGroupItem value="text">Text</ToggleGroupItem>
+              <ToggleGroupItem value="number">Number</ToggleGroupItem>
+              <ToggleGroupItem value="list">List</ToggleGroupItem>
+            </ToggleGroup>
+            {type === 'list' && (
+              <Input
+                aria-label="Options of the new field"
+                placeholder="Options, e.g. Q1, Q2, Q3"
+                value={options}
+                onChange={(event) => setOptions(event.target.value)}
+                className="h-8"
+              />
+            )}
           </form>
           <p className="text-muted-foreground text-[12px]">
             Up to {MAX_COLUMNS} columns. Fields are shared by every board; an empty cell shows the

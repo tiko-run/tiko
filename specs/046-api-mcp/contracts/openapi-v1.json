@@ -1261,6 +1261,19 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "type": {
+            "default": "text",
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [

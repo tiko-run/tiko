@@ -260,7 +260,13 @@ def test_a_member_adds_renames_and_archives_a_field(client: TestClient) -> None:
     client.patch("/api/planning", json={"enabled": True})
     ann = member(client)
     quarter = ann.post("/api/planning/fields", json={"name": " Quarter "}).json()
-    assert quarter == {"id": quarter["id"], "name": "Quarter", "archived": False}
+    assert quarter == {
+        "id": quarter["id"],
+        "name": "Quarter",
+        "archived": False,
+        "type": "text",
+        "options": [],
+    }
     path = f"/api/planning/fields/{quarter['id']}"
     assert ann.patch(path, json={"name": "Qtr"}).json()["name"] == "Qtr"
     assert ann.patch(path, json={"archived": True}).json()["archived"] is True
@@ -453,3 +459,26 @@ def test_workload_rules(client: TestClient) -> None:
     assert len(client.get(path).json()["weeks"]) == 12
     assert client.get(f"{path}?weeks=27").status_code == 422
     assert TestClient(client.app).get(path).status_code == 401
+
+
+def test_a_field_has_a_type_and_a_list_its_options(client: TestClient) -> None:
+    fields = "/api/planning/fields"
+    client.patch("/api/planning", json={"enabled": True})
+    est = client.post(fields, json={"name": "Estimate", "type": "number"}).json()
+    assert (est["type"], est["options"]) == ("number", [])
+    stage = client.post(
+        fields, json={"name": "Stage", "type": "list", "options": ["Idea", "Build"]}
+    )
+    stage = stage.json()
+    assert stage["options"] == ["Idea", "Build"]
+    assert client.post(fields, json={"name": "Empty", "type": "list"}).status_code == 422
+    assert client.post(fields, json={"name": "Odd", "options": ["A"]}).status_code == 422
+    twice = {"name": "Twice", "type": "list", "options": ["A", "a"]}
+    assert client.post(fields, json=twice).status_code == 422
+    # Options change as a whole; the type never does.
+    changed = client.patch(f"{fields}/{stage['id']}", json={"options": ["Idea", "Ship"]})
+    assert changed.json()["options"] == ["Idea", "Ship"]
+    assert client.patch(f"{fields}/{est['id']}", json={"options": ["1"]}).status_code == 422
+    assert client.patch(f"{fields}/{est['id']}", json={"type": "text"}).status_code == 422
+    listed = {f["name"]: f for f in client.get("/api/planning").json()["fields"]}
+    assert listed["Stage"]["options"] == ["Idea", "Ship"] and listed["Estimate"]["type"] == "number"

@@ -3049,6 +3049,19 @@
           "archived": {
             "type": "boolean",
             "title": "Archived"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "default": "text"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options",
+            "default": []
           }
         },
         "type": "object",

@@ -37,6 +37,7 @@ import { Switch } from '@/components/ui/switch'
 import { formatDate, parseDay } from '@/modules/gantt/timeline'
 import { offDates } from '@/modules/gantt/timeoff'
 import { cn } from '@/lib/utils'
+import { splitOptions } from '@/modules/gantt/fields'
 import { toastError } from '@/lib/toast'
 import { ImportPeople } from '@/settings/sections/ImportPeople'
 import { stageColors } from '@/planning/colors'
@@ -353,13 +354,20 @@ function Fields({ fields }: { fields: Field[] }) {
   const [name, setName] = useState('')
   const replace = (saved: Field) => storeField(queryClient, saved)
   const change = useMutation({
-    mutationFn: ({ id, ...rest }: { id: string; name?: string; archived?: boolean }) =>
-      changeField(id, rest),
+    mutationFn: ({
+      id,
+      ...rest
+    }: {
+      id: string
+      name?: string
+      archived?: boolean
+      options?: string[]
+    }) => changeField(id, rest),
     onSuccess: replace,
     onError: toastError,
   })
   const add = useMutation({
-    mutationFn: addField,
+    mutationFn: (name: string) => addField(name),
     onSuccess: (saved) => {
       replace(saved)
       setName('')
@@ -388,6 +396,21 @@ function Fields({ fields }: { fields: Field[] }) {
               required
               onSave={(next) => change.mutate({ id: f.id, name: next })}
             />
+            {f.type === 'list' ? (
+              <Draft
+                label={`Options of field ${f.name}`}
+                value={f.options.join(', ')}
+                required
+                onSave={(next) => {
+                  const options = splitOptions(next)
+                  if (options.length) change.mutate({ id: f.id, options })
+                }}
+              />
+            ) : (
+              f.type === 'number' && (
+                <span className="text-muted-foreground shrink-0 px-1 text-[12px]">Number</span>
+              )
+            )}
             <Button
               size="icon"
               variant="ghost"
