@@ -122,7 +122,7 @@ function TrackerCell({ field, items }: { field: Field; items: string[] }) {
   return (
     <div
       title={`${text ? `${text}. ` : ''}From ${sourceName(field.source ?? '')}: ${field.name}`}
-      className="text-muted-foreground flex h-full items-center justify-center truncate border-r px-1.5 text-center"
+      className="flex h-full cursor-default items-center justify-center truncate border-r px-1.5 text-center"
       style={{ width: COLUMN_WIDTH }}
     >
       <span className="truncate">{text}</span>
@@ -159,7 +159,11 @@ function Cell({
         aria-label={label}
         value={value}
         onChange={(event) => onSave(event.target.value)}
-        className={cn(CELL, 'appearance-none', !value && 'text-muted-foreground')}
+        className={cn(
+          CELL,
+          'text-foreground appearance-none [&>option]:bg-card [&>option]:text-foreground',
+          !value && 'text-muted-foreground',
+        )}
         style={{ width: COLUMN_WIDTH }}
       >
         <option value="">{inherited}</option>
@@ -194,7 +198,7 @@ function Cell({
         if (event.key === 'Escape') cancel.current = true
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur()
       }}
-      className={CELL}
+      className={cn(CELL, field?.type === 'number' && 'tabular-nums')}
       style={{ width: COLUMN_WIDTH }}
     />
   )
@@ -249,7 +253,12 @@ function ColumnPicker({
           <Plus className="size-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" className="w-60 p-3">
+      <PopoverContent
+        side="bottom"
+        align="start"
+        collisionPadding={8}
+        className="max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto p-3"
+      >
         <div className="flex flex-col gap-2 text-[13px]">
           <div className="font-semibold">Columns</div>
           <div role="group" aria-label="Fields" className="flex flex-col">
@@ -267,7 +276,12 @@ function ColumnPicker({
                     className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
                   >
                     <Check className={cn('size-3.5', !shown && 'invisible')} />
-                    {f.name}
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    {f.kind === 'tracker' && (
+                      <span className="text-muted-foreground shrink-0 text-[11px]">
+                        {sourceName(f.source ?? '')}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -319,6 +333,7 @@ function ColumnPicker({
           </form>
           <FromTracker
             disabled={full}
+            added={fields.filter((f) => f.kind === 'tracker' && !f.archived)}
             onAdd={(created) => {
               storeField(queryClient, created)
               onChange(toggleColumn(content, created.id))
@@ -327,8 +342,8 @@ function ColumnPicker({
             }}
           />
           <p className="text-muted-foreground text-[12px]">
-            Up to {MAX_COLUMNS} columns. Fields are shared by every board; an empty cell shows the
-            parent row's value.
+            Up to {MAX_COLUMNS} columns. Fields are shared by every board; an empty cell of your own
+            field shows the parent row's value.
           </p>
         </div>
       </PopoverContent>
@@ -337,7 +352,16 @@ function ColumnPicker({
 }
 
 /** A field of a connected tracker as a column: pick the tracker, find the field by name. */
-function FromTracker({ disabled, onAdd }: { disabled: boolean; onAdd: (field: Field) => void }) {
+function FromTracker({
+  disabled,
+  added,
+  onAdd,
+}: {
+  disabled: boolean
+  /** Tracker fields the workspace already has: offered no more. */
+  added: Field[]
+  onAdd: (field: Field) => void
+}) {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
   const [query, setQuery] = useState('')
@@ -375,12 +399,15 @@ function FromTracker({ disabled, onAdd }: { disabled: boolean; onAdd: (field: Fi
   }
   return (
     <div role="group" aria-label="From a tracker" className="flex flex-col gap-1.5 border-t pt-2">
+      {sources.data?.length === 1 && (
+        <p className="text-muted-foreground text-[12px]">From {sources.data[0].name}</p>
+      )}
       {(sources.data?.length ?? 0) > 1 && (
         <select
           aria-label="Tracker"
           value={picked}
           onChange={(event) => setSource(event.target.value)}
-          className="bg-card h-8 rounded-md border px-2"
+          className="bg-card text-foreground h-8 rounded-md border px-2"
         >
           {sources.data!.map((s) => (
             <option key={s.id} value={s.id}>
@@ -397,21 +424,24 @@ function FromTracker({ disabled, onAdd }: { disabled: boolean; onAdd: (field: Fi
         className="h-8"
       />
       <div className="flex max-h-48 flex-col overflow-y-auto">
-        {found.data?.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            disabled={disabled}
-            onClick={() => void add(f.id)}
-            className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
-          >
-            <span>{f.name}</span>
-            <span className="text-muted-foreground text-[11px]">
-              {f.type} · {f.id}
-              {f.project ? ` · project ${f.project}` : ''}
-            </span>
-          </button>
-        ))}
+        {found.data?.map((f) => {
+          const have = added.some((a) => a.source === picked && a.tracker_field === f.id)
+          return (
+            <button
+              key={f.id}
+              type="button"
+              disabled={disabled || have}
+              onClick={() => void add(f.id)}
+              className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
+            >
+              <span>{f.name}</span>
+              <span className="text-muted-foreground text-[11px]">
+                {have ? 'Already a field' : `${f.type} · ${f.id}`}
+                {!have && f.project ? ` · project ${f.project}` : ''}
+              </span>
+            </button>
+          )
+        })}
         {found.data?.length === 0 && (
           <p className="text-muted-foreground px-2 py-1 text-[12px]">No field matches.</p>
         )}
