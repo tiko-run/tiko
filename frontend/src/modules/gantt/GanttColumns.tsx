@@ -26,6 +26,7 @@ import {
   setValue,
   splitOptions,
   toggleColumn,
+  trackerLabel,
   trackerValues,
 } from '@/modules/gantt/fields'
 import { HEADER, type Row } from '@/modules/gantt/rows'
@@ -117,7 +118,10 @@ export function GanttColumns({
 
 /** A tracker's value: read only, never a parent's (spec 061). */
 function TrackerCell({ field, items }: { field: Field; items: string[] }) {
-  const text = items.map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i)).join(', ')
+  const text = items
+    .map((i) => trackerLabel(field, i))
+    .map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i))
+    .join(', ')
   return (
     <div
       title={`${text ? `${text}. ` : ''}From ${sourceName(field.source ?? '')}: ${field.name}`}

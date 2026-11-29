@@ -1,6 +1,6 @@
 import type { Field, Filters } from '@/api/planning'
 import type { Task } from '@/api/tasks'
-import { trackerValues } from '@/modules/gantt/fields'
+import { trackerLabel, trackerValues } from '@/modules/gantt/fields'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { visibleRows, type TreeRow } from '@/modules/gantt/tree'
@@ -103,7 +103,9 @@ export function filterOptions(
     if (taskOf) {
       for (const row of content.rows) trackerItems(field, row, taskOf).forEach((v) => values.add(v))
     }
-    return [...values].sort((a, b) => a.localeCompare(b)).map((value) => ({ value, label: value }))
+    return [...values]
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({ value, label: trackerLabel(field, value) }))
   }
   if (key === PERSON) {
     const used = new Set([...content.rows.flatMap((r) => r.stages ?? []).flatMap((s) => s.people)])

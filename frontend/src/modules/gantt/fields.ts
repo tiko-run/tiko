@@ -1,6 +1,7 @@
 import type { Row } from '@/modules/gantt/rows'
 import type { Field } from '@/api/planning'
 import type { Task } from '@/api/tasks'
+import { shortDate } from '@/lib/time'
 import type { GanttContent } from '@/modules/gantt/schema'
 
 // Mirror MAX_COLUMNS, MAX_VALUES and the value length in backend/app/domain/modules/gantt.py.
@@ -83,4 +84,10 @@ export function trackerValues(field: Field, task: Task | undefined) {
     }
   }
   return task.fields?.[field.tracker_field ?? ''] ?? []
+}
+
+/** A tracker value as a cell shows it: a date field's `YYYY-MM-DD` in words, "Dec 8". */
+export function trackerLabel(field: Pick<Field, 'type'>, value: string) {
+  const day = field.type === 'date' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null
+  return day ? shortDate(new Date(+day[1], +day[2] - 1, +day[3]).getTime()) : value
 }
