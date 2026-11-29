@@ -234,6 +234,27 @@ test('a field is added and archived, the seeded ones too', async () => {
   expect(await screen.findByRole('button', { name: 'Restore field Quarter' })).toBeInTheDocument()
 })
 
+test('a late answer to a rename does not bring an archived field back', async () => {
+  const fetchMock = show('member', true)
+  const field = await screen.findByLabelText('Name of field Quarter')
+  let late: () => void = () => {}
+  const plain = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : {}
+    if (url.endsWith('/fields/f7') && body.name) {
+      await new Promise<void>((done) => (late = done))
+    }
+    return plain(url, init)
+  })
+  fireEvent.change(field, { target: { value: 'Qtr' } })
+  fireEvent.blur(field)
+  fireEvent.click(screen.getByRole('button', { name: 'Archive field Quarter' }))
+  expect(await screen.findByRole('button', { name: 'Restore field Quarter' })).toBeInTheDocument()
+  late()
+  await new Promise((done) => setTimeout(done, 20))
+  expect(screen.getByRole('button', { name: 'Restore field Quarter' })).toBeInTheDocument()
+})
+
 test('a day off is added and removed', async () => {
   const fetchMock = show('member', true)
   fireEvent.change(await screen.findByLabelText('New day off'), {

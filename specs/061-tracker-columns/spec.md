@@ -64,7 +64,7 @@
 ### Around it
 
 14. **API and MCP.** Additive only. A field gains `kind`, `type`, `options` and `source`; a value stays a string, a tracker value's items joined by ", ". `read_gantt` shows tracker values. The OpenAPI contract of spec 046 is regenerated.
-15. **`.tiko` files.** Export carries each field's kind, type, options and source with its site. Import matches fields by name as today. An own field keeps its type. A tracker field stays a tracker field when this instance has a source of the same kind on the same site host; else it becomes a `text` field without values.
+15. **`.tiko` files.** Export carries each field's kind, type, options and source with its site and tracker field id. Import matches an own field by name as today and keeps its type. An imported tracker field reuses a field of this workspace only when the source kind, the site host and the tracker field id all match. When they do not, it is added as a new tracker field if this instance has a source of that kind on that site host, named as Decision 6 says, else as a `text` field without values. An imported column never shows another tracker field's values.
 16. **Width.** A column keeps its 88 px; with ten columns the Gantt scrolls sideways, as it does now. Adjustable widths are a separate idea.
 
 ## Requirements
