@@ -193,7 +193,7 @@ def test_rows_keep_values_and_the_chart_its_columns():
         ({"rows": [row("a", values={"f7": ""})]}, "at least 1 character"),
         ({"rows": [row("a", values={"f7": "x" * 101})]}, "at most 100 characters"),
         ({"rows": [row("a", values={str(i): "x" for i in range(21)})]}, "at most 20"),
-        ({"columns": [str(i) for i in range(7)]}, "at most 6"),
+        ({"columns": [str(i) for i in range(11)]}, "at most 10"),
         ({"columns": ["priority", "priority"]}, "duplicate column id priority"),
         ({"filters": {"team": []}}, "at least 1 item"),
         ({"filters": {"team": [""]}}, "at least 1 character"),

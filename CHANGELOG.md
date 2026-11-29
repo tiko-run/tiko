@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- A Gantt shows up to 10 columns instead of 6, and an archived field no longer takes one of the 50 places for fields, so clearing out old ones makes room. Priority, Size and Team can be archived too when a team does not use them. See [Columns and filters](https://docs.tiko.run/gantt/columns-and-filters/).
 - The MCP tool `remove_elements` now answers what it removed, arrows that went with the elements included, instead of a line of text.
 - Your AI agent lays a board out right the first time: it puts cards, notes and frames exactly where it means to, fits a grid of cards to its frame, sorts them by key or status, and sizes the frame to what it holds. On a large board it reads only what it needs, such as the done cards outside frames. See [AI agents](https://docs.tiko.run/ai-agents/).
 - Rearranging a Gantt plan is no longer guesswork: while you drag a row, the other rows move aside and a gap shows where and at which level it will land. Near an edge the expanded view scrolls and the board pans, and Esc puts the row back. A row dropped into a collapsed row now opens it instead of vanishing from view. See [Arrange rows](https://docs.tiko.run/gantt/#arrange-rows).

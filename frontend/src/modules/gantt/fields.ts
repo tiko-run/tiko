@@ -2,7 +2,7 @@ import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 
 // Mirror MAX_COLUMNS, MAX_VALUES and the value length in backend/app/domain/modules/gantt.py.
-export const MAX_COLUMNS = 6
+export const MAX_COLUMNS = 10
 export const MAX_VALUES = 20
 export const MAX_VALUE = 100
 export const COLUMN_WIDTH = 88

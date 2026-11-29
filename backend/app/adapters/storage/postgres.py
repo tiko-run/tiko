@@ -253,9 +253,9 @@ class Lock:
 
 def _seed(conn: psycopg.Connection, workspace: str) -> None:
     conn.execute(
-        "INSERT INTO planning_fields (workspace_id, id, name, standard, position)"
-        " VALUES (%s, 'priority', 'Priority', true, 1), (%s, 'size', 'Size', true, 2),"
-        " (%s, 'team', 'Team', true, 3) ON CONFLICT DO NOTHING",
+        "INSERT INTO planning_fields (workspace_id, id, name, position)"
+        " VALUES (%s, 'priority', 'Priority', 1), (%s, 'size', 'Size', 2),"
+        " (%s, 'team', 'Team', 3) ON CONFLICT DO NOTHING",
         (workspace, workspace, workspace),
     )
 
@@ -1017,7 +1017,7 @@ class PgPlanningFieldRepo(_Repo):
     def all(self) -> list[PlanningField]:
         with self._tx() as conn:
             rows = conn.execute(
-                "SELECT id, name, standard, archived FROM planning_fields ORDER BY position"
+                "SELECT id, name, archived FROM planning_fields ORDER BY position"
             ).fetchall()
         return [PlanningField(**r) for r in rows]
 
@@ -1025,11 +1025,21 @@ class PgPlanningFieldRepo(_Repo):
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "INSERT INTO planning_fields (workspace_id, id, name, standard, archived, position)"
-                " SELECT %s, %s, %s, %s, %s,"
+                "INSERT INTO planning_fields (workspace_id, id, name, archived, position)"
+                " SELECT %s, %s, %s, %s,"
                 " (SELECT COALESCE(MAX(position), 0) + 1 FROM planning_fields)"
-                " WHERE (SELECT COUNT(*) FROM planning_fields WHERE NOT standard) < %s",
-                (self._ws, field.id, field.name, field.standard, field.archived, limit),
+                " WHERE (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
+                (self._ws, field.id, field.name, field.archived, limit),
+            )
+            return cursor.rowcount == 1
+
+    def restore(self, field: PlanningField, limit: int) -> bool:
+        with self._tx() as conn:
+            _lock_workspace(conn, self._ws)
+            cursor = conn.execute(
+                "UPDATE planning_fields SET name = %s, archived = false WHERE id = %s"
+                " AND (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
+                (field.name, field.id, limit),
             )
             return cursor.rowcount == 1
 

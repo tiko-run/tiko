@@ -92,11 +92,10 @@ class PlanningPerson(BaseModel):
 
 
 class PlanningField(BaseModel):
-    """A column a Gantt can show; Priority, Size and Team are standard and stay."""
+    """A column a Gantt can show; Priority, Size and Team are seeded and ordinary (spec 061)."""
 
     id: str
     name: str
-    standard: bool = False
     archived: bool = False
 
 
@@ -487,7 +486,7 @@ class Planning:
         self._check_field_name(body.name, None)
         field = PlanningField(id=self._new_id(), name=body.name)
         if not self._fields.add(field, MAX_FIELDS):
-            raise ValidationFailed(f"Planning can have up to {MAX_FIELDS} fields of your own.")
+            raise ValidationFailed(f"Planning can have up to {MAX_FIELDS} active fields.")
         self._changed()
         return field
 
@@ -496,12 +495,16 @@ class Planning:
         current = next((f for f in self._fields.all() if f.id == field_id), None)
         if current is None:
             raise NotFound("No such field.")
-        if current.standard and body.archived:
-            raise ValidationFailed(f"{current.name} is a standard field and stays.")
         changed = current.model_copy(update=body.model_dump(exclude_none=True))
         if not changed.archived:
             self._check_field_name(changed.name, field_id)
-        self._fields.update(changed)
+        if current.archived and not changed.archived:
+            if not self._fields.restore(changed, MAX_FIELDS):
+                raise ValidationFailed(
+                    f"Planning can have up to {MAX_FIELDS} active fields: archive one first."
+                )
+        else:
+            self._fields.update(changed)
         self._changed()
         return changed
 

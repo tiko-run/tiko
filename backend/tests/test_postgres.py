@@ -302,3 +302,11 @@ def test_the_sole_admin_of_another_workspace_is_not_disabled(db, other):
     response = admin.patch(f"/api/accounts/{bob.id}", json={"disabled": True})
     assert (response.status_code, response.json()["error"]["code"]) == (409, "last_admin")
     assert pg.PgUserRepo(db, other).get(bob.id).disabled is False
+
+
+def test_a_seeded_field_stays_archived_when_the_seed_runs_again(db, other):
+    fields = pg.PgPlanningFieldRepo(db, other)
+    team = next(f for f in fields.all() if f.id == "team")
+    fields.update(team.model_copy(update={"archived": True}))
+    db.seed(other)
+    assert next(f for f in fields.all() if f.id == "team").archived

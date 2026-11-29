@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, CalendarRange, Plus, X } from 'lucide-react'
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Me } from '@/api/auth'
 import {
   addField,
@@ -352,10 +352,17 @@ function Fields({ fields }: { fields: Field[] }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const replace = (saved: Field) => storeField(queryClient, saved)
+  // The last change sent per field: an older answer arriving late must not undo a newer one.
+  const sent = useRef(new Map<string, number>())
   const change = useMutation({
-    mutationFn: ({ id, ...rest }: { id: string; name?: string; archived?: boolean }) =>
-      changeField(id, rest),
-    onSuccess: replace,
+    mutationFn: async ({ id, ...rest }: { id: string; name?: string; archived?: boolean }) => {
+      const turn = (sent.current.get(id) ?? 0) + 1
+      sent.current.set(id, turn)
+      return { turn, saved: await changeField(id, rest) }
+    },
+    onSuccess: ({ turn, saved }) => {
+      if (sent.current.get(saved.id) === turn) replace(saved)
+    },
     onError: toastError,
   })
   const add = useMutation({
@@ -388,19 +395,15 @@ function Fields({ fields }: { fields: Field[] }) {
               required
               onSave={(next) => change.mutate({ id: f.id, name: next })}
             />
-            {f.standard ? (
-              <span className="text-muted-foreground shrink-0 px-1 text-[12px]">Standard</span>
-            ) : (
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={`Archive field ${f.name}`}
-                title="Archive: rows keep their values, the column is offered no more"
-                onClick={() => change.mutate({ id: f.id, archived: true })}
-              >
-                <Archive className="size-4" />
-              </Button>
-            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Archive field ${f.name}`}
+              title="Archive: rows keep their values, the column is offered no more"
+              onClick={() => change.mutate({ id: f.id, archived: true })}
+            >
+              <Archive className="size-4" />
+            </Button>
           </li>
         ))}
       </ul>

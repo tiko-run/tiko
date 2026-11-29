@@ -11,7 +11,7 @@ Planning is on in a new tiko, and always on on the [public demo](https://demo.ti
 
 With Planning on, a Gantt can show fields as columns between the task titles and the timeline: Priority, Size, Team, or any field of your own, such as Quarter or Budget code.
 
-- **Show or hide a field:** click **+** at the end of the column headers, or type a new one. A Gantt shows up to 6 columns.
+- **Show or hide a field:** click **+** at the end of the column headers, or type a new one. A Gantt shows up to 10 columns.
 - **Fill a cell:** type a value straight into it, up to 100 characters. `Enter` or a click elsewhere saves it, `Esc` keeps the old one.
 - **Inherit from the parent:** an empty cell shows the parent row's value in gray. Type a value to override it for that row and its children; clear it to inherit again.
 
@@ -20,8 +20,8 @@ With Planning on, a Gantt can show fields as columns between the task titles and
 Fields belong to the whole tiko, so every Gantt can show the same ones. Values live in the rows of each Gantt and never go to the tracker.
 
 - **Rename fields or add your own** in **Settings → Stages and people → Fields**.
-- **Archiving** a field of your own keeps the values in the rows.
-- **Priority, Size and Team** can be renamed but stay.
+- **Archiving** a field keeps the values in the rows, and only active fields count toward the 50 a tiko can have; **Restore** needs a free place.
+- **Priority, Size and Team** are ordinary fields: rename them or archive the ones your team does not use.
 
 ## Filters and views
 

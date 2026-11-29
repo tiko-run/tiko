@@ -32,7 +32,6 @@ export type Person = z.infer<typeof personSchema>
 const fieldSchema = z.object({
   id: z.string(),
   name: z.string(),
-  standard: z.boolean(),
   archived: z.boolean(),
 })
 export type Field = z.infer<typeof fieldSchema>

@@ -247,12 +247,12 @@ def test_renaming_a_person_keeps_their_time_off(client: TestClient) -> None:
     assert len(client.get("/api/planning").json()["people"][0]["off"]) == 1
 
 
-def test_the_standard_fields_are_there_from_the_start(client: TestClient) -> None:
+def test_the_seeded_fields_are_there_from_the_start(client: TestClient) -> None:
     fields = client.patch("/api/planning", json={"enabled": True}).json()["fields"]
-    assert [(f["id"], f["name"], f["standard"]) for f in fields] == [
-        ("priority", "Priority", True),
-        ("size", "Size", True),
-        ("team", "Team", True),
+    assert [(f["id"], f["name"], f["archived"]) for f in fields] == [
+        ("priority", "Priority", False),
+        ("size", "Size", False),
+        ("team", "Team", False),
     ]
 
 
@@ -260,7 +260,7 @@ def test_a_member_adds_renames_and_archives_a_field(client: TestClient) -> None:
     client.patch("/api/planning", json={"enabled": True})
     ann = member(client)
     quarter = ann.post("/api/planning/fields", json={"name": " Quarter "}).json()
-    assert quarter == {"id": quarter["id"], "name": "Quarter", "standard": False, "archived": False}
+    assert quarter == {"id": quarter["id"], "name": "Quarter", "archived": False}
     path = f"/api/planning/fields/{quarter['id']}"
     assert ann.patch(path, json={"name": "Qtr"}).json()["name"] == "Qtr"
     assert ann.patch(path, json={"archived": True}).json()["archived"] is True
@@ -280,12 +280,17 @@ def test_field_rules(client: TestClient, monkeypatch) -> None:
     assert client.post(fields, json={"name": "x" * 41}).status_code == 422
     assert client.post(fields, json={"name": "Quarter", "kind": "number"}).status_code == 422
     assert client.patch(f"{fields}/nope", json={"name": "Quarter"}).status_code == 404
-    # Standard fields can be renamed, never archived.
-    assert client.patch(f"{fields}/team", json={"archived": True}).status_code == 422
+    # The seeded fields are ordinary: renamed and archived like any other.
     assert client.patch(f"{fields}/team", json={"name": "Squad"}).json()["name"] == "Squad"
-    monkeypatch.setattr("app.domain.planning.MAX_FIELDS", 1)
+    assert client.patch(f"{fields}/team", json={"archived": True}).json()["archived"] is True
+    # Only active fields count, and a restore past the cap says why.
+    monkeypatch.setattr("app.domain.planning.MAX_FIELDS", 3)
     assert client.post(fields, json={"name": "Quarter"}).status_code == 200
     assert client.post(fields, json={"name": "Budget"}).status_code == 422
+    refused = client.patch(f"{fields}/team", json={"archived": False})
+    assert refused.status_code == 422 and "archive one first" in refused.json()["error"]["message"]
+    client.patch(f"{fields}/size", json={"archived": True})
+    assert client.patch(f"{fields}/team", json={"archived": False}).json()["archived"] is False
 
 
 def test_a_member_saves_and_removes_a_view(client: TestClient) -> None:
