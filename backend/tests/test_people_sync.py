@@ -112,6 +112,11 @@ def test_a_name_another_webhook_has_is_theirs_not_a_second_one():
     assert not out.added and out.counts.owned_elsewhere == 1
 
 
+def test_a_name_twice_in_an_import_stays_another_webhooks():
+    out = by_hand([person("d", "Dan", hook_id="other")], [{"name": "Dan"}, {"name": "dan"}])
+    assert not out.added and out.counts.owned_elsewhere == 2
+
+
 def test_an_import_by_hand_changes_hand_kept_people_and_keeps_them_hand_kept():
     current = [person("c", "Cid"), person("w", "Wes", hook_id=HOOK)]
     out = by_hand(current, [{"name": "cid", "teams": ["Core"]}, {"name": "Wes", "teams": ["X"]}])

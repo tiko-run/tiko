@@ -27,3 +27,17 @@ test('without a name column the table says so', () => {
   expect(parsePeople('person,team\nAnn,Web').error).toMatch(/"name"/)
   expect(parsePeople('').error).toBe('The table is empty.')
 })
+
+test('a quote never closed is an error, not a swallowed row', () => {
+  expect(parsePeople('name,teams\nAnn,"Core\nBob,Web')).toEqual({
+    rows: [],
+    error: 'A quote is never closed.',
+  })
+  expect(parsePeople('name,teams\nAnn,"Core\nWeb"\nBob,X').rows).toHaveLength(2)
+})
+
+test('a delimiter inside a quoted heading does not pick the split', () => {
+  expect(parsePeople('"name","teams","note;optional"\nAnn,Core,ok').rows).toEqual([
+    { name: 'Ann', teams: ['Core'] },
+  ])
+})

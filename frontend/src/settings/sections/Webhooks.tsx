@@ -38,7 +38,17 @@ function Deliveries({ hook }: { hook: Webhook }) {
     queryFn: () => listDeliveries(hook.id),
   })
   if (found.isPending) return null
-  if (!found.data?.length) {
+  if (found.isError) {
+    return (
+      <div className="flex items-center gap-2">
+        <p className="text-destructive text-[13px]">{found.error.message}</p>
+        <Button size="sm" variant="outline" onClick={() => void found.refetch()}>
+          Try again
+        </Button>
+      </div>
+    )
+  }
+  if (!found.data.length) {
     return <p className="text-muted-foreground text-[13px]">No deliveries yet.</p>
   }
   return (
@@ -57,7 +67,16 @@ function Deliveries({ hook }: { hook: Webhook }) {
   )
 }
 
-function HookRow({ hook, onSecret }: { hook: Webhook; onSecret: (secret: string) => void }) {
+function HookRow({
+  hook,
+  onSecret,
+  showing,
+}: {
+  hook: Webhook
+  onSecret: (secret: string) => void
+  // A secret on screen is not copied yet: no other one may replace it.
+  showing: boolean
+}) {
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: WEBHOOKS })
   const [open, setOpen] = useState(false)
@@ -104,7 +123,7 @@ function HookRow({ hook, onSecret }: { hook: Webhook; onSecret: (secret: string)
         <Button
           size="icon"
           variant="ghost"
-          disabled={busy}
+          disabled={busy || showing}
           aria-label={`New secret for ${hook.name}`}
           title="A new secret; the old one stops working at once"
           onClick={() => secret.mutate()}
@@ -170,7 +189,7 @@ export function Webhooks() {
       {(hooks.data?.length ?? 0) > 0 && (
         <ul className="flex flex-col gap-2">
           {hooks.data!.map((hook) => (
-            <HookRow key={hook.id} hook={hook} onSecret={setSecret} />
+            <HookRow key={hook.id} hook={hook} onSecret={setSecret} showing={secret !== null} />
           ))}
         </ul>
       )}
@@ -183,7 +202,7 @@ export function Webhooks() {
           onChange={(event) => setName(event.target.value)}
           className="flex-1"
         />
-        <Button type="submit" disabled={!name.trim() || make.isPending}>
+        <Button type="submit" disabled={!name.trim() || make.isPending || secret !== null}>
           <Plus className="size-4" />
           Add webhook
         </Button>

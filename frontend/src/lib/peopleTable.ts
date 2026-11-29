@@ -4,8 +4,9 @@ export type Table = { rows: TableRow[]; error?: string }
 
 const DELIMITERS = ['\t', ';', ','] as const
 
-/** Splits CSV text into records, with quoted fields that may hold delimiters and line breaks. */
-function records(text: string, delimiter: string): string[][] {
+/** Splits CSV text into records, with quoted fields that may hold delimiters and line breaks;
+ * null when a quote is never closed. */
+function records(text: string, delimiter: string): string[][] | null {
   const out: string[][] = []
   let row: string[] = []
   let field = ''
@@ -30,14 +31,30 @@ function records(text: string, delimiter: string): string[][] {
       field = ''
     } else field += c
   }
+  if (quoted) return null
   if (field !== '' || row.length) out.push([...row, field])
   return out.filter((r) => r.some((cell) => cell.trim() !== ''))
 }
 
+/** The first row with its quoted parts left out, so a delimiter inside a heading counts not. */
+function header(text: string): string {
+  let out = ''
+  let quoted = false
+  for (const c of text) {
+    if (c === '"') quoted = !quoted
+    else if (!quoted && (c === '\n' || c === '\r')) break
+    else if (!quoted) out += c
+  }
+  return out
+}
+
 export function parsePeople(text: string): Table {
-  const header = text.split(/\r?\n/, 1)[0] ?? ''
-  const delimiter = DELIMITERS.find((d) => header.includes(d)) ?? ','
-  const [head, ...body] = records(text.replace(/^﻿/, ''), delimiter)
+  const clean = text.replace(/^﻿/, '')
+  const first = header(clean)
+  const delimiter = DELIMITERS.find((d) => first.includes(d)) ?? ','
+  const found = records(clean, delimiter)
+  if (!found) return { rows: [], error: 'A quote is never closed.' }
+  const [head, ...body] = found
   if (!head) return { rows: [], error: 'The table is empty.' }
   const columns = head.map((cell) => cell.trim().toLowerCase())
   const name = columns.indexOf('name')

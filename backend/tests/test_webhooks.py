@@ -142,11 +142,13 @@ def test_bad_bodies_change_nothing_and_name_no_one(app, admin):
     assert long.status_code == 422 and "people[0].name" in long.json()["error"]["message"]
     not_json = deliver(app, hook_id, secret, None, content=b"{nope")
     assert not_json.status_code == 422
+    not_text = deliver(app, hook_id, secret, None, content=b"\xff")
+    assert not_text.status_code == 422
     big = deliver(app, hook_id, secret, None, content=b" " * (1024 * 1024 + 1))
     assert big.status_code == 413
     assert people(admin) == {}
     entries = log(admin, hook_id)
-    assert [e["code"] for e in entries] == [413, 422, 422, 422]
+    assert [e["code"] for e in entries] == [413, 422, 422, 422, 422]
     assert "Ann" not in str(entries) and "ann@example.com" not in str(entries)
 
 
@@ -169,6 +171,21 @@ def test_name_and_teams_belong_to_the_webhook(app, admin):
     assert admin.delete(f"/api/webhooks/{hook_id}").status_code == 204
     freed = admin.patch(f"/api/planning/people/{ann['id']}", json={"teams": ["Loans"]})
     assert freed.status_code == 200 and people(admin)["Ann Lee"]["from_hook"] is None
+
+
+def test_a_hand_edit_read_before_a_delivery_claimed_the_person_is_refused(app, admin):
+    assert admin.post("/api/planning/people", json={"name": "Ann Lee"}).status_code == 200
+    ann = people(admin)["Ann Lee"]
+    planning = app.state.planning
+    read = planning._person
+    stale = read(ann["id"])
+    hook_id, secret = make(admin)
+    deliver(app, hook_id, secret, {"people": [{**ANN, "key": None}]})
+    reads = iter([stale])
+    planning._person = lambda pid: next(reads, None) or read(pid)
+    refused = admin.patch(f"/api/planning/people/{ann['id']}", json={"teams": ["Loans"]})
+    assert refused.status_code == 409
+    assert people(admin)["Ann Lee"]["teams"] == ["Payments"]
 
 
 def test_the_list_decides_who_is_archived(app, admin):

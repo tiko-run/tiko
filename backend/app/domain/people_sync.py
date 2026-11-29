@@ -68,6 +68,13 @@ def plan_people(
     out = PeoplePlan()
     seen: set[str] = set()
 
+    def theirs(name: str) -> PlanningPerson | None:
+        """Another webhook's person with the name, with a key or not: theirs, not a second one."""
+        found = [
+            p for p in current if p.name.casefold() == name and p.hook_id not in (None, hook_id)
+        ]
+        return found[0] if found else None
+
     def by_name(name: str) -> PlanningPerson | None:
         named = [p for p in keyless if p.name.casefold() == name]
         for owner in dict.fromkeys((hook_id, None)):
@@ -76,11 +83,7 @@ def plan_people(
                 return found[0]
             if found:
                 return None
-        # Another webhook's person has the name, with a key or not: theirs, not a second one.
-        theirs = [
-            p for p in current if p.name.casefold() == name and p.hook_id not in (None, hook_id)
-        ]
-        return theirs[0] if theirs else None
+        return theirs(name)
 
     for sent in delivery.people:
         teams = _unique(sent.teams)
@@ -89,7 +92,8 @@ def plan_people(
         elif names[sent.name.casefold()] == 1:
             match = by_name(sent.name.casefold())
         else:
-            match = None
+            # The name twice in one table matches nobody of ours, yet stays another's.
+            match = theirs(sent.name.casefold())
         if match is not None and match.hook_id is not None and match.hook_id != hook_id:
             out.counts.owned_elsewhere += 1
             continue

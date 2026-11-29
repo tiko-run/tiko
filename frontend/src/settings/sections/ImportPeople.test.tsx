@@ -45,3 +45,35 @@ test('an import checks first, shows what changes, then applies the same table', 
   })
   expect(real).toEqual({ ...dry, dry_run: false })
 })
+
+test('a check is for the table it saw, and its refusal stays under the table', async () => {
+  let refuse = true
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+    refuse
+      ? Response.json(
+          { error: { code: 'validation_failed', message: 'people: too many' } },
+          { status: 422 },
+        )
+      : Response.json(answer(JSON.parse(String(init?.body)).dry_run)),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ImportPeople />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Import…' }))
+  const box = await screen.findByRole('textbox', { name: 'People table' })
+  fireEvent.change(box, { target: { value: 'name\nBob Stone' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+  expect(await screen.findByText('people: too many')).toBeInTheDocument()
+  fireEvent.change(box, { target: { value: 'name\nBob' } })
+  expect(screen.queryByText('people: too many')).toBeNull()
+  refuse = false
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+  expect(await screen.findByRole('button', { name: 'Import' })).toBeInTheDocument()
+  // Another table after the check needs a check of its own.
+  fireEvent.change(box, { target: { value: 'name\nBob\nCid' } })
+  expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument()
+})

@@ -414,8 +414,9 @@ class PlanningPeopleRepo(Protocol):
 
     def add(self, person: PlanningPerson) -> None: ...
 
-    def update(self, person: PlanningPerson) -> None:
-        """Name, teams and archived; time off changes through its own methods."""
+    def update(self, person: PlanningPerson) -> bool:
+        """Name, teams and archived of a person no webhook owns; False, and nothing stored,
+        when one does. Time off changes through its own methods."""
         ...
 
     def sync(

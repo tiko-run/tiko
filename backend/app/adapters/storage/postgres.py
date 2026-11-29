@@ -1183,11 +1183,12 @@ class PgPlanningPeopleRepo(_Repo):
                 "UPDATE planning_people SET archived = %s WHERE id = %s", (archived, person_id)
             )
 
-    def update(self, person: PlanningPerson) -> None:
+    def update(self, person: PlanningPerson) -> bool:
         with self._tx() as conn:
-            conn.execute(
+            # The guard holds even when a delivery claims the person between read and write.
+            done = conn.execute(
                 "UPDATE planning_people SET name = %s, teams = %s::jsonb, archived = %s"
-                " WHERE id = %s",
+                " WHERE id = %s AND hook_id IS NULL",
                 (
                     person.name,
                     json.dumps(person.teams, ensure_ascii=False),
@@ -1195,6 +1196,7 @@ class PgPlanningPeopleRepo(_Repo):
                     person.id,
                 ),
             )
+            return done.rowcount > 0
 
     def add_off(self, person_id: str, off: TimeOff, limit: int) -> bool:
         with self._tx() as conn:

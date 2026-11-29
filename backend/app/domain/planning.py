@@ -422,19 +422,28 @@ class Planning:
     def change_person(self, person_id: str, body: PersonChange) -> PlanningPerson:
         self._require_enabled()
         current = self._person(person_id)
+        if current.hook_id is None:
+            changed = self._edit(current, body)
+            if self._people.update(changed):
+                self._changed()
+                return changed
+            # A delivery claimed the person since the read.
+            current = self._person(person_id)
+        changed = self._edit(current, body)
+        # A webhook owns name and teams (spec 060); archiving stays a hand edit.
+        if (changed.name, changed.teams) != (current.name, _unique(current.teams)):
+            raise Conflict(
+                f"{current.name} comes from the webhook {current.from_hook}: change the"
+                " name and teams where it sends them from."
+            )
+        self._people.set_archived(person_id, changed.archived)
+        self._changed()
+        return changed
+
+    @staticmethod
+    def _edit(current: PlanningPerson, body: PersonChange) -> PlanningPerson:
         changed = current.model_copy(update=body.model_dump(exclude_none=True))
         changed.teams = _unique(changed.teams)
-        if current.hook_id is not None:
-            # A webhook owns name and teams (spec 060); archiving stays a hand edit.
-            if (changed.name, changed.teams) != (current.name, _unique(current.teams)):
-                raise Conflict(
-                    f"{current.name} comes from the webhook {current.from_hook}: change the"
-                    " name and teams where it sends them from."
-                )
-            self._people.set_archived(person_id, changed.archived)
-        else:
-            self._people.update(changed)
-        self._changed()
         return changed
 
     def sync_people(self, delivery: "PeopleDelivery", hook_id: str) -> "Counts":

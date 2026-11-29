@@ -3,6 +3,7 @@
 import json
 from typing import Annotated
 
+import anyio.to_thread
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ValidationError
 
@@ -59,30 +60,33 @@ def _where(error: ValidationError) -> str:
 async def deliver(hook_id: str, request: Request, service: WebhooksDep) -> Counts:
     """A delivery; the gate has found its webhook by the secret and set its workspace."""
     hook: StoredHook = request.state.hook
-    service.spend(hook)
+    # Database work goes to a thread: a delivery waits on the workspace's lock.
+    await anyio.to_thread.run_sync(service.spend, hook)
     try:
         raw = await _body(request)
     except FileTooLarge:
-        service.log(hook, 413, {"error": "body: over 1 MB"})
+        await anyio.to_thread.run_sync(service.log, hook, 413, {"error": "body: over 1 MB"})
         raise
     try:
         delivery = PeopleDelivery.model_validate(json.loads(raw or b"null"))
-    except json.JSONDecodeError:
-        service.log(hook, 422, {"error": "body: not JSON"})
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        await anyio.to_thread.run_sync(service.log, hook, 422, {"error": "body: not JSON"})
         raise ValidationFailed("body: not JSON") from None
     except ValidationError as invalid:
         reason = _where(invalid)
-        service.log(hook, 422, {"error": reason})
+        await anyio.to_thread.run_sync(service.log, hook, 422, {"error": reason})
         raise ValidationFailed(reason) from None
     try:
-        counts = request.app.state.planning.sync_people(delivery, hook.hook.id)
+        counts = await anyio.to_thread.run_sync(
+            request.app.state.planning.sync_people, delivery, hook.hook.id
+        )
     except DeliveryRefused as refused:
-        service.log(hook, 422, {"error": str(refused)})
+        await anyio.to_thread.run_sync(service.log, hook, 422, {"error": str(refused)})
         raise ValidationFailed(str(refused)) from None
     except Conflict as off:
-        service.log(hook, 409, {"error": off.message})
+        await anyio.to_thread.run_sync(service.log, hook, 409, {"error": off.message})
         raise
-    service.log(hook, 200, counts.model_dump())
+    await anyio.to_thread.run_sync(service.log, hook, 200, counts.model_dump())
     return counts
 
 
