@@ -1,0 +1,90 @@
+---
+title: '2026.11.3'
+description: Put your Linear issues on a board, plan a goal with everything under it, say what an arrow means, and let your AI agent keep the plan current.
+date: '2026-11-30'
+cover: /casts/linear.jpg
+prev: false
+next: false
+---
+
+import Feature from '../../../components/Feature.astro'
+import Details from '../../../components/Details.astro'
+import Detail from '../../../components/Detail.astro'
+
+## ✨ New
+
+<Feature area="Trackers" title="Linear" href="/linear/" video="/casts/linear.mp4" poster="/casts/linear.jpg">
+  Your Linear issues sit on the board as live cards, next to the rest of your work. Paste a link, type a bare key, or bring in a whole cycle with the JQL you know from Jira; each person reads with their own Linear key.
+</Feature>
+
+<Feature area="Gantt" title="A plan straight from your tracker" href="/gantt/#plan-tasks" video="/casts/gantt-1113.mp4" poster="/casts/gantt-1113.jpg">
+  Add an epic and tiko offers what is under it and what blocks it, so a goal lands in the plan whole, with dependency lines. Next to it, columns show what your tracker says, such as the quarter, and list columns keep every value spelled one way.
+</Feature>
+
+<Feature area="Board" title="Arrow labels" href="/on-the-board/#arrow-labels" video="/casts/arrow-labels.mp4" poster="/casts/arrow-labels.jpg">
+  Say what an arrow means, "blocks" or "waits for API", right on the arrow. The label rides along when things move, and search finds it.
+</Feature>
+
+<Feature area="API" title="Your agent keeps the plan" href="/ai-agents/" video="/casts/agent-gantt.mp4" poster="/casts/agent-gantt.jpg">
+  Hand your AI agent the notes of a planning call and it updates the Gantt in one change: rows under their goals, branches shifted, stages ticked. Ask it to show a big change first, and it tells you what would move before it touches anything.
+
+  <Details>
+    <Detail title="One click back" image="/casts/saved-copies.webp">
+      tiko saves the board before a key with full access changes people's work, so you can put it back without the agent.
+    </Detail>
+  </Details>
+</Feature>
+
+<Feature area="Trackers" title="Task type icons" href="/adding-tasks/#read-a-card">
+  Tell a hypothesis from a bug at a glance. Give your own types, or ones your tracker names in another language, an icon, and every card and Gantt row shows it.
+
+  <Details>
+    <Detail title="Types at a glance" image="/casts/type-icons-cards.webp">
+      Goals, stories and bugs each carry their own mark on the board.
+    </Detail>
+    <Detail title="Set once for everyone" image="/casts/type-icons-settings.webp">
+      An admin picks the icons in Settings, guests of a public link see them too.
+    </Detail>
+  </Details>
+</Feature>
+
+<Feature area="Settings" title="Your team list, kept in step" href="/webhooks/" video="/casts/webhook.mp4" poster="/casts/webhook.jpg">
+  Planning's people and teams follow the list your team already keeps. Make a webhook, let a script or a Google Sheet send it the team, and new people appear, changed teams follow, and people who left are archived with their stages kept.
+
+  <Details>
+    <Detail title="A one-off list works too" image="/casts/people-import.webp">
+      Paste a table or pick a CSV file, and tiko shows who would be added, changed and archived before anything happens.
+    </Detail>
+  </Details>
+</Feature>
+
+## 💎 Improvements
+
+- **Gantt:** Rearranging rows is no longer guesswork: the other rows make room and a gap shows where and at which level a row lands. Select several rows and move, eject or remove them together.
+- **Gantt:** A plan keeps its order when dates slip: stretch a task past one that waits for it, and the waiting task moves to the next day.
+- **Gantt:** Up to 10 columns instead of 6, and archived fields free their place among the 50.
+- **Gantt:** Removing a parent row removes its branch too, and one Undo brings it all back.
+- **Trackers:** Epics tied to their hypothesis with Jira links, such as "is parent of", come along under it like child issues once an admin picks those link types.
+- **API:** A key with full access can rename frames, fix the words of notes and clear old elements on boards you can edit, with a copy saved first.
+- **API:** Your agent lays a board out right the first time and reads only what it needs on a large one.
+- **Settings:** API keys, reminders and the People page write dates in words, such as Nov 16, like the rest of the app.
+
+## 🐞 Fixes
+
+- **Gantt:** Fixed dependency lines running over the task names when a bar starts before the shown dates.
+- **Gantt:** Fixed a filter hiding a parent row whose own value matches.
+- **Gantt:** Fixed a parent row dragged out to the board leaving its children behind.
+- **Gantt:** Fixed the recent inputs list in Add covering the tabs above it.
+- **Gantt:** Fixed stages that the keyboard could not reach.
+- **Board:** Fixed Enter in the card field sending a half-typed query instead of taking the suggestion.
+- **Board:** Fixed a reminder flying off its note when an agent moved both.
+- **Sharing:** Fixed a CalDAV card on a public link offering guests a broken link.
+- **Board:** Fixed an imported board warning about stages without types, and the import report showing a Planning button per note.
+
+<details>
+<summary>🔧 Under the hood</summary>
+
+- **Server:** With your own Postgres server in `DATABASE_URL`, Update now stops before it touches anything and asks you to back up and update with the installer.
+- **Server:** The MCP tool `remove_elements` answers what it removed, arrows included.
+
+</details>
