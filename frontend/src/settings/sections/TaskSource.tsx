@@ -132,7 +132,13 @@ function ChildLinks({
           collisionPadding={8}
           className="max-h-[min(var(--radix-dropdown-menu-content-available-height),22rem)] w-80 overflow-y-auto"
         >
-          {types.data?.map((type) => {
+          {[
+            ...(types.data ?? []),
+            // A saved type Jira no longer lists stays here by its id, so it can be removed.
+            ...(types.data
+              ? value.filter((id) => !names.has(id)).map((id) => ({ id, name: id }))
+              : []),
+          ].map((type) => {
             const on = value.includes(type.id)
             return (
               <DropdownMenuCheckboxItem

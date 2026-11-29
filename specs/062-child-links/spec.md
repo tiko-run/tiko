@@ -21,7 +21,8 @@
 2. **Such links are children.** For a task X, a linked task Y on a chosen direction comes in the `children` group with kind `under`, not in its link group. It nests under X, counts in "Child issues", and follows "what is under them too", so a hypothesis brings its epics and their stories in one go. A task that is both a parent-field child and a link child lands once.
 3. **Rules keep working.** Rules store `children`, so a plan's rule for Hypothesis starts bringing link children once the setting is on, with no change to the rule. A rule that ticked the old link group simply finds it empty.
 4. **The opposite direction stays a link.** Choosing "is parent of" does not make "is child of" anything new: on the epic, the hypothesis still comes as a link group, unticked.
-5. **Jira only.** Data Center and Cloud. The demo tracker reads no Jira settings and stays as it is; tests use recorded Jira answers.
+5. **Agents get it with no change.** The API and MCP bring along by group ids (spec 059, Decision 16); link children arrive in `children`, so `read_relations` and `add_row` with `bring` include them for an agent as for a person. Choosing link types stays an admin setting in the app, not in the API.
+6. **Jira only.** Data Center and Cloud. The demo tracker reads no Jira settings and stays as it is; tests use recorded Jira answers.
 
 ## Requirements
 

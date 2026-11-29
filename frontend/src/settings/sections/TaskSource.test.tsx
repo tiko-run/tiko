@@ -20,7 +20,7 @@ const settings = {
   locked: [],
 }
 
-function show(saved = settings) {
+function show(saved = settings, current = settings) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/settings/jira/date-fields')
       return Response.json([
@@ -32,7 +32,7 @@ function show(saved = settings) {
         { id: 'link:10500:out', name: 'is parent of' },
         { id: 'link:10500:in', name: 'is child of' },
       ])
-    return Response.json(init?.method === 'PUT' ? saved : settings)
+    return Response.json(init?.method === 'PUT' ? saved : current)
   })
   vi.stubGlobal('fetch', fetchMock)
   render(
@@ -76,4 +76,24 @@ test('links that count as children show by name and save with the form', async (
   )
   const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
   expect(JSON.parse(String(put[1]!.body)).jira_child_links).toEqual(['link:10500:out'])
+})
+
+test('a saved link type Jira no longer lists can be unticked', async () => {
+  const gone = {
+    ...settings,
+    jira: { ...settings.jira, child_links: ['link:1:out', 'link:999:out'] },
+  }
+  const fetchMock = show(gone, gone)
+  fireEvent.pointerDown(
+    await screen.findByRole('button', { name: /Links that count as children/ }),
+    { button: 0, ctrlKey: false },
+  )
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'link:999:out' }))
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true),
+  )
+  const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+  expect(JSON.parse(String(put[1]!.body)).jira_child_links).toEqual(['link:1:out'])
 })

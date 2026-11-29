@@ -226,10 +226,11 @@ function ColumnPicker({
   const [view, setView] = useState<'list' | 'new' | 'tracker'>('list')
   const columns = content.columns ?? []
   const full = columns.length >= MAX_COLUMNS
-  const show = (created: Field) => {
+  // `active`: the form that asked is still open, so it may go back to the list.
+  const show = (created: Field, active: boolean) => {
     storeField(queryClient, created)
     onChange(toggleColumn(latest.current, created.id))
-    setView('list')
+    if (active) setView('list')
   }
 
   return (
@@ -309,13 +310,14 @@ function ColumnPicker({
               </div>
             </>
           )}
-          {view === 'new' && <NewField onCancel={() => setView('list')} onAdd={show} />}
+          {view === 'new' && <NewField full={full} onCancel={() => setView('list')} onAdd={show} />}
           {view === 'tracker' && (
             <FromTracker
               added={fields.filter((f) => f.kind === 'tracker' && !f.archived)}
+              full={full}
               onBack={() => setView('list')}
-              onAdd={(created) => {
-                show(created)
+              onAdd={(created, active) => {
+                show(created, active)
                 // Cached tasks have not read the new field yet: read them again now.
                 void queryClient.invalidateQueries({ queryKey: ['refresh'] })
               }}
@@ -327,20 +329,42 @@ function ColumnPicker({
   )
 }
 
+/** False once the component is gone, so a late answer does not move a form opened after it. */
+function useAlive() {
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  return alive
+}
+
 /** A field of your own: a name, a type, and options for a list. */
-function NewField({ onCancel, onAdd }: { onCancel: () => void; onAdd: (field: Field) => void }) {
+function NewField({
+  full,
+  onCancel,
+  onAdd,
+}: {
+  full: boolean
+  onCancel: () => void
+  onAdd: (field: Field, active: boolean) => void
+}) {
+  const alive = useAlive()
   const [name, setName] = useState('')
   const [type, setType] = useState<FieldType>('text')
   const [options, setOptions] = useState('')
   const [saving, setSaving] = useState(false)
   const choices = splitOptions(options)
-  const ready = Boolean(name.trim()) && !saving && (type !== 'list' || choices.length > 0)
+  const ready = Boolean(name.trim()) && !saving && !full && (type !== 'list' || choices.length > 0)
   const create = async (event: FormEvent) => {
     event.preventDefault()
     if (!ready) return
     setSaving(true)
     try {
-      onAdd(await addField(name.trim(), type, type === 'list' ? choices : []))
+      const created = await addField(name.trim(), type, type === 'list' ? choices : [])
+      onAdd(created, alive.current)
     } catch (error) {
       toastError(error as Error)
     } finally {
@@ -401,14 +425,17 @@ function NewField({ onCancel, onAdd }: { onCancel: () => void; onAdd: (field: Fi
 /** A field of a connected tracker as a column: pick the tracker, find the field by name. */
 function FromTracker({
   added,
+  full,
   onBack,
   onAdd,
 }: {
   /** Tracker fields the workspace already has: offered no more. */
   added: Field[]
+  full: boolean
   onBack: () => void
-  onAdd: (field: Field) => void
+  onAdd: (field: Field, active: boolean) => void
 }) {
+  const alive = useAlive()
   const [source, setSource] = useState('')
   const [query, setQuery] = useState('')
   const sources = useQuery({ queryKey: ['field-sources'], queryFn: listFieldSources })
@@ -420,7 +447,8 @@ function FromTracker({
   })
   const add = async (id: string) => {
     try {
-      onAdd(await addTrackerField(picked, id))
+      const created = await addTrackerField(picked, id)
+      onAdd(created, alive.current)
     } catch (error) {
       toastError(error as Error)
     }
@@ -458,7 +486,7 @@ function FromTracker({
             <button
               key={f.id}
               type="button"
-              disabled={have}
+              disabled={have || full}
               onClick={() => void add(f.id)}
               className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
             >

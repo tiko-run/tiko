@@ -533,9 +533,13 @@ class JiraDcProvider:
         _, response = self._request("GET", "/rest/api/2/issueLinkType")
         if response.status_code != 200:
             raise JiraUnavailable(f"Jira returned {response.status_code}")
-        body = _json(response)
+        kinds = _json(response).get("issueLinkTypes")
+        if kinds is None:
+            kinds = []
+        if not isinstance(kinds, list):
+            raise JiraUnavailable("Jira answered with something other than link types")
         out: list[tuple[str, str]] = []
-        for kind in body.get("issueLinkTypes") or []:
+        for kind in kinds:
             if not isinstance(kind, dict) or not str(kind.get("id") or "").isdigit():
                 continue
             for words, direction in (("outward", "out"), ("inward", "in")):
@@ -589,8 +593,12 @@ class JiraDcProvider:
         child_links = set(self._credentials().child_links)
         if (links or child_links) and len(out) < MAX_CALL:
             only = None if links else child_links
+            # A sub-task or child also linked as a child stays where its parent field put it.
+            under = {(r.of, r.task.key) for r in out}
             for found in self._linked(keys, MAX_CALL - len(out), only):
                 if found.group in child_links:
+                    if (found.of, found.task.key) in under:
+                        continue
                     out.append(
                         found.model_copy(
                             update={
