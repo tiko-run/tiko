@@ -239,6 +239,7 @@ test('Saved copies lists the copies and restores one after a confirmation', asyn
   const list = await screen.findByRole('dialog', { name: 'Saved copies' })
   expect(list).toHaveTextContent("Before Admin's API key changed it")
   expect(list).toHaveTextContent('12 elements')
+  expect(list).toHaveTextContent(/Nov 20(, 2026)?, \d{2}:\d{2}/)
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
   const confirm = await screen.findByRole('dialog', { name: 'Restore this copy?' })
   expect(confirm).toHaveTextContent('for everyone who has it open')
