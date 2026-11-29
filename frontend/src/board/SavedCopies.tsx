@@ -11,16 +11,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { relativeTime } from '@/lib/time'
+import { relativeTime, shortDate } from '@/lib/time'
 import { toastError } from '@/lib/toast'
 
-const savedAt = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
+const clock = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
 })
+// "Nov 30, 01:53", in words like every date in the app.
+const savedAt = { format: (at: Date) => `${shortDate(at.getTime())}, ${clock.format(at)}` }
 
 function what(copy: BoardCopy) {
   const who = copy.by ?? 'Someone who left'
