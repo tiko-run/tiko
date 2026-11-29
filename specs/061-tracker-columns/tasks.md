@@ -1,0 +1,32 @@
+---
+description: "Task list for Gantt columns from tracker fields"
+---
+
+# Tasks: Gantt columns from tracker fields
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md)
+
+## Phase 1: Slice `columns-10`
+
+- [ ] T001 10 columns per Gantt (backend and web)
+- [ ] T002 Archived fields out of the 50; Restore checks the cap with a reason
+- [ ] T003 Priority, Size and Team ordinary and archivable (migration 017), Team keeps its people's-teams filter
+- [ ] T004 Guide, CHANGELOG
+
+## Phase 2: Slice `column-types`
+
+- [ ] T005 Field kind, type and options in storage, domain, Settings
+- [ ] T006 Number and list cells in the Gantt; type checks in the web app and Gantt writes
+- [ ] T007 `.tiko`, API v1, MCP and the OpenAPI contract; guide, CHANGELOG
+
+## Phase 3: Slice `tracker-columns`
+
+- [ ] T008 Stand check: unknown field ids, DC sprint string, Advanced Roadmaps team shape
+- [ ] T009 `KnowsFields` port, `Task.fields`, Jira DC and Cloud short types and renderers, ids in every read path
+- [ ] T010 Demo source fields
+- [ ] T011 Picker route and "From a tracker" in the column picker; read-only cells
+- [ ] T012 API v1, MCP `read_gantt`, `.tiko` tracker fields, guide, CHANGELOG
+
+## Phase 4: Slice `tracker-filters`
+
+- [ ] T013 Filters and saved views on tracker columns, by item
