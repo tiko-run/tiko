@@ -179,10 +179,13 @@ export function moveRows(
   const ancestors = above < 0 ? [] : chain(rest, above).reverse()
   const top = Math.min(Math.max(depth, 0), ancestors.length)
   if (top + movingDepth(content.rows, tops) >= MAX_DEPTH) return content
-  // After the whole branch of the row above at this depth, so nothing of it is cut off.
+  // Right under an open row as its child: first among its children, where the gap showed.
+  // Otherwise after the whole branch of the row above at this depth, so nothing of it is cut off.
   const anchor = ancestors[Math.min(top, ancestors.length - 1)]
-  const at =
-    anchor === undefined
+  const firstChild = above >= 0 && top === ancestors.length && !rest[above].collapsed
+  const at = firstChild
+    ? above + 1
+    : anchor === undefined
       ? 0
       : subtreeEnd(
           rest,

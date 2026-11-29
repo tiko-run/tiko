@@ -180,10 +180,15 @@ describe('foldAll', () => {
 describe('moveRows', () => {
   it('puts a branch after a row as its sibling or its child', () => {
     expect(shape(moveRows(tree, ['E'], 'A', 0))).toBe('A<- B<A C<B D<A E<-')
-    expect(shape(moveRows(tree, ['E'], 'A', 1))).toBe('A<- B<A C<B D<A E<A')
+    expect(shape(moveRows(tree, ['E'], 'A', 1))).toBe('A<- E<A B<A C<B D<A')
     expect(shape(moveRows(tree, ['E'], null, 0))).toBe('E<- A<- B<A C<B D<A')
     expect(shape(moveRows(tree, ['E'], 'C', 2))).toBe('A<- B<A C<B E<B D<A')
     expect(shape(moveRows(tree, ['B'], 'D', 1))).toBe('A<- D<A B<A C<B E<-')
+  })
+
+  it('lands first among the children of an open row right above it', () => {
+    expect(shape(moveRows(tree, ['D'], 'A', 1))).toBe('A<- D<A B<A C<B E<-')
+    expect(shape(moveRows(tree, ['E'], 'B', 2))).toBe('A<- B<A E<B C<B D<A')
   })
 
   it('lands after the whole branch of the row above at that depth', () => {
