@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Plus } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   addField,
   addTrackerField,
@@ -26,6 +26,7 @@ import {
   setValue,
   splitOptions,
   toggleColumn,
+  trackerValues,
 } from '@/modules/gantt/fields'
 import { HEADER, type Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
@@ -91,9 +92,7 @@ export function GanttColumns({
             {columns.map((id) => {
               const field = fieldOf(id)
               if (field?.kind === 'tracker') {
-                const task = taskOf?.(row)
-                const items =
-                  task?.state === 'ok' ? (task.fields?.[field.tracker_field ?? ''] ?? []) : []
+                const items = trackerValues(field, taskOf?.(row))
                 return <TrackerCell key={id} field={field} items={items} />
               }
               const { value, own } = cellValue(content.rows, row, id)
@@ -214,6 +213,11 @@ function ColumnPicker({
   onChange: (content: GanttContent) => void
 }) {
   const queryClient = useQueryClient()
+  // A field made after an await joins the plan as it is then, not as it was when asked.
+  const latest = useRef(content)
+  useEffect(() => {
+    latest.current = content
+  }, [content])
   const [name, setName] = useState('')
   const [type, setType] = useState<FieldType>('text')
   const [options, setOptions] = useState('')
@@ -232,7 +236,7 @@ function ColumnPicker({
       setName('')
       setOptions('')
       setType('text')
-      onChange(toggleColumn(content, created.id))
+      onChange(toggleColumn(latest.current, created.id))
     } catch (error) {
       toastError(error as Error)
     } finally {
@@ -336,7 +340,7 @@ function ColumnPicker({
             added={fields.filter((f) => f.kind === 'tracker' && !f.archived)}
             onAdd={(created) => {
               storeField(queryClient, created)
-              onChange(toggleColumn(content, created.id))
+              onChange(toggleColumn(latest.current, created.id))
               // Cached tasks have not read the new field yet: read them again now.
               void queryClient.invalidateQueries({ queryKey: ['refresh'] })
             }}

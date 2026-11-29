@@ -465,7 +465,7 @@ def _rows(content: dict, touched: list[str], request: Request) -> list[RowOut]:
             people={p.id: p.name for p in view.people},
             fields={f.id: f.name for f in view.fields},
             tracker={
-                f.id: f.tracker_field
+                f.id: (f.tracker_field, f.site)
                 for f in view.fields
                 if f.kind == "tracker" and f.tracker_field
             },

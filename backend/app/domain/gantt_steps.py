@@ -91,7 +91,7 @@ _NEEDS: dict[str, set[str]] = {
 
 
 # A cell of a number field: digits, an optional sign and decimal point, as typed.
-_NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
+_NUMBER = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
 
 
 class Step(BaseModel):

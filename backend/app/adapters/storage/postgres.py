@@ -1051,24 +1051,30 @@ class PgPlanningFieldRepo(_Repo):
         with self._tx() as conn:
             _lock_workspace(conn, self._ws)
             cursor = conn.execute(
-                "UPDATE planning_fields SET name = %s, archived = false, options = %s::jsonb"
+                "UPDATE planning_fields SET name = %s, archived = false"
                 " WHERE id = %s AND (SELECT COUNT(*) FROM planning_fields WHERE NOT archived) < %s",
-                (field.name, json.dumps(field.options, ensure_ascii=False), field.id, limit),
+                (field.name, field.id, limit),
             )
             return cursor.rowcount == 1
 
-    def update(self, field: PlanningField) -> None:
+    def update(self, field: PlanningField, options: bool = False) -> None:
         with self._tx() as conn:
-            conn.execute(
-                "UPDATE planning_fields SET name = %s, archived = %s, options = %s::jsonb"
-                " WHERE id = %s",
-                (
-                    field.name,
-                    field.archived,
-                    json.dumps(field.options, ensure_ascii=False),
-                    field.id,
-                ),
-            )
+            if options:
+                conn.execute(
+                    "UPDATE planning_fields SET name = %s, archived = %s, options = %s::jsonb"
+                    " WHERE id = %s",
+                    (
+                        field.name,
+                        field.archived,
+                        json.dumps(field.options, ensure_ascii=False),
+                        field.id,
+                    ),
+                )
+            else:
+                conn.execute(
+                    "UPDATE planning_fields SET name = %s, archived = %s WHERE id = %s",
+                    (field.name, field.archived, field.id),
+                )
 
 
 class PgPlanningStageRepo(_Repo):

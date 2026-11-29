@@ -488,11 +488,13 @@ class PlanningFieldRepo(Protocol):
         """False, and nothing stored, when `limit` fields are active."""
         ...
 
+    def update(self, field: PlanningField, options: bool = False) -> None:
+        """Name and archived; a list field's options too when `options` is set."""
+        ...
+
     def restore(self, field: PlanningField, limit: int) -> bool:
         """Stores the field active again; False, and nothing stored, when `limit` are active."""
         ...
-
-    def update(self, field: PlanningField) -> None: ...
 
 
 class PlanningStageRepo(Protocol):

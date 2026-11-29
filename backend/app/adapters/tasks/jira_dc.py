@@ -120,7 +120,7 @@ _SYSTEM_KINDS = {
 # A value is cut here and a field gives at most this many: a cell shows a few words.
 MAX_VALUE = 200
 MAX_VALUES = 20
-_SPRINT_NAME = re.compile(r"name=([^,\]]*)")
+_SPRINT_NAME = re.compile(r"name=(.*?)(?=,\w+=|\]$)")
 _SPRINT_STATE = re.compile(r"state=([^,\]]*)")
 
 

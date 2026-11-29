@@ -141,7 +141,7 @@ def read_module(board_id: str, module_id: str, _: Viewable, request: Request) ->
             people={p.id: p.name for p in plan.people},
             fields={f.id: f.name for f in plan.fields},
             tracker={
-                f.id: f.tracker_field
+                f.id: (f.tracker_field, f.site)
                 for f in plan.fields
                 if f.kind == "tracker" and f.tracker_field
             },

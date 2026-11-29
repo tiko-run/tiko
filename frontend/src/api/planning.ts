@@ -43,6 +43,7 @@ const fieldSchema = z.object({
   /** `tracker`: the cells show the task's value from `source` and take none. */
   kind: z.enum(['own', 'tracker']).default('own'),
   source: z.string().nullish(),
+  site: z.string().nullish(),
   tracker_field: z.string().nullish(),
 })
 export type Field = z.infer<typeof fieldSchema>

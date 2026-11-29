@@ -9,6 +9,7 @@ import {
   setValue,
   splitOptions,
   toggleColumn,
+  trackerValues,
 } from '@/modules/gantt/fields'
 import type { Task } from '@/api/tasks'
 import type { Row } from '@/modules/gantt/rows'
@@ -249,5 +250,25 @@ describe('tracker fields', () => {
     expect(screen.getByTitle('Q1, Q2. From the demo tracker: Quarter')).toBeInTheDocument()
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
     expect(screen.getAllByTitle('From the demo tracker: Quarter')).toHaveLength(2)
+  })
+})
+
+describe('review rules', () => {
+  it('options fold case like the server and a tracker value keeps to its site', () => {
+    expect(splitOptions('Straße, STRASSE, Q1')).toEqual(['Straße', 'Q1'])
+    const field = {
+      id: 'f',
+      name: 'Quarter',
+      archived: false,
+      type: 'option',
+      options: [],
+      kind: 'tracker' as const,
+      site: 'jira.example.com',
+      tracker_field: 'quarter',
+    }
+    const task = (url: string) =>
+      ({ state: 'ok', url, fields: { quarter: ['Q1'] } }) as unknown as Task
+    expect(trackerValues(field, task('https://jira.example.com/browse/A-1'))).toEqual(['Q1'])
+    expect(trackerValues(field, task('https://old.example.com/browse/A-1'))).toEqual([])
   })
 })

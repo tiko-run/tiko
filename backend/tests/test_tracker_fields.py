@@ -158,3 +158,35 @@ def test_a_source_reads_at_most_twenty_fields(client: TestClient, monkeypatch):
     second = {"source": "demo", "field": "points"}
     refused = client.post("/api/planning/fields/tracker", json=second)
     assert refused.status_code == 422 and "at most 1" in refused.json()["error"]["message"]
+
+
+def test_a_sprint_name_may_hold_a_comma():
+    raw = (
+        "com.atlassian.greenhopper.service.sprint.Sprint@1"
+        "[id=12,state=ACTIVE,name=Sprint 12, API,startDate=x]"
+    )
+    assert read_value("sprint", [raw]) == ["Sprint 12, API"]
+
+
+def test_names_stay_free_and_restore_keeps_the_cap(client: TestClient, monkeypatch):
+    add = "/api/planning/fields/tracker"
+    client.post("/api/planning/fields", json={"name": "Team (the demo tracker)"})
+    team = client.post(add, json={"source": "demo", "field": "team"}).json()
+    assert team["name"] == "Team (the demo tracker 2)"
+    client.patch(f"/api/planning/fields/{team['id']}", json={"archived": True})
+    monkeypatch.setattr("app.domain.planning.MAX_TRACKER_FIELDS", 1)
+    assert client.post(add, json={"source": "demo", "field": "quarter"}).status_code == 200
+    refused = client.patch(f"/api/planning/fields/{team['id']}", json={"archived": False})
+    assert refused.status_code == 422 and "at most 1" in refused.json()["error"]["message"]
+
+
+def test_a_rename_never_writes_back_old_options(client: TestClient):
+    path = "/api/planning/fields"
+    stage = client.post(path, json={"name": "Stage", "type": "list", "options": ["A"]}).json()
+    assert (
+        client.post(path, json={"name": "X", "type": "list", "options": ["a,b"]}).status_code == 422
+    )
+    client.patch(f"{path}/{stage['id']}", json={"options": ["A", "B"]})
+    client.patch(f"{path}/{stage['id']}", json={"name": "Phase"})
+    listed = {f["id"]: f for f in client.get("/api/planning").json()["fields"]}
+    assert (listed[stage["id"]]["name"], listed[stage["id"]]["options"]) == ("Phase", ["A", "B"])

@@ -1,5 +1,6 @@
 import type { Field, Filters } from '@/api/planning'
 import type { Task } from '@/api/tasks'
+import { trackerValues } from '@/modules/gantt/fields'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { visibleRows, type TreeRow } from '@/modules/gantt/tree'
@@ -39,8 +40,7 @@ export type TaskOf = (row: Row) => Task | undefined
 
 /** A tracker field's values on the row's task, each item whole: "Doe, John" stays one. */
 export function trackerItems(field: Field, row: Row, taskOf: TaskOf) {
-  const task = taskOf(row)
-  return task?.state === 'ok' ? (task.fields?.[field.tracker_field ?? ''] ?? []) : []
+  return trackerValues(field, taskOf(row))
 }
 
 /** One field's values match any of them, different fields must all match. Without the tasks

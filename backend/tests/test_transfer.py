@@ -453,3 +453,28 @@ def test_a_tracker_field_stays_one_only_on_a_source_read_here(client):
     fields = {f["name"]: f for f in client.get("/api/planning").json()["fields"]}
     assert (fields["Quarter"]["kind"], fields["Quarter"]["tracker_field"]) == ("tracker", "quarter")
     assert (fields["Squad"]["kind"], fields["Squad"]["tracker_field"]) == ("own", None)
+
+
+def test_an_imported_own_field_never_lands_on_a_tracker_field(client):
+    client.patch("/api/planning", json={"enabled": True})
+    tracker = client.post(
+        "/api/planning/fields/tracker", json={"source": "demo", "field": "quarter"}
+    )
+    planning = {"fields": [{"id": "far-q", "name": "Quarter"}]}
+    board = gantt("t", "p", "far-q")
+    response = import_file(
+        client,
+        pack(
+            {
+                "manifest.json": manifest(),
+                "board.json": {"nodes": [board]},
+                "planning.json": planning,
+            }
+        ),
+    )
+    assert response.status_code == 201, response.text
+    content = client.get(f"/api/boards/{response.json()['board']['id']}").json()["doc"]["nodes"][0][
+        "data"
+    ]["content"]
+    assert content["columns"] != [tracker.json()["id"]]
+    assert list(content["rows"][0]["values"].values()) == ["High"]

@@ -189,6 +189,7 @@ def test_a_typed_field_takes_only_what_fits():
         "est": "2.5"
     }
     assert "a number" in fails(content, put("est", "two"), fields=fields)
+    assert "a number" in fails(content, put("est", "\uff11\uff12"), fields=fields)
     assert "one of: S, M" in fails(content, put("size", "XL"), fields=fields)
     assert run(content, put("size", "M"), fields=fields).content["rows"][1]["values"] == {
         "size": "M"

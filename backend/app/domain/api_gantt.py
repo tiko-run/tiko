@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
@@ -129,8 +130,9 @@ class Names:
     types: dict[str, str] = field(default_factory=dict)
     people: dict[str, str] = field(default_factory=dict)
     fields: dict[str, str] = field(default_factory=dict)
-    # A tracker field's id to the tracker's field id: its cells show the task's value (spec 061).
-    tracker: dict[str, str] = field(default_factory=dict)
+    # A tracker field's id to the tracker's field id and site host: its cells show the value of
+    # a task from that site only (spec 061).
+    tracker: dict[str, tuple[str, str | None]] = field(default_factory=dict)
 
 
 def tracker_span(task: Task | None) -> Tracked | None:
@@ -261,7 +263,11 @@ def gantt_view(
             values = []
             for field_id in gantt.columns or []:
                 if field_id in names.tracker:
-                    items = task.fields.get(names.tracker[field_id], []) if task else []
+                    tracker_field, site = names.tracker[field_id]
+                    same = task is not None and (
+                        site is None or urlparse(task.url).hostname == site
+                    )
+                    items = task.fields.get(tracker_field, []) if task and same else []
                     if task is not None and task.state == "ok" and items:
                         values.append(
                             ValueOut(

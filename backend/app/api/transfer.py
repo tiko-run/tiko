@@ -123,14 +123,16 @@ async def import_file(
     async with _IMPORTING:
         data = await _body(request)
 
-        # Tracker fields stay tracker fields only on a source this instance reads (spec 061).
-        sites = frozenset(
-            (p.source_id, p.base_host)
-            for p in deps.providers(request).values()
-            if isinstance(p, KnowsFields)
-        )
-        return await anyio.to_thread.run_sync(
-            lambda: import_board(
+        def run() -> ImportOut:
+            # Tracker fields stay tracker fields only on a source this instance reads (spec 061);
+            # building the providers may ask Jira, so it runs off the event loop.
+            sites = frozenset(
+                (p.source_id, p.base_host)
+                for p in deps.providers(request).values()
+                if isinstance(p, KnowsFields)
+            )
+            return import_board(
                 person, read_bundle(data), boards, files, snapshots, planning, tracker, limit, sites
             )
-        )
+
+        return await anyio.to_thread.run_sync(run)

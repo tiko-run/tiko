@@ -1,5 +1,6 @@
 import type { Row } from '@/modules/gantt/rows'
 import type { Field } from '@/api/planning'
+import type { Task } from '@/api/tasks'
 import type { GanttContent } from '@/modules/gantt/schema'
 
 // Mirror MAX_COLUMNS, MAX_VALUES and the value length in backend/app/domain/modules/gantt.py.
@@ -60,11 +61,26 @@ export function fits(field: Pick<Field, 'type' | 'options'> | undefined, text: s
   return field.options.includes(text)
 }
 
-/** Options typed as one line, comma-separated, without blanks or repeats. */
+/** Options typed as one line, comma-separated, without blanks or repeats; repeats are found
+ * the way the server folds case, so "Straße" and "STRASSE" are one. */
 export function splitOptions(text: string) {
   const seen = new Set<string>()
+  const fold = (o: string) => o.toUpperCase().toLowerCase()
   return text
     .split(',')
     .map((o) => o.trim().slice(0, 40))
-    .filter((o) => o && !seen.has(o.toLowerCase()) && seen.add(o.toLowerCase()))
+    .filter((o) => o && !seen.has(fold(o)) && seen.add(fold(o)))
+}
+
+/** A tracker field's values on a task from the field's own site (spec 061). */
+export function trackerValues(field: Field, task: Task | undefined) {
+  if (task?.state !== 'ok') return []
+  if (field.site) {
+    try {
+      if (new URL(task.url).hostname !== field.site) return []
+    } catch {
+      return []
+    }
+  }
+  return task.fields?.[field.tracker_field ?? ''] ?? []
 }
