@@ -11,10 +11,6 @@
     "shadcn": {
       "command": "npx",
       "args": ["-y", "shadcn@latest", "mcp", "--cwd", "frontend"]
-    },
-    "codebase-memory": {
-      "command": "codebase-memory-mcp",
-      "args": []
     }
   }
 }
