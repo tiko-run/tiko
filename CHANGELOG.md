@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2026.11.3] - 2026-11-29
+
 ### Added
 
 - Ask your AI agent to show a big change before it makes it: it tries the change, tells you what would move or go, people's work included, and makes it only after your yes. See [AI agents](https://docs.tiko.run/ai-agents/).
