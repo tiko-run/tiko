@@ -163,6 +163,16 @@ describe('filterOptions', () => {
   })
 })
 
+it('shows a row without a team under a row whose team comes from its people', () => {
+  const plan = gantt(
+    { team: ['Web'] },
+    {
+      rows: [row('goal', { stages: [stage(['mia'])] }), row('epic', { parent: 'goal' })],
+    },
+  )
+  expect(shownRows(plan, planning).map(({ row }) => row.id)).toEqual(['goal', 'epic'])
+})
+
 it('splits a value into trimmed parts', () => {
   expect(parts(' Q4 ,Q1,, ')).toEqual(['Q4', 'Q1'])
 })
@@ -195,6 +205,36 @@ describe('filters on a tracker column', () => {
       'Ann Lee',
       'Doe, John',
     ])
+  })
+
+  it('shows a child that leaves the field blank under a match, not one with another value', () => {
+    const nested = {
+      ...plan,
+      rows: [
+        row('a', { key: 'DEV-1' }),
+        row('a1', { parent: 'a' }),
+        row('a2', { key: 'DEV-2', parent: 'a' }),
+        row('a11', { parent: 'a1' }),
+        row('c'),
+      ],
+    }
+    expect(shownRows(nested, withField, taskOf).map(({ row }) => row.id)).toEqual([
+      'a',
+      'a1',
+      'a11',
+    ])
+  })
+
+  it('hides a blank row under a row with another value, even below a match', () => {
+    const chain = {
+      ...plan,
+      rows: [
+        row('a', { key: 'DEV-1' }),
+        row('b', { key: 'DEV-2', parent: 'a' }),
+        row('c', { parent: 'b' }),
+      ],
+    }
+    expect(shownRows(chain, withField, taskOf).map(({ row }) => row.id)).toEqual(['a'])
   })
 
   it('lets every row through without the tasks at hand', () => {

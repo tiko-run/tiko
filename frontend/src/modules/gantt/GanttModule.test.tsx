@@ -315,7 +315,9 @@ test('adds a milestone in the middle of the range, renames, drags and removes it
 test('dragging a bar handle onto another row links them', () => {
   renderGantt()
   const target = document.querySelector('[data-gantt-row="b"]')!
-  document.elementFromPoint = () => target
+  // Another line's wide stroke on top of the row must not take the drop.
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  document.elementsFromPoint = () => [line, target]
   const [handle] = screen.getAllByRole('button', { name: 'Drag to another task to link it' })
   fireEvent.pointerDown(handle, { clientX: 100, clientY: 10, pointerId: 1 })
   fireEvent.pointerMove(handle, { clientX: 150, clientY: 40, pointerId: 1 })

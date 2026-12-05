@@ -228,6 +228,27 @@ export function outdent(content: GanttContent, id: string) {
   return moveSubtree(content, id, after, depths(content.rows).get(row.parent)!)
 }
 
+/** The picked rows that move on their own, in plan order: a row under a picked one goes with it. */
+function tops(content: GanttContent, ids: Iterable<string>) {
+  const picked = new Set(ids)
+  const parent = new Map(content.rows.map((r) => [r.id, r.parent]))
+  const under = (id: string) => {
+    for (let up = parent.get(id); up; up = parent.get(up)) if (picked.has(up)) return true
+    return false
+  }
+  return content.rows.filter((r) => picked.has(r.id) && !under(r.id)).map((r) => r.id)
+}
+
+/** Indents every picked row, top down, so a run of siblings lands under the row above it. */
+export function indentAll(content: GanttContent, ids: Iterable<string>) {
+  return tops(content, ids).reduce(indent, content)
+}
+
+/** Outdents every picked row, bottom up, so they keep their order after the old parent. */
+export function outdentAll(content: GanttContent, ids: Iterable<string>) {
+  return tops(content, ids).reduceRight(outdent, content)
+}
+
 /** Adds a row as the last child of a parent and opens the parent so it shows. */
 export function addChild(content: GanttContent, parentId: string, row: Row) {
   const i = content.rows.findIndex((r) => r.id === parentId)

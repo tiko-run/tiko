@@ -30,7 +30,7 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
     const from = bars.get(link.from)
     const to = bars.get(link.to)
     if (!from || !to) return []
-    const path = linkPath(from.right, from.y, to.left, to.y, rowHeight)
+    const path = linkPath(from.right, from.y, to.left, to.y, rowHeight, ROW_HEIGHT / 2)
     // A bar at the timeline's edge gets its arrow just inside, where the clip keeps it.
     const tip = Math.max(to.left, ARROW)
     const arrow = `M ${tip - ARROW} ${to.y - 3.5} L ${tip} ${to.y} L ${tip - ARROW} ${to.y + 3.5} z`
@@ -47,7 +47,8 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
       >
         {/* Lines stay over the timeline, never over the task column or the field columns. */}
         <clipPath id={clip}>
-          <rect x={0} y={-HEADER} width="100%" height={100_000} />
+          {/* Not 100%: the svg has no width of its own, and 100% of its default 300px cut long lines. */}
+          <rect x={0} y={-HEADER} width={100_000} height={100_000} />
         </clipPath>
         {lines.map(({ link, d, arrow, conflict }) => (
           <g
@@ -150,8 +151,11 @@ export function ConnectHandle({
         if (!drag.current) return
         drag.current = null
         onWire(null)
-        const hit = document.elementFromPoint(event.clientX, event.clientY)
+        // Through the lines: another dependency's wide stroke over a row must not swallow the drop.
         const body = event.currentTarget.closest('[data-gantt-body]')
+        const hit = document
+          .elementsFromPoint(event.clientX, event.clientY)
+          .find((el) => el.closest('[data-gantt-row]'))
         onDrop(hit?.closest('[data-gantt-body]') === body ? hit : null)
       }}
       onPointerCancel={() => {

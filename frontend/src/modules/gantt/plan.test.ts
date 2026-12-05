@@ -77,6 +77,12 @@ test('a link runs straight across when there is room and loops back when there i
   })
 })
 
+test('a looping link runs back along the edge of the target row, not through rows between', () => {
+  expect(linkPath(60, 16, 10, 80, 32).d).toBe('M 60 16 h 8 V 64 H 2 V 80 H 10')
+  expect(linkPath(60, 80, 10, 16, 32).d).toBe('M 60 80 h 8 V 32 H 2 V 16 H 10')
+  expect(linkPath(60, 17, 10, 117, 50, 17).d).toBe('M 60 17 h 8 V 100 H 2 V 117 H 10')
+})
+
 test('a line to a bar cut off by the range turns at the edge, not over the task column', () => {
   expect(linkPath(60, 16, 0, 48, 32).d).toBe('M 60 16 h 8 V 32 H 0 V 48 H 0')
 })

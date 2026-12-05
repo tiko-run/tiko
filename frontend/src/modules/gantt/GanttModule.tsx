@@ -117,14 +117,14 @@ import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
 import {
   addChild,
-  indent,
+  indentAll,
   liftRemove,
   removeBranch,
   moveSubtree,
   foldAll,
   moveRows,
   movingRows,
-  outdent,
+  outdentAll,
   shiftBranch,
   branchSpan,
   resizeParent,
@@ -407,7 +407,11 @@ export function GanttModule({
         if (rest.size) openBring({ asked, relations, fresh, only: rest })
       })
       .catch(() => {
-        if (later) toast('The tracker did not answer. Try again in a moment.')
+        if (later) return toast('The tracker did not answer. Try again in a moment.')
+        // Said out loud: a silent miss reads as "nothing linked" when the tracker was only slow.
+        toast('Could not check the tracker for tasks under or linked to it', {
+          action: { label: 'Try again', onClick: () => void askBring(asked, fresh) },
+        })
       })
   /** Brings what the plan's rules say for these blocks; false when it would not fit. */
   const byRule = async (
@@ -564,6 +568,8 @@ export function GanttModule({
     },
     onSelect: pickRows,
   })
+  // A row's own buttons act on the whole selection when the row is in it.
+  const rowsFor = (id: string) => (selection.has(id) ? [...selection] : [id])
   const lassoFrom = (event: PointerEvent, id?: string) =>
     rowDrag.lasso(
       event,
@@ -735,23 +741,22 @@ export function GanttModule({
                       onTitle={(title) =>
                         onChange(updateRow(content, row.id, (r) => ({ ...r, title })))
                       }
-                      onRemove={() => onChange(removeBranch(content, row.id))}
+                      onRemove={() => {
+                        if (selection.has(row.id)) pickRows(new Set())
+                        onChange(
+                          rowsFor(row.id).reduce((next, id) => removeBranch(next, id), content),
+                        )
+                      }}
                       onToggle={() =>
                         onChange(
                           updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
                         )
                       }
-                      onIndent={() => onChange(indent(content, row.id))}
-                      onOutdent={() => onChange(outdent(content, row.id))}
+                      onIndent={() => onChange(indentAll(content, rowsFor(row.id)))}
+                      onOutdent={() => onChange(outdentAll(content, rowsFor(row.id)))}
                       onAddChild={() => addChildRow(row.id)}
                       onBring={bringFor(taskOf(row))}
-                      onPress={(event) =>
-                        rowDrag.press(
-                          event,
-                          row.id,
-                          selection.has(row.id) ? [...selection] : [row.id],
-                        )
-                      }
+                      onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
                       onLasso={(event) => lassoFrom(event, row.id)}
                       follow={
                         row.key && !hasChildren && !row.stages?.length
@@ -782,6 +787,15 @@ export function GanttModule({
                   width={content.labelWidth}
                 />
               </div>
+              {expanded && (
+                // Blank rows under a long list, so a lasso has room to start below the last row;
+                // presses fall through to the column, which starts it.
+                <div
+                  aria-hidden
+                  className="pointer-events-none shrink-0"
+                  style={{ height: height * 3 }}
+                />
+              )}
               <div
                 className="mt-auto flex shrink-0 items-center gap-1 px-1"
                 style={{ height: FOOTER }}

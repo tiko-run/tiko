@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Plus } from 'lucide-react'
+import { Check, ChevronDown, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   addField,
@@ -456,18 +456,24 @@ function FromTracker({
   return (
     <div role="group" aria-label="From tracker" className="flex flex-col gap-2 border-t px-1 pt-2">
       {(sources.data?.length ?? 0) > 1 && (
-        <select
-          aria-label="Tracker"
-          value={picked}
-          onChange={(event) => setSource(event.target.value)}
-          className="bg-card text-foreground h-8 rounded-md border px-2"
-        >
-          {sources.data!.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            aria-label="Tracker"
+            value={picked}
+            onChange={(event) => setSource(event.target.value)}
+            className="bg-card text-foreground h-8 w-full appearance-none rounded-md border pr-7 pl-2"
+          >
+            {sources.data!.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden
+            className="text-muted-foreground pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2"
+          />
+        </div>
       )}
       <Input
         autoFocus
