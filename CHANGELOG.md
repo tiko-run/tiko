@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Indent, outdent and remove a whole batch of Gantt rows at once: with rows selected, a row's own buttons act on all of them and keep their order. See [Arrange rows](https://docs.tiko.run/gantt/#arrange-rows).
+- Indent, outdent and remove a whole batch of Gantt rows at once: the buttons of a selected row act on every selected row, and rows side by side keep their order. See [Arrange rows](https://docs.tiko.run/gantt/#arrange-rows).
 - A Gantt filter keeps the rows under a match that leave the filtered field empty: filter by a hypothesis's teams and its epics stay in view under it. A row with another value still hides.
 - The expanded Gantt leaves a few blank rows under a long list, so a selection box has room to start below the last row.
 

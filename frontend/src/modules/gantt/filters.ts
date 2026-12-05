@@ -67,11 +67,15 @@ function keyVerdict(
     if (!items.length) return 'blank'
     return items.some((item) => wanted.includes(item)) ? 'match' : 'miss'
   }
-  if (parts(inherited(byId, row, key)).some((part) => wanted.includes(part))) return 'match'
+  const own = parts(inherited(byId, row, key))
+  if (own.some((part) => wanted.includes(part))) return 'match'
   // A team takes part where one of its people has a stage, whatever the row's own team.
-  if (key !== TEAM) return 'miss'
-  const teams = new Set(planning.people.flatMap((p) => (people.includes(p.id) ? p.teams : [])))
-  return wanted.some((team) => teams.has(team)) ? 'match' : 'miss'
+  const teams =
+    key === TEAM
+      ? new Set(planning.people.flatMap((p) => (people.includes(p.id) ? p.teams : [])))
+      : new Set<string>()
+  if (wanted.some((team) => teams.has(team))) return 'match'
+  return own.length || teams.size ? 'miss' : 'blank'
 }
 
 /** Rows to draw: the open ones that match the filters, with the parents of every match. A row
@@ -87,22 +91,17 @@ export function shownRows(
   if (!filters) return all
   const byId = new Map(content.rows.map((r) => [r.id, r]))
   const keep = new Set<string>()
-  const matched = new Set<string>()
-  // Rows come parent first, so a parent's verdict is known before its children's.
-  const underMatch = (row: Row) => {
-    for (let up = row.parent ? byId.get(row.parent) : undefined; up;) {
-      if (matched.has(up.id)) return true
-      up = up.parent ? byId.get(up.parent) : undefined
-    }
-    return false
-  }
+  // Matches and the blank rows under them; a blank row shows only under one of these, so a row
+  // with another value in between hides what is under it.
+  const shown = new Set<string>()
   // A parent is tested too: a team often owns the whole item, while its children carry their own.
   content.rows.forEach((row) => {
     const verdicts = Object.entries(filters).map(([key, wanted]) =>
       keyVerdict(row, key, wanted, byId, planning, taskOf),
     )
-    if (verdicts.every((v) => v === 'match')) matched.add(row.id)
-    else if (verdicts.includes('miss') || !underMatch(row)) return
+    const blankUnder = !verdicts.includes('miss') && row.parent && shown.has(row.parent)
+    if (!verdicts.every((v) => v === 'match') && !blankUnder) return
+    shown.add(row.id)
     for (let at: Row | undefined = row; at && !keep.has(at.id);) {
       keep.add(at.id)
       at = at.parent ? byId.get(at.parent) : undefined
