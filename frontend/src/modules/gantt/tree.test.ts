@@ -8,6 +8,7 @@ import {
   foldAll,
   resizeParent,
   indent,
+  indentAll,
   insertRow,
   liftRemove,
   removeBranch,
@@ -15,6 +16,7 @@ import {
   moveSubtree,
   movingDepth,
   outdent,
+  outdentAll,
   shiftBranch,
   visibleRows,
 } from '@/modules/gantt/tree'
@@ -110,6 +112,16 @@ describe('tree', () => {
     expect(shape(indent(tree, 'D'))).toBe('A<- B<A C<B D<B E<-')
     expect(shape(outdent(tree, 'C'))).toBe('A<- B<A C<A D<A E<-')
     expect(shape(outdent(tree, 'B'))).toBe('A<- D<A B<- C<B E<-')
+  })
+
+  it('indents and outdents picked rows together, keeping their order', () => {
+    const flat = content([row('P'), row('X'), row('Y'), row('Z')])
+    const under = indentAll(flat, ['Y', 'X', 'Z'])
+    expect(shape(under)).toBe('P<- X<P Y<P Z<P')
+    expect(shape(outdentAll(under, ['X', 'Y', 'Z']))).toBe('P<- X<- Y<- Z<-')
+    // A picked row under a picked parent moves with it, not a level on its own.
+    expect(shape(indentAll(tree, ['D', 'E']))).toBe(shape(indent(indent(tree, 'D'), 'E')))
+    expect(shape(outdentAll(tree, ['B', 'C']))).toBe(shape(outdent(tree, 'B')))
   })
 
   it('adds a child at the end of a subtree and opens the parent', () => {

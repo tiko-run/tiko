@@ -31,7 +31,7 @@ With Planning on, a strip above the Gantt filters its rows by any field or by pe
 
 - **Add a filter:** click **+ Filter**, pick a field or **Person**, then tick the values. A column from your tracker filters by each of its values, so "Doe, John" stays one name. Click a chip to change its values, or its **×** to drop it.
 - **Matching:** values of one field match any of them; different fields must all match. A value such as "Q4, Q1" matches each part.
-- **Inherited values** count, so a child matches its parent's Quarter. The parents of matching rows stay visible.
+- **Inherited values** count, so a child matches its parent's Quarter. The parents of matching rows stay visible, and so do the rows under a match that leave the field empty, such as the epics of a hypothesis filtered by its teams; a row with another value hides.
 - **Team** also matches rows where a person of that team has a stage, so you can see where a team takes part across other teams' tasks.
 
 The filters belong to the Gantt, like its scale.

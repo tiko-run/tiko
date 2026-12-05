@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Indent, outdent and remove a whole batch of Gantt rows at once: with rows selected, a row's own buttons act on all of them and keep their order. See [Arrange rows](https://docs.tiko.run/gantt/#arrange-rows).
+- A Gantt filter keeps the rows under a match that leave the filtered field empty: filter by a hypothesis's teams and its epics stay in view under it. A row with another value still hides.
+- The expanded Gantt leaves a few blank rows under a long list, so a selection box has room to start below the last row.
+
+### Fixed
+
+- When the tracker does not answer after you add a task to a Gantt, tiko now says so and offers Try again, instead of silently skipping the offer of tasks under and linked to it.
+- The tracker picker in a Gantt's Columns no longer squeezes its arrow against the edge.
+
 ## [2026.11.3] - 2026-11-29
 
 ### Added

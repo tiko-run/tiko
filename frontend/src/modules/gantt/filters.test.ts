@@ -197,6 +197,24 @@ describe('filters on a tracker column', () => {
     ])
   })
 
+  it('shows a child that leaves the field blank under a match, not one with another value', () => {
+    const nested = {
+      ...plan,
+      rows: [
+        row('a', { key: 'DEV-1' }),
+        row('a1', { parent: 'a' }),
+        row('a2', { key: 'DEV-2', parent: 'a' }),
+        row('a11', { parent: 'a1' }),
+        row('c'),
+      ],
+    }
+    expect(shownRows(nested, withField, taskOf).map(({ row }) => row.id)).toEqual([
+      'a',
+      'a1',
+      'a11',
+    ])
+  })
+
   it('lets every row through without the tasks at hand', () => {
     expect(shownRows(plan, withField)).toHaveLength(3)
   })

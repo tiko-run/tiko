@@ -43,31 +43,40 @@ export function trackerItems(field: Field, row: Row, taskOf: TaskOf) {
   return trackerValues(field, taskOf(row))
 }
 
-/** One field's values match any of them, different fields must all match. Without the tasks
- * at hand a tracker field's filter lets every row through. */
-function rowMatches(
+type Verdict = 'match' | 'miss' | 'blank'
+
+/** One field's values match any of them; "blank" when the row has no value of its own to test.
+ * Without the tasks at hand a tracker field's filter lets every row through. */
+function keyVerdict(
   row: Row,
-  filters: Filters,
+  key: string,
+  wanted: string[],
   byId: Map<string, Row>,
   planning: PlanningState,
   taskOf?: TaskOf,
-) {
+): Verdict {
   const people = (row.stages ?? []).flatMap((stage) => stage.people)
-  return Object.entries(filters).every(([key, wanted]) => {
-    if (key === PERSON) return people.some((id) => wanted.includes(id))
-    const field = planning.fields.find((f) => f.id === key)
-    if (field?.kind === 'tracker') {
-      return !taskOf || trackerItems(field, row, taskOf).some((item) => wanted.includes(item))
-    }
-    if (parts(inherited(byId, row, key)).some((part) => wanted.includes(part))) return true
-    // A team takes part where one of its people has a stage, whatever the row's own team.
-    if (key !== TEAM) return false
-    const teams = new Set(planning.people.flatMap((p) => (people.includes(p.id) ? p.teams : [])))
-    return wanted.some((team) => teams.has(team))
-  })
+  if (key === PERSON) {
+    if (!people.length) return 'blank'
+    return people.some((id) => wanted.includes(id)) ? 'match' : 'miss'
+  }
+  const field = planning.fields.find((f) => f.id === key)
+  if (field?.kind === 'tracker') {
+    if (!taskOf) return 'match'
+    const items = trackerItems(field, row, taskOf)
+    if (!items.length) return 'blank'
+    return items.some((item) => wanted.includes(item)) ? 'match' : 'miss'
+  }
+  if (parts(inherited(byId, row, key)).some((part) => wanted.includes(part))) return 'match'
+  // A team takes part where one of its people has a stage, whatever the row's own team.
+  if (key !== TEAM) return 'miss'
+  const teams = new Set(planning.people.flatMap((p) => (people.includes(p.id) ? p.teams : [])))
+  return wanted.some((team) => teams.has(team)) ? 'match' : 'miss'
 }
 
-/** Rows to draw: the open ones that match the filters, with the parents of every match. */
+/** Rows to draw: the open ones that match the filters, with the parents of every match. A row
+ * under a match that leaves a filtered field blank shows too: an epic of a hypothesis rarely
+ * repeats the hypothesis's teams. */
 export function shownRows(
   content: GanttContent,
   planning: PlanningState,
@@ -78,9 +87,22 @@ export function shownRows(
   if (!filters) return all
   const byId = new Map(content.rows.map((r) => [r.id, r]))
   const keep = new Set<string>()
+  const matched = new Set<string>()
+  // Rows come parent first, so a parent's verdict is known before its children's.
+  const underMatch = (row: Row) => {
+    for (let up = row.parent ? byId.get(row.parent) : undefined; up;) {
+      if (matched.has(up.id)) return true
+      up = up.parent ? byId.get(up.parent) : undefined
+    }
+    return false
+  }
   // A parent is tested too: a team often owns the whole item, while its children carry their own.
   content.rows.forEach((row) => {
-    if (!rowMatches(row, filters, byId, planning, taskOf)) return
+    const verdicts = Object.entries(filters).map(([key, wanted]) =>
+      keyVerdict(row, key, wanted, byId, planning, taskOf),
+    )
+    if (verdicts.every((v) => v === 'match')) matched.add(row.id)
+    else if (verdicts.includes('miss') || !underMatch(row)) return
     for (let at: Row | undefined = row; at && !keep.has(at.id);) {
       keep.add(at.id)
       at = at.parent ? byId.get(at.parent) : undefined
