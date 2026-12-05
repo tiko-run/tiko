@@ -55,12 +55,23 @@ const STUB = 8
  * When the second bar starts left of the first one's end, the line steps out, turns back
  * between the rows and comes in from the left.
  */
-export function linkPath(x1: number, y1: number, x2: number, y2: number, rowHeight: number) {
+export function linkPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  rowHeight: number,
+  // How far below its row's top a bar sits; with names under the stages it is not the middle.
+  barTop = rowHeight / 2,
+) {
   if (x2 - x1 >= STUB * 2) {
     const turn = x1 + STUB
     return { d: `M ${x1} ${y1} H ${turn} V ${y2} H ${x2}`, mid: { x: turn, y: (y1 + y2) / 2 } }
   }
-  const between = y2 === y1 ? y1 + rowHeight / 2 : (y1 + y2) / 2
+  // Back along the edge of the target's row: halfway between the two rows can be the middle of
+  // a row in between, over its bars, where the line reads as linking to it and covers drops.
+  const top = y2 - barTop
+  const between = y2 < y1 ? top + rowHeight : y2 > y1 ? top : y1 - barTop + rowHeight
   // A bar cut off by the range starts at 0: the line turns at the edge, not past it.
   const back = Math.max(x2 - STUB, 0)
   return {

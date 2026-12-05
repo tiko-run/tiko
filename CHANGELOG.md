@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A Gantt dependency is made wherever you drop it on a row: another line crossing that row no longer swallows the drop, which made linking look like it worked only onto some stages.
+- Long Gantt dependency lines are drawn to the end again: a line to a task far to the right no longer stops halfway in empty space.
+- A Gantt dependency that loops back runs along the edge of a row instead of through the middle of rows in between, so it no longer looks like it points at their stages.
 - When the tracker does not answer after you add a task to a Gantt, tiko now says so and offers Try again, instead of silently skipping the offer of tasks under and linked to it.
 - The tracker picker in a Gantt's Columns no longer squeezes its arrow against the edge.
 
