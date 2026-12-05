@@ -23,6 +23,8 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+# The updater has no dependencies; uv writes an empty lock when its tests run.
+updater/uv.lock
 
 # Node
 node_modules
