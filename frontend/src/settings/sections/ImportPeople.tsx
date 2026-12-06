@@ -86,13 +86,14 @@ export function ImportPeople() {
           <DialogHeader>
             <DialogTitle>Import people</DialogTitle>
             <DialogDescription>
-              A table with the columns name and teams, teams separated by ";". People with the same
-              name get the table's teams; new names are added.
+              One row per person: the name, then teams separated by ";". A first row with the
+              headings name and teams is optional. People with the same name get the table's teams;
+              new names are added.
             </DialogDescription>
           </DialogHeader>
           <Textarea
             aria-label="People table"
-            placeholder={'name,teams\nAnn Lee,Payments;Core'}
+            placeholder={'Ann Lee,Payments\nBob Kim,Core;Web'}
             value={text}
             onChange={(event) => edit(event.target.value)}
             rows={7}

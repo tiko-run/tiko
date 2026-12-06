@@ -23,9 +23,23 @@ test('a file split by semicolons takes teams split by commas', () => {
   ])
 })
 
-test('without a name column the table says so', () => {
-  expect(parsePeople('person,team\nAnn,Web').error).toMatch(/"name"/)
+test('a heading with teams but no name column says so', () => {
+  expect(parsePeople('person,teams\nAnn,Web').error).toMatch(/"name"/)
   expect(parsePeople('').error).toBe('The table is empty.')
+})
+
+test('a table without a heading takes a name, then teams', () => {
+  expect(parsePeople('Ann Lee,Payments;Core\nBob Kim,Web,Core\nCid').rows).toEqual([
+    { name: 'Ann Lee', teams: ['Payments', 'Core'] },
+    { name: 'Bob Kim', teams: ['Web', 'Core'] },
+    { name: 'Cid', teams: [] },
+  ])
+  expect(parsePeople('Ann Lee\tPayments;Core').rows).toEqual([
+    { name: 'Ann Lee', teams: ['Payments', 'Core'] },
+  ])
+  expect(parsePeople('Ann Lee;Payments, Core').rows).toEqual([
+    { name: 'Ann Lee', teams: ['Payments', 'Core'] },
+  ])
 })
 
 test('a quote never closed is an error, not a swallowed row', () => {
