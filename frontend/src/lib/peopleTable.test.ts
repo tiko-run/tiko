@@ -37,6 +37,10 @@ test('a table without a heading takes a name, then teams', () => {
   expect(parsePeople('Ann Lee\tPayments;Core').rows).toEqual([
     { name: 'Ann Lee', teams: ['Payments', 'Core'] },
   ])
+  expect(parsePeople('Ann Lee\nBob Kim\tCore;Web').rows).toEqual([
+    { name: 'Ann Lee', teams: [] },
+    { name: 'Bob Kim', teams: ['Core', 'Web'] },
+  ])
   expect(parsePeople('Ann Lee;Payments, Core').rows).toEqual([
     { name: 'Ann Lee', teams: ['Payments', 'Core'] },
   ])

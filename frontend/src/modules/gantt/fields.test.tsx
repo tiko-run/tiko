@@ -152,6 +152,12 @@ describe('columns', () => {
     expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 320 })
     fireEvent.doubleClick(grip)
     expect(changes.at(-1)).not.toHaveProperty('columnWidths')
+    fireEvent.keyDown(grip, { key: 'ArrowRight' })
+    expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 128 })
+    fireEvent.keyDown(grip, { key: 'ArrowRight', shiftKey: true })
+    expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 152 })
+    fireEvent.keyDown(grip, { key: 'Enter' })
+    expect(changes.at(-1)).not.toHaveProperty('columnWidths')
   })
 
   it('name the same field on two Gantts, each with its own values', () => {

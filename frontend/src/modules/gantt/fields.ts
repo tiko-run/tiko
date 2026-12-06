@@ -26,7 +26,8 @@ export function columnsWidth(content: GanttContent, planning: boolean) {
 
 /** A column's own width, or the default one. */
 export function columnWidth(content: GanttContent, field: string) {
-  return content.columnWidths?.[field] ?? COLUMN_WIDTH
+  const widths = content.columnWidths
+  return widths && Object.hasOwn(widths, field) ? widths[field] : COLUMN_WIDTH
 }
 
 /** Sets a column's width; the default one is not stored, so older boards stay the same. */

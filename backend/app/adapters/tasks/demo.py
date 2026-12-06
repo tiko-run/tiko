@@ -99,6 +99,7 @@ def _dates(key: str) -> dict:
 
 # Made-up tracker fields, so Gantt columns from a tracker work without keys (spec 061).
 DEMO_FIELDS = [
+    TrackerField(id="status", name="Status", type="option"),
     TrackerField(id="team", name="Team", type="option"),
     TrackerField(id="quarter", name="Quarter", type="option"),
     TrackerField(id="points", name="Story points", type="number"),
@@ -162,7 +163,7 @@ class DemoTaskProvider:
             status_category=_CATEGORY.get(fields["status_name"], "new"),
             url=f"https://{DEMO_HOST}/browse/{key}",
             fetched_at=now_iso(),
-            fields=_demo_fields(key),
+            fields={**_demo_fields(key), "status": [fields["status_name"]]},
             **fields,
             **_dates(key),
         )
