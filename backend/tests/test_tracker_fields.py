@@ -59,6 +59,7 @@ SITE = [
         "scope": {"type": "PROJECT", "project": {"id": "10023"}},
     },
     {"id": "labels", "name": "Labels", "custom": False, "schema": {"type": "array"}},
+    {"id": "status", "name": "Status", "custom": False, "schema": {"type": "status"}},
     {"id": "description", "name": "Description", "custom": False, "schema": {"type": "string"}},
 ]
 
@@ -105,6 +106,7 @@ def test_the_site_offers_only_short_fields():
         "customfield_4": ("sprint", None),
         "customfield_5": ("option", "10023"),
         "labels": ("options", None),
+        "status": ("option", None),
     }
 
 
@@ -121,6 +123,14 @@ def test_every_read_asks_for_the_columns_fields_the_site_has():
     polled = {t.key: t.fields for t in jira.poll(["DEV-1", "DEV-2"])}
     assert polled["DEV-2"] == {"customfield_1": [], "labels": []}
     assert [t.fields for t in jira.search("project = DEV", 5).tasks][0]["labels"] == ["web"]
+
+
+def test_a_status_column_reads_the_status_name():
+    one = issue("DEV-1")
+    one["fields"]["status"] = {"name": "In Review", "statusCategory": {"key": "indeterminate"}}
+    fake = FakeJira({"DEV-1": one})
+    fake.fields = SITE
+    assert provider(fake, ["status"]).resolve("DEV-1").fields == {"status": ["In Review"]}
 
 
 @pytest.fixture
