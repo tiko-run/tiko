@@ -9,6 +9,8 @@ export const MAX_COLUMNS = 10
 export const MAX_VALUES = 20
 export const MAX_VALUE = 100
 export const COLUMN_WIDTH = 88
+// Mirror the column width bounds in backend/app/domain/modules/gantt.py.
+export const COLUMN_WIDTHS = { min: 48, max: 320 }
 // The "+" header that opens the column picker, kept even with no columns yet.
 export const ADD_COLUMN_WIDTH = 28
 
@@ -18,7 +20,21 @@ const COLUMNS_BORDER = 1
 
 export function columnsWidth(content: GanttContent, planning: boolean) {
   if (!planning) return 0
-  return (content.columns?.length ?? 0) * COLUMN_WIDTH + ADD_COLUMN_WIDTH + COLUMNS_BORDER
+  const columns = (content.columns ?? []).reduce((sum, id) => sum + columnWidth(content, id), 0)
+  return columns + ADD_COLUMN_WIDTH + COLUMNS_BORDER
+}
+
+/** A column's own width, or the default one. */
+export function columnWidth(content: GanttContent, field: string) {
+  return content.columnWidths?.[field] ?? COLUMN_WIDTH
+}
+
+/** Sets a column's width; the default one is not stored, so older boards stay the same. */
+export function setColumnWidth(content: GanttContent, field: string, width: number): GanttContent {
+  const { [field]: _old, ...rest } = content.columnWidths ?? {}
+  const widths = width === COLUMN_WIDTH ? rest : { ...rest, [field]: width }
+  const { columnWidths: _widths, ...bare } = content
+  return Object.keys(widths).length ? { ...bare, columnWidths: widths } : bare
 }
 
 /** The row's own value, or the nearest ancestor's when it has none. */
@@ -43,15 +59,19 @@ export function setValue(row: Row, field: string, text: string): Row {
   return Object.keys(values).length ? { ...bare, values } : bare
 }
 
-/** Shows a field as the last column, or hides it; hiding keeps the values in the rows. */
+/** Shows a field as the last column, or hides it; hiding keeps the values in the rows but
+ * drops the column's width. */
 export function toggleColumn(content: GanttContent, field: string): GanttContent {
   const columns = content.columns ?? []
-  const next = columns.includes(field)
+  const shown = columns.includes(field)
+  const next = shown
     ? columns.filter((id) => id !== field)
     : columns.length < MAX_COLUMNS
       ? [...columns, field]
       : columns
-  const { columns: _columns, ...rest } = content
+  const { columns: _columns, ...rest } = shown
+    ? setColumnWidth(content, field, COLUMN_WIDTH)
+    : content
   return next.length ? { ...rest, columns: next } : rest
 }
 

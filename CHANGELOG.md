@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Widen a Gantt column to read long values: drag the edge of its header, and double-click the edge to bring it back to the usual width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
+
 ### Changed
 
 - Indent, outdent and remove a whole batch of Gantt rows at once: the buttons of a selected row act on every selected row, and rows side by side keep their order. See [Arrange rows](https://docs.tiko.run/gantt/#arrange-rows).
@@ -17,6 +21,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A Gantt dependency that loops back runs along the edge of a row instead of through the middle of rows in between, so it no longer looks like it points at their stages.
 - When the tracker does not answer after you add a task to a Gantt, tiko now says so and offers Try again, instead of silently skipping the offer of tasks under and linked to it.
 - The tracker picker in a Gantt's Columns no longer squeezes its arrow against the edge.
+- A task's status from Jira can now be shown as a Gantt column: it was missing from the fields you could pick.
 
 ## [2026.11.3] - 2026-11-29
 

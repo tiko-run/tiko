@@ -44,6 +44,8 @@ export const ganttSchema = z.object({
   links: z.array(z.object({ id: z.string(), from: z.string(), to: z.string() })).default([]),
   people: z.enum(['inline', 'below']).optional(),
   columns: z.array(z.string()).optional(),
+  // By field id; a column without one is COLUMN_WIDTH wide.
+  columnWidths: z.record(z.string(), z.number()).optional(),
   filters: z.record(z.string(), z.array(z.string())).optional(),
   workingDays: z.boolean().optional(),
   // By tracker and lowercased task type, `jira:hypothesis`: what adding such a task brings

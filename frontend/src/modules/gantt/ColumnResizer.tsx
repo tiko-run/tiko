@@ -1,0 +1,46 @@
+import { useRef, type PointerEvent } from 'react'
+import { useZoom } from '@/modules/expanded'
+
+/** A grip on a column's right edge: drag to resize, double-click to reset when it can. */
+export function ColumnResizer({
+  label,
+  width,
+  min,
+  max,
+  onWidth,
+  onReset,
+}: {
+  label: string
+  width: number
+  min: number
+  max: number
+  onWidth: (width: number) => void
+  onReset?: () => void
+}) {
+  const getZoom = useZoom()
+  const drag = useRef<{ x: number; width: number; zoom: number } | null>(null)
+  const move = (event: PointerEvent) => {
+    const start = drag.current
+    if (!start) return
+    const next = Math.round(start.width + (event.clientX - start.x) / start.zoom)
+    const clamped = Math.min(Math.max(next, min), max)
+    if (clamped !== width) onWidth(clamped)
+  }
+  const stop = () => (drag.current = null)
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { x: event.clientX, width, zoom: getZoom() }
+      }}
+      onPointerMove={move}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onDoubleClick={onReset}
+      className="hover:bg-primary/40 active:bg-primary absolute inset-y-0 -right-[3px] z-20 w-1.5 cursor-col-resize"
+    />
+  )
+}

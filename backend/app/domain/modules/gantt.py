@@ -13,6 +13,9 @@ MAX_STAGES = 20
 MAX_STAGE_PEOPLE = 10
 MAX_VALUES = 20
 MAX_COLUMNS = 10
+# Mirrors COLUMN_WIDTHS in frontend/src/modules/gantt/fields.ts.
+MIN_COLUMN_WIDTH = 48
+MAX_COLUMN_WIDTH = 320
 MAX_FILTERS = 20
 MAX_FILTER_VALUES = 20
 
@@ -132,6 +135,10 @@ class GanttContent(_Strict):
     workingDays: bool | None = None  # noqa: N815 - mirrors the frontend
     # Field ids shown as columns, in order.
     columns: list[FieldId] | None = Field(default=None, max_length=MAX_COLUMNS)
+    # By field id; a column without one has the default width.
+    columnWidths: (  # noqa: N815 - mirrors the frontend
+        dict[FieldId, Annotated[int, Field(ge=MIN_COLUMN_WIDTH, le=MAX_COLUMN_WIDTH)]] | None
+    ) = Field(default=None, max_length=MAX_COLUMNS)
     # Field id or "person" to the values a row must match; a key with no values is not kept.
     filters: (
         dict[FieldId, Annotated[list[Value], Field(min_length=1, max_length=MAX_FILTER_VALUES)]]
