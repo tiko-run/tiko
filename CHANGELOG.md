@@ -4,11 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Widen a Gantt column to read long values: drag the edge of its header, and double-click the edge to bring it back to the usual width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
+
 ### Changed
 
 - Indent, outdent and remove a whole batch of Gantt rows at once: the buttons of a selected row act on every selected row, and rows side by side keep their order. See [Arrange rows](https://docs.tiko.run/gantt/#arrange-rows).
 - A Gantt filter keeps the rows under a match that leave the filtered field empty: filter by a hypothesis's teams and its epics stay in view under it. A row with another value still hides.
 - The expanded Gantt leaves a few blank rows under a long list, so a selection box has room to start below the last row.
+- Import people from a plain list: paste rows like `Ann Lee,Payments` or `Bob Kim,Core;Web`, no heading row needed, and the example in Import… now shows just that. See [Stages and people](https://docs.tiko.run/gantt/stages/).
 
 ### Fixed
 
@@ -17,6 +22,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A Gantt dependency that loops back runs along the edge of a row instead of through the middle of rows in between, so it no longer looks like it points at their stages.
 - When the tracker does not answer after you add a task to a Gantt, tiko now says so and offers Try again, instead of silently skipping the offer of tasks under and linked to it.
 - The tracker picker in a Gantt's Columns no longer squeezes its arrow against the edge.
+- A task's status from Jira can now be shown as a Gantt column: it was missing from the fields you could pick.
 
 ## [2026.11.3] - 2026-11-29
 

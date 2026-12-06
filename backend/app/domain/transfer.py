@@ -291,6 +291,9 @@ def _remap_planning(
                 )
                 for key, values in content["filters"].items()
             }
+        if content.get("columnWidths"):
+            widths = content["columnWidths"]
+            content["columnWidths"] = {fields.get(k, k): v for k, v in widths.items()}
         for row in content.get("rows", []):
             if row.get("values"):
                 row["values"] = {fields.get(k, k): v for k, v in row["values"].items()}

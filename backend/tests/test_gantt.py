@@ -187,6 +187,12 @@ def test_rows_keep_values_and_the_chart_its_columns():
     assert content.columns == ["priority", "f7"]
 
 
+def test_the_chart_keeps_its_column_widths():
+    content = gantt(columns=["f7"], columnWidths={"f7": 160})
+    assert content.columnWidths == {"f7": 160}
+    assert "columnWidths" not in gantt().model_dump(exclude_none=True)
+
+
 @pytest.mark.parametrize(
     ("extra", "reason"),
     [
@@ -195,6 +201,9 @@ def test_rows_keep_values_and_the_chart_its_columns():
         ({"rows": [row("a", values={str(i): "x" for i in range(21)})]}, "at most 20"),
         ({"columns": [str(i) for i in range(11)]}, "at most 10"),
         ({"columns": ["priority", "priority"]}, "duplicate column id priority"),
+        ({"columnWidths": {"f7": 47}}, "greater than or equal to 48"),
+        ({"columnWidths": {"f7": 321}}, "less than or equal to 320"),
+        ({"columnWidths": {str(i): 100 for i in range(11)}}, "at most 10"),
         ({"filters": {"team": []}}, "at least 1 item"),
         ({"filters": {"team": [""]}}, "at least 1 character"),
         ({"filters": {"team": [str(i) for i in range(21)]}}, "at most 20"),

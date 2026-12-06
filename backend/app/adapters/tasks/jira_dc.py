@@ -107,6 +107,7 @@ _CUSTOM_KINDS = {
 }
 # Jira's own fields worth a column; summary, description and the like never are.
 _SYSTEM_KINDS = {
+    "status": "option",
     "labels": "options",
     "components": "options",
     "fixVersions": "options",

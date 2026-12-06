@@ -146,6 +146,7 @@ import {
 } from '@/modules/gantt/timeline'
 import type { ModuleControlsProps, ModuleViewProps } from '@/modules/types'
 import { useZoom } from '@/modules/expanded'
+import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { cn } from '@/lib/utils'
 import { didOnboarding } from '@/onboarding/done'
 import { usePlanning } from '@/planning/context'
@@ -687,7 +688,9 @@ export function GanttModule({
               }}
             >
               <ColumnResizer
+                label="Resize the task column"
                 width={content.labelWidth}
+                min={LABEL_WIDTH.min}
                 max={Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)}
                 onWidth={(labelWidth) => onChange({ ...content, labelWidth })}
               />
@@ -1176,42 +1179,6 @@ function DriftGhost({
 }
 
 /** Grip on the label column's right border: drag to show more or less of the titles. */
-function ColumnResizer({
-  width,
-  max,
-  onWidth,
-}: {
-  width: number
-  max: number
-  onWidth: (width: number) => void
-}) {
-  const getZoom = useZoom()
-  const drag = useRef<{ x: number; width: number; zoom: number } | null>(null)
-  const move = (event: PointerEvent) => {
-    const start = drag.current
-    if (!start) return
-    const next = Math.round(start.width + (event.clientX - start.x) / start.zoom)
-    const clamped = Math.min(Math.max(next, LABEL_WIDTH.min), max)
-    if (clamped !== width) onWidth(clamped)
-  }
-  const stop = () => (drag.current = null)
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the task column"
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId)
-        drag.current = { x: event.clientX, width, zoom: getZoom() }
-      }}
-      onPointerMove={move}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      className="hover:bg-primary/40 active:bg-primary absolute inset-y-0 -right-[3px] z-20 w-1.5 cursor-col-resize"
-    />
-  )
-}
-
 function ExtendButton({
   side,
   unit,

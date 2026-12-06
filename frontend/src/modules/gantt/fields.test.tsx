@@ -4,8 +4,10 @@ import {
   cellValue,
   COLUMN_WIDTH,
   columnsWidth,
+  columnWidth,
   fits,
   MAX_COLUMNS,
+  setColumnWidth,
   setValue,
   splitOptions,
   toggleColumn,
@@ -16,6 +18,7 @@ import type { Task } from '@/api/tasks'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ReactFlowProvider } from '@xyflow/react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { GanttColumns } from '@/modules/gantt/GanttColumns'
 
@@ -106,6 +109,57 @@ describe('columns', () => {
     expect(columnsWidth(two, true)).toBe(2 * COLUMN_WIDTH + ADD_COLUMN_WIDTH + 1)
   })
 
+  it('keep their own widths, store none for the default and drop one when hidden', () => {
+    const shown = { ...content, columns: ['priority', 'f7'] }
+    const wide = setColumnWidth(shown, 'f7', 200)
+    expect(wide.columnWidths).toEqual({ f7: 200 })
+    expect(columnWidth(wide, 'f7')).toBe(200)
+    expect(columnWidth(wide, 'priority')).toBe(COLUMN_WIDTH)
+    expect(columnsWidth(wide, true)).toBe(COLUMN_WIDTH + 200 + ADD_COLUMN_WIDTH + 1)
+    expect(setColumnWidth(wide, 'f7', COLUMN_WIDTH)).not.toHaveProperty('columnWidths')
+    const hidden = toggleColumn(wide, 'f7')
+    expect(hidden).not.toHaveProperty('columnWidths')
+    expect(hidden.columns).toEqual(['priority'])
+  })
+
+  it('resize by dragging the header edge and reset on a double click', () => {
+    const changes: GanttContent[] = []
+    const qtr = { id: 'qtr', name: 'Quarter', archived: false, type: 'text', options: [] }
+    const shown = { ...content, columns: ['qtr'], columnWidths: { qtr: 120 } }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReactFlowProvider>
+          <GanttColumns
+            content={shown}
+            visible={[]}
+            fields={[{ ...qtr, kind: 'own' as const }]}
+            rowHeight={34}
+            lane={0}
+            onChange={(next) => changes.push(next)}
+            onRow={() => {}}
+          />
+        </ReactFlowProvider>
+      </QueryClientProvider>,
+    )
+    const grip = screen.getByRole('separator', { name: 'Resize the Quarter column' })
+    grip.setPointerCapture = () => {}
+    fireEvent.pointerDown(grip, { clientX: 100, pointerId: 1 })
+    fireEvent.pointerMove(grip, { clientX: 140, pointerId: 1 })
+    fireEvent.pointerUp(grip, { pointerId: 1 })
+    expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 160 })
+    fireEvent.pointerDown(grip, { clientX: 100, pointerId: 2 })
+    fireEvent.pointerMove(grip, { clientX: 900, pointerId: 2 })
+    expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 320 })
+    fireEvent.doubleClick(grip)
+    expect(changes.at(-1)).not.toHaveProperty('columnWidths')
+    fireEvent.keyDown(grip, { key: 'ArrowRight' })
+    expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 128 })
+    fireEvent.keyDown(grip, { key: 'ArrowRight', shiftKey: true })
+    expect(changes.at(-1)?.columnWidths).toEqual({ qtr: 152 })
+    fireEvent.keyDown(grip, { key: 'Enter' })
+    expect(changes.at(-1)).not.toHaveProperty('columnWidths')
+  })
+
   it('name the same field on two Gantts, each with its own values', () => {
     const other = { ...content, rows: [row('x', { values: { f7: 'Q3' } })], columns: ['f7'] }
     const mine = toggleColumn(content, 'f7')
@@ -151,15 +205,17 @@ describe('typed fields', () => {
     }
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <GanttColumns
-          content={plain}
-          visible={plain.rows}
-          fields={[qtr, est]}
-          rowHeight={34}
-          lane={0}
-          onChange={() => {}}
-          onRow={(r) => saved.push(r)}
-        />
+        <ReactFlowProvider>
+          <GanttColumns
+            content={plain}
+            visible={plain.rows}
+            fields={[qtr, est]}
+            rowHeight={34}
+            lane={0}
+            onChange={() => {}}
+            onRow={(r) => saved.push(r)}
+          />
+        </ReactFlowProvider>
       </QueryClientProvider>,
     )
     const cell = screen.getByRole('combobox', { name: 'Quarter of a' }) as HTMLSelectElement
@@ -199,15 +255,17 @@ describe('tracker fields', () => {
     const changed: GanttContent[] = []
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <GanttColumns
-          content={content}
-          visible={[]}
-          fields={[]}
-          rowHeight={34}
-          lane={0}
-          onChange={(next) => changed.push(next)}
-          onRow={() => {}}
-        />
+        <ReactFlowProvider>
+          <GanttColumns
+            content={content}
+            visible={[]}
+            fields={[]}
+            rowHeight={34}
+            lane={0}
+            onChange={(next) => changed.push(next)}
+            onRow={() => {}}
+          />
+        </ReactFlowProvider>
       </QueryClientProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
@@ -235,16 +293,20 @@ describe('tracker fields', () => {
       ({ key, state: 'ok', fields: { quarter: values } }) as unknown as Task
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <GanttColumns
-          content={plain}
-          visible={plain.rows}
-          fields={[quarter]}
-          taskOf={(r) => (r.key ? task(r.key, r.key === 'DEMO-1' ? ['Q1', 'Q2'] : []) : undefined)}
-          rowHeight={34}
-          lane={0}
-          onChange={() => {}}
-          onRow={() => {}}
-        />
+        <ReactFlowProvider>
+          <GanttColumns
+            content={plain}
+            visible={plain.rows}
+            fields={[quarter]}
+            taskOf={(r) =>
+              r.key ? task(r.key, r.key === 'DEMO-1' ? ['Q1', 'Q2'] : []) : undefined
+            }
+            rowHeight={34}
+            lane={0}
+            onChange={() => {}}
+            onRow={() => {}}
+          />
+        </ReactFlowProvider>
       </QueryClientProvider>,
     )
     expect(screen.getByText('Q1, Q2')).toBeInTheDocument()

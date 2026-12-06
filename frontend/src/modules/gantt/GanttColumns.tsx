@@ -20,15 +20,19 @@ import {
   ADD_COLUMN_WIDTH,
   cellValue,
   COLUMN_WIDTH,
+  COLUMN_WIDTHS,
+  columnWidth,
   MAX_COLUMNS,
   fits,
   MAX_VALUE,
+  setColumnWidth,
   setValue,
   splitOptions,
   toggleColumn,
   trackerLabel,
   trackerValues,
 } from '@/modules/gantt/fields'
+import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { HEADER, type Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { Shift } from '@/modules/gantt/drag-store'
@@ -78,10 +82,18 @@ export function GanttColumns({
           <div
             key={id}
             title={nameOf(id)}
-            className="text-muted-foreground flex items-center justify-center border-r px-1.5 text-center font-medium"
-            style={{ width: COLUMN_WIDTH }}
+            className="text-muted-foreground relative flex items-center justify-center border-r px-1.5 text-center font-medium"
+            style={{ width: columnWidth(content, id) }}
           >
             <span className="truncate">{nameOf(id)}</span>
+            <ColumnResizer
+              label={`Resize the ${nameOf(id)} column`}
+              width={columnWidth(content, id)}
+              min={COLUMN_WIDTHS.min}
+              max={COLUMN_WIDTHS.max}
+              onWidth={(width) => onChange(setColumnWidth(content, id, width))}
+              onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
+            />
           </div>
         ))}
         <ColumnPicker content={content} fields={fields} onChange={onChange} />
@@ -94,7 +106,14 @@ export function GanttColumns({
               const field = fieldOf(id)
               if (field?.kind === 'tracker') {
                 const items = trackerValues(field, taskOf?.(row))
-                return <TrackerCell key={id} field={field} items={items} />
+                return (
+                  <TrackerCell
+                    key={id}
+                    field={field}
+                    items={items}
+                    width={columnWidth(content, id)}
+                  />
+                )
               }
               const { value, own } = cellValue(content.rows, row, id)
               return (
@@ -104,6 +123,7 @@ export function GanttColumns({
                   label={`${nameOf(id)} of ${row.title || row.key || 'row'}`}
                   value={own ? value : ''}
                   inherited={own ? '' : value}
+                  width={columnWidth(content, id)}
                   onSave={(text) => onRow(setValue(row, id, text))}
                 />
               )
@@ -117,7 +137,7 @@ export function GanttColumns({
 }
 
 /** A tracker's value: read only, never a parent's (spec 061). */
-function TrackerCell({ field, items }: { field: Field; items: string[] }) {
+function TrackerCell({ field, items, width }: { field: Field; items: string[]; width: number }) {
   const text = items
     .map((i) => trackerLabel(field, i))
     .map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i))
@@ -126,7 +146,7 @@ function TrackerCell({ field, items }: { field: Field; items: string[] }) {
     <div
       title={`${text ? `${text}. ` : ''}From ${sourceName(field.source ?? '')}: ${field.name}`}
       className="flex h-full cursor-default items-center justify-center truncate border-r px-1.5 text-center"
-      style={{ width: COLUMN_WIDTH }}
+      style={{ width }}
     >
       <span className="truncate">{text}</span>
     </div>
@@ -142,12 +162,14 @@ function Cell({
   label,
   value,
   inherited,
+  width,
   onSave,
 }: {
   field?: Field
   label: string
   value: string
   inherited: string
+  width: number
   onSave: (text: string) => void
 }) {
   // Null while not typing, so a value changed by someone else shows at once.
@@ -167,7 +189,7 @@ function Cell({
           'text-foreground appearance-none [&>option]:bg-card [&>option]:text-foreground',
           !value && 'text-muted-foreground',
         )}
-        style={{ width: COLUMN_WIDTH }}
+        style={{ width }}
       >
         <option value="">{inherited}</option>
         {choices.map((o) => (
@@ -202,7 +224,7 @@ function Cell({
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur()
       }}
       className={cn(CELL, field?.type === 'number' && 'tabular-nums')}
-      style={{ width: COLUMN_WIDTH }}
+      style={{ width }}
     />
   )
 }

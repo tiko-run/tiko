@@ -66,6 +66,7 @@ def gantt(stages_type: str, person: str, field: str) -> dict:
                 "start": "2026-11-02",
                 "end": "2026-12-28",
                 "columns": [field],
+                "columnWidths": {field: 140},
                 "filters": {"person": [person]},
                 "rows": [
                     {
@@ -239,6 +240,7 @@ def test_gantt_planning_is_matched_by_name_and_the_rest_is_added(client):
     assert row["stages"][0]["people"] == [sam["id"], kim["id"]]
     assert row["values"] == {risk["id"]: "High"}
     assert content["columns"] == [risk["id"]]
+    assert content["columnWidths"] == {risk["id"]: 140}
     assert content["filters"] == {"person": [sam["id"]]}
 
 

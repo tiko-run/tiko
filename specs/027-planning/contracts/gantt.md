@@ -28,6 +28,7 @@ Everything below is optional, so content saved before spec 027 stays valid. Unkn
 ```json
 {
   "columns": ["priority", "size", "f7"],
+  "columnWidths": {"f7": 160},
   "filters": {"f7": ["Q4"], "team": ["Web"], "person": ["p5"]},
   "people": "inline",
   "workingDays": true
@@ -35,6 +36,7 @@ Everything below is optional, so content saved before spec 027 stays valid. Unkn
 ```
 
 - `columns`: up to 6 field ids, unique.
+- `columnWidths`: field id → width in pixels, 48 to 320. A column without one is 88 wide; the default width is not stored.
 - `filters`: field id or `person` → up to 20 values each.
 - `people`: `"inline"` (default) or `"below"`.
 - `workingDays`: default `false`.
