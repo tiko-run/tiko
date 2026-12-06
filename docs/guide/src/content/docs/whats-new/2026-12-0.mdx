@@ -1,0 +1,35 @@
+---
+title: '2026.12.0'
+description: Read long values in Gantt columns, rearrange a batch of rows in one go, and draw dependencies that land where you drop them.
+date: '2026-12-06'
+cover: /casts/gantt-widths.jpg
+prev: false
+next: false
+---
+
+import Feature from '../../../components/Feature.astro'
+
+## ✨ New
+
+<Feature area="Gantt" title="Wider columns" href="/gantt/columns-and-filters/#columns" video="/casts/gantt-widths.mp4" poster="/casts/gantt-widths.jpg">
+  Long values such as a team name or a launch date no longer get cut off: drag the edge of a column's header to widen it. Each Gantt keeps its own widths, and a double-click on the edge brings back the usual one.
+</Feature>
+
+<Feature area="Gantt" title="Rows in a batch" href="/gantt/#arrange-rows" video="/casts/gantt-batch.mp4" poster="/casts/gantt-batch.jpg">
+  Regroup a plan in a few clicks instead of row by row: select the rows, and the buttons of any of them indent, outdent or remove them all. Rows side by side keep their order.
+</Feature>
+
+## 💎 Improvements
+
+- **Gantt:** Show each task's status from Jira as a column next to the plan.
+- **Gantt:** Filter by a hypothesis's teams and its epics stay in view under it. Rows under a match that leave the field empty stay; rows with another value still hide.
+- **Gantt:** The expanded view leaves room under a long list, so a selection box can start below the last row.
+- **Settings:** Import people from a plain list, one person per line with their teams after the name. No heading row needed. See [Stages and people](/gantt/stages/#people-on-stages).
+
+## 🐞 Fixes
+
+- **Gantt:** Fixed dependencies that did not connect when dropped on a row another line crossed, so linking seemed to work only onto some stages.
+- **Gantt:** Fixed long dependency lines that stopped halfway to a task far to the right.
+- **Gantt:** Fixed dependency lines that loop back cutting through the rows in between, as if they pointed at those rows' stages.
+- **Gantt:** Fixed adding a task when the tracker did not answer: the offer of the tasks under it and linked to it was skipped without a word. Now tiko says so and offers Try again.
+- **Gantt:** Fixed the tracker picker in Columns squeezing its arrow against the edge.

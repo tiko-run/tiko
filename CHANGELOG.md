@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-06
+
 ### Added
 
 - Widen a Gantt column to read long values: drag the edge of its header, and double-click the edge to bring it back to the usual width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
