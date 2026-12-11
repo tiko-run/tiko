@@ -314,6 +314,9 @@ export function GanttModule({
     ...new Set(content.rows.flatMap((row) => taskOf(row)?.assignee_name ?? [])),
   ].sort()
   const full = content.rows.length >= MAX_ROWS
+  // A disabled button gave no reason, so people took the full plan for a bug.
+  const sayFull = () =>
+    toast(`A Gantt holds up to ${MAX_ROWS} rows. Remove some to add more.`, { id: 'gantt-full' })
   const visible = shownRows(content, planning, taskOf)
   const filtered = activeFilters(content, planning.enabled) !== null
   const nested = !readOnly && content.rows.some((r) => r.parent)
@@ -510,7 +513,7 @@ export function GanttModule({
     onChange(next)
   }
   const addChildRow = (parentId: string) => {
-    if (full) return
+    if (full) return sayFull()
     const row = makeRow(content, {})
     setFresh(row.id)
     onChange(addChild(content, parentId, row))
@@ -807,7 +810,7 @@ export function GanttModule({
                   <PopoverAnchor asChild>
                     <div>
                       <GanttAdd
-                        disabled={full}
+                        onFull={full ? sayFull : undefined}
                         onTasks={addTasks}
                         onPlain={(title) => {
                           didOnboarding('gantt_task')

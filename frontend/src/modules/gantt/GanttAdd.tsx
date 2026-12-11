@@ -13,13 +13,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 const TRACKER_NAMES = { jira: 'Jira', demo: 'Demo tasks' }
 
 type Props = {
-  disabled: boolean
+  /** Called instead of opening when the plan has no room left. */
+  onFull?: () => void
   onTasks: (tasks: Task[]) => void
   onPlain: (title: string) => void
 }
 
 /** One "Add" for the chart: a task from the tracker (keys, links or its query language) or a plain one. */
-export function GanttAdd({ disabled, onTasks, onPlain }: Props) {
+export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<'tracker' | 'plain'>('tracker')
   // Asked only when the popover opens: a view-only board, or a guest's, never needs it.
@@ -27,9 +28,9 @@ export function GanttAdd({ disabled, onTasks, onPlain }: Props) {
   const tracker = settings.data ? TRACKER_NAMES[settings.data.provider] : 'Tracker'
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => (next && onFull ? onFull() : setOpen(next))}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={open ? 'secondary' : 'ghost'} disabled={disabled}>
+        <Button size="sm" variant={open ? 'secondary' : 'ghost'}>
           <Plus className="size-3.5" />
           Add
         </Button>
