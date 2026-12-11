@@ -181,6 +181,25 @@ test('adds a plain row and removes a row', () => {
   expect(rows().map((r) => r.id)).not.toContain('b')
 })
 
+test('a full plan says why Add and the row + add nothing', () => {
+  const many = Array.from({ length: 200 }, (_, i) => ({
+    id: `r${i}`,
+    title: `Row ${i}`,
+    start: '2026-10-05',
+    end: '2026-10-09',
+  }))
+  renderGantt({}, { ...content, rows: many })
+  toast.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(screen.queryByRole('tab', { name: 'Plain task' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Add a task under Row 0' }))
+  expect(rows()).toHaveLength(200)
+  expect(toast).toHaveBeenCalledTimes(2)
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('up to 200 rows'), {
+    id: 'gantt-full',
+  })
+})
+
 test('renames a plain row in place', () => {
   renderGantt()
   // The press captures the pointer, so the browser sends the double-click to the row itself.

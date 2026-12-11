@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- A full Gantt now says why nothing is added: Add and the + on a row show that a Gantt holds up to 200 rows, instead of doing nothing.
+
 ## [2026.12.0] - 2026-12-06
 
 ### Added
