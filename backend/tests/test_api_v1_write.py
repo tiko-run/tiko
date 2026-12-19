@@ -526,6 +526,11 @@ def test_a_board_holds_fifty_waiting_reminders(admin, setup):
     saved = admin.put(f"/api/boards/{board_id}", json={"version": current["version"], "doc": doc})
     assert saved.status_code == 200
     assert add(key, board_id, {"kind": "timer", "at": soon()}).status_code == 200
+    url = f"/api/v1/boards/{board_id}/elements"
+    back = key.patch(url, json={"changes": [{"id": "agent-r0", "done": False}]})
+    assert (back.status_code, code(back)) == (409, "timer_limit")
+    again = key.patch(url, json={"changes": [{"id": "agent-r0", "at": soon(30)}]})
+    assert (again.status_code, code(again)) == (409, "timer_limit")
 
 
 def test_only_the_apis_reminders_change_and_go_with_their_card(admin, setup):
@@ -710,3 +715,28 @@ def test_a_persons_arrow_keeps_its_label_and_an_arrow_keeps_its_ends(app, admin,
         key, board_id, {"kind": "arrow", "from": "agent-n1", "to": "n1", "label": "x" * 501}
     )
     assert (other.status_code, too_long.status_code) == (422, 422)
+
+
+def test_a_reminder_is_ticked_done_and_brought_back(admin, setup):
+    board_id, key = setup
+    url = f"/api/v1/boards/{board_id}/elements"
+    add(
+        key,
+        board_id,
+        {"id": "agent-once", "kind": "timer", "at": soon()},
+        {"id": "agent-daily", "kind": "timer", "at": soon(), "repeat": "daily"},
+    )
+    done = key.patch(url, json={"changes": [{"id": "agent-once", "done": True}]})
+    assert done.status_code == 200, done.json()
+    assert elements(key, board_id)["agent-once"]["done"] is True
+    back = key.patch(url, json={"changes": [{"id": "agent-once", "done": False}]})
+    assert back.status_code == 200, back.json()
+    assert not elements(key, board_id)["agent-once"]["done"]
+    daily = key.patch(url, json={"changes": [{"id": "agent-daily", "done": True}]})
+    assert daily.status_code == 422
+    stopped = key.patch(
+        url, json={"changes": [{"id": "agent-daily", "repeat": None, "done": True}]}
+    )
+    assert stopped.status_code == 200, stopped.json()
+    null = key.patch(url, json={"changes": [{"id": "agent-once", "done": None}]})
+    assert null.status_code == 422

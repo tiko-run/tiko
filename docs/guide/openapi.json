@@ -2301,6 +2301,14 @@
             ],
             "title": "Repeat"
           },
+          "done": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Done"
+          },
           "on": {
             "anyOf": [
               {

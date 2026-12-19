@@ -36,8 +36,9 @@ function Names({ title, names }: { title: string; names: string[] }) {
   )
 }
 
-/** Import… for an admin: a CSV file or a pasted table, a preview, then the same change. */
-export function ImportPeople() {
+/** Import…: a CSV file or a pasted table, a preview, then the same change. Archiving people who
+ * are not in the table is an admin's: the list is the whole workspace's. */
+export function ImportPeople({ admin }: { admin: boolean }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -114,19 +115,21 @@ export function ImportPeople() {
               {table?.error ?? (table ? `${table.rows.length} people` : '')}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="import-archive"
-              checked={archive}
-              onCheckedChange={(on) => {
-                setArchive(on === true)
-                check.reset()
-              }}
-            />
-            <Label htmlFor="import-archive" className="font-normal">
-              Archive people added by hand who are not in the table
-            </Label>
-          </div>
+          {admin && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="import-archive"
+                checked={archive}
+                onCheckedChange={(on) => {
+                  setArchive(on === true)
+                  check.reset()
+                }}
+              />
+              <Label htmlFor="import-archive" className="font-normal">
+                Archive people added by hand who are not in the table
+              </Label>
+            </div>
+          )}
           {check.isError && <p className="text-destructive text-[13px]">{check.error.message}</p>}
           {preview && (
             <div className="bg-accent/60 flex flex-col gap-1 rounded-md border p-3">

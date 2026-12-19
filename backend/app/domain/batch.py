@@ -185,7 +185,7 @@ class NewElement(_Styled):
         return self
 
 
-_NOT_NULL = ("x", "y", "w", "h", "note", "at", "label", *_STYLE_FIELDS, *_CODE)
+_NOT_NULL = ("x", "y", "w", "h", "note", "at", "done", "label", *_STYLE_FIELDS, *_CODE)
 
 
 def _not_nullable(schema: dict[str, Any]) -> None:
@@ -203,6 +203,8 @@ class Change(_Styled):
     note: str | None = Field(default=None, max_length=500)
     at: AwareDatetime | None = None
     repeat: Repeat | None = None
+    # Ticks a reminder done, or brings a done one back.
+    done: bool | None = None
     # A reminder: the element it moves to sit on; null frees it where it stands.
     on: str | None = Field(default=None, max_length=100)
 
@@ -439,9 +441,13 @@ class _Plan:
             self.mine.add(element_id)
         for frame_id, ids in unplaced.items():
             self._place(frame_id, ids)
-        timers = [n for n in self.nodes.values() if n["type"] == "timer"]
         made = any(self.nodes.get(i, {}).get("type") == "timer" for i in self.applied.created)
-        if made and sum(not n["data"].get("done") for n in timers) > MAX_TIMERS:
+        if made:
+            self._timer_limit()
+
+    def _timer_limit(self) -> None:
+        timers = [n for n in self.nodes.values() if n["type"] == "timer"]
+        if sum(not n["data"].get("done") for n in timers) > MAX_TIMERS:
             raise TimerLimit(f"A board holds at most {MAX_TIMERS} waiting reminders.")
 
     def _add_arrow(self, element: NewElement) -> None:
@@ -538,6 +544,8 @@ class _Plan:
             self._put(element_id, {**node, "place": {**node["place"], "x": x, "y": y}})
 
     def change(self) -> None:
+        # A done reminder brought back, or given a new moment, waits again and counts.
+        reopened = False
         for change in self.batch.changes:
             given = change.model_fields_set
             if change.id in self.edges:
@@ -549,11 +557,15 @@ class _Plan:
             if "label" in given:
                 raise ValidationFailed(f"{change.id}: only an arrow takes label")
             node = self._restyle(change, node, given)
+            was_done = node["type"] == "timer" and bool(node["data"].get("done"))
             node = self._retime(change, node, given)
+            reopened |= was_done and not node["data"].get("done")
             node = self._resize(change, node, given)
             node = self._reattach(change, node, given)
             self._put(change.id, self._move(change, node, given))
             self.applied.ids.append(change.id)
+        if reopened:
+            self._timer_limit()
 
     def _relabel(self, change: Change, given: set[str]) -> None:
         if given != {"id", "label"}:
@@ -606,7 +618,7 @@ class _Plan:
         return {**node, "data": data}
 
     def _retime(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
-        wanted = given & {"note", "at", "repeat"}
+        wanted = given & {"note", "at", "repeat", "done"}
         if not wanted:
             return node
         if node["type"] != "timer":
@@ -625,6 +637,17 @@ class _Plan:
                 raise ValidationFailed(f"{change.id}: a status reminder does not repeat")
             data.pop("repeat", None)
             data |= {"repeat": change.repeat} if change.repeat else {}
+        if change.done is not None:
+            # A repeating one moves on to its next time in the person's own calendar, which
+            # only their browser knows.
+            if change.done and data.get("repeat") and not data.get("watch"):
+                raise ValidationFailed(
+                    f"{change.id}: a repeating reminder is not ticked done; give it a new `at`, "
+                    "or `repeat: null` first"
+                )
+            data.pop("snoozedUntil", None)
+            data.pop("done", None)
+            data |= {"done": True} if change.done else {}
         return {**node, "data": data}
 
     def _resize(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:

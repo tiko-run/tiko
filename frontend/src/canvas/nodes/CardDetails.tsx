@@ -109,10 +109,16 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
         </Button>
         {/* Some trackers give no page for a task, as most CalDAV servers do. */}
         {task.url && (
+          // "Open" alone: "Open in the demo tracker" did not fit next to Collapse card.
           <Button variant="outline" size="sm" asChild>
-            <a href={task.url} {...linkProps}>
+            <a
+              href={task.url}
+              {...linkProps}
+              aria-label={`Open in ${sourceName(task.source)}`}
+              title={`Open in ${sourceName(task.source)}`}
+            >
               <SourceMark source={task.source} />
-              Open in {sourceName(task.source)}
+              Open
               <ExternalLink strokeWidth={1.75} />
             </a>
           </Button>

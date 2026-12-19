@@ -2213,3 +2213,17 @@ test('an empty cell sorts by the value it shows from its parent', () => {
   expect(order()).toEqual(['Parent', 'Inherits', 'Own'])
   writeSort('g', [])
 })
+
+test('Fit to the plan takes the dates the view draws, a following row its tracker dates', async () => {
+  renderGantt({}, following, OFF, {
+    'DEMO-1': { ...task, start: '2026-11-20', due: '2026-11-25' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Fit to the plan' }))
+  // Design review on Oct 12 to DEMO-1 in the tracker on Nov 25, two days of room each side.
+  expect([current().start, current().end, current().scale]).toEqual([
+    '2026-10-10',
+    '2026-11-27',
+    'week',
+  ])
+})

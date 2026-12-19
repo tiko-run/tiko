@@ -5,6 +5,7 @@ import { FILTER_BAR, shownRows } from '@/modules/gantt/filters'
 import type { GanttContent } from '@/modules/gantt/schema'
 import {
   dayAt,
+  fitsRange,
   formatDay,
   makeAxis,
   newSpan,
@@ -173,4 +174,33 @@ export function acceptCard(
     visible[slot - 1]?.depth ?? 0,
   )
   return next && !overFull(content, next) ? next : null
+}
+
+/** The range and scale that show every bar, stage and milestone with a little room around them;
+ * null for an empty plan or one longer than a Gantt may be. */
+export function fitToPlan(content: GanttContent): GanttContent | null {
+  let first = Infinity
+  let last = -Infinity
+  const take = (day: string) => {
+    const at = parseDay(day)
+    first = Math.min(first, at)
+    last = Math.max(last, at)
+  }
+  for (const row of content.rows) {
+    take(row.start)
+    take(row.end)
+    for (const stage of row.stages ?? []) {
+      take(stage.start)
+      take(stage.end)
+    }
+  }
+  content.milestones.forEach((m) => take(m.date))
+  if (first === Infinity) return null
+  const room = Math.max(1, Math.round((last - first) * 0.05))
+  const start = first - room
+  const end = last + room
+  if (!fitsRange(start, end)) return null
+  const days = end - start + 1
+  const scale: Scale = days <= 21 ? 'day' : days <= 120 ? 'week' : days <= 550 ? 'month' : 'quarter'
+  return { ...content, start: formatDay(start), end: formatDay(end), scale }
 }

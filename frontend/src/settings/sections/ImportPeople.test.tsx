@@ -20,7 +20,7 @@ test('an import checks first, shows what changes, then applies the same table', 
   vi.stubGlobal('fetch', fetchMock)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ImportPeople />
+      <ImportPeople admin />
     </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Import…' }))
@@ -59,7 +59,7 @@ test('a check is for the table it saw, and its refusal stays under the table', a
   vi.stubGlobal('fetch', fetchMock)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ImportPeople />
+      <ImportPeople admin />
     </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Import…' }))
@@ -76,4 +76,21 @@ test('a check is for the table it saw, and its refusal stays under the table', a
   fireEvent.change(box, { target: { value: 'name\nBob\nCid' } })
   expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument()
+})
+
+test('a member imports without archiving the rest', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(answer(true))),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ImportPeople admin={false} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Import…' }))
+  await screen.findByRole('textbox', { name: 'People table' })
+  expect(
+    screen.queryByLabelText('Archive people added by hand who are not in the table'),
+  ).toBeNull()
 })

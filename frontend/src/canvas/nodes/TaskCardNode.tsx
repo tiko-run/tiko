@@ -30,6 +30,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const { updateNodeData } = useReactFlow()
   const [open, setOpen] = useState(false)
   const pressedAt = useRef<{ x: number; y: number } | null>(null)
+  const anchor = useRef<HTMLDivElement>(null)
   const noToken = task?.state === 'no_token'
   // Its tracker is not connected here, as on a board imported from another tiko.
   const notConnected = task?.state === 'not_connected'
@@ -52,7 +53,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
     // Shift-click extends the selection, and the key link goes straight to the tracker.
     if (event.shiftKey || (event.target as Element).closest('a')) return
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP) return
-    setOpen(true)
+    // A second click on the card closes the mini-card it opened.
+    setOpen((now) => !now)
   }
 
   // One inline flow, like Confluence's issue macro: wrapped lines start at the left edge.
@@ -61,6 +63,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <div
+            ref={anchor}
             onPointerDown={onPointerDown}
             onClick={onClick}
             className={cn(
@@ -146,7 +149,15 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
           </div>
         </PopoverAnchor>
         {task && !missing && (
-          <PopoverContent align="start" className="w-80 p-3">
+          <PopoverContent
+            align="start"
+            className="w-80 p-3"
+            // A press on the card itself is its own click, which toggles; closing here too
+            // would open the mini-card again at once.
+            onPointerDownOutside={(event) => {
+              if (anchor.current?.contains(event.target as Node)) event.preventDefault()
+            }}
+          >
             <CardDetails
               task={task}
               collapsed={collapsed}

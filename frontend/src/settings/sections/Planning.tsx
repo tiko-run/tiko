@@ -243,7 +243,7 @@ function People({
         <p className="text-muted-foreground text-[13px]">
           Who stages are planned for. Most of them never sign in; accounts are a list of their own.
         </p>
-        {admin && <ImportPeople />}
+        <ImportPeople admin={admin} />
       </div>
       {active.length > 0 && (
         <ul className="flex flex-col gap-2">

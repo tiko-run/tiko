@@ -264,7 +264,7 @@ def test_an_import_previews_then_applies_the_same(app, admin):
     assert found["Bob Stone"]["from_hook"] is None
 
 
-def test_an_import_leaves_a_webhooks_people_and_is_for_admins(app, admin):
+def test_an_import_leaves_a_webhooks_people_and_only_an_admin_archives(app, admin):
     hook_id, secret = make(admin)
     deliver(app, hook_id, secret, {"people": [ANN]})
     body = {"people": [{"name": "Ann Lee", "teams": ["Loans"]}], "archive_missing": True}
@@ -273,6 +273,9 @@ def test_an_import_leaves_a_webhooks_people_and_is_for_admins(app, admin):
     assert people(admin)["Ann Lee"]["teams"] == ["Payments"]
     member = join(app, invite(admin))
     assert member.post("/api/planning/people/import", json=body).status_code == 403
+    kept = {"people": [{"name": "Dee", "teams": []}]}
+    assert member.post("/api/planning/people/import", json=kept).status_code == 200
+    assert "Dee" in people(admin)
 
 
 def test_read_planning_says_where_a_person_comes_from(app, admin):

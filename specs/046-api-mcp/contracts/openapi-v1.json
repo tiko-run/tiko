@@ -395,6 +395,14 @@
             ],
             "title": "Dash"
           },
+          "done": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Done"
+          },
           "frame": {
             "anyOf": [
               {

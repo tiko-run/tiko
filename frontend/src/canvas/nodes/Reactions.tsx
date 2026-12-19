@@ -15,6 +15,10 @@ const LEAVE_MS = 150
 const OPEN_MS = 300
 // Keeps a press on a chip from selecting or dragging the element under it.
 const OWN_POINTER = 'nodrag nopan nowheel'
+// A tab hung from the element's bottom edge: solid, joined to its border, round only below, so
+// it never covers what the element says.
+const TAB =
+  'bg-card border-border flex h-5 items-center rounded-t-none rounded-b-md border border-t-0 px-1.5'
 
 function Emoji({ id, size }: { id: ReactionId; size: number }) {
   const { source } = useReactions()
@@ -50,7 +54,7 @@ export function ReactionPicker({ onPick }: { onPick: (id: ReactionId) => void })
   )
 }
 
-/** Reactions along the bottom edge of a sticky or a card, with a button to add one. */
+/** Reactions hung under a sticky or a card, with a button to add one. */
 export function Reactions({ id, data }: { id: string; data: Record<string, unknown> }) {
   const { me, react } = useReactions()
   const [picking, setPicking] = useState(false)
@@ -61,8 +65,9 @@ export function Reactions({ id, data }: { id: string; data: Record<string, unkno
     <div
       className={cn(
         OWN_POINTER,
-        // Straddles the bottom edge by half a chip; more rows grow downwards.
-        'reactions absolute top-full left-2 z-10 flex w-max -translate-y-3 flex-wrap gap-1',
+        // Over the element's bottom border by a pixel, so the tabs join it; more rows grow
+        // downwards.
+        'reactions absolute top-full left-2 z-10 -mt-px flex w-max flex-wrap gap-1',
         picking && 'picking',
       )}
       // As wide as the element, so many reactions wrap; a narrow card still fits a few in a row.
@@ -86,9 +91,9 @@ export function Reactions({ id, data }: { id: string; data: Record<string, unkno
               type="button"
               aria-label="Add reaction"
               title="Add reaction"
-              className="reaction-add bg-card border-foreground/10 text-muted-foreground hover:text-foreground flex h-6 items-center rounded-full border px-1.5"
+              className={cn(TAB, 'reaction-add text-muted-foreground hover:text-foreground')}
             >
-              <SmilePlus className="size-4" strokeWidth={1.75} />
+              <SmilePlus className="size-3.5" strokeWidth={1.75} />
             </button>
           </PopoverTrigger>
           <PopoverContent
@@ -131,12 +136,15 @@ function Chip({
       aria-disabled={!onToggle}
       onClick={onToggle}
       className={cn(
-        'bg-card border-foreground/10 flex h-6 items-center gap-1 rounded-full border px-1.5 text-xs tabular-nums',
-        onToggle ? 'hover:border-primary/40' : 'cursor-default',
-        own && 'border-primary/35 bg-primary/[0.06] text-primary font-medium',
+        TAB,
+        'gap-1 text-[11px] tabular-nums',
+        onToggle ? 'hover:text-primary' : 'cursor-default',
+        // Tinted but solid: the board's dots must not show through.
+        own &&
+          'border-primary/40 text-primary bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))] font-medium',
       )}
     >
-      <Emoji id={emoji} size={16} />
+      <Emoji id={emoji} size={14} />
       {people.length}
     </button>
   )

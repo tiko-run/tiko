@@ -92,6 +92,7 @@ import {
   BOARD_ROWS,
   MAX_ROWS,
   fitLabel,
+  fitToPlan,
   panelSticks,
   range,
   ROW_HEIGHT,
@@ -1659,6 +1660,15 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
   const [draft, setDraft] = useState({ start: content.start, end: content.end })
   const valid =
     Boolean(draft.start && draft.end) && fitsRange(parseDay(draft.start), parseDay(draft.end))
+  const tasks = useContext(TasksContext)
+  // From the dates the view draws: a row that follows its tracker shows the tracker's.
+  const drawn = fitToPlan(
+    followTracker(content, (row) => {
+      const task = rowTask(row)
+      return task && tasks[taskRef(task)]
+    }),
+  )
+  const fitted = drawn && { ...content, start: drawn.start, end: drawn.end, scale: drawn.scale }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -1703,6 +1713,20 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
           )}
           <Button type="submit" size="sm" disabled={!valid}>
             Apply
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!fitted}
+            title="Dates and scale that show every bar and milestone"
+            onClick={() => {
+              if (!fitted) return
+              onChange(fitted)
+              setOpen(false)
+            }}
+          >
+            Fit to the plan
           </Button>
         </form>
       </PopoverContent>

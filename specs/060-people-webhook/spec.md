@@ -55,7 +55,7 @@
 
 ### By hand and in the guide
 
-16. **Import in Settings (slice 2).** Settings → Planning → People gets **Import…** for a workspace admin: a CSV file or a pasted table with `name` and `teams` (separated by `;`). It uses the same plan step, so the preview is what applies. Imported people are hand-kept and get no key; a webhook's people are left as they are and counted as owned elsewhere. "Archive people who are not in the file" is off by default and archives only hand-kept people, never a webhook's or a tracker's.
+16. **Import in Settings (slice 2).** Settings → Planning → People gets **Import…** for everyone who may add a person (since 2026-12-19; first for a workspace admin): a CSV file or a pasted table with `name` and `teams` (separated by `;`). It uses the same plan step, so the preview is what applies. Imported people are hand-kept and get no key; a webhook's people are left as they are and counted as owned elsewhere. "Archive people who are not in the file" is off by default, offered to a workspace admin only, and archives only hand-kept people, never a webhook's or a tracker's.
 17. **Guide.** A page with the shape, `curl`, and a short Google Apps Script that sends a spreadsheet's rows on a time trigger (every 15 minutes), so a team keeps its list in a sheet and tiko follows. The privacy page says backups hold the keys.
 
 ### Who sees the people
@@ -75,7 +75,7 @@
 
 - **Core**: a delivery lands only in its webhook's workspace, also with a stray session cookie; wrong secret, wrong id, replaced, paused and removed all `401` and stay out of the log; the per-address budget for wrong secrets; `413`; `429`; all or nothing; one live notice per change and none without one; errors without names or addresses; a member who is not an admin cannot see or make webhooks; off on the demo.
 - **People**: matching by key, an unknown key, name fallback among keyless people only, two candidates, duplicates in a delivery, a rename with and without keys, archive and unarchive under both `missing` modes, hand archiving, owned elsewhere, the `409` on name and teams, removing a webhook, the 5000 cap, Planning off, no `key` in the Planning view, the public view or a `.tiko` export, a `.tiko` import adding time off to an owned person.
-- **Import**: CSV and pasted table, the preview equal to what applies, the archive box off by default and limited to hand-kept people, admin only.
+- **Import**: CSV and pasted table, the preview equal to what applies, the archive box off by default, limited to hand-kept people and to an admin.
 - **By hand**: the guide's script against a stand, a sheet edited, the People list following.
 
 ## Slices

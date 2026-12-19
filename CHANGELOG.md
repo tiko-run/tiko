@@ -6,11 +6,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- AI agents tick reminders done, or bring one back, through MCP and API v1. See [Reminders](https://docs.tiko.run/api/#reminders).
+- **Fit to the plan** under a Gantt's **Dates** sets its dates and scale so every bar, stage and milestone is in view.
 - Fold Gantt columns you do not need right now: click a column's name to turn it into a thin strip, and click the strip to bring it back at the same width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
 - Sort a Gantt by its columns: by a field, by name or by dates, with up to three keys. The sort is yours alone and keeps each task under its parent; clear it and the rows come back in the order your team arranged. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
 
 ### Changed
 
+- Reactions hang under a card or a sticky as small tabs joined to its edge, so they no longer cover the key, the status or the text. Your own reaction is tinted, not see-through.
+- A second click on a card closes its mini-card, and the mini-card's button reads **Open**, so it fits next to **Collapse card** for every tracker.
+- Everyone who can add a person to Planning can now import people from a table. Archiving the people who are not in the table stays with an admin.
 - Column edges in a Gantt are easier to grab for resizing, both the task column and the field columns.
 
 ### Fixed

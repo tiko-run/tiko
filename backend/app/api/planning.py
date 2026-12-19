@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.api import deps
 from app.api.deps import CurrentPerson, WorkspaceAdmin, members
-from app.domain.errors import NotFound, ValidationFailed
+from app.domain.errors import Forbidden, NotFound, ValidationFailed
 from app.domain.members import Members
 from app.domain.people_sync import MAX_DELIVERY, Counts, DeliveryRefused, PeopleDelivery
 from app.domain.planning import (
@@ -81,7 +81,8 @@ class ImportedPerson(BaseModel):
 
 class ImportIn(BaseModel):
     people: list[ImportedPerson] = Field(max_length=MAX_DELIVERY)
-    # People typed by hand who are not in the file are archived.
+    # People typed by hand who are not in the file are archived; an admin's call, since the
+    # list is the whole workspace's.
     archive_missing: bool = False
     # Answers what would change, and changes nothing.
     dry_run: bool = False
@@ -96,8 +97,11 @@ class ImportOut(BaseModel):
 
 
 @router.post("/people/import")
-def import_people(body: ImportIn, admin: WorkspaceAdmin, service: PlanningDep) -> ImportOut:
-    """People from a file or a pasted table, by the webhook's rules, kept by hand (spec 060)."""
+def import_people(body: ImportIn, person: CurrentPerson, service: PlanningDep) -> ImportOut:
+    """People from a file or a pasted table, by the webhook's rules, kept by hand (spec 060).
+    Anyone who may add a person may import; archiving the rest is for an admin."""
+    if body.archive_missing and person.role != "admin":
+        raise Forbidden("Only an admin can archive people who are not in the table.")
     delivery = PeopleDelivery(
         people=[p.model_dump() for p in body.people],
         missing="archive" if body.archive_missing else "keep",

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider } from '@xyflow/react'
 import { beforeAll, expect, test } from 'vitest'
 import type { Task } from '@/api/tasks'
@@ -73,7 +73,7 @@ test('a missing task says so and opens no mini-card', () => {
   const label = screen.getByText('Not found or no access')
   fireEvent.pointerDown(label)
   fireEvent.click(label)
-  expect(screen.queryByText('Open in Jira')).toBeNull()
+  expect(screen.queryByRole('link', { name: /Open in Jira/ })).toBeNull()
 })
 
 test('a click opens the mini-card with assignee, priority and a Jira link', () => {
@@ -87,12 +87,25 @@ test('a click opens the mini-card with assignee, priority and a Jira link', () =
   expect(screen.getByRole('button', { name: /Expand card/ })).toBeTruthy()
 })
 
+test('a second click on the card closes its mini-card', async () => {
+  renderCard({ key: 'DEMO-1', collapsed: true }, { 'DEMO-1': task })
+  const key = screen.getByText('DEMO-1')
+  const click = () => {
+    fireEvent.pointerDown(key, { clientX: 10, clientY: 10 })
+    fireEvent.click(key, { clientX: 10, clientY: 10 })
+  }
+  click()
+  expect(screen.getByRole('link', { name: /Open in Jira/ })).toBeTruthy()
+  click()
+  await waitFor(() => expect(screen.queryByRole('link', { name: /Open in Jira/ })).toBeNull())
+})
+
 test('a drag does not open the mini-card', () => {
   renderCard({ key: 'DEMO-1', collapsed: true }, { 'DEMO-1': task })
   const key = screen.getByText('DEMO-1')
   fireEvent.pointerDown(key, { clientX: 10, clientY: 10 })
   fireEvent.click(key, { clientX: 60, clientY: 10 })
-  expect(screen.queryByText('Open in Jira')).toBeNull()
+  expect(screen.queryByRole('link', { name: /Open in Jira/ })).toBeNull()
 })
 
 test('a card without a token of your own shows only the key and how to connect', () => {

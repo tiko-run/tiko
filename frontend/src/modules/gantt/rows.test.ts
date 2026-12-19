@@ -4,6 +4,7 @@ import {
   addRows,
   axisOf,
   bodyHeight,
+  fitToPlan,
   HEADER,
   MAX_ROWS,
   ROW_HEIGHT,
@@ -96,5 +97,31 @@ describe('card drop', () => {
     const named = { ...base, rows: [{ ...row('a', 'DEMO-1'), source: 'jira' }] }
     const next = acceptCard(named, { key: 'DEMO-1', source: 'demo' }, { x: 300, y: 60 }, WIDTH, OFF)
     expect(next?.rows.map((r) => r.source).sort()).toEqual(['demo', 'jira'])
+  })
+})
+
+describe('fit to the plan', () => {
+  it('takes in every bar, stage and milestone with a little room, at a scale that suits', () => {
+    const plan: GanttContent = {
+      ...base,
+      rows: [
+        { ...row('a'), start: '2026-10-05', end: '2026-10-09' },
+        {
+          ...row('b'),
+          start: '2026-11-02',
+          end: '2026-11-06',
+          stages: [{ id: 's', type: 't', start: '2026-11-02', end: '2026-12-31', people: [] }],
+        },
+      ],
+      milestones: [{ id: 'm', date: '2026-09-28', title: 'Kickoff' }],
+    }
+    const fitted = fitToPlan(plan)!
+    // 2026-09-28 to 2026-12-31 is 94 days apart: 5 days of room on each side, weeks.
+    expect([fitted.start, fitted.end, fitted.scale]).toEqual(['2026-09-23', '2027-01-05', 'week'])
+    expect(fitToPlan({ ...base, rows: [row('a')] })!.scale).toBe('day')
+  })
+
+  it('has nothing to fit in an empty plan', () => {
+    expect(fitToPlan({ ...base, rows: [], milestones: [] })).toBeNull()
   })
 })

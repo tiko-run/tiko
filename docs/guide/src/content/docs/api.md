@@ -136,6 +136,7 @@ A reminder is an element of kind `timer`. It rings in tiko for whoever has the b
 - **Limit:** a board holds at most 50 reminders that have not gone off and been marked done; one more is refused with `409 timer_limit`.
 - **Past moments** are refused.
 - **Changes:** `PATCH …/elements` changes the `note`, `at` and `repeat` of reminders you added; removing an element you added takes your reminders on it along.
+- **Done:** `{"id": "<reminder>", "done": true}` ticks a reminder done, `false` brings it back. A repeating reminder is not ticked: give it a new `at`, or `"repeat": null` first. A reminder someone set by hand changes only with a key that has full access.
 - **Moving:** a reminder on an element goes wherever the element goes and takes no place of its own. `{"id": "<reminder>", "on": "<element>"}` hangs it on another element, `"on": null` sets it free where it is. A free reminder takes `x`, `y` and a `frame`, as when you add it.
 
 ### Full access and saved copies
