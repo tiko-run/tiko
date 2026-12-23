@@ -1900,6 +1900,59 @@
         "title": "ModuleRead",
         "type": "object"
       },
+      "MoveIn": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "rows": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          },
+          "to": {
+            "maxLength": 100,
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "to"
+        ],
+        "title": "MoveIn",
+        "type": "object"
+      },
       "Named": {
         "properties": {
           "id": {
@@ -2801,6 +2854,51 @@
           "dates"
         ],
         "title": "RowOut",
+        "type": "object"
+      },
+      "RowsMoved": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "overwrote": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Overwrote",
+            "type": "array"
+          },
+          "renamed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Renamed",
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "unlinked": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "title": "Unlinked",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "RowsMoved",
         "type": "object"
       },
       "SearchIn": {
@@ -5082,6 +5180,123 @@
           }
         ],
         "summary": "Change Gantt",
+        "tags": [
+          "writing"
+        ]
+      }
+    },
+    "/boards/{board_id}/modules/{module_id}/move": {
+      "post": {
+        "description": "Moves rows to another Gantt on the board, all or none, with stages, values, dates and the\nlinks among them. Dates stay; the target's range widens to show them. A key changes Gantts it\nadded; a person's need full access. tiko saves the board before.",
+        "operationId": "move_gantt_rows_boards__board_id__modules__module_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "title": "Board Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "title": "Module Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsMoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that stopped working"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The key may not do this, or keys are switched off"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found, or not among what the key reaches"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `not_api_element`, it was not added through the API; `conflict`, the board kept changing while tiko saved a copy"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request does not match the schema"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Over a budget; see Retry-After"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Move Gantt Rows",
         "tags": [
           "writing"
         ]
