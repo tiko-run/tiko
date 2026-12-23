@@ -118,7 +118,7 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 
 What people made stays theirs: a key moves and restyles any element, but changes the text of, and removes, only what was added through the API by you, unless it has full access (below). Text people wrote never changes behind their back, and nothing they made disappears. During a vote, the elements in it keep their words and look.
 
-**Coming in the next release:** `locked: true` in a change keeps any element but an arrow or a reminder in place, for everyone, and every element says whether it is `locked`. A call that would move, change or remove a locked element is refused whole with `409 element_locked`; so is adding to a locked frame that would have to grow. Send `locked: false` first, or in the same change as the move; to remove the element, unlock it in a call before.
+**Coming in the next release:** `locked: true` in a change keeps any element but an arrow or a reminder in place, for everyone, and every element that can be locked says whether it is `locked`. The rows of a locked Gantt still change. Any other call that would move, change or remove a locked element is refused whole with `409 element_locked`; so is adding to a locked frame that would have to grow. Send `locked: false` first, or in the same change as the move; to remove the element, unlock it in a call before.
 
 ### Trying a change first
 

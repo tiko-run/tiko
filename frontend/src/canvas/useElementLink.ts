@@ -33,21 +33,26 @@ export function useElementLink(
   const target = useAddressElement()
   const ready = useStore((state) => state.panZoom !== null && state.width > 0)
   const store = useStoreApi()
-  const latest = useRef({ exists, jump })
+  const move = (id: string) => {
+    jump(id, store.getState().panZoom)
+    clearElement()
+  }
+  const latest = useRef({ exists, move })
   useEffect(() => {
-    latest.current = { exists, jump }
+    latest.current = { exists, move }
   })
   useEffect(() => {
+    if (!target || !ready || !settled || !latest.current.exists(target)) return
+    // After the frame that drew the board, so the move starts from a laid out one.
+    const frame = requestAnimationFrame(() => latest.current.move(target))
+    return () => cancelAnimationFrame(frame)
+  }, [target, ready, settled, nodes])
+  // Apart from the check above: edits of others redraw the nodes and must not put this off.
+  useEffect(() => {
     if (!target || !ready || !settled) return
-    if (latest.current.exists(target)) {
-      // After the frame that drew the board, so the move starts from a laid out one.
-      const frame = requestAnimationFrame(() => {
-        latest.current.jump(target, store.getState().panZoom)
-        clearElement()
-      })
-      return () => cancelAnimationFrame(frame)
-    }
     const timer = setTimeout(() => {
+      // An arrow may have come without any change of the nodes.
+      if (latest.current.exists(target)) return latest.current.move(target)
       toast(
         synced
           ? 'The element this link points at is not on the board any more'
@@ -56,6 +61,6 @@ export function useElementLink(
       clearElement()
     }, WAIT_MS)
     return () => clearTimeout(timer)
-  }, [target, ready, settled, synced, nodes, store])
+  }, [target, ready, settled, synced])
   return target !== null
 }

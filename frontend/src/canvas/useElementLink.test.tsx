@@ -12,9 +12,11 @@ vi.mock('@xyflow/react', () => ({
 const node = (id: string) => ({ id }) as AppNode
 const jump = vi.fn()
 
+const arrows = new Set<string>()
+
 function Board(props: { nodes: AppNode[]; synced?: boolean; settled?: boolean }) {
   const { nodes, synced = true, settled = true } = props
-  const exists = (id: string) => nodes.some((n) => n.id === id)
+  const exists = (id: string) => arrows.has(id) || nodes.some((n) => n.id === id)
   const linked = useElementLink(nodes, exists, { settled, synced }, jump)
   return <p>{linked ? 'linked' : 'plain'}</p>
 }
@@ -22,6 +24,7 @@ function Board(props: { nodes: AppNode[]; synced?: boolean; settled?: boolean })
 beforeEach(() => {
   vi.useFakeTimers()
   jump.mockClear()
+  arrows.clear()
   window.history.replaceState(null, '', '/?board=b&element=n1')
 })
 afterEach(() => vi.useRealTimers())
@@ -68,4 +71,27 @@ test('without a clipboard the link is shown to copy by hand', async () => {
   render(<Toaster />)
   await copyElementLink('b', 'n1')
   expect(await screen.findByText(/\?board=b&element=n1$/)).toBeTruthy()
+})
+
+test('edits of others do not put off the word that the element is gone', () => {
+  const { rerender } = render(<Board nodes={[node('other')]} />)
+  for (let i = 0; i < 3; i++) {
+    wait(700)
+    rerender(<Board nodes={[node('other')]} />)
+  }
+  expect(window.location.search).toBe('?board=b')
+})
+
+test('an arrow that comes while waiting is moved to, though no node changed', () => {
+  render(<Board nodes={[]} />)
+  wait(500)
+  arrows.add('n1')
+  wait(1500)
+  expect(jump).toHaveBeenCalledExactlyOnceWith('n1', 'pan')
+})
+
+test('an empty element in the address holds nothing back', () => {
+  window.history.replaceState(null, '', '/?board=b&element=')
+  render(<Board nodes={[node('n1')]} />)
+  expect(screen.getByText('plain')).toBeTruthy()
 })

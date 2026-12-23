@@ -326,7 +326,9 @@ class Room:
         if self.locked_until is not None and time.time() >= self.locked_until:
             locked = frozenset()
         nodes, edges = self.live.read()
-        good, kept, _ = repaired(nodes, edges, from_board(self.last)[0], None, locked)
+        previous = from_board(self.last)[0]
+        relocked = self.live.relocked()
+        good, kept, _ = repaired(nodes, edges, previous, None, locked, relocked=relocked)
         return good, kept
 
     def check(self, hold: bool = True) -> None:

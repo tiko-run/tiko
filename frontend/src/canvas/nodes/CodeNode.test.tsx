@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider, useNodesState } from '@xyflow/react'
 import { useEffect } from 'react'
+import { Toaster } from 'sonner'
 import { beforeAll, expect, test, vi } from 'vitest'
 import { CodeNode } from '@/canvas/nodes/CodeNode'
+import { withLockedView } from '@/canvas/lock'
 import { ReadOnlyContext } from '@/canvas/readonly'
 import type { AppNode, CodeData } from '@/canvas/types'
 
-const nodeTypes = { code: CodeNode }
+const nodeTypes = { code: withLockedView(CodeNode) }
 
 beforeAll(() => {
   // xyflow measures nodes; jsdom has no layout.
@@ -187,4 +189,20 @@ test('an unchanged draft never overwrites text someone else saved meanwhile', ()
   )
   act(() => setCurrent((nodes) => nodes.map((n) => ({ ...n, hidden: true }))))
   expect(saved().text).toBe('B')
+})
+
+test('a title being typed when the block is locked can still be copied', async () => {
+  render(<Toaster />)
+  show({ text: 'a = 1', language: 'python', title: 'Old' }, { selected: true })
+  fireEvent.doubleClick(screen.getByText('Old'))
+  fireEvent.change(screen.getByLabelText('Add a title'), { target: { value: 'New name' } })
+  act(() =>
+    setCurrent((nodes) =>
+      nodes.map((n) => ({ ...n, data: { ...n.data, lock: 'bob' } }) as AppNode),
+    ),
+  )
+  expect(await screen.findByText('Locked while you were typing')).toBeTruthy()
+  expect(screen.getByText('Copy text')).toBeTruthy()
+  expect(screen.getByText('Old')).toBeTruthy()
+  expect(saved().title).toBe('Old')
 })

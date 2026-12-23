@@ -379,10 +379,12 @@ def held(
         return before
     if LOCK_KEY not in now["data"]:
         return now
-    module = before["type"] == "module"
+    # Content fits the kind it was made for: under a swapped one the element comes back whole.
+    same = now["type"] == before["type"] and now["data"].get("kind") == before["data"].get("kind")
+    module = same and before["type"] == "module"
 
     def free(key: str) -> bool:
-        return key.startswith(REACTION_KEY) or (module and key == "content")
+        return same and (key.startswith(REACTION_KEY) or (module and key == "content"))
 
     size = before["size"]
     if module and size.get("width") == now["size"].get("width"):
@@ -608,6 +610,10 @@ class LiveDoc:
     def apply_json(self, board: BoardDoc, origin: Any = SERVER) -> None:
         self.write(*from_board(board), origin=origin)
 
+    def relocked(self) -> frozenset[str]:
+        """Elements whose lock was written since the last repair."""
+        return frozenset(self._relocked)
+
     def _watch_locks(self) -> Any:
         # Holds the set and not the document, as the watchers below do.
         relocked = self._relocked
@@ -740,7 +746,7 @@ class LiveDoc:
                 locked,
                 made=self._node_models,
                 hold=hold,
-                relocked=frozenset(self._relocked),
+                relocked=self.relocked(),
             )
             self.write(good, kept, current=(nodes, edges))
             # Rows the repair itself rewrote are read again next time.

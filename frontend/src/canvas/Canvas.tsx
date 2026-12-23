@@ -406,6 +406,7 @@ export function BoardCanvas({
     if (linked || lastView !== null || !panZoom || !ready || fittedWith.current === panZoom) return
     const frame = requestAnimationFrame(() => {
       fittedWith.current = panZoom
+      arrived.current = true
       fit(FIT_NEW_BOARD)
     })
     return () => cancelAnimationFrame(frame)
@@ -1339,7 +1340,7 @@ export function BoardCanvas({
 
   const toLock = inBar.filter(lockable)
   // Unlock only when all of it is locked: a mixed selection is locked whole.
-  const allLocked = inBar.length > 0 && inBar.every(lockOf)
+  const allLocked = toLock.length > 0 && toLock.every(lockOf)
   const toggleLock = () => {
     if (meId) setNodes((current) => withLock(current, allLocked ? null : meId))
   }
@@ -1361,6 +1362,7 @@ export function BoardCanvas({
   const selectedEdges = edges.filter((e) => e.selected)
   const linkTo =
     selected.length + selectedEdges.length === 1 ? (selected[0] ?? selectedEdges[0]) : undefined
+  const deletable = selectedEdges.length > 0 || selected.some((n) => !lockOf(n))
   const deleteSelection = () =>
     void deleteElements({
       nodes: nodes.filter((n) => n.selected),
@@ -1642,7 +1644,7 @@ export function BoardCanvas({
             conversion ? { to: conversion.to, run: () => convertTo(conversion.node) } : undefined
           }
           onDuplicate={duplicate}
-          onDelete={deleteSelection}
+          onDelete={deletable ? deleteSelection : undefined}
           lock={lockAction}
           onSaveSticker={saveSticker}
           savedStickers={savedStickers}
@@ -1743,7 +1745,7 @@ export function BoardCanvas({
                                   onAddCards={addCards}
                                   onAddModule={addModule}
                                   onAddImages={(files, point) => void addImages(files, point)}
-                                  onDelete={allLocked ? undefined : deleteSelection}
+                                  onDelete={deletable ? deleteSelection : undefined}
                                   lock={lockAction}
                                   onCopyLink={
                                     linkTo && (() => void copyElementLink(board.id, linkTo.id))

@@ -8,6 +8,7 @@ import {
 import { Check, ChevronDown, ChevronRight, Copy, ListOrdered } from 'lucide-react'
 import {
   memo,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -24,7 +25,7 @@ import type { Token } from '@/canvas/code/highlight'
 import { LanguagePicker } from '@/canvas/code/LanguagePicker'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
-import { useReadOnly } from '@/canvas/readonly'
+import { ReadOnlyContext, useReadOnly } from '@/canvas/readonly'
 import { useLockedOut } from '@/canvas/useLockedOut'
 import type { CodeData, CodeNode as CodeNodeType } from '@/canvas/types'
 import { Button } from '@/components/ui/button'
@@ -161,6 +162,7 @@ function lineCount(text: string) {
 function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
   const { updateNode, updateNodeData } = useReactFlow()
   const readOnly = useReadOnly()
+  const viewer = useContext(ReadOnlyContext)
   // The height follows the code. A stored one, left by an older build, pins the box: folding
   // then shrinks the block inside it and arrows stay at the old middle.
   useEffect(() => {
@@ -266,21 +268,23 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
             <span className="shrink-0 px-1.5">{LANGUAGE_NAMES[data.language]}</span>
           )}
           <span className="flex min-w-0 flex-1 items-center gap-1">
-            {editable ? (
+            {/* Stays under a lock too: its editor then offers the typed title to copy. */}
+            {selected && !viewer ? (
               <EditableText
                 nodeId={id}
                 value={data.title ?? ''}
                 field="title"
                 maxLength={200}
-                placeholder="Add a title"
+                placeholder={readOnly ? '' : 'Add a title'}
                 singleLine
                 startFresh={false}
                 className="text-foreground min-w-0 truncate font-medium whitespace-nowrap"
               />
             ) : data.title ? (
               <span className="text-foreground min-w-0 truncate font-medium">{data.title}</span>
-            ) : (
-              collapsed && <span className="min-w-0 truncate font-mono">{firstLine}</span>
+            ) : null}
+            {collapsed && !data.title && !editable && (
+              <span className="min-w-0 truncate font-mono">{firstLine}</span>
             )}
             {collapsed && <span className="shrink-0">· {lineCount(data.text)}</span>}
           </span>
