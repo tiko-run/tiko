@@ -743,8 +743,8 @@ def create(app: FastAPI) -> TikoMCP:
         along. Dates stay as they are and the other plan widens to show them, unless it would
         pass 3 years; shift the rows there with change_gantt if asked to. Links to rows that
         stay are removed and listed in `unlinked`. Row ids stay, except those in `renamed`.
-        Refused when the other plan already has one of the tasks. A key changes Gantts it added; a person's need full access. tiko
-        saves a copy of the board first (see list_copies)."""
+        Refused when the other plan already has one of the tasks. A key changes Gantts it added;
+        a person's need full access. tiko saves a copy of the board first (see list_copies)."""
         placed = {"after": after} if after is not None else {}
         body = elements.MoveIn(rows=rows, to=to, parent=parent, dry_run=dry_run, **placed)
         return write(
