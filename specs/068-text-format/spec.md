@@ -57,7 +57,7 @@
 - [x] `markdown` survives a save, a board file, a vote's lock, an element's lock and a copy.
 - [x] Two windows and a guest see the same formatting; one Undo takes an edit back.
 - [x] In the editor, board keys (`N`, Backspace, `⌘A`, `⌘D`) stay in the text, and the board does not scroll under it.
-- [x] By hand in Chrome, Safari and Firefox: Russian and Chinese input, also at the character limit; paste from a web page; a turned note; 50% and 200% zoom; a note whose font shrinks to fit.
+- [ ] By hand in Chrome, Safari and Firefox: Russian and Chinese input, also at the character limit; paste from a web page; a turned note; 50% and 200% zoom; a note whose font shrinks to fit.
 - [x] `make check`, `make smoke`, `make licenses` green; `THIRD_PARTY.md`, guide, API contract, `DESIGN.md` and `CHANGELOG.md` updated.
 
 ## Slices
