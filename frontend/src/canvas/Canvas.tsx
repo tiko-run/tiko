@@ -1113,8 +1113,27 @@ export function BoardCanvas({
       },
       syncContent: (id, content, base) =>
         patchData(id, { content }, base === undefined ? undefined : { content: base }),
+      siblings: (id) => {
+        const modules = getNodes().filter((n): n is ModuleNodeType => n.type === 'module')
+        const kind = modules.find((n) => n.id === id)?.data.kind
+        return modules
+          .filter((n) => n.id !== id && n.data.kind === kind)
+          .map(({ id: other, data }) => ({
+            id: other,
+            title: data.title || findModule(data.kind)?.name || data.kind,
+            content: data.content,
+          }))
+      },
+      writeContents: (contents) =>
+        setNodes((current) =>
+          current.map((n) =>
+            n.type === 'module' && n.id in contents
+              ? { ...n, data: { ...n.data, content: contents[n.id] } }
+              : n,
+          ),
+        ),
     }),
-    [screenToFlowPosition, setNodes, patchData],
+    [screenToFlowPosition, setNodes, patchData, getNodes],
   )
 
   const addModule = (kind: string, screen: XYPosition) => {

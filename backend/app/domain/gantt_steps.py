@@ -261,8 +261,8 @@ class Result(BaseModel):
     brought: dict[int, BroughtOut] = {}
 
 
-class _Failed(Exception):
-    pass
+class Failed(Exception):
+    """A plan refuses a change; the message says why."""
 
 
 def _days(value: str) -> date:
@@ -285,7 +285,7 @@ def _branch_spans(rows: list[dict[str, Any]]) -> dict[str, tuple[date, date]]:
     return out
 
 
-class _Plan:
+class Plan:
     def __init__(self, content: dict[str, Any], context: Context):
         self.content = {**content, "rows": [dict(r) for r in content.get("rows", [])]}
         self.content["links"] = list(content.get("links", []))
@@ -315,9 +315,9 @@ class _Plan:
         for i, row in enumerate(self.rows):
             if row["id"] == row_id:
                 return i
-        raise _Failed(f"{what} {row_id} not found")
+        raise Failed(f"{what} {row_id} not found")
 
-    def _depths(self) -> dict[str, int]:
+    def depths(self) -> dict[str, int]:
         out: dict[str, int] = {}
         for row in self.rows:
             parent = row.get("parent")
@@ -326,7 +326,7 @@ class _Plan:
 
     def _end(self, index: int) -> int:
         """Index just past the last descendant of rows[index]."""
-        depth = self._depths()
+        depth = self.depths()
         base = depth[self.rows[index]["id"]]
         end = index + 1
         while end < len(self.rows) and depth[self.rows[end]["id"]] > base:
@@ -336,7 +336,7 @@ class _Plan:
     def _parents(self) -> set[str]:
         return {r["parent"] for r in self.rows if r.get("parent")}
 
-    def _place(self, block: list[dict[str, Any]], parent: str | None, after: Any) -> None:
+    def place(self, block: list[dict[str, Any]], parent: str | None, after: Any) -> None:
         """Puts a block (a row and its subtree) under `parent`: after a sibling, first (None) or
         last (...); a collapsed parent opens, as in the web app."""
         head = dict(block[0])
@@ -354,20 +354,22 @@ class _Plan:
         else:
             sibling = self._index(after, "sibling")
             if self.rows[sibling].get("parent") != parent:
-                raise _Failed(f"row {after} is not under {parent or 'the top level'}")
+                raise Failed(f"row {after} is not under {parent or 'the top level'}")
             at = self._end(sibling)
         self.rows[at:at] = block
 
-    def _block(self, row_id: str) -> list[dict[str, Any]]:
+    def block(self, row_id: str) -> list[dict[str, Any]]:
         start = self._index(row_id)
         end = self._end(start)
         block = self.rows[start:end]
         del self.rows[start:end]
         return block
 
-    def _planned(self, key: str, source: str) -> str | None:
+    def planned(self, key: str, source: str | None) -> str | None:
         for row in self.rows:
-            if row.get("key") == key and (not row.get("source") or row["source"] == source):
+            if row.get("key") != key:
+                continue
+            if not source or not row.get("source") or row["source"] == source:
                 return row["id"]
         return None
 
@@ -379,35 +381,35 @@ class _Plan:
 
     def add_row(self, index: int, step: Step) -> None:
         if len(self.rows) >= MAX_ROWS:
-            raise _Failed(f"a plan holds at most {MAX_ROWS} rows")
+            raise Failed(f"a plan holds at most {MAX_ROWS} rows")
         if step.id is None:
-            raise _Failed("add_row needs an id")
+            raise Failed("add_row needs an id")
         if any(r["id"] == step.id for r in self.rows):
-            raise _Failed(f"row {step.id} already exists")
+            raise Failed(f"row {step.id} already exists")
         row: dict[str, Any] = {"id": step.id, "title": step.title or ""}
         task = self.context.tasks.get(index) if step.task is not None else None
         if step.task is not None:
             if task is None:
-                raise _Failed(f"task {step.task} not found")
-            existing = self._planned(task.key, task.source)
+                raise Failed(f"task {step.task} not found")
+            existing = self.planned(task.key, task.source)
             if existing:
-                raise _Failed(f"{task.key} is already in this plan as row {existing}")
+                raise Failed(f"{task.key} is already in this plan as row {existing}")
             if step.done is not None:
-                raise _Failed("a task row takes done from its tracker")
+                raise Failed("a task row takes done from its tracker")
             row.update(key=task.key, source=task.source)
             follow = step.follow is not False
             if follow and (step.start or step.end):
-                raise _Failed("a task row follows its tracker's dates; set follow: false first")
+                raise Failed("a task row follows its tracker's dates; set follow: false first")
             if follow:
                 row["follow"] = True
         elif step.follow:
-            raise _Failed("only a task row follows a tracker")
+            raise Failed("only a task row follows a tracker")
         span = task.span if task and row.get("follow") and task.span else self._new_span()
         start, end = step.start or span[0], step.end or span[1]
         row.update(start=_iso(start), end=_iso(end))
         if step.done:
             row["done"] = True
-        self._place([row], step.parent, step.after if "after" in step.model_fields_set else ...)
+        self.place([row], step.parent, step.after if "after" in step.model_fields_set else ...)
         self.created[index] = step.id
         self.made_rows.add(step.id)
         self.touched.add(step.id)
@@ -457,17 +459,17 @@ class _Plan:
         given = step.model_fields_set
         if "title" in given:
             if row.get("key"):
-                raise _Failed("a task row reads its title from the tracker")
+                raise Failed("a task row reads its title from the tracker")
             row["title"] = step.title or ""
         if "task" in given:
             task = self.context.tasks.get(index)
             if row.get("key"):
-                raise _Failed(f"row {step.id} already plans {row['key']}")
+                raise Failed(f"row {step.id} already plans {row['key']}")
             if task is None:
-                raise _Failed(f"task {step.task} not found")
-            existing = self._planned(task.key, task.source)
+                raise Failed(f"task {step.task} not found")
+            existing = self.planned(task.key, task.source)
             if existing:
-                raise _Failed(f"{task.key} is already in this plan as row {existing}")
+                raise Failed(f"{task.key} is already in this plan as row {existing}")
             row.update(key=task.key, source=task.source, follow=True)
             row.pop("done", None)
             following = not parent
@@ -475,9 +477,9 @@ class _Plan:
                 row.update(start=_iso(task.span[0]), end=_iso(task.span[1]))
         if "follow" in given:
             if not row.get("key"):
-                raise _Failed("only a task row follows a tracker")
+                raise Failed("only a task row follows a tracker")
             if step.follow and row.get("stages"):
-                raise _Failed("a row cut into stages keeps its own dates")
+                raise Failed("a row cut into stages keeps its own dates")
             if step.follow:
                 row["follow"] = True
             else:
@@ -485,20 +487,20 @@ class _Plan:
             following = bool(step.follow) and not parent
         if "done" in given:
             if row.get("key"):
-                raise _Failed("a task row takes done from its tracker")
+                raise Failed("a task row takes done from its tracker")
             if parent:
-                raise _Failed("a parent's progress comes from its rows; tick them instead")
+                raise Failed("a parent's progress comes from its rows; tick them instead")
             if row.get("stages"):
-                raise _Failed("a row with stages is done when its stages are")
+                raise Failed("a row with stages is done when its stages are")
             if step.done:
                 row["done"] = True
             else:
                 row.pop("done", None)
         if step.start is not None or step.end is not None:
             if following:
-                raise _Failed("this row follows its tracker's dates; set follow: false first")
+                raise Failed("this row follows its tracker's dates; set follow: false first")
             if leaf_stages:
-                raise _Failed("this row spans its stages; use shift or change the stages")
+                raise Failed("this row spans its stages; use shift or change the stages")
             start = step.start or _days(row["start"])
             end = step.end or _days(row["end"])
             if parent:
@@ -516,19 +518,19 @@ class _Plan:
     def _values(self, row: dict[str, Any], values: dict[str, str | None]) -> None:
         known = self.context.fields
         if known is None:
-            raise _Failed("Planning is off, so rows have no fields")
+            raise Failed("Planning is off, so rows have no fields")
         shown = set(self.content.get("columns") or [])
         out = dict(row.get("values") or {})
         for field_id, value in values.items():
             if field_id not in known:
-                raise _Failed(f"field {field_id} not found")
+                raise Failed(f"field {field_id} not found")
             if field_id not in shown:
-                raise _Failed(f"field {field_id} is not a column of this plan")
+                raise Failed(f"field {field_id} is not a column of this plan")
             rule = known[field_id]
             if value is None:
                 out.pop(field_id, None)
             elif not rule.fits(value):
-                raise _Failed(f"field {field_id} takes {rule.takes()}")
+                raise Failed(f"field {field_id} takes {rule.takes()}")
             else:
                 out[field_id] = value
         if out:
@@ -563,12 +565,12 @@ class _Plan:
         given = step.model_fields_set
         current = self.rows[self._index(step.id)].get("parent")
         parent = step.parent if "parent" in given else current
-        block = self._block(step.id)
+        block = self.block(step.id)
         if parent is not None and any(r["id"] == parent for r in block):
-            raise _Failed(f"row {step.id} cannot go under its own branch")
+            raise Failed(f"row {step.id} cannot go under its own branch")
         if step.after is not None and any(r["id"] == step.after for r in block):
-            raise _Failed(f"row {step.id} cannot go after its own branch")
-        self._place(block, parent, step.after if "after" in given else ...)
+            raise Failed(f"row {step.id} cannot go after its own branch")
+        self.place(block, parent, step.after if "after" in given else ...)
         self.touched.update(r["id"] for r in block)
 
     def remove_row(self, _: int, step: Step) -> None:
@@ -576,7 +578,7 @@ class _Plan:
         at = self._index(step.id)
         row = self.rows[at]
         if step.branch:
-            gone = {r["id"] for r in self._block(step.id)}
+            gone = {r["id"] for r in self.block(step.id)}
         else:
             gone = {row["id"]}
             del self.rows[at]
@@ -608,11 +610,11 @@ class _Plan:
             for j, stage in enumerate(row.get("stages") or []):
                 if stage["id"] == stage_id:
                     return i, j
-        raise _Failed(f"stage {stage_id} not found")
+        raise Failed(f"stage {stage_id} not found")
 
     def _planning_on(self) -> None:
         if self.context.types is None or self.context.people is None:
-            raise _Failed("Planning is off, so rows have no stages")
+            raise Failed("Planning is off, so rows have no stages")
 
     def _planned_ids(self, step: Step, stage: dict[str, Any] | None = None) -> None:
         """New ids must be usable; the stage's own may stay as they are, archived or not."""
@@ -620,11 +622,11 @@ class _Plan:
         types, people = self.context.types or set(), self.context.people or set()
         kept = {stage["type"]} if stage else set()
         if step.type is not None and step.type not in types and step.type not in kept:
-            raise _Failed(f"stage type {step.type} not found")
+            raise Failed(f"stage type {step.type} not found")
         had = set(stage.get("people", [])) if stage else set()
         for person in step.people or []:
             if person not in people and person not in had:
-                raise _Failed(f"person {person} not found")
+                raise Failed(f"person {person} not found")
 
     def _sort_stages(self, at: int, stages: list[dict[str, Any]]) -> None:
         self.rows[at] = {**self.rows[at], "stages": sorted(stages, key=lambda s: s["start"])}
@@ -633,12 +635,12 @@ class _Plan:
     def add_stage(self, index: int, step: Step) -> None:
         assert step.row is not None and step.start and step.end
         if step.id is None:
-            raise _Failed("add_stage needs an id")
+            raise Failed("add_stage needs an id")
         if any(s["id"] == step.id for r in self.rows for s in r.get("stages") or []):
-            raise _Failed(f"stage {step.id} already exists")
+            raise Failed(f"stage {step.id} already exists")
         at = self._index(step.row)
         if self.rows[at]["id"] in self._parents():
-            raise _Failed("a parent's stages are hidden; add them to its rows")
+            raise Failed("a parent's stages are hidden; add them to its rows")
         self._planned_ids(step)
         stage = {
             "id": step.id,
@@ -654,7 +656,7 @@ class _Plan:
         assert step.id is not None
         at, j = self._stage(step.id)
         if self.rows[at]["id"] in self._parents():
-            raise _Failed("a parent's stages are hidden; change them on its rows")
+            raise Failed("a parent's stages are hidden; change them on its rows")
         self._planned_ids(step, self.rows[at]["stages"][j])
         stages = [dict(s) for s in self.rows[at]["stages"]]
         stage = stages[j]
@@ -684,7 +686,7 @@ class _Plan:
         self._planning_on()
         at, j = self._stage(step.id)
         if self.rows[at]["id"] in self._parents():
-            raise _Failed("a parent's stages are hidden; change them on its rows")
+            raise Failed("a parent's stages are hidden; change them on its rows")
         stages = [s for k, s in enumerate(self.rows[at]["stages"]) if k != j]
         row = dict(self.rows[at])
         if stages:
@@ -698,15 +700,15 @@ class _Plan:
         for i, milestone in enumerate(self.content.get("milestones", [])):
             if milestone["id"] == milestone_id:
                 return i
-        raise _Failed(f"milestone {milestone_id} not found")
+        raise Failed(f"milestone {milestone_id} not found")
 
     def add_milestone(self, index: int, step: Step) -> None:
         assert step.date is not None
         if step.id is None:
-            raise _Failed("add_milestone needs an id")
+            raise Failed("add_milestone needs an id")
         milestones = list(self.content.get("milestones", []))
         if any(m["id"] == step.id for m in milestones):
-            raise _Failed(f"milestone {step.id} already exists")
+            raise Failed(f"milestone {step.id} already exists")
         milestones.append({"id": step.id, "date": _iso(step.date), "title": step.title or ""})
         self.content["milestones"] = milestones
         self.created[index] = step.id
@@ -731,13 +733,13 @@ class _Plan:
     def link(self, index: int, step: Step) -> None:
         assert step.from_ is not None and step.to is not None
         if step.id is None:
-            raise _Failed("link needs an id")
+            raise Failed("link needs an id")
         for end in (step.from_, step.to):
             self._index(end)
         if any(
             link["from"] == step.from_ and link["to"] == step.to for link in self.content["links"]
         ):
-            raise _Failed(f"{step.to} already waits for {step.from_}")
+            raise Failed(f"{step.to} already waits for {step.from_}")
         self.content["links"] = [
             *self.content["links"],
             {"id": step.id, "from": step.from_, "to": step.to},
@@ -751,7 +753,7 @@ class _Plan:
             link for link in links if not (link["from"] == step.from_ and link["to"] == step.to)
         ]
         if len(kept) == len(links):
-            raise _Failed(f"{step.to} does not wait for {step.from_}")
+            raise Failed(f"{step.to} does not wait for {step.from_}")
         self.content["links"] = kept
 
     def push(self, before: list[dict[str, Any]]) -> None:
@@ -776,7 +778,7 @@ class _Plan:
         spans = _branch_spans(self.rows)
         pushed: set[str] = set()
         # A parent first: a row under it moves with it and then needs only what is left.
-        depth = self._depths()
+        depth = self.depths()
         links = sorted(links, key=lambda link: depth.get(link["to"], 0))
         for _ in range(len(self.rows) + 1):
             moved = False
@@ -790,7 +792,7 @@ class _Plan:
                 # A line that was amber already stays so: people left that overlap on purpose.
                 if goes in was and was[goes][0] <= was[came][1]:
                     continue
-                if came in self._ancestors(goes) or goes in self._ancestors(came):
+                if came in self.ancestors(goes) or goes in self.ancestors(came):
                     continue
                 at = self._index(goes)
                 branch = self.rows[at : self._end(at)]
@@ -809,7 +811,7 @@ class _Plan:
         self.content["rows"] = start_rows
         self.touched = start_touched
 
-    def _ancestors(self, row_id: str) -> set[str]:
+    def ancestors(self, row_id: str) -> set[str]:
         by_id = {r["id"]: r for r in self.rows}
         out: set[str] = set()
         at = by_id.get(row_id, {}).get("parent")
@@ -843,7 +845,7 @@ def apply(content: dict[str, Any], steps: list[Step], context: Context) -> Resul
     """The plan the steps leave, or ValidationFailed naming the first step that fails."""
     if len(steps) > MAX_STEPS:
         raise ValidationFailed(f"a call takes at most {MAX_STEPS} steps")
-    plan = _Plan(content, context)
+    plan = Plan(content, context)
     for index, step in enumerate(steps):
         try:
             before = list(plan.rows)
@@ -851,7 +853,7 @@ def apply(content: dict[str, Any], steps: list[Step], context: Context) -> Resul
             plan.clean()
             plan.push(before)
             stored = validate_module("gantt", plan.content)
-        except _Failed as failed:
+        except Failed as failed:
             raise ValidationFailed(f"step {index} ({step.op}): {failed}") from None
         except OverflowError:
             raise ValidationFailed(

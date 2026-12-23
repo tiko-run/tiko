@@ -1,5 +1,12 @@
 import { GripVertical } from 'lucide-react'
-import { createContext, forwardRef, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useSyncExternalStore,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { INDENT } from '@/modules/gantt/drag'
 import type { Row } from '@/modules/gantt/rows'
 import type { TreeRow } from '@/modules/gantt/tree'
@@ -206,4 +213,13 @@ export function FadeWhileDragging({ children }: { children: ReactNode }) {
   return (
     <div className={cn('transition-opacity duration-100', dragging && 'opacity-0')}>{children}</div>
   )
+}
+
+/** The band under the rows, which rows of another Gantt push the last ones over. */
+export function FadeForVisit({ className, ...rest }: ComponentProps<'div'>) {
+  const visited = useDrag(
+    (store) => store.ghost === null && Boolean(store.layout?.placeholder),
+    false,
+  )
+  return <div className={cn(className, visited && 'opacity-0')} {...rest} />
 }

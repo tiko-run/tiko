@@ -720,6 +720,41 @@ def create(app: FastAPI) -> TikoMCP:
             ).model_dump(mode="json"),
         )
 
+    @server.tool(annotations=_REMOVES.model_copy(update={"idempotentHint": False}))
+    def move_gantt_rows(
+        ctx: Context,
+        board: Annotated[str, _BOARD],
+        gantt: Annotated[str, Field(description="The gantt the rows are in now.")],
+        rows: Annotated[
+            list[str],
+            Field(min_length=1, max_length=200, description="Row ids; each takes its branch."),
+        ],
+        to: Annotated[str, Field(description="Another gantt on the same board.")],
+        parent: Annotated[
+            str | None, Field(description="A row there to put them under; none for the top level.")
+        ] = None,
+        after: Annotated[
+            str | None, Field(description="A sibling there to put them after; none for last.")
+        ] = None,
+        dry_run: Annotated[bool, _DRY] = False,
+    ) -> dict[str, Any]:
+        """Moves rows to another Gantt on the board, all or none: what slipped to the next
+        quarter's plan, for one. Stages, people, flags, values and the links among the rows go
+        along. Dates stay as they are and the other plan widens to show them; shift the rows
+        there with change_gantt if asked to. Links to rows that stay are removed and listed in
+        `unlinked`. Row ids stay, except those in `renamed`. Refused when the other plan already
+        has one of the tasks. A key changes Gantts it added; a person's need full access. tiko
+        saves a copy of the board first (see list_copies)."""
+        placed = {"after": after} if after is not None else {}
+        body = elements.MoveIn(rows=rows, to=to, parent=parent, dry_run=dry_run, **placed)
+        return write(
+            ctx,
+            board,
+            lambda request: elements.move_gantt_rows(board, gantt, body, None, request).model_dump(
+                mode="json", by_alias=True
+            ),
+        )
+
     @server.tool(annotations=_READ_ONLY)
     def list_copies(ctx: Context, board: Annotated[str, _BOARD]) -> dict[str, Any]:
         """Copies of a board tiko saved before a key with full access changed or removed

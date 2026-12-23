@@ -209,6 +209,7 @@ Before a call by a `full` key changes the words of, or removes, people's work, t
 
 - `POST /api/v1/boards/{id}/modules` (write) `{id?, title?, start, end, scale?, x?, y?}` → `201`, the elements answer. An empty Gantt at 960×320, below the board when x/y are left out. It cannot sit in a frame.
 - `PATCH /api/v1/boards/{id}/modules/{module}` (write) `{steps: [{op, ...}]}`, up to 200 steps → `{rows, created: [{step, id}], kept}`. Steps apply in order, all or none; a failing one answers `422` with `step N (op): …`. Ops: `add_row`, `update_row`, `move_row`, `remove_row`, `set_range`, `add_stage`, `update_stage`, `remove_stage`, `add_milestone`, `update_milestone`, `remove_milestone`, `link`, `unlink`. `rows` are the rows the call touched, in `read_gantt`'s shape; `kept` lists rows that follow their task and stayed when their branch shifted. A Gantt the key's person added through the API is the key's; a person's Gantt needs full access (`not_api_element` otherwise). Every change saves a copy of the board first, unless the newest copy already holds the Gantt as it stands, so key calls in a row with no other edit between share one copy. At most 50 steps of a call name a task (`task`).
+- `POST /api/v1/boards/{id}/modules/{module}/move` (write; spec 067) `{rows, to, parent?, after?, dry_run?}` → `{rows, renamed: {old: new}, unlinked: [{from, to}], overwrote, dry_run}`. Moves rows with their branches to the Gantt `to`, all or none; `after` as in `move_row`. Dates stay and the target's range widens over them when a Gantt may be that long. Links to rows that stay are removed. A row takes a new id only when the target has its id. `422` when the target already plans one of the tasks or a limit would break. Rights and copies as for the steps, on both Gantts.
 
 ## Tasks
 
@@ -246,6 +247,7 @@ Streamable HTTP, JSON answers, the same key as `Authorization: Bearer`. `/api/mc
 | `remove_elements(board, ids, dry_run?)` | write | destructive, idempotent; answers `{removed, overwrote, dry_run}` | `POST /elements/remove` |
 | `add_gantt(board, start, end, title?, scale?, x?, y?, id?)` | write | idempotent with an id | `POST /modules` |
 | `change_gantt(board, gantt, steps, dry_run?)` | write | destructive | `PATCH /modules/{module}` |
+| `move_gantt_rows(board, gantt, rows, to, parent?, after?, dry_run?)` | write | destructive | `POST /modules/{module}/move` |
 | `list_copies(board)` | write | read-only | `GET /copies` |
 | `restore_copy(board, copy)` | full | destructive, idempotent | `POST /copies/{copy}/restore` |
 

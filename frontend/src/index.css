@@ -333,6 +333,11 @@
   cursor: grabbing;
 }
 
+/* A Gantt whose rows are dragged: its ghost stays over the Gantt they are dragged to. */
+.react-flow .react-flow__node.rows-dragged {
+  z-index: 10000 !important;
+}
+
 /* The lock of a locked element shows under the pointer only: a board of them stays quiet. */
 .lock-badge {
   opacity: 0;

@@ -52,13 +52,18 @@ import {
   DragGhost,
   DragStore,
   DragStoreContext,
+  FadeForVisit,
   FadeWhileDragging,
   LassoBox,
   Placeholder,
   Shift,
 } from '@/modules/gantt/drag-store'
 import { useRowDrag } from '@/modules/gantt/useRowDrag'
-import { select } from '@/modules/gantt/drag'
+import { dropTarget, select } from '@/modules/gantt/drag'
+import { joinPeers, type DropPeer } from '@/modules/gantt/drop-peers'
+import { duplicateBranch, moveAcross, type Place } from '@/modules/gantt/move'
+import { RowMenu, type RowActions } from '@/modules/gantt/RowMenu'
+import { reducedMotion } from '@/canvas/fly'
 import { activeFilters, FILTER_BAR, shownRows, withFilters } from '@/modules/gantt/filters'
 import { ConnectHandle, Links, type BarPlace, type Point } from '@/modules/gantt/Links'
 import { Milestone } from '@/modules/gantt/Milestone'
@@ -107,7 +112,7 @@ import {
 import { boardColumns, trackerValues } from '@/modules/gantt/fields'
 import { TaskSort } from '@/modules/gantt/GanttSort'
 import { END, NAME, nextSort, sortTree, START, useSort, type SortValue } from '@/modules/gantt/sort'
-import type { Edit, GanttContent } from '@/modules/gantt/schema'
+import { ganttSchema, type Edit, type GanttContent } from '@/modules/gantt/schema'
 import { newId } from '@/lib/id'
 import { land, withRules, type Brought, type Landed } from '@/modules/gantt/bring'
 import {
@@ -170,6 +175,8 @@ type Props = ModuleViewProps<GanttContent>
 // Rows dropped on the board together go in a column, each this far below the one before, in
 // board pixels: a card at its usual height and a sticky note at the board's size, plus a gap.
 const EJECTED = { card: 96, note: 200, gap: 16 }
+// The tallest gap, in rows, a Gantt opens for rows of another one.
+const VISIT_GAP = 3
 // Tells every Gantt in the tab that one of them has picked rows, so only one selection is live.
 const PICKED = 'tiko:gantt-rows-picked'
 // A label narrower than this would be clipped to nonsense, so the cell stays blank.
@@ -704,7 +711,58 @@ export function GanttModule({
     else window.dispatchEvent(new CustomEvent(PICKED, { detail: token }))
     setRowsPicked(ids)
   }
+  // Rows go to another Gantt on this board as they are, dates included (spec 067).
+  const moveTo = (ids: string[], to: string, place: Place) => {
+    const target = host.siblings(id).find((other) => other.id === to)
+    const parsed = target && ganttSchema.safeParse(target.content)
+    if (!target || !parsed?.success) return
+    const mine = latest.current
+    const out = moveAcross(mine, parsed.data, ids, place, newId)
+    if (!out) return
+    const name = `"${target.title}"`
+    if ('refused' in out) {
+      const why = {
+        planned: `${out.key} is already in ${name}, and a Gantt plans a task once.`,
+        rows: `${name} would hold more than ${MAX_ROWS} rows.`,
+        deep: 'The rows would be nested deeper than 5 levels.',
+        links: `${name} would hold too many dependency lines.`,
+      }[out.refused]
+      return void toast('Nothing moved', { description: why })
+    }
+    const from = fitLeaves(syncDone(out.from))
+    const there = fitLeaves(syncDone(out.to))
+    if (overFull(parsed.data, there)) return
+    pickRows(new Set())
+    host.writeContents({ [id]: from, [to]: there })
+    const moved = new Set(out.ids)
+    const shown = shownRows(followTracker(there, taskOf), planning, taskOf)
+    const hidden =
+      activeFilters(there, planning.enabled) !== null && !shown.some((t) => moved.has(t.row.id))
+    const gone = out.unlinked
+    toast(`Moved ${moved.size === 1 ? '1 row' : `${moved.size} rows`} to ${name}`, {
+      description:
+        [
+          gone > 0 &&
+            `${gone} ${gone === 1 ? 'line' : 'lines'} to rows left here ${gone === 1 ? 'is' : 'are'} gone.`,
+          hidden && 'A filter there hides them.',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          const now = (own: string, of: string) =>
+            host.siblings(own).find((other) => other.id === of)?.content
+          // Someone changed a plan since: putting both back whole would take their change along.
+          if (now(to, id) !== from || now(id, to) !== there)
+            return void toast('The plans changed since. Press ⌘Z to undo your own changes.')
+          host.writeContents({ [id]: mine, [to]: target.content })
+        },
+      },
+    })
+  }
   const rowDrag = useRowDrag({
+    id,
     store,
     rowsEl,
     ghostEl,
@@ -723,6 +781,7 @@ export function GanttModule({
       pickRows(new Set())
       eject(ids, screen)
     },
+    onCross: (ids, to, { aboveId, depth, end }) => moveTo(ids, to, end ? null : { aboveId, depth }),
     onClick: (id, event) => {
       const order = visible.map((t) => t.row.id)
       const toggle = event.metaKey || event.ctrlKey
@@ -732,6 +791,111 @@ export function GanttModule({
     },
     onSelect: pickRows,
   })
+  // Rows dragged out of another Gantt open a gap here, as this one's own would.
+  const visiting = useRef<DropPeer['hover']>(() => null)
+  useEffect(() => {
+    visiting.current = (visit) => {
+      const rows = rowsEl.current?.getBoundingClientRect()
+      if (!visit || !rows) {
+        store.set(null, null)
+        return null
+      }
+      const zoom = getZoom()
+      const lands = dropTarget({
+        rest: capped,
+        ghostTop: (visit.ghost.y - rows.top) / zoom,
+        rowHeight: height,
+        dx: (visit.ghost.x - rows.left) / zoom,
+        startDepth: visit.startDepth,
+        deepest: visit.deepest,
+      })
+      // A sorted screen is not the plan's order, so there the rows go to the end of the plan.
+      const target = sorted
+        ? {
+            ...lands,
+            slot: capped.length,
+            aboveId: null,
+            depth: 0,
+            parentId: null,
+            fits: true,
+            end: true,
+          }
+        : lands
+      // This plan gives up no rows, so a tall gap would push the last ones out of the block.
+      const card = rootEl.current?.getBoundingClientRect()
+      const room = card ? Math.floor((card.bottom - rows.bottom) / zoom / height) : 0
+      const gap = Math.max(1, Math.min(visit.count, VISIT_GAP, room)) * height
+      store.set(
+        {
+          shift: new Map(capped.map(({ row }, i) => [row.id, i >= target.slot ? gap : 0])),
+          hidden: new Set(),
+          parentId: target.fits ? target.parentId : null,
+          animate: !reducedMotion(),
+          placeholder: {
+            top: target.slot * height,
+            height: gap,
+            depth: target.depth,
+            fits: target.fits,
+          },
+        },
+        null,
+      )
+      return target
+    }
+  })
+  useEffect(() => {
+    if (expanded || asleep || readOnly) return
+    return joinPeers(id, {
+      box: () => rootEl.current?.closest('.react-flow__node')?.getBoundingClientRect(),
+      hover: (visit) => visiting.current(visit),
+    })
+  }, [id, expanded, asleep, readOnly])
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  const actionsOf = (rowId: string): RowActions | null => {
+    const at = visible.find((t) => t.row.id === rowId)
+    if (!at) return null
+    const { row, depth, hasChildren } = at
+    const ids = rowsFor(rowId)
+    const many = ids.length > 1
+    const copy = many ? null : duplicateBranch(content, rowId, newId)
+    const done = leafDone(row, taskOf(row))
+    const follow = Boolean(row.follow)
+    return {
+      count: ids.length,
+      onIndent: () => (sorted ? sayNoMove() : onChange(indentAll(content, ids))),
+      onOutdent:
+        many || depth > 0
+          ? () => (sorted ? sayNoMove() : onChange(outdentAll(content, ids)))
+          : undefined,
+      targets: host.siblings(id).map(({ id: other, title, content: plan }) => ({
+        id: other,
+        title,
+        rows: ganttSchema.safeParse(plan).data?.rows.length ?? 0,
+      })),
+      onMove: (to) => moveTo(ids, to, null),
+      onRemove: () => {
+        if (selection.has(rowId)) pickRows(new Set())
+        onChange(ids.reduce((next, one) => removeBranch(next, one), content))
+      },
+      ...(!many && {
+        url: taskOf(row)?.url || undefined,
+        onAddChild: () => addChildRow(rowId),
+        onBring: bringFor(taskOf(row)),
+        follow:
+          row.key && !hasChildren && !row.stages?.length
+            ? { on: follow, toggle: () => setFollow([rowId], !follow) }
+            : undefined,
+        done:
+          !row.key && !hasChildren
+            ? { on: done, toggle: () => onChange(tickRow(content, rowId, !done)) }
+            : undefined,
+        onDuplicate:
+          copy === null
+            ? undefined
+            : () => (copy.rows.length > MAX_ROWS ? void sayFull() : void onChange(copy)),
+      }),
+    }
+  }
   // Expanded, only the rows in view are drawn. The row being pressed and the one holding focus
   // stay drawn, or a drag would lose its pointer and a field its text.
   const [pins, setPins] = useState<{ press?: string; focus?: string }>({})
@@ -765,6 +929,7 @@ export function GanttModule({
   const expandModule = useContext(ExpandModuleContext)
   // A row's own buttons act on the whole selection when the row is in it.
   const rowsFor = (id: string) => (selection.has(id) ? [...selection] : [id])
+  const menuActions = menu && !readOnly ? actionsOf(menu.id) : null
   const lassoFrom = (event: PointerEvent, id?: string) =>
     rowDrag.lasso(
       event,
@@ -959,33 +1124,15 @@ export function GanttModule({
                         onTitle={(title) =>
                           onChange(updateRow(content, row.id, (r) => ({ ...r, title })))
                         }
-                        onRemove={() => {
-                          if (selection.has(row.id)) pickRows(new Set())
-                          onChange(
-                            rowsFor(row.id).reduce((next, id) => removeBranch(next, id), content),
-                          )
-                        }}
                         onToggle={() =>
                           fold(
                             updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
                           )
                         }
-                        onIndent={() =>
-                          sorted ? sayNoMove() : onChange(indentAll(content, rowsFor(row.id)))
-                        }
-                        onOutdent={() =>
-                          sorted ? sayNoMove() : onChange(outdentAll(content, rowsFor(row.id)))
-                        }
                         onAddChild={() => addChildRow(row.id)}
-                        onBring={bringFor(taskOf(row))}
+                        onMenu={(at) => setMenu({ id: row.id, ...at })}
                         onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
                         onLasso={(event) => lassoFrom(event, row.id)}
-                        follow={
-                          row.key && !hasChildren && !row.stages?.length
-                            ? Boolean(row.follow)
-                            : undefined
-                        }
-                        onFollow={(follow) => setFollow([row.id], follow)}
                         done={!hasChildren && leafDone(row, taskOf(row))}
                         onDone={
                           readOnly || row.key
@@ -1031,7 +1178,7 @@ export function GanttModule({
                   style={{ height: height * 3 }}
                 />
               )}
-              <div
+              <FadeForVisit
                 className="mt-auto flex shrink-0 items-center gap-1 px-1"
                 style={{ height: FOOTER }}
               >
@@ -1071,7 +1218,7 @@ export function GanttModule({
                     />
                   )}
                 </Popover>
-              </div>
+              </FadeForVisit>
             </div>
             {planning.enabled && (
               <GanttColumns
@@ -1180,6 +1327,12 @@ export function GanttModule({
                   <Shift key={row.id} id={row.id} selected={selection.has(row.id)}>
                     <div
                       data-gantt-row={row.id}
+                      onContextMenu={(event) => {
+                        if (readOnly) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        setMenu({ id: row.id, x: event.clientX, y: event.clientY })
+                      }}
                       className="group/row relative border-b border-border/60"
                       style={{ height }}
                     >
@@ -1277,6 +1430,9 @@ export function GanttModule({
             {selected && !expanded && extenders}
           </div>
         </div>
+        {menu && menuActions && (
+          <RowMenu at={menu} actions={menuActions} onClose={() => setMenu(null)} />
+        )}
       </div>
     </DragStoreContext.Provider>
   )

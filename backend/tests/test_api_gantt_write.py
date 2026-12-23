@@ -377,3 +377,31 @@ def test_rest_refuses_a_step_past_1000_rows_or_768_kb(app, admin):
     assert (big.status_code, code(big)) == (422, "validation_failed")
     assert "over 768 KB" in big.json()["error"]["message"]
     assert len(plan(key, bytes_board, "g1")["rows"]) == len(heavy) + 1
+
+
+def test_rows_move_to_another_gantt_and_a_copy_comes_first(app, admin):
+    assert admin.put("/api/settings", json={"full_keys": True}).status_code == 200
+    rows = [ROW, {**ROW, "id": "c", "title": "Checkout", "parent": "p"}, {**ROW, "id": "z"}]
+    here = gantt_node("g1", rows)
+    here["data"]["content"]["links"] = [{"id": "l", "from": "c", "to": "z"}]
+    there = gantt_node("g2", [{**ROW, "id": "x"}])
+    board_id = board(admin, "Plan", {"nodes": [here, there], "edges": []})
+    url = f"/api/v1/boards/{board_id}/modules/g1/move"
+    writer = with_key(app, make_key(admin, scope="write", name="w")["token"])
+    refused = writer.post(url, json={"rows": ["p"], "to": "g2"})
+    assert (refused.status_code, code(refused)) == (409, "not_api_element")
+
+    key = with_key(app, make_key(admin, scope="full")["token"])
+    dry = key.post(url, json={"rows": ["p"], "to": "g2", "dry_run": True}).json()
+    assert dry["dry_run"] is True and copies(key, board_id) == []
+    moved = key.post(url, json={"rows": ["p"], "to": "g2", "parent": "x"})
+    assert moved.status_code == 200, moved.json()
+    body = moved.json()
+    assert [(r["id"], r.get("parent")) for r in body["rows"]] == [("p", "x"), ("c", "p")]
+    assert body["unlinked"] == [{"from": "c", "to": "z"}] and body["renamed"] == {}
+    assert [r["id"] for r in plan(key, board_id, "g1")["rows"]] == ["z"]
+    assert [r["id"] for r in plan(key, board_id, "g2")["rows"]] == ["x", "p", "c"]
+    assert len(copies(key, board_id)) == 1
+    again = key.post(url, json={"rows": ["p"], "to": "g2"})
+    assert (again.status_code, code(again)) == (422, "validation_failed")
+    assert key.post(url, json={"rows": ["z"], "to": "nope"}).status_code == 404

@@ -8,6 +8,7 @@ applied whole or not at all.
 import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -23,6 +24,7 @@ from app.domain.errors import (
     ValidationFailed,
     VoteRunning,
 )
+from app.domain.gantt_move import GanttMove, MoveResult, move_rows
 from app.domain.live import held, repaired
 from app.domain.modules import validate_module
 
@@ -306,6 +308,8 @@ class Batch(BaseModel):
     dry: bool = False
     new_gantt: NewGantt | None = None
     gantt: GanttCall | None = None
+    # Rows from one Gantt to another (spec 067).
+    move: GanttMove | None = None
 
 
 class Applied(BaseModel):
@@ -317,6 +321,7 @@ class Applied(BaseModel):
     # A dry run's planned board as JSON: the answer is built from it, not from a saved board.
     planned: dict[str, Any] | None = None
     gantt: gantt_steps.Result | None = None
+    move: MoveResult | None = None
 
 
 def iso(moment: datetime) -> str:
@@ -824,17 +829,36 @@ class _Plan:
         call = self.batch.gantt
         if call is None:
             return
-        node = self.nodes.get(call.module)
-        if node is None or node["type"] != "module" or node["data"].get("kind") != "gantt":
-            raise NotFound(f"gantt {call.module} not found")
-        self._own(call.module, "change")
-        # A plan collects people's edits even when a key made it: every change keeps a way back.
-        if call.module not in self.applied.overwrote:
-            self.applied.overwrote.append(call.module)
-        result = gantt_steps.apply(node["data"]["content"], call.steps, call.context)
-        self._put(call.module, {**node, "data": {**node["data"], "content": result.content}})
-        self.applied.ids.append(call.module)
+        result = gantt_steps.apply(self._plan_of(call.module), call.steps, call.context)
+        self._set_plan(call.module, result.content)
         self.applied.gantt = result
+
+    def _plan_of(self, module: str) -> dict[str, Any]:
+        node = self.nodes.get(module)
+        if node is None or node["type"] != "module" or node["data"].get("kind") != "gantt":
+            raise NotFound(f"gantt {module} not found")
+        self._own(module, "change")
+        # A plan collects people's edits even when a key made it: every change keeps a way back.
+        if module not in self.applied.overwrote:
+            self.applied.overwrote.append(module)
+        return node["data"]["content"]
+
+    def _set_plan(self, module: str, content: dict[str, Any]) -> None:
+        node = self.nodes[module]
+        self._put(module, {**node, "data": {**node["data"], "content": content}})
+        self.applied.ids.append(module)
+
+    def move(self) -> None:
+        move = self.batch.move
+        if move is None:
+            return
+        if move.module == move.to:
+            raise ValidationFailed("to: name another Gantt; change_gantt moves rows inside one")
+        source, target = self._plan_of(move.module), self._plan_of(move.to)
+        result = move_rows(source, target, move, lambda: uuid4().hex)
+        self._set_plan(move.module, result.source)
+        self._set_plan(move.to, result.target)
+        self.applied.move = result
 
     def _new_gantt(self, new: NewGantt) -> None:
         if new.id in self.nodes or new.id in self.edges:
@@ -901,5 +925,6 @@ def plan(
     work.change()
     work.arrange()
     work.gantt()
+    work.move()
     work.check()
     return work.nodes, work.edges, work.applied

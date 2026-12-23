@@ -77,6 +77,8 @@ curl -X PATCH -H "Authorization: Bearer tiko_…" -H "Content-Type: application/
 - The answer holds the rows the call touched, the ids each step made, in `kept` rows that stayed on their tracker's dates when their branch shifted, and in `brought` what each `bring` brought.
 - A Gantt the key added is its own. Someone's hand-made plan needs a key with [full access](#full-access-and-saved-copies). Every change saves a copy of the board first, so **Saved copies** can put the plan back. Calls in a row with nobody else editing in between share one copy. At most 50 steps of a call name a task.
 
+**Coming in the next release:** `POST /api/v1/boards/<id>/modules/<module>/move` takes rows to another Gantt on the board: `{"rows": [...], "to": "<module>", "parent"?, "after"?}`. Each row brings its branch, dates stay, and the answer lists the rows as they stand there, the ids that had to change in `renamed` and the links to rows left behind in `unlinked`. If the other Gantt already plans one of the tasks, nothing moves. The key must be allowed to change both Gantts.
+
 ## Planning
 
 `GET /api/v1/planning` gives the lists the Gantts plan with: stage types, people with their teams and the time off still ahead, fields, and the workspace's days off from today on. Reference: [Read Planning](../reference/operations/read-planning/).

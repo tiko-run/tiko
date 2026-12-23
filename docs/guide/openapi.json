@@ -1508,6 +1508,123 @@
         }
       }
     },
+    "/boards/{board_id}/modules/{module_id}/move": {
+      "post": {
+        "tags": [
+          "Writing"
+        ],
+        "summary": "Move Gantt Rows",
+        "description": "Moves rows to another Gantt on the board, all or none, with stages, values, dates and the\nlinks among them. Dates stay; the target's range widens to show them. A key changes Gantts it\nadded; a person's need full access. tiko saves the board before.",
+        "operationId": "move-gantt-rows",
+        "security": [
+          {
+            "API key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Board Id"
+            }
+          },
+          {
+            "name": "module_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Module Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsMoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No key, or a key that stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key may not do this, or keys are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not among what the key reaches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over a budget; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused: `not_api_element`, it was not added through the API; `conflict`, the board kept changing while tiko saved a copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request does not match the schema",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tasks/search": {
       "post": {
         "tags": [
@@ -3778,6 +3895,59 @@
         ],
         "title": "ModuleRead"
       },
+      "MoveIn": {
+        "properties": {
+          "rows": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rows"
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "To"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "to"
+        ],
+        "title": "MoveIn"
+      },
       "Named": {
         "properties": {
           "id": {
@@ -4680,6 +4850,51 @@
           "dates"
         ],
         "title": "RowOut"
+      },
+      "RowsMoved": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "renamed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Renamed",
+            "default": {}
+          },
+          "unlinked": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Unlinked",
+            "default": []
+          },
+          "overwrote": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Overwrote",
+            "default": []
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "RowsMoved"
       },
       "SearchIn": {
         "properties": {

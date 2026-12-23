@@ -28,10 +28,8 @@ function renderLabel(mixed: boolean, readOnly = false) {
             url="https://tracker.example/DEMO-1"
             height={34}
             onTitle={noop}
-            onRemove={noop}
             onToggle={noop}
-            onIndent={noop}
-            onOutdent={noop}
+            onMenu={noop}
             onAddChild={noop}
             onPress={noop}
           />
