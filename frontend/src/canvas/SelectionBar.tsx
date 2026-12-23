@@ -50,6 +50,7 @@ import {
   type Style,
 } from '@/canvas/selection-props'
 import type { Alignment, Distribution } from '@/canvas/align'
+import { lockOf } from '@/canvas/lock'
 import {
   SHAPE_COLORS,
   STROKES,
@@ -224,7 +225,8 @@ type Props = {
   /** Set when the one selected element turns into a code block or back into a text. */
   onConvert?: { to: 'code' | 'text'; run: () => void }
   onDuplicate: () => void
-  onDelete: () => void
+  /** Absent when everything selected is locked. */
+  onDelete?: () => void
   /**
    * Set when the selection can be locked or unlocked; `by` names who locked it when all of it
    * is locked, and the bar then leaves out what a locked element does not take.
@@ -267,9 +269,10 @@ export function SelectionBar({
 
   const kinds = kindCounts(nodes)
   const locked = lock?.locked ?? false
-  const free = locked ? [] : nodes
+  // Edits skip locked elements, so the controls show the values of the others.
+  const free = nodes.filter((n) => !lockOf(n))
   const choices = fillChoices(free)
-  const fills = fillsOf(nodes)
+  const fills = fillsOf(free)
   const cards = nodes.filter((n) => n.type === 'task_card')
   // One stored picture can go to the workspace's stickers: not one still uploading, a built-in
   // sticker or one in the pack already.
@@ -278,10 +281,11 @@ export function SelectionBar({
     single?.type === 'image' && !single.data.sticker && !savedStickers?.has(single.data.file ?? '')
       ? single.data.file
       : undefined
-  const expanded = cards.filter((n) => !n.data.collapsed).length
+  const freeCards = cards.filter((n) => !lockOf(n))
+  const expanded = freeCards.filter((n) => !n.data.collapsed).length
   const opacities = shares(free, 'opacity') ? stylesOf(free, 'opacity') : []
   const strokes = shares(free, 'stroke') ? stylesOf(free, 'stroke') : []
-  const dashed = nodes.every((n) => n.type === 'shape' && n.data.dash)
+  const dashed = free.every((n) => n.type === 'shape' && n.data.dash)
   const sizes = shares(free, 'size') ? stylesOf(free, 'size') : []
   const bold = shares(free, 'bold') ? stylesOf(free, 'bold') : []
   const styled = [choices, opacities, strokes, sizes, bold].some((values) => values.length > 0)
@@ -548,12 +552,12 @@ export function SelectionBar({
           </Popover>
         </>
       )}
-      {!locked && cards.length === nodes.length && (
+      {freeCards.length > 0 && cards.length === nodes.length && (
         <>
           <Divider />
           <IconButton
             Icon={expanded > 0 ? Minimize2 : Maximize2}
-            label={`${expanded > 0 ? 'Collapse' : 'Expand'} ${cards.length > 1 ? 'cards' : 'card'}`}
+            label={`${expanded > 0 ? 'Collapse' : 'Expand'} ${freeCards.length > 1 ? 'cards' : 'card'}`}
             onClick={() => onCollapse(expanded > 0)}
           />
         </>
@@ -611,7 +615,7 @@ export function SelectionBar({
           onClick={lock.toggle}
         />
       )}
-      {!locked && <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />}
+      {onDelete && <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />}
     </div>
   )
 }

@@ -3,9 +3,11 @@ import random
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from app.adapters.live.rooms import Room
 from app.domain.boards import MAX_NODES, BoardDoc, check_doc
 from app.domain.live import LiveDoc, from_board, repaired, stored_node, to_json
 from app.domain.tasks import now_iso  # noqa: F401 - keeps the import graph as the app has it
@@ -642,3 +644,38 @@ def test_an_edit_under_a_new_lock_is_kept_before_a_rooms_first_check():
         node["data"]["lock"] = "ann"
     fixed, _ = fresh.repair(last)
     assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 99
+
+
+def test_a_locked_module_swapped_for_another_kind_comes_back_whole():
+    plan = {"start": "2027-01-01", "end": "2027-02-01", "rows": []}
+    node = {
+        "id": "g",
+        "type": "module",
+        "position": {"x": 0, "y": 0},
+        "width": 400,
+        "height": 200,
+        "data": {"kind": "gantt", "content": plan, "lock": "ann"},
+    }
+    live = LiveDoc()
+    start = board([node])
+    live.apply_json(start)
+    last, _ = live.repair(start)
+    swapped = {**node, "data": {"kind": "future_kind", "content": {}, "lock": "ann"}}
+    live.apply_json(board([swapped]))
+    fixed, notes = live.repair(last)
+    assert notes == ["lock_restored"]
+    assert as_json(fixed)["nodes"] == as_json(last)["nodes"]
+
+
+def test_a_dry_run_sees_an_edit_made_between_unlocking_and_locking_again():
+    live, last = locked_board()
+    with live.doc.transaction():
+        node = live.doc["nodes"]["s"]
+        del node["data"]["lock"]
+        node["place"] = {"x": 99, "y": 20, "parentId": "f"}
+        node["data"]["lock"] = "bob"
+    room = SimpleNamespace(live=live, last=last, locked=frozenset(), locked_until=None)
+    seen, _ = Room._repaired_view(room)
+    fixed, _ = live.repair(last)
+    assert seen["s"]["place"]["x"] == 99
+    assert seen == from_board(fixed)[0]

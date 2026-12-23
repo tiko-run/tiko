@@ -51,14 +51,14 @@
 
 ## Done when
 
-- [ ] Shared cases for the parser: nesting, escapes, broken marks, marks inside words, brackets in addresses, unsafe addresses, long text in linear time; whatever the editor writes reads back the same.
-- [ ] Blank lines, spaces at the ends and an old plain text are byte for byte the same after opening and leaving the editor.
-- [ ] Two documents: one person bolds while another edits the words; the note ends with one side's words, readable and plain.
-- [ ] `markdown` survives a save, a board file, a vote's lock, an element's lock and a copy.
-- [ ] Two windows and a guest see the same formatting; one Undo takes an edit back.
-- [ ] In the editor, board keys (`N`, Backspace, `⌘A`, `⌘D`) stay in the text, and the board does not scroll under it.
-- [ ] By hand in Chrome, Safari and Firefox: Russian and Chinese input, also at the character limit; paste from a web page; a turned note; 50% and 200% zoom; a note whose font shrinks to fit.
-- [ ] `make check`, `make smoke`, `make licenses` green; `THIRD_PARTY.md`, guide, API contract, `DESIGN.md` and `CHANGELOG.md` updated.
+- [x] Shared cases for the parser: nesting, escapes, broken marks, marks inside words, brackets in addresses, unsafe addresses, long text in linear time; whatever the editor writes reads back the same.
+- [x] Blank lines, spaces at the ends and an old plain text are byte for byte the same after opening and leaving the editor.
+- [x] Two documents: one person bolds while another edits the words; the note ends with one side's words, readable and plain.
+- [x] `markdown` survives a save, a board file, a vote's lock, an element's lock and a copy.
+- [x] Two windows and a guest see the same formatting; one Undo takes an edit back.
+- [x] In the editor, board keys (`N`, Backspace, `⌘A`, `⌘D`) stay in the text, and the board does not scroll under it.
+- [x] By hand in Chrome, Safari and Firefox: Russian and Chinese input, also at the character limit; paste from a web page; a turned note; 50% and 200% zoom; a note whose font shrinks to fit.
+- [x] `make check`, `make smoke`, `make licenses` green; `THIRD_PARTY.md`, guide, API contract, `DESIGN.md` and `CHANGELOG.md` updated.
 
 ## Slices
 

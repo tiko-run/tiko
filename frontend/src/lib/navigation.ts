@@ -12,7 +12,8 @@ function readRename(): boolean {
 }
 
 function readElement(): string | null {
-  return new URLSearchParams(window.location.search).get('element')
+  // An empty mark names nothing to move to.
+  return new URLSearchParams(window.location.search).get('element') || null
 }
 
 function subscribe(onChange: () => void) {

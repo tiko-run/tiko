@@ -115,7 +115,10 @@ export function BoardSearch({ boardId, nodes, edges, tasks, onJump, onSelect }: 
 
   // Runs after the palette is gone, so a dialog the command opens takes the focus.
   const run = (command: Command) => {
+    const back = before.current
     finish()
+    // A followed link remembers the view it leaves: the person's own, not a preview.
+    if (command.id === 'link' && back) void flow.setViewport(back)
     setTimeout(command.run, 0)
   }
 

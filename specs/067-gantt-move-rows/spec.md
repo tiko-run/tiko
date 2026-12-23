@@ -50,11 +50,11 @@
 
 ## Done when
 
-- [ ] Domain tests: a branch arrives whole; outside links go and inside ones stay; the range widens; a planned task, a limit and a clash of ids behave as above; a refusal changes neither plan.
-- [ ] The web app and the API give the same result on shared fixtures.
-- [ ] Frontend tests: the menu per kind of row and for a selection; one Undo step for both plans.
-- [ ] Two windows: a branch dragged from one Gantt to another shows up in both plans for the second person, and Undo returns it.
-- [ ] `make check` and `make smoke` green; guide, API contract and `CHANGELOG.md` updated.
+- [x] Domain tests: a branch arrives whole; outside links go and inside ones stay; the range widens; a planned task, a limit and a clash of ids behave as above; a refusal changes neither plan.
+- [x] The web app and the API give the same result on shared fixtures.
+- [x] Frontend tests: the menu per kind of row and for a selection; one Undo step for both plans.
+- [x] Two windows: a branch dragged from one Gantt to another shows up in both plans for the second person, and Undo returns it.
+- [x] `make check` and `make smoke` green; guide, API contract and `CHANGELOG.md` updated.
 
 ## Slices
 

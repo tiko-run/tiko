@@ -35,11 +35,11 @@ An optional `lock` in the element's `data` holds the id of the person who locked
 
 ## Done when
 
-- [ ] Domain tests: a move, resize, turn, text change and delete of a locked element are put back; unlocking passes; reactions and module content pass; a frame with a locked child survives a delete; an old board reads unchanged.
-- [ ] Frontend tests: drag, rectangle, Select all, delete, copy, Undo, and the bar for locked and mixed selections.
-- [ ] API tests: `locked` in reads, `409 element_locked` for change, remove and `arrange`, nothing written after a refusal; lock and unlock through both API and MCP, an unlock with a move in one change, a lock on an arrow refused.
-- [ ] Two windows: one person locks, the other sees it, cannot drag the element, unlocks it and drags it.
-- [ ] `make check` and `make smoke` green; guide, API contract and `CHANGELOG.md` updated.
+- [x] Domain tests: a move, resize, turn, text change and delete of a locked element are put back; unlocking passes; reactions and module content pass; a frame with a locked child survives a delete; an old board reads unchanged.
+- [x] Frontend tests: drag, rectangle, Select all, delete, copy, Undo, and the bar for locked and mixed selections.
+- [x] API tests: `locked` in reads, `409 element_locked` for change, remove and `arrange`, nothing written after a refusal; lock and unlock through both API and MCP, an unlock with a move in one change, a lock on an arrow refused.
+- [x] Two windows: one person locks, the other sees it, cannot drag the element, unlocks it and drags it.
+- [x] `make check` and `make smoke` green; guide, API contract and `CHANGELOG.md` updated.
 
 ## Slices
 
