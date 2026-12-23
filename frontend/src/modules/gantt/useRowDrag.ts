@@ -6,6 +6,7 @@ import type { DragStore, Layout } from '@/modules/gantt/drag-store'
 import type { Row } from '@/modules/gantt/rows'
 import { MAX_DEPTH, movingDepth, movingRows, type TreeRow } from '@/modules/gantt/tree'
 import { useZoom } from '@/modules/expanded'
+import { isMac } from '@/lib/shortcuts'
 
 // A press that moves further than this starts a drag.
 const DRAG_SLOP = 4
@@ -42,6 +43,9 @@ type Drag = {
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** On a Mac a click with Ctrl is the right click: it opens the menu and picks nothing. */
+const opensMenu = (event: { ctrlKey: boolean }) => isMac && event.ctrlKey
 
 /** How far the pointer is into an edge zone, as a step in pixels; negative toward the start. */
 export function edgeStep(at: number, start: number, end: number) {
@@ -305,7 +309,7 @@ export function useRowDrag({
   }
 
   const press = (event: ReactPointerEvent, id: string, ids: string[]) => {
-    if (event.button !== 0 || drag.current || settle.current.animation) return
+    if (event.button !== 0 || opensMenu(event) || drag.current || settle.current.animation) return
     const point = { x: event.clientX, y: event.clientY }
     const pressed = latest.current.visible.findIndex((t) => t.row.id === id)
     if (pressed < 0) return
@@ -334,7 +338,7 @@ export function useRowDrag({
 
   /** `id`: the row whose blank space was pressed; a click there picks that row. */
   const lasso = (event: ReactPointerEvent, base: Set<string>, id?: string) => {
-    if (event.button !== 0 || drag.current) return
+    if (event.button !== 0 || opensMenu(event) || drag.current) return
     // The board must not start its own selection box or pan from here.
     event.stopPropagation()
     const point = { x: event.clientX, y: event.clientY }

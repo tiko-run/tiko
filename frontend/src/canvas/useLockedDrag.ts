@@ -1,8 +1,8 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 
 const SLOP = 3
-// What takes its own press inside an element: links, buttons, fields, a module's content, arrows.
-const OWN = 'a, button, input, textarea, .nodrag, .react-flow__handle'
+// What takes its own press inside an element: a card's links (one in text gives way to a drag), buttons, fields, a module's content, arrows.
+const OWN = 'a:not(.text-link), button, input, textarea, .nodrag, .react-flow__handle'
 
 const onLocked = (target: Element) =>
   target.closest('.react-flow__node.locked') !== null && target.closest(OWN) === null

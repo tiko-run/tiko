@@ -76,7 +76,7 @@ import {
   type Alignment,
   type Distribution,
 } from '@/canvas/align'
-import { absorbCards } from '@/canvas/modules'
+import { absorbCards, MODULE_HEADER } from '@/canvas/modules'
 import { useTouchSelect } from '@/canvas/touch-select'
 import { useWheel, useWheelMode } from '@/canvas/wheel'
 import { moduleControls } from '@/canvas/module-controls'
@@ -1126,14 +1126,22 @@ export function BoardCanvas({
       },
       writeContents: (contents) =>
         setNodes((current) =>
-          current.map((n) =>
-            n.type === 'module' && n.id in contents
-              ? { ...n, data: { ...n.data, content: contents[n.id] } }
-              : n,
-          ),
+          current.map((n) => {
+            if (n.type !== 'module' || !(n.id in contents)) return n
+            const content = contents[n.id]
+            // Grown here and not when it is next drawn: that would be an undo step of its own,
+            // and Undo would never reach this change.
+            const def = findModule(n.data.kind)
+            const needs = MODULE_HEADER + (def?.minHeight?.(content, planning) ?? 0)
+            return {
+              ...n,
+              ...(n.height !== undefined && n.height < needs && { height: needs }),
+              data: { ...n.data, content },
+            }
+          }),
         ),
     }),
-    [screenToFlowPosition, setNodes, patchData, getNodes],
+    [screenToFlowPosition, setNodes, patchData, getNodes, planning],
   )
 
   const addModule = (kind: string, screen: XYPosition) => {
@@ -1451,7 +1459,7 @@ export function BoardCanvas({
         draw.onPointerDownCapture(event)
         lockedDrag.onPointerDownCapture(event)
         const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
-        if (pressed?.dataset.id && fixed.size > 0 && !event.shiftKey) {
+        if (pressed?.dataset.id && fixed.size > 0 && event.button === 0 && !event.shiftKey) {
           const id = pressed.dataset.id
           setNodes((current) => withoutLockedParents(current, id))
         }
@@ -1558,6 +1566,7 @@ export function BoardCanvas({
           className={[
             connecting && 'connecting',
             hits && 'searching',
+            placing && 'placing',
             voting.host.active && 'voting',
             tool === 'hand' && 'cursor-grab',
           ]

@@ -32,14 +32,22 @@ export function joinPeers(id: string, peer: DropPeer) {
 
 /** The Gantt under the pointer, other than the one the rows are from. */
 export function peerAt(point: Point, own: string): { id: string; peer: DropPeer } | null {
-  // The last one drawn is on top.
-  for (const [id, peer] of [...peers].reverse()) {
-    if (id === own) continue
-    const box = peer.box()
-    if (!box) continue
-    if (point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom)
-      continue
-    return { id, peer }
+  const under = [...peers].filter(([id, peer]) => {
+    const box = id === own ? undefined : peer.box()
+    return (
+      box &&
+      point.x >= box.left &&
+      point.x <= box.right &&
+      point.y >= box.top &&
+      point.y <= box.bottom
+    )
+  })
+  if (under.length > 1) {
+    // Overlapping Gantts: the one on top, as the page draws them.
+    const drawn = document
+      .elementsFromPoint(point.x, point.y)
+      .map((el) => el.closest<HTMLElement>('.react-flow__node')?.dataset.id)
+    under.sort(([a], [b]) => drawn.indexOf(a) - drawn.indexOf(b))
   }
-  return null
+  return under[0] ? { id: under[0][0], peer: under[0][1] } : null
 }

@@ -47,9 +47,12 @@ export function useElementLink(
       })
       return () => cancelAnimationFrame(frame)
     }
-    if (!synced) return
     const timer = setTimeout(() => {
-      toast('The element this link points at is not on the board any more')
+      toast(
+        synced
+          ? 'The element this link points at is not on the board any more'
+          : 'The element this link points at is not in the last saved version of the board',
+      )
       clearElement()
     }, WAIT_MS)
     return () => clearTimeout(timer)

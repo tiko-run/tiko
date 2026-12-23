@@ -102,12 +102,15 @@ export function withLockedView<P extends NodeProps>(View: ComponentType<P>) {
   return LockedView
 }
 
-/** The nodes with locked frames deselected around a selected child, so a drag of it moves it. */
+/**
+ * The nodes ready for a drag that starts on `id`: locked frames around selected elements are
+ * deselected, as xyflow leaves an element to its selected frame and a locked frame goes nowhere.
+ */
 export function withoutLockedParents(nodes: AppNode[], id: string): AppNode[] {
-  const child = nodes.find((n) => n.id === id)
-  if (!child?.selected || !child.parentId || lockOf(child)) return nodes
-  // xyflow leaves the child to its selected frame, and a locked frame goes nowhere.
-  const kept = nodes.some((n) => n.id === child.parentId && n.selected && lockOf(n))
-  if (!kept) return nodes
-  return nodes.map((n) => (n.id === child.parentId ? { ...n, selected: false } : n))
+  if (!nodes.some((n) => n.id === id && n.selected)) return nodes
+  const holding = new Set(
+    nodes.flatMap((n) => (n.selected && n.parentId && !lockOf(n) ? [n.parentId] : [])),
+  )
+  const held = (n: AppNode) => n.selected && holding.has(n.id) && Boolean(lockOf(n))
+  return nodes.some(held) ? nodes.map((n) => (held(n) ? { ...n, selected: false } : n)) : nodes
 }

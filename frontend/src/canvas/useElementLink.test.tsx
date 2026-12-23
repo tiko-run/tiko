@@ -42,7 +42,7 @@ test('the board moves to the element once, and the address forgets it', () => {
 })
 
 test('an element that comes with the live board is waited for', () => {
-  const { rerender } = render(<Board nodes={[]} synced={false} />)
+  const { rerender } = render(<Board nodes={[]} synced={false} settled={false} />)
   wait(5000)
   expect(jump).not.toHaveBeenCalled()
   rerender(<Board nodes={[node('n1')]} />)

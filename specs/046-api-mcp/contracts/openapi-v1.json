@@ -4318,7 +4318,7 @@
                 }
               }
             },
-            "description": "Refused: `element_locked`, an element is locked in place"
+            "description": "Refused: `element_locked`, an element is locked in place; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -4506,7 +4506,7 @@
                 }
               }
             },
-            "description": "Refused: `vote_running`, a vote is running; `conflict`, the board kept changing while tiko saved a copy"
+            "description": "Refused: `vote_running`, a vote is running; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -4614,7 +4614,7 @@
                 }
               }
             },
-            "description": "Refused: `not_api_element`, it was not added through the API; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `timer_limit`, the board holds too many waiting reminders; `conflict`, the board kept changing while tiko saved a copy"
+            "description": "Refused: `not_api_element`, it was not added through the API; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `timer_limit`, the board holds too many waiting reminders; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -4720,7 +4720,7 @@
                 }
               }
             },
-            "description": "Refused: `conflict`, an id is taken on the board; `ambiguous_key`, a bare key two trackers know; `timer_limit`, the board holds too many waiting reminders; `element_locked`, an element is locked in place"
+            "description": "Refused: `conflict`, an id is taken on the board; `ambiguous_key`, a bare key two trackers know; `timer_limit`, the board holds too many waiting reminders; `element_locked`, an element is locked in place; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -4831,7 +4831,7 @@
                 }
               }
             },
-            "description": "Refused: `not_api_element`, it was not added through the API; `keeps_people_work`, a person's arrow or reminder would go too; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `conflict`, the board kept changing while tiko saved a copy"
+            "description": "Refused: `not_api_element`, it was not added through the API; `keeps_people_work`, a person's arrow or reminder would go too; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -4939,7 +4939,7 @@
                 }
               }
             },
-            "description": "Refused: `conflict`, an id is taken on the board"
+            "description": "Refused: `conflict`, an id is taken on the board; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -5151,7 +5151,7 @@
                 }
               }
             },
-            "description": "Refused: `not_api_element`, it was not added through the API; `ambiguous_key`, a bare key two trackers know; `conflict`, the board kept changing while tiko saved a copy"
+            "description": "Refused: `not_api_element`, it was not added through the API; `ambiguous_key`, a bare key two trackers know; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {
@@ -5268,7 +5268,7 @@
                 }
               }
             },
-            "description": "Refused: `not_api_element`, it was not added through the API; `conflict`, the board kept changing while tiko saved a copy"
+            "description": "Refused: `not_api_element`, it was not added through the API; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again"
           },
           "422": {
             "content": {

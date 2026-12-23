@@ -87,6 +87,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
             field="text"
             maxLength={STICKY_MAX_CHARS}
             placeholder="Note"
+            onSwap={fit}
             className={cn(TEXT, 'h-full overflow-hidden')}
           />
           {blocked > 0 && (

@@ -16,9 +16,17 @@ export function parseBoardLink(text: string): BoardLink | null {
   if (url.origin !== window.location.origin) return null
   const element = url.searchParams.get('element') ?? undefined
   const token = PUBLIC.exec(url.pathname)?.[1]
-  if (token) return { token, element, href: url.href }
+  if (token) return { token, element, href: rebuilt(url.origin, `/p/${token}`, { element }) }
   const board = url.searchParams.get('board') ?? undefined
-  return url.pathname === '/' && board ? { board, element, href: url.href } : null
+  if (url.pathname !== '/' || !board) return null
+  return { board, element, href: rebuilt(url.origin, '/', { board, element }) }
+}
+
+// Only what names the place: an invite or a password reset beside it must not ride along unseen.
+function rebuilt(origin: string, path: string, parts: Record<string, string | undefined>) {
+  const url = new URL(path, origin)
+  for (const [name, value] of Object.entries(parts)) if (value) url.searchParams.set(name, value)
+  return url.href
 }
 
 /** Whether the link leads to the board that is open now. */
@@ -41,21 +49,24 @@ export function followBoardLink(link: BoardLink) {
 
 export type TextPart = { text: string; href?: string }
 
-const ADDRESS = /https?:\/\/[^\s<>"]+/gi
-const count = (text: string, sign: string) => text.split(sign).length - 1
+const ADDRESS = /https?:\/\/[^\s<>"“”«»]+/gi
+const AFTER = /[.,;:!?'*’…。，]/
+const CLOSES: Record<string, string> = { ')': '(', ']': '[' }
 
 /** A sentence's own full stop or bracket right after an address is not a part of it. */
 function trimAddress(address: string) {
-  let end = address
-  for (;;) {
-    const last = end.at(-1) ?? ''
-    const extra =
-      /[.,;:!?'*]/.test(last) ||
-      (last === ')' && count(end, ')') > count(end, '(')) ||
-      (last === ']' && count(end, ']') > count(end, '['))
-    if (!extra) return end
-    end = end.slice(0, -1)
+  // Counted once: a long run of brackets must not be counted again for each of them.
+  const seen: Record<string, number> = { '(': 0, ')': 0, '[': 0, ']': 0 }
+  for (const sign of address) if (sign in seen) seen[sign]++
+  let end = address.length
+  while (end > 0) {
+    const last = address[end - 1]
+    const opens = CLOSES[last]
+    if (opens ? seen[last] <= seen[opens] : !AFTER.test(last)) break
+    if (opens) seen[last]--
+    end--
   }
+  return address.slice(0, end)
 }
 
 /** The text cut into plain parts and web addresses, in order. */
@@ -95,7 +106,9 @@ const cut = (text: string, most: number) =>
 
 function decoded(text: string) {
   try {
-    return decodeURIComponent(text)
+    const plain = decodeURIComponent(text)
+    // A line break or a mark that turns the text around would let an address dress up as text.
+    return /[\s\p{C}]/u.test(plain) ? text : plain
   } catch {
     return text
   }

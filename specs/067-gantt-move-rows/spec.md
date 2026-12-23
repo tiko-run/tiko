@@ -21,7 +21,7 @@
 1. **Drag rows onto another Gantt on the same board.** While the pointer is over it, that Gantt opens the gap and shows the level, as it does for its own rows. The drop puts them there. A drop on the empty board works as today.
 2. **"Move to…" in the row menu** lists the other Gantts on the board by title. The rows land at the end of the chosen plan, at the top level. This is the way from the expanded view and to a Gantt far away. With no other Gantt on the board the item is absent.
 3. **The whole branch moves**, collapsed rows included, with stages, people, flags, done marks, field values and the links inside it. Several selected rows move together.
-4. **Dates do not change.** When they fall outside the target plan, the plan widens to show them, up to the longest range a Gantt takes. No waiting rows are pushed in either plan.
+4. **Dates do not change.** When they fall outside the target plan, the plan widens to show them. When that would be longer than a Gantt may be, its range stays and the toast says so. No waiting rows are pushed in either plan.
 5. **Links to rows that stay are removed**, since a line cannot join two plans. The toast says how many.
 6. **Field values are kept.** A value whose column the target does not show appears once the column is added.
 7. **A task is planned once per Gantt.** If the target already has one of the tasks, nothing moves and the toast names it. The same goes for a move that breaks the limits on rows, levels or links.
@@ -70,3 +70,7 @@ All three go in one PR.
 - Copying rows instead of moving them.
 - Shifting the dates during the move.
 - Links between two Gantts.
+
+## Known limits
+
+- Two people who move the same row at the same moment to different Gantts leave it in both: each plan keeps its own rows, and nothing ties them together.

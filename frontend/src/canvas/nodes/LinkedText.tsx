@@ -6,12 +6,17 @@ const CLICK_SLOP = 4
 
 function TextLink({ href }: { href: string }) {
   const pressed = useRef<{ x: number; y: number } | null>(null)
-  const onClick = (event: MouseEvent) => {
+  const dragged = (event: MouseEvent) => {
     const from = pressed.current
-    const dragged =
-      from !== null && Math.hypot(event.clientX - from.x, event.clientY - from.y) > CLICK_SLOP
-    // Shift adds the element to the selection, as anywhere on it.
-    if (dragged || event.shiftKey) return event.preventDefault()
+    pressed.current = null
+    // Enter on a focused link comes as a click with no press.
+    if (!from || event.detail === 0) return false
+    return Math.hypot(event.clientX - from.x, event.clientY - from.y) > CLICK_SLOP
+  }
+  const onClick = (event: MouseEvent) => {
+    const placing = event.currentTarget.closest('.react-flow.placing') !== null
+    // Shift adds the element to the selection, and a tool places its element, as anywhere on it.
+    if (dragged(event) || event.shiftKey || placing) return event.preventDefault()
     event.stopPropagation()
     const own = parseBoardLink(href)
     if (!own || event.metaKey || event.ctrlKey || event.altKey) return
@@ -20,16 +25,18 @@ function TextLink({ href }: { href: string }) {
   }
   return (
     <a
-      href={href}
+      href={parseBoardLink(href)?.href ?? href}
       title={href}
       target="_blank"
       rel="noopener noreferrer"
       draggable={false}
-      className="cursor-pointer text-[var(--link,var(--primary))] underline decoration-1 underline-offset-2 hover:decoration-2"
+      className="text-link cursor-pointer text-[var(--link,var(--primary))] underline decoration-1 underline-offset-2 hover:decoration-2"
       onPointerDown={(event: PointerEvent) => {
         pressed.current = { x: event.clientX, y: event.clientY }
       }}
       onClick={onClick}
+      // The wheel button pans the board; only a press that stayed put opens a tab.
+      onAuxClick={(event) => dragged(event) && event.preventDefault()}
       // Two quick clicks open the link; they do not start editing under the new tab.
       onDoubleClick={(event) => event.stopPropagation()}
     >

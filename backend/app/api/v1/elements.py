@@ -25,6 +25,7 @@ from app.api.v1.errors import (
     CONFLICT,
     LOCKED,
     NOT_YOURS,
+    RELOAD,
     SAVING,
     TIMERS,
     VOTING,
@@ -264,7 +265,7 @@ def rename(
     return boards_of(person, key, request, board_id)[0]
 
 
-@router.post("/{board_id}/elements", responses=refuses(CONFLICT, AMBIGUOUS, TIMERS, LOCKED))
+@router.post("/{board_id}/elements", responses=refuses(CONFLICT, AMBIGUOUS, TIMERS, LOCKED, RELOAD))
 def add_elements(board_id: str, body: AddIn, _: Writable, request: Request) -> Written:
     """Adds notes, text, shapes, frames, cards and arrows, all of them or none."""
     adds = [e if e.id else e.model_copy(update={"id": uuid.uuid4().hex}) for e in body.elements]
@@ -274,7 +275,9 @@ def add_elements(board_id: str, body: AddIn, _: Writable, request: Request) -> W
     return _write(board_id, batch, request)
 
 
-@router.patch("/{board_id}/elements", responses=refuses(NOT_YOURS, VOTING, LOCKED, TIMERS, SAVING))
+@router.patch(
+    "/{board_id}/elements", responses=refuses(NOT_YOURS, VOTING, LOCKED, TIMERS, SAVING, RELOAD)
+)
 def change_elements(board_id: str, body: ChangeIn, _: Writable, request: Request) -> Written:
     """Moves, resizes, restyles, locks and unlocks any element; changes text and reminders the API
     added. A locked element takes no change until `locked: false`, alone or in the same change."""
@@ -293,6 +296,7 @@ def change_elements(board_id: str, body: ChangeIn, _: Writable, request: Request
             VOTING,
             LOCKED,
             SAVING,
+            RELOAD,
         ),
     },
 )
@@ -310,7 +314,7 @@ def removal(board_id: str, body: RemoveIn, request: Request) -> Removed:
     return Removed(removed=applied.removed, overwrote=applied.overwrote, dry_run=body.dry_run)
 
 
-@router.post("/{board_id}/arrange", responses=refuses(LOCKED))
+@router.post("/{board_id}/arrange", responses=refuses(LOCKED, RELOAD))
 def arrange(board_id: str, body: ArrangeIn, _: Writable, request: Request) -> Written:
     """Lays the named cards out as a grid or in columns by status, below what is on the board
     or in a frame that grows to hold them, or takes their size with `fit`. Nothing else
@@ -345,7 +349,7 @@ def list_copies(board_id: str, _: Writable, request: Request) -> CopyList:
     "/{board_id}/copies/{copy_id}/restore",
     status_code=204,
     dependencies=[Depends(full_budget)],
-    responses=refuses(VOTING, SAVING),
+    responses=refuses(VOTING, SAVING, RELOAD),
 )
 def restore_copy(board_id: str, copy_id: str, _: Writable, request: Request) -> Response:
     """Puts the board back as the copy has it, for everyone at once. The board as it is now is
@@ -354,14 +358,16 @@ def restore_copy(board_id: str, copy_id: str, _: Writable, request: Request) -> 
     return Response(status_code=204)
 
 
-@router.post("/{board_id}/modules", status_code=201, responses=refuses(CONFLICT))
+@router.post("/{board_id}/modules", status_code=201, responses=refuses(CONFLICT, RELOAD))
 def add_gantt(board_id: str, body: GanttIn, _: Writable, request: Request) -> Written:
     """An empty Gantt on the board, at x/y or below what is there, as the web app adds one."""
     new = NewGantt(id=body.id or uuid.uuid4().hex, **body.model_dump(exclude={"id"}))
     return _write(board_id, Batch(new_gantt=new), request)
 
 
-@router.patch("/{board_id}/modules/{module_id}", responses=refuses(NOT_YOURS, AMBIGUOUS, SAVING))
+@router.patch(
+    "/{board_id}/modules/{module_id}", responses=refuses(NOT_YOURS, AMBIGUOUS, SAVING, RELOAD)
+)
 def change_gantt(
     board_id: str,
     module_id: str,
@@ -421,7 +427,7 @@ def change_gantt(
     )
 
 
-@router.post("/{board_id}/modules/{module_id}/move", responses=refuses(NOT_YOURS, SAVING))
+@router.post("/{board_id}/modules/{module_id}/move", responses=refuses(NOT_YOURS, SAVING, RELOAD))
 def move_gantt_rows(
     board_id: str, module_id: str, body: MoveIn, _: Writable, request: Request
 ) -> RowsMoved:

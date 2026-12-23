@@ -58,3 +58,24 @@ test('an address is shown short', () => {
   expect(shortAddress(`${here}/?board=b1&element=n1`)).toBe('Link to an element')
   expect(shortAddress(`${here}/?board=b1`)).toBe('Link to a board')
 })
+
+test('a board link carries nothing but the place: no reset or invite beside it', () => {
+  const link = parseBoardLink(`${here}/?board=b1&reset=TOKEN&invite=X&element=n1`)!
+  expect(link.href).toBe(`${here}/?board=b1&element=n1`)
+})
+
+test('quotes and dots around an address stay text, and a wall of brackets is cut fast', () => {
+  expect(textParts('«https://b.dev» “https://a.dev/x”…').flatMap((p) => p.href ?? [])).toEqual([
+    'https://b.dev',
+    'https://a.dev/x',
+  ])
+  const started = performance.now()
+  for (let i = 0; i < 50; i++) textParts('https://a.dev/' + ')'.repeat(5000))
+  expect(performance.now() - started).toBeLessThan(500)
+})
+
+test('an address cannot draw line breaks or turn the text around', () => {
+  expect(shortAddress('https://a.dev/%0A%0AOK')).toBe('a.dev/%0A%0AOK')
+  expect(shortAddress('https://a.dev/%E2%80%AEx')).toBe('a.dev/%E2%80%AEx')
+  expect(shortAddress('https://a.dev/%D0%B4%D0%BE%D0%BA')).toBe('a.dev/док')
+})

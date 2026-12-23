@@ -430,6 +430,8 @@ class LiveDoc:
         self._touched_rows: dict[str, set[str] | None] = {}
         # Elements whose lock was written since the last repair.
         self._relocked: set[str] = set()
+        # From the start: a tab back from offline may write before a new room's first check.
+        self._lock_watch = self._watch_locks()
         # Validated models by id, each next to the stored value it was made from.
         self._node_models: dict[str, tuple[Any, Any]] = {}
         self._edge_models: dict[str, tuple[Any, Any]] = {}
@@ -606,6 +608,18 @@ class LiveDoc:
     def apply_json(self, board: BoardDoc, origin: Any = SERVER) -> None:
         self.write(*from_board(board), origin=origin)
 
+    def _watch_locks(self) -> Any:
+        # Holds the set and not the document, as the watchers below do.
+        relocked = self._relocked
+
+        def note(events: list[Any]) -> None:
+            for event in events:
+                path = list(event.path)
+                if len(path) == 2 and path[1] == "data" and LOCK_KEY in event.keys:
+                    relocked.add(path[0])
+
+        return self._nodes.observe_deep(note)
+
     def _watch_changes(self) -> Any:
         # The callbacks hold the sets and not the document: pycrdt objects must be freed on the
         # thread that made them, and a cycle would leave that to the collector.
@@ -642,18 +656,8 @@ class LiveDoc:
 
             return note
 
-        def watch_locks(relocked: set[str]) -> Any:
-            def note(events: list[Any]) -> None:
-                for event in events:
-                    path = list(event.path)
-                    if len(path) == 2 and path[1] == "data" and LOCK_KEY in event.keys:
-                        relocked.add(path[0])
-
-            return note
-
         nodes, edges = self._touched
         return (
-            self._nodes.observe_deep(watch_locks(self._relocked)),
             self._nodes.observe_deep(watch(nodes)),
             self._edges.observe_deep(watch(edges)),
             self._nodes.observe_deep(watch_rows(self._touched_rows)),

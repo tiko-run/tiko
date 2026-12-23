@@ -61,7 +61,7 @@ import {
 import { useRowDrag } from '@/modules/gantt/useRowDrag'
 import { dropTarget, select } from '@/modules/gantt/drag'
 import { joinPeers, type DropPeer } from '@/modules/gantt/drop-peers'
-import { duplicateBranch, moveAcross, type Place } from '@/modules/gantt/move'
+import { duplicateBranch, moveAcross, sameWork, type Place } from '@/modules/gantt/move'
 import { RowMenu, type RowActions } from '@/modules/gantt/RowMenu'
 import { reducedMotion } from '@/canvas/fly'
 import { activeFilters, FILTER_BAR, shownRows, withFilters } from '@/modules/gantt/filters'
@@ -735,16 +735,24 @@ export function GanttModule({
     pickRows(new Set())
     host.writeContents({ [id]: from, [to]: there })
     const moved = new Set(out.ids)
-    const shown = shownRows(followTracker(there, taskOf), planning, taskOf)
-    const hidden =
-      activeFilters(there, planning.enabled) !== null && !shown.some((t) => moved.has(t.row.id))
+    const drawn = followTracker(there, taskOf)
+    const count = (rows: { row: Row }[]) => rows.filter((t) => moved.has(t.row.id)).length
+    const shown = shownRows(drawn, planning, taskOf)
+    const hidden = count(shownRows(withFilters(drawn, {}), planning, taskOf)) - count(shown)
+    const past = count(shown.slice(BOARD_ROWS)) > 0
+    const { start: first, end: last } = range(there)
+    const outside = there.rows.some(
+      (r) => moved.has(r.id) && (parseDay(r.end) < first || parseDay(r.start) > last),
+    )
     const gone = out.unlinked
     toast(`Moved ${moved.size === 1 ? '1 row' : `${moved.size} rows`} to ${name}`, {
       description:
         [
           gone > 0 &&
             `${gone} ${gone === 1 ? 'line' : 'lines'} to rows left here ${gone === 1 ? 'is' : 'are'} gone.`,
-          hidden && 'A filter there hides them.',
+          hidden > 0 && `A filter there hides ${hidden === 1 ? 'one' : hidden} of them.`,
+          past && 'Expand that Gantt to see them all.',
+          outside && 'It already covers three years, so some dates are out of its view.',
         ]
           .filter(Boolean)
           .join(' ') || undefined,
@@ -752,10 +760,13 @@ export function GanttModule({
         label: 'Undo',
         onClick: () => {
           const now = (own: string, of: string) =>
-            host.siblings(own).find((other) => other.id === of)?.content
+            ganttSchema.safeParse(host.siblings(own).find((other) => other.id === of)?.content).data
+          const [here, away] = [now(to, id), now(id, to)]
           // Someone changed a plan since: putting both back whole would take their change along.
-          if (now(to, id) !== from || now(id, to) !== there)
-            return void toast('The plans changed since. Press ⌘Z to undo your own changes.')
+          if (!here || !away || !sameWork(here, from) || !sameWork(away, there))
+            return void toast('The plans changed since', {
+              description: 'Move the rows back from their menu: that keeps the changes.',
+            })
           host.writeContents({ [id]: mine, [to]: target.content })
         },
       },
@@ -870,7 +881,8 @@ export function GanttModule({
       targets: host.siblings(id).map(({ id: other, title, content: plan }) => ({
         id: other,
         title,
-        rows: ganttSchema.safeParse(plan).data?.rows.length ?? 0,
+        // Read as is: a whole check of every plan on each change of the board is too much here.
+        rows: (plan as { rows?: unknown[] } | null)?.rows?.length ?? 0,
       })),
       onMove: (to) => moveTo(ids, to, null),
       onRemove: () => {
@@ -930,6 +942,11 @@ export function GanttModule({
   // A row's own buttons act on the whole selection when the row is in it.
   const rowsFor = (id: string) => (selection.has(id) ? [...selection] : [id])
   const menuActions = menu && !readOnly ? actionsOf(menu.id) : null
+  // Its row went away under it: the menu must not come back with the row.
+  const lostRow = menu !== null && menuActions === null
+  useEffect(() => {
+    if (lostRow) setMenu(null)
+  }, [lostRow])
   const lassoFrom = (event: PointerEvent, id?: string) =>
     rowDrag.lasso(
       event,
@@ -1328,7 +1345,8 @@ export function GanttModule({
                     <div
                       data-gantt-row={row.id}
                       onContextMenu={(event) => {
-                        if (readOnly) return
+                        // A stage's popover is drawn elsewhere and keeps the browser's own menu.
+                        if (readOnly || !event.currentTarget.contains(event.target as Node)) return
                         event.preventDefault()
                         event.stopPropagation()
                         setMenu({ id: row.id, x: event.clientX, y: event.clientY })

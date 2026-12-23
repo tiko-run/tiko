@@ -1,5 +1,5 @@
 import { useReactFlow } from '@xyflow/react'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { takeFresh } from '@/canvas/editing'
 import { cn } from '@/lib/utils'
 import { LinkedText } from '@/canvas/nodes/LinkedText'
@@ -15,6 +15,8 @@ type Props = {
   singleLine?: boolean
   /** False for a second field of an element, so the element's main field takes its first edit. */
   startFresh?: boolean
+  /** Runs once the editor has opened or closed: the two show an address at different lengths. */
+  onSwap?: () => void
   className?: string
 }
 
@@ -27,12 +29,14 @@ export function EditableText({
   placeholder,
   singleLine,
   startFresh = true,
+  onSwap,
   className,
 }: Props) {
   const { updateNodeData } = useReactFlow()
   const readOnly = useReadOnly()
   const [editing, setEditing] = useState(() => startFresh && takeFresh(nodeId))
   const [draft, setDraft] = useState(value)
+  useLayoutEffect(() => onSwap?.(), [editing, onSwap])
   useLockedOut(editing, draft, value, () => setEditing(false))
 
   const start = () => {

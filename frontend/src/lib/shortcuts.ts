@@ -11,7 +11,7 @@ type Shortcut = {
 }
 
 /** Every keyboard shortcut in one place: the help dialog lists them and tooltips show them. */
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 export const SHORTCUTS = {
   help: { keys: 'shift+slash', display: '?', label: 'Keyboard shortcuts', group: 'General' },

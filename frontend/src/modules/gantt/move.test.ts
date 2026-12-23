@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import cases from '@/modules/gantt/move.fixtures.json'
-import { duplicateBranch, moveAcross, type Place } from '@/modules/gantt/move'
+import { duplicateBranch, moveAcross, sameWork, type Place } from '@/modules/gantt/move'
 import type { GanttContent } from '@/modules/gantt/schema'
 
 const ids = () => {
@@ -59,4 +59,20 @@ test('a copy of a branch goes right after it, with its own ids and lines', () =>
 test('a branch with a tracker task is not copied: a task is planned once', () => {
   const content = plan([{ id: 'a' }, { id: 'a1', parent: 'a', key: 'DEMO-1' }])
   expect(duplicateBranch(content, 'a', ids())).toBeNull()
+})
+
+test('line order and tracker dates are nobody’s edit; a title is', () => {
+  const links = [
+    { id: 'z', from: 'a', to: 'b' },
+    { id: 'c', from: 'b', to: 'a' },
+  ]
+  const before = plan([{ id: 'a', key: 'DEMO-1', follow: true }, { id: 'b' }], links)
+  const synced = {
+    ...before,
+    links: before.links.toReversed(),
+    rows: before.rows.map((r) => (r.follow ? { ...r, start: '2026-12-09', end: '2026-12-10' } : r)),
+  }
+  expect(sameWork(before, synced)).toBe(true)
+  const edited = { ...before, rows: before.rows.map((r) => ({ ...r, title: 'New' })) }
+  expect(sameWork(before, edited)).toBe(false)
 })

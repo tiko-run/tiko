@@ -1,4 +1,5 @@
 import type { GanttContent } from '@/modules/gantt/schema'
+import { canon } from '@/live/doc'
 import { MAX_LINKS } from '@/modules/gantt/plan'
 import { fitsRange, formatDay, parseDay } from '@/modules/gantt/timeline'
 import { MAX_DEPTH, movingDepth, movingRows, moveRows } from '@/modules/gantt/tree'
@@ -106,8 +107,8 @@ function widened(plan: GanttContent, rows: Row[]) {
 }
 
 /**
- * The plan with a copy of a branch right after it, or null when the branch holds a tracker task: a
- * task is planned once.
+ * The plan with a copy of a branch right after it, or null when the branch holds a tracker task (a
+ * task is planned once) or more lines than the plan has room for.
  */
 export function duplicateBranch(
   content: GanttContent,
@@ -126,6 +127,7 @@ export function duplicateBranch(
   }))
   const end = content.rows.findIndex((r) => r.id === branch.at(-1)!.id) + 1
   const links = content.links.filter((l) => moving.has(l.from) && moving.has(l.to))
+  if (content.links.length + links.length > MAX_LINKS) return null
   return {
     ...content,
     rows: [...content.rows.slice(0, end), ...copy, ...content.rows.slice(end)],
@@ -134,4 +136,23 @@ export function duplicateBranch(
       ...links.map((l) => ({ id: newId(), from: ids.get(l.from)!, to: ids.get(l.to)! })),
     ],
   }
+}
+
+/**
+ * Whether two states of a plan hold the same work. The shared document returns lines in its own
+ * order, and rows that follow the tracker take its dates by themselves: neither is someone's edit.
+ */
+export function sameWork(a: GanttContent, b: GanttContent) {
+  const plain = (plan: GanttContent) =>
+    canon({
+      ...plan,
+      rows: plan.rows.map(({ collapsed, start, end, ...row }) => ({
+        ...row,
+        ...(collapsed && { collapsed }),
+        ...(!row.follow && { start, end }),
+      })),
+      links: plan.links.toSorted((x, y) => (x.id < y.id ? -1 : 1)),
+      milestones: plan.milestones.toSorted((x, y) => (x.id < y.id ? -1 : 1)),
+    })
+  return plain(a) === plain(b)
 }

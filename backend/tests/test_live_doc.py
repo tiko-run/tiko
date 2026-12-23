@@ -630,3 +630,15 @@ def test_an_element_unlocked_edited_and_locked_again_between_checks_keeps_the_ed
     fixed, notes = live.repair(fixed)
     assert notes == ["lock_restored"]
     assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 99
+
+
+def test_an_edit_under_a_new_lock_is_kept_before_a_rooms_first_check():
+    live, last = locked_board()
+    fresh = LiveDoc(live.state())
+    with fresh.doc.transaction():
+        node = fresh.doc["nodes"]["s"]
+        del node["data"]["lock"]
+        node["place"] = {"x": 99, "y": 20, "parentId": "f"}
+        node["data"]["lock"] = "ann"
+    fixed, _ = fresh.repair(last)
+    assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 99

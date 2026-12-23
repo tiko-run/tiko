@@ -34,6 +34,9 @@ Each slice fixes its part before its code. Names here are final for v1: a later 
 | 409 | `keeps_people_work` | A removal would take a person's arrow or timer with it |
 | 409 | `vote_running` | Changing text or colour of, or removing, an element in a running vote (moving is allowed) |
 | 409 | `element_locked` | Moving, changing or removing an element locked in place, removing a frame that holds one, or adding to or arranging in a locked frame that would have to grow (spec 066) |
+| 409 | `version_conflict` | Another call saved the board at the same time; send this one again |
+| 409 | `ambiguous_key` | A bare key two trackers know; the message lists how to write it |
+| 409 | `timer_limit` | The board holds too many reminders that have not gone off |
 | 409 | `board_limit` | The person's board limit is reached |
 | 400 | `jira_not_configured` | Jira search on a tiko that does not read Jira |
 | 422 | `invalid_request` | The body or query does not match the schema |
