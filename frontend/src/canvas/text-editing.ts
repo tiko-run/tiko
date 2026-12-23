@@ -38,14 +38,25 @@ export function endTextSession(id: string) {
   if (session?.id === id) setTextSession(null)
 }
 
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 export function useTextSession() {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
     () => session,
     () => null,
+  )
+}
+
+/** Whether a text is being edited: for the board, which must not draw again on every key. */
+export function useTextEditing() {
+  return useSyncExternalStore(
+    subscribe,
+    () => session !== null,
+    () => false,
   )
 }
 

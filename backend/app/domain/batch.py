@@ -70,9 +70,9 @@ _HOLDERS = {"task_card", "sticky", "shape", "text", "code", "image", "module"}
 _BESIDE = {"x": -46.0, "y": 0.0}
 Repeat = Literal["daily", "weekdays", "weekly"]
 # The data key that holds each stored type's text.
+_TEXT = {"sticky": "text", "text": "text", "shape": "text", "frame": "title"}
 # What takes marks inside its text, by its stored type.
 _MARKED = {"sticky", "text", "shape"}
-_TEXT = {"sticky": "text", "text": "text", "shape": "text", "frame": "title"}
 # The look each stored type takes, as the web app's style bar offers it; a key may set these on
 # any element, its person's included.
 _STYLES = {

@@ -4,17 +4,31 @@ import { followBoardLink, parseBoardLink, shortAddress, textParts } from '@/lib/
 // A press that moves further than this drags the element, and the link stays closed.
 const CLICK_SLOP = 4
 
-// Words that name a site, as `bank.com` or `https://bank.com/login` do.
-const NAMES_SITE =
-  /^\s*(?:https?:\/\/)?(?:[^\s/?#@]+@)?((?:[\p{L}\d-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#]\S*)?\s*$/iu
+// A site named in words: with its scheme or `www.`, or bare, as `bank.com`.
+const SITES =
+  /(?:https?:\/\/|www\.)[^\s<>"“”«»]+|(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}-])/giu
+// Bare names that end like a file are files: "contract.docx", "main.py", "Node.js".
+const FILE =
+  /\.(?:docx?|xlsx?|pptx?|pdf|csv|txt|md|rtf|odt|zip|png|jpe?g|gif|svg|mp[34]|mov|html?|css|jsx?|tsx?|json|ya?ml|xml|toml|py|rb|go|rs|java|kt|php|sh|sql|net)$/i
 
-/** Whether the words name another site than the one the link opens. */
-function misleads(words: string, href: string) {
-  const named = NAMES_SITE.exec(words)?.[1]
-    .toLowerCase()
-    .replace(/^www\./, '')
-  if (!named || !URL.canParse(href)) return false
-  return named !== new URL(href).hostname.replace(/^www\./, '')
+function hostOf(address: string) {
+  if (!URL.canParse(address)) return ''
+  const url = new URL(address)
+  const host = url.protocol === 'mailto:' ? (url.pathname.split('@').at(-1) ?? '') : url.hostname
+  return host.toLowerCase().replace(/^www\./, '')
+}
+
+/** Whether the words name a site other than the one the link opens or a part of it. */
+export function misleads(words: string, href: string) {
+  const real = hostOf(href)
+  // Signs that show nothing could split a name in two.
+  const shown = words.replace(/\p{Cf}/gu, '')
+  return [...shown.matchAll(SITES)].some(([name]) => {
+    const whole = /^https?:/i.test(name)
+    if (!whole && !/^www\./i.test(name) && FILE.test(name)) return false
+    const named = hostOf(whole ? name : `https://${name}`)
+    return named !== '' && named !== real && !real.endsWith(`.${named}`)
+  })
 }
 
 /** A link in a text; without words of its own it shows its address, short. */

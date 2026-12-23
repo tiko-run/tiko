@@ -140,8 +140,8 @@ import { Minimap, readMinimapShown, saveMinimapShown } from '@/canvas/Minimap'
 import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
 import { CLIPBOARD_MARKER, classifyPaste, isEditable, readPasteAs } from '@/canvas/paste'
 import { MAX_REFS, resolveAll } from '@/canvas/refs'
-import { TextBar } from '@/canvas/TextBar'
-import { loadRichEditor, useTextSession } from '@/canvas/text-editing'
+import { ActiveTextBar } from '@/canvas/TextBar'
+import { loadRichEditor, useTextEditing } from '@/canvas/text-editing'
 import { ArrowBar, SelectionBar } from '@/canvas/SelectionBar'
 import { LabelEditing } from '@/canvas/label-editing'
 import { useArrowLabels } from '@/canvas/useArrowLabels'
@@ -1326,17 +1326,17 @@ export function BoardCanvas({
   )
   const inBar = barNodes(nodes)
   // Hidden while the selection moves or changes size: it would cover the guides and the neighbors.
-  const textSession = useTextSession()
+  const textEditing = useTextEditing()
   const barShown =
     !readOnly &&
-    !textSession &&
+    !textEditing &&
     !placing &&
     !expandedNode &&
     inBar.length > 0 &&
     !nodes.some((n) => n.dragging || n.resizing)
   const barEdges = inBar.length === 0 ? edges.filter((e) => e.selected) : []
   const arrowBarShown =
-    !readOnly && !textSession && !placing && !expandedNode && !far && barEdges.length > 0
+    !readOnly && !textEditing && !placing && !expandedNode && !far && barEdges.length > 0
   const timerHolder = selected.length === 1 && holdsTimers(selected[0]) ? selected[0] : undefined
   const soleSelected = inBar.length === 1 ? inBar[0] : undefined
   // An element in a running vote keeps its type until the end, like its text.
@@ -1648,7 +1648,7 @@ export function BoardCanvas({
       {arrowBarShown && (
         <ArrowBar edges={barEdges} {...labels.bar(barEdges)} onDelete={deleteSelection} />
       )}
-      {textSession && !readOnly && <TextBar session={textSession} nameOf={nameOfLink} />}
+      {textEditing && !readOnly && <ActiveTextBar nameOf={nameOfLink} />}
       {barShown && (
         <SelectionBar
           nodes={inBar}

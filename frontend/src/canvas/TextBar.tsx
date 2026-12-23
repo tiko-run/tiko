@@ -9,9 +9,9 @@ import {
   Unlink,
   type LucideIcon,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useBarLayout } from '@/canvas/SelectionBar'
-import { TEXT_TOOLS, type LinkDraft, type TextSession } from '@/canvas/text-editing'
+import { TEXT_TOOLS, useTextSession, type LinkDraft, type TextSession } from '@/canvas/text-editing'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,6 +28,15 @@ type Props = {
   nameOf: (href: string) => string | null
 }
 
+/** The bar of whatever text is edited now. */
+export function ActiveTextBar({ nameOf }: Pick<Props, 'nameOf'>) {
+  const session = useTextSession()
+  return session && <TextBar session={session} nameOf={nameOf} />
+}
+
+// Keys pressed on a button here are not the board's: Backspace must not delete the note.
+const ownKeys = { onKeyDown: (event: KeyboardEvent) => event.stopPropagation() }
+
 /** The bar of an element while its text is edited: looks of the selected words. */
 export function TextBar({ session, nameOf }: Props) {
   const layout = useBarLayout([session.id])
@@ -40,7 +49,12 @@ export function TextBar({ session, nameOf }: Props) {
       {...tools}
       role="toolbar"
       aria-label="Text formatting"
-      className="bg-card absolute z-10 flex w-max -translate-x-1/2 items-center gap-0.5 rounded-lg border p-1 shadow-md"
+      {...ownKeys}
+      // A press between the buttons must not end the editing either.
+      onMouseDown={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) event.preventDefault()
+      }}
+      className="nokey bg-card absolute z-10 flex w-max -translate-x-1/2 items-center gap-0.5 rounded-lg border p-1 shadow-md"
       style={{ left, top, maxWidth: laidOut ? box.width - 16 : undefined }}
     >
       <span className="text-muted-foreground flex px-2">
@@ -61,9 +75,10 @@ export function TextBar({ session, nameOf }: Props) {
         {draft && (
           <PopoverContent
             {...tools}
+            {...ownKeys}
             side={above ? 'top' : 'bottom'}
             sideOffset={8}
-            className="w-80 p-3"
+            className="nokey w-80 p-3"
             onCloseAutoFocus={(event) => event.preventDefault()}
           >
             <LinkForm session={session} draft={draft} nameOf={nameOf} />
@@ -132,6 +147,7 @@ function LinkForm({
   const [address, setAddress] = useState(draft.href)
   const [words, setWords] = useState(draft.words)
   const [wrong, setWrong] = useState(false)
+  const wordsField = useRef<HTMLInputElement>(null)
   const href = safeHref(address)
   const name = href && nameOf(href)
   const looks: [string, string | null][] = [
@@ -174,6 +190,7 @@ function LinkForm({
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="link-words">Text</Label>
         <Input
+          ref={wordsField}
           id="link-words"
           autoComplete="off"
           placeholder={href ?? 'Shown in place of the address'}
@@ -190,7 +207,11 @@ function LinkForm({
                 variant={words === text ? 'secondary' : 'ghost'}
                 aria-pressed={words === text}
                 className="h-6 px-2 text-[12px]"
-                onClick={() => setWords(text)}
+                onClick={() => {
+                  setWords(text)
+                  // Ready to be typed over, and Enter saves.
+                  wordsField.current?.focus()
+                }}
               >
                 {label}
               </Button>

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { misleads } from '@/canvas/nodes/LinkedText'
 import { MarkedText } from '@/canvas/nodes/MarkedText'
 import { parseMarks } from '@/lib/marks'
 
@@ -31,7 +32,20 @@ test('words that name another site give way to the real address', () => {
   expect(words('[bank.com](https://evil.dev/login)')).toBe('evil.dev/login')
   expect(words('[https://bank.com/in](https://evil.dev)')).toBe('evil.dev')
   expect(words('[www.a.dev/x](https://a.dev/x)')).toBe('www.a.dev/x')
-  expect(words('[v2.0 notes](https://a.dev/x)')).toBe('v2.0 notes')
+  for (const fine of ['v2.0 notes', 'contract.docx', 'main.py', 'Node.js', 'a.dev', 'the plan'])
+    expect(misleads(fine, 'https://docs.a.dev/x')).toBe(false)
+  expect(misleads('пример.рф', 'https://xn--e1afmkfd.xn--p1ai/')).toBe(false)
+  expect(misleads('ann@a.dev', 'mailto:ann@a.dev')).toBe(false)
+  for (const trick of [
+    'bank.com.',
+    '(bank.com)',
+    'bank.com →',
+    'bank\u200b.com',
+    'Open https://bank.com/login',
+    'https://10.0.0.1/admin',
+    'help@bank.com',
+  ])
+    expect(misleads(trick, 'https://evil.dev')).toBe(true)
 })
 
 test('what is not a page or mail never becomes a link', () => {

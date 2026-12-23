@@ -63,7 +63,12 @@ export function EditableText({
   )
   const [draft, setDraft] = useState(value)
   useLayoutEffect(() => onSwap?.(), [editing, onSwap])
-  useLockedOut(editing === 'plain', draft, value, () => setEditing(false))
+  useLockedOut(
+    editing === 'plain',
+    draft,
+    () => draft !== value,
+    () => setEditing(false),
+  )
 
   const start = () => {
     if (readOnly) return

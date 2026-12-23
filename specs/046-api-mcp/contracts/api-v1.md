@@ -154,6 +154,7 @@ Without parameters, an outline:
 
 - `id` is optional: `[A-Za-z0-9-]{1,64}`, not a name `Object.prototype` holds, free among elements and arrows. Without one, a retry adds the element again.
 - `x` and `y` come together or not at all. Without them, the call's new elements are placed in a grid of 4 per row below everything on the board, or below the content of `frame` when it is given; the frame grows downwards to hold them.
+- A note, a text or a shape takes `markdown` in place of `text` (spec 068), up to 10 000 characters: `**bold**`, `*italic*`, `~~struck~~`, `[words](address)`, lines that start with `- ` or `1. `. Both together, or `markdown` on another kind, answer `422 invalid_request`.
 - A card takes `ref`: a key or a link, resolved the way the card tool resolves it. At most 50 cards per call.
 - A code block (spec 049) takes `text` up to 10 000 characters, `language` (default `plain`), `title`, `collapsed`, `numbered` and `marked`; those fields on any other kind, or `text` over 5000 characters on one, answer `422`.
 - Sizes: `w` and `h` within 1 – 20 000 for notes, shapes and frames, `w` only for text and code; cards take none. Coordinates within ±1 000 000.

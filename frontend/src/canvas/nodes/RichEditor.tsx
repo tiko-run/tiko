@@ -39,7 +39,7 @@ import {
   type LexicalNode,
   type TextFormatType,
 } from 'lexical'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { LOOKS } from '@/canvas/nodes/MarkedText'
 import {
@@ -76,6 +76,18 @@ const MARKS = Object.keys(FORMAT) as Mark[]
 const ITEM = /^(?:- |(\d{1,3})\. )$/
 // A whole address and nothing else: what a browser copies from its address field.
 const LONE_ADDRESS = /^(?:https?:\/\/|mailto:)\S+$/i
+const WHOLE = /^(?:https?:\/\/|mailto:)/i
+// Looks a paste may bring that have no mark: they would vanish on the way out.
+const FOREIGN: TextFormatType[] = [
+  'underline',
+  'code',
+  'highlight',
+  'subscript',
+  'superscript',
+  'lowercase',
+  'uppercase',
+  'capitalize',
+]
 
 function $fill(lines: Line[]) {
   const root = $getRoot().clear()
@@ -111,6 +123,10 @@ function $fill(lines: Line[]) {
   if (root.isEmpty()) root.append($createParagraphNode())
 }
 
+/** Where a link leads, or nothing for one the marks cannot hold, as a page's own `/path`. */
+const hrefOf = (link: LinkNode) =>
+  WHOLE.test(link.getURL()) ? (safeHref(link.getURL()) ?? undefined) : undefined
+
 function $read(): Line[] {
   const lines: Line[] = []
   let line: Line = { spans: [] }
@@ -124,7 +140,7 @@ function $read(): Line[] {
       if (href !== undefined) span.href = href
       line.spans.push(span)
     } else if ($isLinkNode(node)) {
-      const to = safeHref(node.getURL()) ?? undefined
+      const to = hrefOf(node)
       node.getChildren().forEach((child) => inline(child, to))
     } else if ($isElementNode(node)) node.getChildren().forEach((child) => inline(child, href))
   }
@@ -228,11 +244,14 @@ export function RichEditor(props: Props) {
   })
   const [initial] = useState(() => written(props.lines))
   const [words, setWords] = useState(initial.text)
+  const unsaved = useRef<() => boolean>(() => false)
   // Set once the editing is over, so nothing is written after a lock or twice.
   const over = useRef(false)
   const save = useRef(() => {})
 
   useLayoutEffect(() => {
+    // Development runs this twice; the second editor starts afresh.
+    over.current = false
     const element = root.current!
     const editor: LexicalEditor = createEditor({
       namespace: 'tiko-text',
@@ -248,10 +267,17 @@ export function RichEditor(props: Props) {
       },
     })
     let kept = initial
-    const current = () => editor.getEditorState().read(() => written($read()))
+    // Through the editor, not its last state: a key pressed just now may still be on its way in.
+    const current = () => editor.read(() => written($read()))
+    unsaved.current = () => {
+      const now = current()
+      return now.text !== kept.text || now.markdown !== kept.markdown
+    }
     save.current = () => {
       if (over.current) return
-      const next = current()
+      const now = current()
+      // A word may still be in composition when the editor goes: past the limit it stays out.
+      const next = now.text.length > most() ? within.read(() => written($read())) : now
       if (next.markdown && next.markdown.length > MARKDOWN_MAX) {
         toast('The formatting is too long to keep', { description: 'The words are saved.' })
         next.markdown = undefined
@@ -266,6 +292,12 @@ export function RichEditor(props: Props) {
       over.current = true
       latest.current.onClose()
     }
+
+    // The last state inside the limit, and its length: a text longer than the limit, as one an
+    // agent wrote, may shrink but not grow.
+    let within = editor.getEditorState()
+    let length = initial.text.length
+    const most = () => Math.max(maxLength, length)
 
     let draft: LinkDraft | null = null
     const openLink = () => {
@@ -294,24 +326,27 @@ export function RichEditor(props: Props) {
     }
     const setLink = (href: string, text: string) => {
       const before = editor.getEditorState()
+      // Words nobody touched stay as they are, with their looks, lines and spaces.
+      const same = draft !== null && text === draft.words && text.trim() !== ''
       editor.update(
         () => {
           const link = $linkAt()
           const label = text.trim() || href
           if (link) {
             link.setURL(href)
-            if (link.getTextContent() !== label) {
-              const first = link.getFirstChild()
-              const look = $isTextNode(first) ? first.getFormat() : 0
-              link.clear()
+            if (!same) {
+              const old = link.getChildren()
+              const look = $isTextNode(old[0]) ? old[0].getFormat() : 0
+              // The new words first: a link left empty for a moment is taken out of the text.
               link.append($createTextNode(label).setFormat(look))
+              old.forEach((child) => child.remove())
             }
             link.selectEnd()
             return
           }
           const selection = $getSelection()
           if (!$isRangeSelection(selection)) return
-          if (!selection.isCollapsed() && selection.getTextContent().trim() === label) {
+          if (!selection.isCollapsed() && same) {
             $toggleLink(href)
             return
           }
@@ -321,7 +356,7 @@ export function RichEditor(props: Props) {
         { discrete: true },
       )
       const next = current()
-      if (next.text.length > maxLength || (next.markdown?.length ?? 0) > MARKDOWN_MAX) {
+      if (next.text.length > most() || (next.markdown?.length ?? 0) > MARKDOWN_MAX) {
         editor.setEditorState(before)
         toast('The link does not fit', { description: 'The text is at its limit.' })
         return false
@@ -380,6 +415,7 @@ export function RichEditor(props: Props) {
 
     editor.setRootElement(element)
     editor.update(() => $fill(latest.current.lines), { discrete: true, tag: 'history-merge' })
+    within = editor.getEditorState()
     const unregister = mergeRegister(
       registerRichText(editor),
       registerList(editor),
@@ -412,18 +448,31 @@ export function RichEditor(props: Props) {
       editor.registerNodeTransform(RootNode, () => {
         // A letter still being composed is judged when it is finished.
         if (editor.isComposing()) return
-        const next = plainOf($read()).length
-        if (next <= maxLength) return
-        const before = editor.getEditorState()
-        if (next <= before.read(() => plainOf($read())).length) return
-        $restoreEditorState(editor, before)
-        latest.current.onLimit?.()
+        if (plainOf($read()).length <= most()) return
+        $restoreEditorState(editor, within)
+        if (latest.current.onLimit) latest.current.onLimit()
+        else toast(`This text holds up to ${maxLength} characters`, { id: 'text-limit' })
       }),
-      editor.registerUpdateListener(() => {
-        const next = editor.getEditorState().read(() => plainOf($read()))
+      editor.registerNodeTransform(TextNode, (node) => {
+        for (const format of FOREIGN) if (node.hasFormat(format)) node.toggleFormat(format)
+        if (node.getStyle()) node.setStyle('')
+      }),
+      editor.registerNodeTransform(LinkNode, (link) => {
+        if (hrefOf(link) !== undefined) return
+        for (const child of link.getChildren()) link.insertBefore(child)
+        link.remove()
+      }),
+      editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
+        publish()
+        // A caret that only moved changed nothing.
+        if (!dirtyElements.size && !dirtyLeaves.size) return
+        const next = editorState.read(() => plainOf($read()))
+        if (next.length <= most()) {
+          within = editorState
+          length = next.length
+        }
         element.toggleAttribute('data-empty', next === '')
         setWords(next)
-        publish()
         latest.current.onChange?.()
       }),
     )
@@ -468,11 +517,15 @@ export function RichEditor(props: Props) {
     // One editor for one editing: what changes meanwhile is read through `latest`.
   }, [id, initial, maxLength])
 
-  useLockedOut(true, words, initial.text, () => {
-    over.current = true
-    latest.current.onClose()
-  })
-  useEffect(() => () => endTextSession(id), [id])
+  useLockedOut(
+    true,
+    words,
+    () => unsaved.current(),
+    () => {
+      over.current = true
+      latest.current.onClose()
+    },
+  )
 
   return (
     <div
