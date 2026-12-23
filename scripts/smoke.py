@@ -472,9 +472,14 @@ if body["enabled"]:
                     raw = response.read()
                     return response.status, json.loads(raw) if raw else None
 
-            note = {"id": "smoke-note", "kind": "note", "text": "added by smoke"}
+            note = {"id": "smoke-note", "kind": "note", "markdown": "**added** by smoke"}
             status, wrote = key_post(f"/api/v1/boards/{mine['id']}/elements", {"elements": [note]})
             check(status == 200 and wrote["created"] == ["smoke-note"], "v1 adds a note")
+            check(
+                wrote["elements"][0]["text"] == "added by smoke"
+                and wrote["elements"][0]["markdown"] == "**added** by smoke",
+                "v1 keeps the words of a formatted note apart",
+            )
             status, _ = key_post(
                 f"/api/v1/boards/{mine['id']}/elements/remove", {"ids": ["smoke-note"]}
             )

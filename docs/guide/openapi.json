@@ -2597,6 +2597,15 @@
             ],
             "title": "Text"
           },
+          "markdown": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              }
+            ],
+            "title": "Markdown"
+          },
           "title": {
             "anyOf": [
               {
@@ -2863,6 +2872,17 @@
               }
             ],
             "title": "Text"
+          },
+          "markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markdown"
           },
           "title": {
             "anyOf": [
@@ -4251,6 +4271,18 @@
               }
             ],
             "title": "Text"
+          },
+          "markdown": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markdown"
           },
           "title": {
             "anyOf": [

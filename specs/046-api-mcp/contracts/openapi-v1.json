@@ -485,6 +485,15 @@
             ],
             "title": "Locked"
           },
+          "markdown": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              }
+            ],
+            "title": "Markdown"
+          },
           "marked": {
             "anyOf": [
               {
@@ -946,6 +955,17 @@
             "default": false,
             "title": "Locked",
             "type": "boolean"
+          },
+          "markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markdown"
           },
           "marked": {
             "anyOf": [
@@ -2168,6 +2188,18 @@
               }
             ],
             "title": "Language"
+          },
+          "markdown": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markdown"
           },
           "marked": {
             "anyOf": [

@@ -28,7 +28,13 @@ export type FrameNode = Node<FrameData, 'frame'>
 /** Degrees clockwise around the center; absent is 0. */
 export type Turned = { rotation?: number }
 
-export type StickyData = { text: string; color: StickyColor; bold?: boolean } & Faded &
+// `markdown` is `text` with marks (spec 068), shown while the two have the same words.
+export type StickyData = {
+  text: string
+  markdown?: string
+  color: StickyColor
+  bold?: boolean
+} & Faded &
   Turned &
   Lockable
 export type StickyNode = Node<StickyData, 'sticky'>
@@ -38,6 +44,7 @@ export const SHAPE_COLORS = ['none', 'surface', ...STICKY_COLORS] as const
 export type ShapeData = {
   shape: ShapeKind
   text: string
+  markdown?: string
   color: (typeof SHAPE_COLORS)[number]
   stroke?: Stroke
   dash?: boolean
@@ -48,7 +55,14 @@ export type ShapeData = {
   Lockable
 export type ShapeNode = Node<ShapeData, 'shape'>
 
-export type TextData = { text: string; bold?: boolean; size?: TextSize } & Faded & Turned & Lockable
+export type TextData = {
+  text: string
+  markdown?: string
+  bold?: boolean
+  size?: TextSize
+} & Faded &
+  Turned &
+  Lockable
 export type TextNode = Node<TextData, 'text'>
 
 /** `collapsed` shows only the header with the title, or the first line without one. */

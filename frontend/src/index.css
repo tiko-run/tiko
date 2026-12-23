@@ -591,6 +591,32 @@
   max-height: 100%;
   text-align: center;
 }
+/* Lists in a text, shown and edited alike. */
+.text-list {
+  margin: 0;
+  padding-inline-start: 1.5em;
+  text-align: start;
+}
+.shape-text .text-list {
+  width: fit-content;
+  margin-inline: auto;
+}
+.shape-text > .rich-text {
+  display: block;
+  height: auto;
+  max-height: 100%;
+}
+.rich-text {
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.rich-text[data-empty]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  opacity: 0.5;
+  pointer-events: none;
+}
 /* An empty shape shows its "Text" hint only while selected. */
 .shape-text-empty > div {
   opacity: 0;

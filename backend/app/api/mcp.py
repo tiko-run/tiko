@@ -80,7 +80,13 @@ class CardIn(BaseModel):
 
 
 class NoteIn(BaseModel):
-    text: str = Field(max_length=5000)
+    text: str | None = Field(default=None, max_length=5000, description="Shown as typed.")
+    markdown: str | None = Field(
+        default=None,
+        max_length=10_000,
+        description="In place of text: words with **bold**, *italic*, ~~struck~~, [words](address) "
+        "and lines starting with '- ' or '1. '. Other Markdown is shown as typed.",
+    )
     kind: Literal["note", "text"] = Field(
         default="note", description="A sticky note or plain text."
     )
@@ -105,6 +111,8 @@ class NoteIn(BaseModel):
             raise ValueError("size is for plain text; a sticky note has none")
         if self.kind == "text" and self.color is not None:
             raise ValueError("plain text has no colour")
+        if (self.text is None) == (self.markdown is None):
+            raise ValueError("give text or markdown")
         return self
 
 
@@ -589,7 +597,9 @@ def create(app: FastAPI) -> TikoMCP:
         takes a place and a frame. `done` ticks a reminder done or brings it back; a repeating
         one is not ticked: give it a new `at` instead. Restyles any element: colour, bold, text
         size, opacity, rotation, a shape's stroke and dash, a code block's language, folding,
-        line numbers and marked lines. `locked: true` keeps an element in place for everyone, as
+        line numbers and marked lines. `markdown` in place of `text` gives a note, text or shape
+        **bold**, *italic*, ~~struck~~, [words](address) and lists; `text` alone takes the marks
+        off. `locked: true` keeps an element in place for everyone, as
         it is; a locked one takes no other change until `locked: false`, alone or in the same
         change, so unlock only when asked to. Changes the text of what you added, and the label
         of an arrow you drew (empty removes it). Text people wrote changes only with a key that

@@ -24,6 +24,7 @@ from app.domain.boards import (
     TimerNode,
 )
 from app.domain.errors import NotFound
+from app.domain.marks import read_marks
 from app.domain.tasks import Task, task_ref
 
 PAGE = 500
@@ -36,13 +37,14 @@ _PLACED = ("id", "kind", "x", "y", "w", "h", "frame", "editable", "locked")
 # What each kind answers with; a field of its kind stays even when it is null.
 FIELDS: dict[str, tuple[str, ...]] = {
     "card": (*_PLACED, "source", "key", "task"),
-    "note": (*_PLACED, "text", "color", "bold", "opacity", "rotation"),
-    "text": (*_PLACED, "text", "bold", "size", "opacity", "rotation"),
+    "note": (*_PLACED, "text", "markdown", "color", "bold", "opacity", "rotation"),
+    "text": (*_PLACED, "text", "markdown", "bold", "size", "opacity", "rotation"),
     "code": (*_PLACED, "title", "text", "language", "collapsed", "numbered", "marked"),
     "shape": (
         *_PLACED,
         "shape",
         "text",
+        "markdown",
         "color",
         "bold",
         "size",
@@ -104,6 +106,8 @@ class Element(BaseModel):
     # Locked in place: it takes no move, change or removal until it is unlocked.
     locked: bool = False
     text: str | None = None
+    # The text with its marks; null on a plain one. `text` is always the words alone.
+    markdown: str | None = None
     title: str | None = None
     color: str | None = None
     bold: bool | None = None
@@ -158,6 +162,12 @@ _LOOK = ("color", "bold", "size", "opacity", "rotation", "stroke", "dash")
 
 def _look(data: BaseModel) -> dict[str, Any]:
     return {name: getattr(data, name) for name in _LOOK if hasattr(data, name)}
+
+
+def _marks(data: Any) -> str | None:
+    """The marks as the web app shows them: only while their words are the element's."""
+    markdown = data.markdown
+    return markdown if markdown and read_marks(markdown)[0] == data.text else None
 
 
 class Counts(BaseModel):
@@ -270,11 +280,21 @@ class BoardShape:
             )
         if isinstance(node, StickyNode):
             return Element(
-                **base, **_look(node.data), kind="note", frame=frame, text=node.data.text
+                **base,
+                **_look(node.data),
+                kind="note",
+                frame=frame,
+                text=node.data.text,
+                markdown=_marks(node.data),
             )
         if isinstance(node, TextNode):
             return Element(
-                **base, **_look(node.data), kind="text", frame=frame, text=node.data.text
+                **base,
+                **_look(node.data),
+                kind="text",
+                frame=frame,
+                text=node.data.text,
+                markdown=_marks(node.data),
             )
         if isinstance(node, CodeNode):
             data = node.data
@@ -292,7 +312,13 @@ class BoardShape:
         if isinstance(node, ShapeNode):
             data = node.data
             return Element(
-                **base, **_look(data), kind="shape", frame=frame, shape=data.shape, text=data.text
+                **base,
+                **_look(data),
+                kind="shape",
+                frame=frame,
+                shape=data.shape,
+                text=data.text,
+                markdown=_marks(data),
             )
         if isinstance(node, FrameNode):
             return Element(**base, **_look(node.data), kind="frame", title=node.data.title)

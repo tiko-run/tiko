@@ -118,6 +118,8 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 
 What people made stays theirs: a key moves and restyles any element, but changes the text of, and removes, only what was added through the API by you, unless it has full access (below). Text people wrote never changes behind their back, and nothing they made disappears. During a vote, the elements in it keep their words and look.
 
+**Coming in the next release:** notes, texts and shapes take `markdown` in place of `text`: `**bold**`, `*italic*`, `~~struck~~`, `[words](https://…)`, and lines that start with `- ` or `1. `. Other Markdown is shown as typed, and a backslash makes a sign literal. Reads give `text` as the words alone, always, and `markdown` when there are marks. Changing `text` takes the marks off. A note written earlier with `**` in its `text` stays as it is: send it again as `markdown`.
+
 **Coming in the next release:** `locked: true` in a change keeps any element but an arrow or a reminder in place, for everyone, and every element says whether it is `locked`. A call that would move, change or remove a locked element is refused whole with `409 element_locked`; so is adding to a locked frame that would have to grow. Send `locked: false` first, or in the same change as the move; to remove the element, unlock it in a call before.
 
 ### Trying a change first

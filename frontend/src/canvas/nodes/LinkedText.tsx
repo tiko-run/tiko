@@ -1,10 +1,32 @@
-import { memo, useRef, type MouseEvent, type PointerEvent } from 'react'
+import { memo, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { followBoardLink, parseBoardLink, shortAddress, textParts } from '@/lib/board-links'
 
 // A press that moves further than this drags the element, and the link stays closed.
 const CLICK_SLOP = 4
 
-function TextLink({ href }: { href: string }) {
+// Words that name a site, as `bank.com` or `https://bank.com/login` do.
+const NAMES_SITE =
+  /^\s*(?:https?:\/\/)?(?:[^\s/?#@]+@)?((?:[\p{L}\d-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#]\S*)?\s*$/iu
+
+/** Whether the words name another site than the one the link opens. */
+function misleads(words: string, href: string) {
+  const named = NAMES_SITE.exec(words)?.[1]
+    .toLowerCase()
+    .replace(/^www\./, '')
+  if (!named || !URL.canParse(href)) return false
+  return named !== new URL(href).hostname.replace(/^www\./, '')
+}
+
+/** A link in a text; without words of its own it shows its address, short. */
+export function TextLink({
+  href,
+  words,
+  children,
+}: {
+  href: string
+  words?: string
+  children?: ReactNode
+}) {
   const pressed = useRef<{ x: number; y: number } | null>(null)
   const dragged = (event: MouseEvent) => {
     const from = pressed.current
@@ -40,7 +62,7 @@ function TextLink({ href }: { href: string }) {
       // Two quick clicks open the link; they do not start editing under the new tab.
       onDoubleClick={(event) => event.stopPropagation()}
     >
-      {shortAddress(href)}
+      {children && words !== undefined && !misleads(words, href) ? children : shortAddress(href)}
     </a>
   )
 }

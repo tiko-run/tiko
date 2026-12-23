@@ -50,6 +50,11 @@ export const SHORTCUTS = {
   lock: { keys: 'mod+shift+l', label: 'Lock or unlock', group: 'Edit' },
   selectAll: { keys: 'mod+a', label: 'Select all', group: 'Edit' },
   labelArrow: { keys: 'enter', label: 'Label the selected arrow', group: 'Edit' },
+  // Handled by the text editor; listed so the help dialog is complete.
+  textBold: { keys: 'mod+b', label: 'Bold words while editing a text', group: 'Edit' },
+  textItalic: { keys: 'mod+i', label: 'Italic words', group: 'Edit' },
+  textStrike: { keys: 'mod+shift+x', label: 'Strike words through', group: 'Edit' },
+  textLink: { keys: 'mod+k', label: 'Link on words', group: 'Edit' },
   // Handled by the canvas library; listed so the help dialog is complete.
   remove: { keys: 'delete, backspace', label: 'Delete selection', group: 'Edit' },
   addToSelection: {

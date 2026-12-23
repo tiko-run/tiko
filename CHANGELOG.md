@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Make the line that matters stand out: bold, italic, struck words, links and lists inside sticky notes, texts and shapes. Select words and paste an address to turn them into a link, and choose what any link says. AI agents write formatted notes too. See [Format text](https://docs.tiko.run/on-the-board/#format-text).
 - What slipped moves to the next plan whole: drag rows from one Gantt onto another on the same board, or pick **Move to…** in a row's menu. Stages, people, dates and the links inside go along, and AI agents can do it too. See [Move rows to another Gantt](https://docs.tiko.run/gantt/#move-rows-to-another-gantt).
 - Duplicate a Gantt row with everything under it from its menu.
 - Point a teammate at the exact note: right-click any element and pick **Copy link**, and the link opens the board right there for everyone it is shared with. Or paste it into search (`⌘K`) and press Enter. See [Link to an element](https://docs.tiko.run/on-the-board/#link-to-an-element).

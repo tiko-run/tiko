@@ -1,15 +1,22 @@
 import { useReactFlow } from '@xyflow/react'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { takeFresh } from '@/canvas/editing'
 import { cn } from '@/lib/utils'
 import { LinkedText } from '@/canvas/nodes/LinkedText'
+import { MarkedText } from '@/canvas/nodes/MarkedText'
 import { useReadOnly } from '@/canvas/readonly'
+import { loadRichEditor, richEditor } from '@/canvas/text-editing'
 import { useLockedOut } from '@/canvas/useLockedOut'
+import { formattedLines, type Line } from '@/lib/marks'
+import { ERROR_MS } from '@/lib/toast'
 
 type Props = {
   nodeId: string
   value: string
   field: 'text' | 'title'
+  /** The words with marks; an element that gives it takes looks, links and lists. */
+  markdown?: string | null
   maxLength: number
   placeholder: string
   singleLine?: boolean
@@ -17,36 +24,68 @@ type Props = {
   startFresh?: boolean
   /** Runs once the editor has opened or closed: the two show an address at different lengths. */
   onSwap?: () => void
+  /** Runs on every change while a formatted text is edited, and when it hits its limit. */
+  onEdit?: () => void
+  onLimit?: () => void
   className?: string
 }
+
+/** Words without marks as lines: a sign in them is a sign. */
+const plainLines = (text: string): Line[] =>
+  text.split('\n').map((line) => ({ spans: line ? [{ text: line }] : [] }))
 
 /** Text shown as is; double-click to edit, blur or Escape to finish. */
 export function EditableText({
   nodeId,
   value,
   field,
+  markdown,
   maxLength,
   placeholder,
   singleLine,
   startFresh = true,
   onSwap,
+  onEdit,
+  onLimit,
   className,
 }: Props) {
   const { updateNodeData } = useReactFlow()
   const readOnly = useReadOnly()
-  const [editing, setEditing] = useState(() => startFresh && takeFresh(nodeId))
+  const rich = markdown !== undefined
+  // Until the editor has loaded, plain words open the plain field.
+  const kind = () => (rich && richEditor() ? 'rich' : 'plain')
+  const [editing, setEditing] = useState<'plain' | 'rich' | false>(() =>
+    startFresh && takeFresh(nodeId) ? kind() : false,
+  )
+  const marked = useMemo(
+    () => (rich ? formattedLines(value, markdown ?? undefined) : null),
+    [rich, value, markdown],
+  )
   const [draft, setDraft] = useState(value)
   useLayoutEffect(() => onSwap?.(), [editing, onSwap])
-  useLockedOut(editing, draft, value, () => setEditing(false))
+  useLockedOut(editing === 'plain', draft, value, () => setEditing(false))
 
   const start = () => {
     if (readOnly) return
+    if (marked && !richEditor()) {
+      // The plain field would drop the marks.
+      loadRichEditor().then(
+        () => setEditing('rich'),
+        () =>
+          toast.error('The editor did not load', {
+            description: 'A new version of tiko may be out. Reload the page to edit this text.',
+            duration: ERROR_MS,
+          }),
+      )
+      return
+    }
     setDraft(value)
-    setEditing(true)
+    setEditing(kind())
   }
   const finish = () => {
     setEditing(false)
-    if (draft !== value) updateNodeData(nodeId, { [field]: draft })
+    if (draft !== value)
+      updateNodeData(nodeId, { [field]: draft, ...(rich && { markdown: undefined }) })
   }
 
   if (!editing) {
@@ -55,8 +94,32 @@ export function EditableText({
         onDoubleClick={start}
         className={cn('break-words whitespace-pre-wrap', !value && 'opacity-50', className)}
       >
-        {field === 'text' && value ? <LinkedText text={value} /> : value || placeholder}
+        {field === 'text' && value ? (
+          // One box: a shape centers what it holds, and pieces of a text are not to be spread.
+          <div className="max-w-full min-w-0">
+            {marked ? <MarkedText lines={marked} /> : <LinkedText text={value} />}
+          </div>
+        ) : (
+          value || placeholder
+        )}
       </div>
+    )
+  }
+
+  const Rich = editing === 'rich' ? richEditor()?.RichEditor : undefined
+  if (Rich) {
+    return (
+      <Rich
+        id={nodeId}
+        lines={marked ?? plainLines(value)}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        className={className}
+        onWrite={(next) => updateNodeData(nodeId, next)}
+        onClose={() => setEditing(false)}
+        onChange={onEdit}
+        onLimit={onLimit}
+      />
     )
   }
 

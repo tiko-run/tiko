@@ -156,7 +156,7 @@ export function placeBar(box: Box, size: { width: number; height: number }, over
 }
 
 /** Where a bar for the elements goes, measured from its own size and the panels at the top. */
-function useBarLayout(ids: string[]) {
+export function useBarLayout(ids: string[]) {
   const box = useScreenBox(ids)
   // A marquee in progress changes the selection under the bar.
   const selecting = useStore((s) => s.userSelectionActive)

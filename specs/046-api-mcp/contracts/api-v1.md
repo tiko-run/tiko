@@ -126,10 +126,10 @@ Without parameters, an outline:
 | Kind | Fields besides `id`, `kind`, `x`, `y`, `w`, `h`, `frame`, `editable`, `locked` |
 |---|---|
 | `card` | `source`, `key`, `task`: `{title, status, assignee, due, url, fetched_at}`, or `null` when the person's credentials cannot read it |
-| `note` | `text`, `color` |
-| `text` | `text` |
+| `note` | `text`, `markdown`, `color` |
+| `text` | `text`, `markdown` |
 | `code` | `title` (empty for none), `text`, `language` (one of the 28 ids of spec 049, `plain` for none), `collapsed`, `numbered`, `marked` (line numbers from 1) |
-| `shape` | `shape` (`rectangle`, `rounded`, `ellipse`, `rhombus`, `triangle`, `parallelogram`, `hexagon`, `cylinder`), `text`, `color` |
+| `shape` | `shape` (`rectangle`, `rounded`, `ellipse`, `rhombus`, `triangle`, `parallelogram`, `hexagon`, `cylinder`), `text`, `markdown`, `color` |
 | `frame` | `title`, `color` |
 | `arrow` | `from`, `to`: element ids, or `null` for an end that points at no element; `label`: the words on the arrow, empty for none (spec 051); no `x`, `y`, `w`, `h`, `frame`, `locked` |
 | `timer` | `note`, `due_at`, `attached_to` (an element id or `null`), `frame` for a free timer in a frame (spec 054); no `locked` |
@@ -173,6 +173,7 @@ Without parameters, an outline:
 - On any element but an arrow or a timer: `locked` (spec 066). The lock carries the key's person. A change of a locked element, `arrange` included, answers `409 element_locked` unless it sends `locked: false` itself; `locked: true` with other fields applies them, then locks. A batch removes first, so an unlock and a removal take two calls.
 - On a timer: `on`, an element id it moves to sit on, beside its top-left corner; `null` frees it where it stands. A status timer stays on a card of its task. `on` with `x`, `y` or `frame` answers `422`.
 - On any code block: `language`, `collapsed`, `numbered`, `marked`.
+- On a note, a text or a shape: `markdown` in place of `text` (spec 068), up to 10 000 characters; both together answer `422`. The words go to `text`; `markdown` reads back as sent, or `null` when it had no marks. A change of `text` removes it. Same rights as `text`.
 - Only on elements added through the API: `text`, `title`, `color`, `shape`.
 - On an arrow added through the API: `label` only (spec 051); an empty one removes the label, a new one keeps the label's place and look. Any other field on an arrow answers `422`; `label` on a person's arrow answers `409 not_api_element`, on any other kind `422`.
 - `frame: null` takes the element out of its frame and keeps it where it is on the board. Leaving `frame` out never changes it, even when `x` and `y` move the element outside the frame. Moving a frame moves its content.

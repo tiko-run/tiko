@@ -772,3 +772,20 @@ def test_a_whole_board_save_leaves_a_locked_element(app, admin, setup):
     )
     assert saved.status_code == 200
     assert elements(key, board_id)["n1"]["x"] == 900
+
+
+def test_marks_go_in_and_out_and_text_stays_the_words(setup):
+    board_id, key = setup
+    made = add(
+        key, board_id, {"id": "m1", "kind": "note", "markdown": "**Now**: [doc](https://a.dev)"}
+    )
+    assert made.status_code == 200, made.json()
+    note = elements(key, board_id)["m1"]
+    assert (note["text"], note["markdown"]) == ("Now: doc", "**Now**: [doc](https://a.dev)")
+    assert elements(key, board_id)["n1"]["markdown"] is None
+    both = add(key, board_id, {"kind": "note", "text": "a", "markdown": "a"})
+    assert (both.status_code, code(both)) == (422, "invalid_request")
+    url = f"/api/v1/boards/{board_id}/elements"
+    key.patch(url, json={"changes": [{"id": "m1", "text": "Later"}]})
+    note = elements(key, board_id)["m1"]
+    assert (note["text"], note["markdown"]) == ("Later", None)

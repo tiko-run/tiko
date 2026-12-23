@@ -37,6 +37,7 @@ function TextNodeView({ id, data, selected }: NodeProps<TextNodeType>) {
           nodeId={id}
           value={data.text}
           field="text"
+          markdown={data.markdown ?? null}
           maxLength={5000}
           placeholder="Text"
         />
