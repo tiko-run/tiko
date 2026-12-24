@@ -5,9 +5,9 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Diamond,
-  Ellipsis,
   Plus,
   Users,
+  SlidersHorizontal,
 } from 'lucide-react'
 import {
   useContext,
@@ -1735,8 +1735,8 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
       {(planning.enabled || content.bring) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label="More Gantt options">
-              <Ellipsis className="size-4" strokeWidth={1.75} />
+            <Button size="icon-sm" variant="ghost" aria-label="Gantt options" title="Gantt options">
+              <SlidersHorizontal className="size-4" strokeWidth={1.75} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side={side} align="end" className="w-52">

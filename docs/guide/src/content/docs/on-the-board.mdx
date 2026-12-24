@@ -33,7 +33,7 @@ A code block holds up to 10,000 characters of code in a monospaced font, colored
 - **Fold** shows only the header with the title, or the first line when there is none, and the number of lines, for everyone. On a board you can only view, unfolding opens the block for you alone.
 - **Paste as code:** press `⇧⌘V` (`Ctrl+Shift+V`), or pick **Paste as code** in the command palette, and the copied text lands as a code block. tiko picks the language when the code makes it plain, otherwise it stays plain text.
 - **Line numbers:** the numbers button in the header shows them. Click a number to mark its line for everyone, click again to unmark it.
-- **Turn into code:** select a text or a sticky and pick **Turn into code** in the bar above it; a code block turns back with **Turn into text**. Arrows and reminders stay on it, and the language is picked the same way as on paste. A sticky loses its color; a title becomes the first line of the text.
+- **Turn into code:** select a text or a sticky and pick **Turn into code** in the **⋯** menu of its bar; a code block turns back with **Turn into text**. Arrows and reminders stay on it, and the language is picked the same way as on paste. A sticky loses its color; a title becomes the first line of the text.
 
 Long lines wrap; drag a side of the block to make it wider.
 
@@ -67,7 +67,7 @@ PNG, JPEG, WebP and GIF up to 25 MB each. Location and camera data are removed f
 Press `E` or the sticker button in the toolbar. Click a sticker to put it in the middle of the view, or drag it where it goes.
 
 - **The panel** holds about 880 animated emoji in sections, a **Recent** tab and a search by name. A sticker plays when the pointer rests on it; on the board it plays like a GIF.
-- **Your team's stickers** live in the **Workspace** tab. Select a picture on the board and pick **Save to stickers** in the bar above it, and everyone in the workspace finds it there.
+- **Your team's stickers** live in the **Workspace** tab. Select a picture on the board and pick **Save to stickers** in the **⋯** menu of its bar, and everyone in the workspace finds it there.
 - **Removing** a sticker from the panel leaves it on the boards that show it.
 
 The built-in set is [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/) by Google, under CC BY 4.0.
@@ -76,14 +76,13 @@ The built-in set is [Noto Animated Emoji](https://googlefonts.github.io/noto-emo
 
 Drag a box from an empty spot, or from inside a frame that is not selected, to select several elements. The box takes every element it touches, and a frame only when it covers the whole frame, so you can pick notes inside a frame without the frame.
 
-A bar appears next to the selection: above it, or below it when there is no room. The bar shows what every selected element has in common:
+A bar appears next to the selection: above it, or below it when there is no room. It holds what you reach for most, and **⋯** at its end opens everything else, the same menu as a right-click:
 
-- **Fill:** pick a color and every selected element takes it, with one Undo to bring them back. Rest the pointer on a color to see it on the board before you pick.
-- **Opacity:** a slider fades the elements.
-- **Outline:** a thicker or dashed outline for shapes.
+- **Color:** the fill, the opacity and, for shapes, a thicker or dashed outline. Every selected element takes it, with one Undo to bring them back. Rest the pointer on a color to see it on the board before you pick.
 - **Text:** size, bold and the side it aligns to. Type a size in pixels, from 8 to 144, or pick **Small**, **Medium** or **Large**. On a sticky note it is the largest size: a long text still shrinks to fit.
 - **Align:** with two or more elements, line up their edges or centers; with three or more, space them evenly. One Undo step.
-- **Collapse** cards, add a **reminder**, **duplicate** and **delete**.
+- **One or two actions** that fit the element: collapse a card, hide what a frame holds, duplicate a note.
+- **⋯:** add a reminder, start a vote, copy a link, bring to front, lock, delete and the rest, with their keys.
 
 Each control shows only where every selected element can take it. A selection of several kinds starts with "N objects": open it and choose a kind to keep only those selected.
 
@@ -114,7 +113,7 @@ Right-click an element and pick **Bring to front** or **Send to back**, or press
 A board for a retro takes a frame per topic, a stack of notes beside each, and [a vote](/working-together/reactions-and-voting/) at the end.
 
 - **Hide a frame** you have not reached yet: select it and press **Hide contents** in the bar. Everyone sees its title and how many elements it holds, and nothing else, until an editor presses **Show**. A locked frame hides and shows too; a frame with a running vote stays in view.
-- **Make a stack** of a sticky note: select the note and press **Make a stack**. Drag from it to take a new empty note of the same color and size, and type where you let go. The text of the stack is its label, for example "Went well". To move the stack, click it first, then drag.
+- **Make a stack** of a sticky note: select the note and pick **Make a stack** in the **⋯** menu. Drag from it to take a new empty note of the same color and size, and type where you let go. The text of the stack is its label, for example "Went well". To move the stack, click it first, then drag.
 
 :::caution
 Hiding helps people look at one thing at a time. It does not keep secrets: what a hidden frame holds still reaches the browser of everyone who can open the board, and the API still answers with it.
@@ -138,7 +137,7 @@ Web addresses in a sticky note, a text or a shape are links too, shown short: po
 Locking is merged and ships with the next release of tiko.
 :::
 
-Lock what should stay put: a frame that marks a team's area, a heading, a background picture. Select it and press **Lock** in the bar, pick **Lock** in the right-click menu, or press `⌘⇧L`.
+Lock what should stay put: a frame that marks a team's area, a heading, a background picture. Pick **Lock** in the **⋯** menu of its bar or in the right-click menu, or press `⌘⇧L`.
 
 - A locked element cannot be moved, resized, rotated, edited or deleted, by anyone. Arrows, reminders, reactions and votes still work on it, a card keeps showing its live status, and you still work in a locked Gantt.
 - A drag that starts on it draws a selection box, as on an empty spot, and the box leaves it out. Click it to select it.

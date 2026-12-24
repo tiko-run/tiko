@@ -63,6 +63,7 @@ import {
   withLockedView,
 } from '@/canvas/lock'
 import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
+import { selectionActions } from '@/canvas/actions'
 import {
   asHidden,
   hiddenIds,
@@ -1506,6 +1507,30 @@ export function BoardCanvas({
       edges: edges.filter((e) => e.selected),
     })
 
+  // One stored picture can go to the workspace's stickers: not one still uploading, a built-in
+  // sticker or one in the pack already.
+  const picture = soleSelected?.type === 'image' ? soleSelected.data : undefined
+  const savable =
+    picture?.file && !picture.sticker && !savedStickers.has(picture.file) ? picture.file : undefined
+  const actions = selectionActions({
+    cards: cardCounts,
+    onCollapse: setCollapsed,
+    hide: hideAction,
+    onDuplicate: inBar.length > 0 ? duplicate : undefined,
+    onCopyLink: linkTo && (() => void copyElementLink(board.id, linkTo.id)),
+    convert: conversion ? { to: conversion.to, run: () => convertTo(conversion.node) } : undefined,
+    stack: stackAction,
+    onSaveSticker: savable ? () => void saveSticker(savable) : undefined,
+    onVote:
+      !guest && !votingRound && voteElements(nodes).length > 0
+        ? () => setVoteStarting(true)
+        : undefined,
+    onAddTimer: timerHolder && (() => addTimer({ holder: timerHolder })),
+    onOrder: orderable ? order : undefined,
+    lock: lockAction,
+    onDelete: deletable ? deleteSelection : undefined,
+  })
+
   const onConnect = useCallback(
     (connection: Connection) =>
       setEdges((current) => addEdge({ ...connection, id: newId() }, current)),
@@ -1767,10 +1792,8 @@ export function BoardCanvas({
           onStyle={setStyle}
           onPreview={setPreview}
           onNarrow={narrowTo}
-          onCollapse={setCollapsed}
           movable={movers(nodes).length}
           onAlign={align}
-          onAddTimer={timerHolder && (() => addTimer({ holder: timerHolder }))}
           onReact={
             reactions.react && inBar.every((n) => reacts(n.type))
               ? (emoji) =>
@@ -1780,20 +1803,8 @@ export function BoardCanvas({
                   )
               : undefined
           }
-          onVote={
-            !guest && !votingRound && voteElements(nodes).length > 0
-              ? () => setVoteStarting(true)
-              : undefined
-          }
-          onConvert={
-            conversion ? { to: conversion.to, run: () => convertTo(conversion.node) } : undefined
-          }
-          onDuplicate={duplicate}
-          onDelete={deletable ? deleteSelection : undefined}
-          lock={lockAction}
-          hide={hideAction}
-          onSaveSticker={saveSticker}
-          savedStickers={savedStickers}
+          actions={actions}
+          locked={lockAction?.locked ? { by: lockAction.by } : undefined}
           controls={controls}
         />
       )}
@@ -1899,19 +1910,7 @@ export function BoardCanvas({
                                   onAddCards={addCards}
                                   onAddModule={addModule}
                                   onAddImages={(files, point) => void addImages(files, point)}
-                                  onDelete={deletable ? deleteSelection : undefined}
-                                  lock={lockAction}
-                                  onCopyLink={
-                                    linkTo && (() => void copyElementLink(board.id, linkTo.id))
-                                  }
-                                  cards={cardCounts}
-                                  onCollapse={setCollapsed}
-                                  onOrder={orderable ? order : undefined}
-                                  hide={hideAction}
-                                  stack={stackAction}
-                                  onAddTimer={
-                                    timerHolder && (() => addTimer({ holder: timerHolder }))
-                                  }
+                                  actions={actions}
                                 >
                                   {surface}
                                 </CanvasContextMenu>
