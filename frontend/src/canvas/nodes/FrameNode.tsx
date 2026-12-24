@@ -32,7 +32,7 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
       />
       <Resizer isVisible={selected && !readOnly} minWidth={160} minHeight={120} />
       <div
-        className="absolute bottom-full left-0 mb-1 max-w-full text-[13px] font-medium"
+        className="frame-title absolute bottom-full left-0 mb-1 max-w-full text-[13px] font-medium"
         style={{ opacity }}
       >
         <EditableText

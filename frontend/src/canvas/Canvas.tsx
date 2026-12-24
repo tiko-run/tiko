@@ -62,7 +62,7 @@ import {
   withLockedView,
 } from '@/canvas/lock'
 import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
-import { useLockedDrag, useNoLockedZoom } from '@/canvas/useLockedDrag'
+import { useBoxDrag, useNoLockedZoom } from '@/canvas/useBoxDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
 import { Guides } from '@/canvas/Guides'
@@ -508,12 +508,12 @@ export function BoardCanvas({
   }, [presence, nodes, flow])
   const guides = useGuides(onNodesChange)
   const touch = useTouchSelect()
-  const lockedDrag = useLockedDrag(tool === 'select')
+  const boxDrag = useBoxDrag(tool === 'select')
   const wheel = useWheel()
   // State, not a ref: the surface mounts after the first render, once the board loads.
   const [surfaceEl, setSurfaceEl] = useState<HTMLDivElement | null>(null)
   useWheelMode(surfaceEl, wheel)
-  useNoLockedZoom(surfaceEl, far)
+  useNoLockedZoom(surfaceEl, far, tool === 'hand')
   const { nodes: touchNodes, edges: touchEdges } = touch
   const onNodesChangeShown = useMemo(() => {
     const change = touchNodes(guides.onNodesChange)
@@ -1432,16 +1432,17 @@ export function BoardCanvas({
       }}
       onPointerDownCapture={(event) => {
         draw.onPointerDownCapture(event)
-        lockedDrag.onPointerDownCapture(event)
+        boxDrag.onPointerDownCapture(event)
         const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
         if (pressed?.dataset.id && fixed.size > 0 && event.button === 0 && !event.shiftKey) {
           const id = pressed.dataset.id
           setNodes((current) => withoutLockedParents(current, id))
         }
       }}
+      onMouseDownCapture={boxDrag.onMouseDownCapture}
       onPointerMoveCapture={(event) => {
         touch.onPointerMoveCapture(event)
-        lockedDrag.onPointerMoveCapture(event)
+        boxDrag.onPointerMoveCapture(event)
       }}
       onDragOver={(event) => {
         const types = event.dataTransfer.types
@@ -1534,7 +1535,8 @@ export function BoardCanvas({
           panOnDrag={tool === 'hand' ? true : [1]}
           panOnScroll={wheel !== 'zoom'}
           elementsSelectable={!placing}
-          nodesDraggable={!placing && !readOnly}
+          // The hand moves the board alone, wherever the drag starts.
+          nodesDraggable={tool === 'select' && !readOnly}
           nodesConnectable={!readOnly}
           edgesReconnectable={!readOnly}
           style={placing ? { cursor: toolCursor(tool) } : undefined}

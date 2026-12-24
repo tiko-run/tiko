@@ -32,6 +32,7 @@ import {
 } from '@/lib/navigation'
 import { ERROR_MS } from '@/lib/toast'
 import { startErrorReports } from '@/lib/errorReports'
+import { useBoardTitle } from '@/lib/page-title'
 
 const RELOADED = 'tiko.reloadedForChunk'
 
@@ -117,6 +118,7 @@ export default function App() {
   const current = boardId
     ? [...(mine ?? []), ...(others ?? [])].find((b) => b.id === boardId)
     : undefined
+  useBoardTitle(current?.name)
   // A board stays in the list while it is open; one that leaves it is gone for this person.
   const opened = useRef(new Set<string>())
   const meId = auth.data?.me?.id

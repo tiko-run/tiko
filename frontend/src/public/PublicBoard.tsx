@@ -16,6 +16,7 @@ import { setFocusVisible, useFocusVisible } from '@/focus/store'
 import { useTheme } from '@/lib/theme'
 import { setSearchOpen } from '@/search/palette'
 import { topOverlay } from '@/lib/overlays'
+import { useBoardTitle } from '@/lib/page-title'
 
 // Without the socket: how soon a guest sees a change, or that the link was turned off.
 const VERSION_POLL_MS = 5000
@@ -138,6 +139,7 @@ export default function PublicBoard({ token, onSignIn }: { token: string; onSign
   }, [reload])
 
   const data = board.data
+  useBoardTitle(data?.name)
   const shown = useMemo<Board | null>(
     () =>
       data

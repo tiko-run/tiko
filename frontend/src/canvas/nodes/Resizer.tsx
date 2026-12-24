@@ -1,5 +1,6 @@
 import {
   NodeResizer,
+  useKeyPress,
   useNodeId,
   useReactFlow,
   useStore,
@@ -12,7 +13,13 @@ import { resizeTurned, type Side } from '@/canvas/turn'
 
 type Props = NodeResizerProps & { rotation?: number }
 
-/** React Flow's NodeResizer whose side grips stay 8 screen pixels wide at any zoom. */
+// xyflow draws the selection box over anything pressed with Shift, but for this class.
+const NO_BOX = 'nokey'
+
+/**
+ * React Flow's NodeResizer whose side grips stay 8 screen pixels wide at any zoom. Shift keeps the
+ * proportions, pressed before the drag or during it.
+ */
 export function Resizer({ isVisible, rotation, ...props }: Props) {
   // Only the selected elements listen to the zoom.
   if (!isVisible) return null
@@ -20,10 +27,19 @@ export function Resizer({ isVisible, rotation, ...props }: Props) {
   return <ZoomedResizer {...props} />
 }
 
-function ZoomedResizer(props: NodeResizerProps) {
+function ZoomedResizer({ keepAspectRatio, ...props }: NodeResizerProps) {
+  const shift = useKeyPress('Shift')
   const zoom = useStore((state) => state.transform[2])
   // On the grips alone: set on the board, the zoom would restyle every element on each step.
-  return <NodeResizer {...props} lineStyle={{ '--zoom': zoom } as CSSProperties} />
+  return (
+    <NodeResizer
+      {...props}
+      keepAspectRatio={keepAspectRatio || shift}
+      handleClassName={NO_BOX}
+      lineClassName={NO_BOX}
+      lineStyle={{ '--zoom': zoom } as CSSProperties}
+    />
+  )
 }
 
 const GRIPS: Side[][] = [
@@ -83,7 +99,7 @@ function TurnedResizer({
       from.sides,
       travel,
       { width: minWidth, height: minHeight },
-      keepAspectRatio,
+      keepAspectRatio || event.shiftKey,
     )
     updateNode(id, {
       position: {
@@ -105,8 +121,10 @@ function TurnedResizer({
     return (
       <div
         key={sides.join('-')}
-        className={`react-flow__resize-control nodrag ${sides.join(' ')} ${line ? 'line' : 'handle'}`}
+        className={`react-flow__resize-control nodrag ${NO_BOX} ${sides.join(' ')} ${line ? 'line' : 'handle'}`}
         style={line ? ({ '--zoom': zoom } as CSSProperties) : { scale: 1 / zoom }}
+        // With Shift a click would take the element out of the selection.
+        onClick={(event) => event.stopPropagation()}
         onPointerDown={down(sides)}
         onPointerMove={move}
         onPointerUp={up}

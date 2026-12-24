@@ -3,6 +3,7 @@ import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
 import type { AppNode, TimerData, TimerNode } from '@/canvas/types'
 import { chime, primeAudio } from '@/focus/alerts'
+import { useTitleCount } from '@/lib/page-title'
 import { alertKey, markNotified, notifyTimer, wasNotified } from './alerts'
 import { holderLabel } from './attach'
 import { useNow } from './clock'
@@ -96,13 +97,7 @@ export function useTimers(nodes: AppNode[], { tasks, onOpen, onChange }: Options
     }
   }, [nodes, tasks, onChange])
 
-  useEffect(() => {
-    const base = document.title
-    if (fired.length > 0) document.title = `(${fired.length}) ${base}`
-    return () => {
-      document.title = base
-    }
-  }, [fired.length])
+  useTitleCount(fired.length)
 
   // The chime needs a page gesture first; any click on the page counts.
   useEffect(() => {

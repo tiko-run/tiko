@@ -11,7 +11,7 @@ Around the cards from your tracker, a board holds frames, notes, shapes, text, c
 
 | Element | Key | What it does |
 |---|---|---|
-| **Frame** | `F` | Groups cards. Drag cards in and out; moving a frame moves everything inside. Takes a fill color. |
+| **Frame** | `F` | Groups cards. Drag cards in and out. Drag a frame by its title, or by any spot once it is selected, and everything inside moves with it. Takes a fill color. |
 | **Sticky note** | `N` | Holds up to 2000 characters; the text shrinks to fit the note. |
 | **Shape** | `S` | Rectangle, rounded rectangle, ellipse, rhombus, triangle, parallelogram, hexagon or cylinder, for a flowchart next to the tasks. Holds a short text and takes a fill color. |
 | **Text** | `T` | Text anywhere on the board. |
@@ -74,7 +74,7 @@ The built-in set is [Noto Animated Emoji](https://googlefonts.github.io/noto-emo
 
 ## Select and change elements
 
-Drag a box from an empty spot to select several elements. The box takes every element it touches, and a frame only when it covers the whole frame, so you can pick notes inside a frame without the frame.
+Drag a box from an empty spot, or from inside a frame that is not selected, to select several elements. The box takes every element it touches, and a frame only when it covers the whole frame, so you can pick notes inside a frame without the frame.
 
 A bar appears next to the selection: above it, or below it when there is no room. The bar shows what every selected element has in common:
 
@@ -116,8 +116,8 @@ A copy of a locked element starts unlocked.
 
 ## Move, resize and rotate
 
-- **Resize** from a corner, or from one side to change only the width or the height.
-- **Smart guides** snap what you drag or resize to the edges, centers and gaps of its neighbors. Hold `⌘` (`Ctrl`) while you drag to move without them.
+- **Resize** from a corner, or from one side to change only the width or the height. Hold `Shift` to keep the proportions.
+- **Smart guides** snap what you drag or resize to the edges, centers and gaps of its neighbors. Several selected elements snap together, as one block. Hold `⌘` (`Ctrl`) while you drag to move without them.
 - **Copy by dragging:** hold `Alt` and start dragging; you can let go of `Alt` after that. The originals stay where they were, and their copies land where you drop them, arrows between them included. One Undo takes the copies back.
 - **Rotate** a sticky note, a shape, a text or a picture: select it and drag from just outside any corner, where the pointer turns into a circular arrow. Hold `Shift` to turn in 15° steps.
 

@@ -144,7 +144,8 @@ function nearestSize(value: number, sizes: number[], threshold: number) {
 
 /**
  * The size a resized box takes when close to the width or height of others, with a bar
- * beside every box of that size; `inset` keeps the bars off the boxes.
+ * beside every box of that size; `inset` keeps the bars off the boxes. With `keepRatio` the side
+ * that is closer snaps and the other one follows it.
  */
 export function matchSize(
   box: Box,
@@ -152,15 +153,16 @@ export function matchSize(
   threshold: number,
   inset: number,
   changing: { width: boolean; height: boolean },
+  keepRatio = false,
 ) {
-  const width = changing.width
+  let width = changing.width
     ? nearestSize(
         box.width,
         others.map((o) => o.width),
         threshold,
       )
     : undefined
-  const height = changing.height
+  let height = changing.height
     ? nearestSize(
         box.height,
         others.map((o) => o.height),
@@ -168,6 +170,14 @@ export function matchSize(
       )
     : undefined
   const final = { ...box, width: width ?? box.width, height: height ?? box.height }
+  if (keepRatio && box.width && box.height) {
+    if (width !== undefined && height !== undefined) {
+      if (Math.abs(width - box.width) <= Math.abs(height - box.height)) height = undefined
+      else width = undefined
+    }
+    if (width !== undefined) final.height = (width * box.height) / box.width
+    else if (height !== undefined) final.width = (height * box.width) / box.height
+  }
   const guides: Guide[] = []
   if (width !== undefined) {
     for (const b of [final, ...others.filter((o) => o.width === width)]) {

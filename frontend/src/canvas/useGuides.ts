@@ -18,6 +18,7 @@ const THRESHOLD_PX = 6
 const INSET_PX = 8
 
 type Drag = NodePositionChange & { position: XYPosition }
+type Snapped = { positions?: Map<string, XYPosition>; id?: string; width?: number; height?: number }
 type Resize = {
   size: NodeDimensionChange & { dimensions: { width: number; height: number } }
   move?: NodePositionChange
@@ -31,11 +32,24 @@ function boxOf(node: InternalNode<AppNode>): Box {
 const intersects = (p: Box, q: Box) =>
   p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height
 
-function asDrag(changes: NodeChange<AppNode>[]): Drag | undefined {
-  const [change] = changes
-  return changes.length === 1 && change.type === 'position' && change.dragging && change.position
-    ? (change as Drag)
+// Every element of a dragged selection sends its own change, all in one batch.
+function asDrags(changes: NodeChange<AppNode>[]): Drag[] | undefined {
+  return changes.length > 0 &&
+    changes.every((c) => c.type === 'position' && c.dragging && c.position)
+    ? (changes as Drag[])
     : undefined
+}
+
+/** The box around all of them. */
+function around(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((b) => b.x))
+  const y = Math.min(...boxes.map((b) => b.y))
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
+    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
+  }
 }
 
 // A resize handle sends the new size, plus the new position when it moves the top or left edge.
@@ -51,77 +65,94 @@ function asResize(changes: NodeChange<AppNode>[]): Resize | undefined {
 }
 
 /**
- * Snaps a node dragged or resized alone to the others on screen and returns the guides to
- * draw; Cmd or Ctrl turns it off. Arrow anchors take no part.
+ * Snaps what is dragged, as one box, or a node that is resized, to the others on screen and
+ * returns the guides to draw; Cmd or Ctrl turns it off. Arrow anchors take no part.
  */
 export function useGuides(onNodesChange: OnNodesChange<AppNode>) {
   const store = useStoreApi<AppNode>()
   const free = useKeyPress(['Meta', 'Control'])
+  const shift = useKeyPress('Shift')
   const [guides, setGuides] = useState<Guide[]>([])
   // xyflow ends a drag or resize with its own unsnapped values; the last snapped ones replace them.
-  const last = useRef<{ id: string; position?: XYPosition; width?: number; height?: number }>(null)
+  const last = useRef<Snapped>(null)
 
   const onChange = useCallback<OnNodesChange<AppNode>>(
     (changes) => {
-      const drag = asDrag(changes)
-      const resize = drag ? undefined : asResize(changes)
-      const id = drag?.id ?? resize?.size.id
+      const drags = asDrags(changes)
+      const resize = drags ? undefined : asResize(changes)
       const { nodeLookup, transform, width, height } = store.getState()
-      const found = id ? nodeLookup.get(id) : undefined
       // An arrow's free end points at an exact spot, so it neither snaps nor attracts others.
-      const node = found?.type === 'anchor' ? undefined : found
-      if (!node || free || (!drag && !resize)) {
+      const moving = (drags ?? (resize ? [resize.size] : [])).flatMap(({ id }) => {
+        const node = nodeLookup.get(id)
+        return node && node.type !== 'anchor' ? [node] : []
+      })
+      if (!moving.length || free) {
         setGuides((current) => (current.length ? [] : current))
         const snapped = last.current
         if (!snapped) return onNodesChange(changes)
-        return onNodesChange(
-          changes.map((c) => {
-            if (c.type === 'position' && c.id === snapped.id && c.dragging === false) {
-              last.current = null
-              return snapped.position && !free ? { ...c, position: snapped.position } : c
-            }
-            if (c.type === 'dimensions' && c.id === snapped.id && c.resizing === false) {
-              last.current = null
-              return snapped.width !== undefined && snapped.height !== undefined && !free
-                ? { ...c, dimensions: { width: snapped.width, height: snapped.height } }
-                : c
-            }
-            return c
-          }),
-        )
+        let ended = false
+        const next = changes.map((c) => {
+          if (c.type === 'position' && c.dragging === false) {
+            const position = snapped.positions?.get(c.id)
+            if (!position) return c
+            ended = true
+            return free ? c : { ...c, position }
+          }
+          if (c.type === 'dimensions' && c.id === snapped.id && c.resizing === false) {
+            ended = true
+            return snapped.width !== undefined && snapped.height !== undefined && !free
+              ? { ...c, dimensions: { width: snapped.width, height: snapped.height } }
+              : c
+          }
+          return c
+        })
+        if (ended) last.current = null
+        return onNodesChange(next)
       }
 
       const [tx, ty, zoom] = transform
       const view = { x: -tx / zoom, y: -ty / zoom, width: width / zoom, height: height / zoom }
+      const ids = new Set(moving.map((n) => n.id))
+      // What moves along with a dragged frame or card is no neighbor either.
+      const along = (node: InternalNode<AppNode>): boolean => {
+        const parent = node.parentId ? nodeLookup.get(node.parentId) : undefined
+        return ids.has(node.id) || (!!parent && along(parent))
+      }
       const others: Box[] = []
       for (const other of nodeLookup.values()) {
-        if (
-          other.id === node.id ||
-          other.parentId === node.id ||
-          other.hidden ||
-          other.type === 'anchor'
-        )
-          continue
+        if (other.hidden || other.type === 'anchor' || along(other)) continue
         const box = boxOf(other)
         if (box.width && box.height && intersects(box, view)) others.push(box)
       }
-      const parent = node.parentId ? nodeLookup.get(node.parentId) : undefined
-      const offset = parent?.internals.positionAbsolute ?? { x: 0, y: 0 }
+      const offsetOf = (node: InternalNode<AppNode>) =>
+        (node.parentId ? nodeLookup.get(node.parentId) : undefined)?.internals.positionAbsolute ?? {
+          x: 0,
+          y: 0,
+        }
       const threshold = THRESHOLD_PX / zoom
 
-      if (drag) {
-        const moving = {
-          ...boxOf(node),
-          x: drag.position.x + offset.x,
-          y: drag.position.y + offset.y,
-        }
-        const result = snap(moving, others, threshold)
-        const position = { x: result.x - offset.x, y: result.y - offset.y }
-        last.current = { id: node.id, position }
+      if (drags) {
+        const to = new Map(drags.map((d) => [d.id, d.position]))
+        const box = around(
+          moving.map((node) => {
+            const offset = offsetOf(node)
+            const at = to.get(node.id)!
+            return { ...boxOf(node), x: at.x + offset.x, y: at.y + offset.y }
+          }),
+        )
+        const result = snap(box, others, threshold)
+        const by = { x: result.x - box.x, y: result.y - box.y }
+        const next = drags.map((d) => ({
+          ...d,
+          position: { x: d.position.x + by.x, y: d.position.y + by.y },
+        }))
+        last.current = { positions: new Map(next.map((d) => [d.id, d.position])) }
         setGuides(result.guides)
-        return onNodesChange([{ ...drag, position }])
+        return onNodesChange(next)
       }
 
+      const [node] = moving
+      const offset = offsetOf(node)
       const { size, move } = resize!
       const position = move?.position ?? node.position
       const box = {
@@ -130,10 +161,17 @@ export function useGuides(onNodesChange: OnNodesChange<AppNode>) {
         width: size.dimensions.width,
         height: size.dimensions.height,
       }
-      const result = matchSize(box, others, threshold, INSET_PX / zoom, {
-        width: box.width !== node.measured.width,
-        height: box.height !== node.measured.height,
-      })
+      const result = matchSize(
+        box,
+        others,
+        threshold,
+        INSET_PX / zoom,
+        {
+          width: box.width !== node.measured.width,
+          height: box.height !== node.measured.height,
+        },
+        shift || node.type === 'image',
+      )
       setGuides(result.guides)
       const next: NodeChange<AppNode>[] = [
         { ...size, dimensions: { width: result.width, height: result.height } },
@@ -153,7 +191,7 @@ export function useGuides(onNodesChange: OnNodesChange<AppNode>) {
       }
       onNodesChange(next)
     },
-    [store, free, onNodesChange],
+    [store, free, shift, onNodesChange],
   )
 
   return { onNodesChange: onChange, guides }

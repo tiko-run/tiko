@@ -174,7 +174,7 @@ export const FarFrame = memo(function FarFrame({ data, selected }: NodeProps<Fra
       />
       {data.title.trim() && (
         <span
-          className="text-muted-foreground absolute bottom-full left-0 mb-1 block h-3 max-w-full rounded-[3px] bg-current opacity-40"
+          className="frame-title text-muted-foreground absolute bottom-full left-0 mb-1 block h-3 max-w-full rounded-[3px] bg-current opacity-40"
           style={{ width: `${Math.min(data.title.length, 40) * 7}px` }}
         />
       )}
