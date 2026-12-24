@@ -106,7 +106,6 @@ test('one sticky note: its name, the look and what people do most; the rest is i
   expect(on.onDuplicate).toHaveBeenCalled()
   const items = openMenu()
   expect(items.map((text) => text?.replace(/[^A-Za-z ].*$/, ''))).toEqual([
-    expect.stringContaining('Duplicate'),
     'Make a stack',
     'Add reminder',
     'Bring to front',

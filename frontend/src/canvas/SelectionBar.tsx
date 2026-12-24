@@ -46,7 +46,7 @@ import {
   type Kind,
   type Style,
 } from '@/canvas/selection-props'
-import { ActionItems, pinnedActions, useAfterClose, type Action } from '@/canvas/actions'
+import { ActionItems, pinnedActions, unpinned, useAfterClose, type Action } from '@/canvas/actions'
 import type { Alignment, Distribution } from '@/canvas/align'
 import { lockOf } from '@/canvas/lock'
 import {
@@ -228,7 +228,7 @@ type Props = {
   onAlign: (how: Alignment | Distribution) => void
   /** Set when every selected element takes reactions and the person may react. */
   onReact?: (id: ReactionId) => void
-  /** Everything the selection can do: the bar shows a few by itself, its menu all of them. */
+  /** Everything the selection can do: the bar shows a few by itself, its menu the rest. */
   actions: Action[][]
   /** Set when all of it is locked: who locked it, if known. */
   locked?: { by: string | null }
@@ -586,7 +586,7 @@ export function SelectionBar({
           className="w-56"
           onCloseAutoFocus={onCloseAutoFocus}
         >
-          <ActionItems groups={actions} kit={KIT} later={later} />
+          <ActionItems groups={unpinned(actions, pinned)} kit={KIT} later={later} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

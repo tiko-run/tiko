@@ -22,7 +22,7 @@ import {
 import { Fragment, useRef, type ComponentType, type ReactNode } from 'react'
 import type { Place } from '@/canvas/order'
 import type { Kind } from '@/canvas/selection-props'
-import { formatShortcut, type ShortcutId } from '@/lib/shortcuts'
+import { menuKeys, type ShortcutId } from '@/lib/shortcuts'
 
 export type ActionId =
   | 'collapse'
@@ -213,6 +213,13 @@ export function pinnedActions(
   })
 }
 
+/** What is left for the bar's own menu: nothing shows twice, side by side. */
+export function unpinned(groups: Action[][], pinned: Action[]): Action[][] {
+  return groups
+    .map((group) => group.filter((one) => !pinned.includes(one)))
+    .filter((group) => group.length > 0)
+}
+
 type Kit = {
   Item: ComponentType<{
     variant?: 'default' | 'destructive'
@@ -244,7 +251,7 @@ export function ActionItems({
         >
           <Icon strokeWidth={1.75} />
           {label}
-          {shortcut && <Shortcut>{formatShortcut(shortcut)[0].join('+')}</Shortcut>}
+          {shortcut && <Shortcut>{menuKeys(shortcut)}</Shortcut>}
         </Item>
       ))}
     </Fragment>

@@ -108,6 +108,12 @@ export function formatShortcut(id: ShortcutId): string[][] {
   )
 }
 
+/** Keys at the right of a menu item, as menus write them: "⌘⇧L" on a Mac, "Ctrl+Shift+L" elsewhere. */
+export function menuKeys(id: ShortcutId) {
+  const [keys] = formatShortcut(id)
+  return isMac ? keys.map((key) => (key === 'Shift' ? '⇧' : key)).join('') : keys.join('+')
+}
+
 /** Tooltip text like "Frame (F)". */
 export function withShortcut(id: ShortcutId) {
   return `${SHORTCUTS[id].label} (${formatShortcut(id)[0].join('+')})`

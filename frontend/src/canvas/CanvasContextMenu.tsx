@@ -7,6 +7,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuLabel,
   ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuTrigger,
@@ -16,6 +17,7 @@ import { keepOpenWhileSuggesting } from '@/canvas/JqlInput'
 import { keepOpenWhileAsking } from '@/canvas/prefixQuestion'
 import { useImagePicker } from '@/canvas/ImagePicker'
 import { CardSources } from '@/canvas/Toolbar'
+import { menuKeys, type ShortcutId } from '@/lib/shortcuts'
 import { MODULES } from '@/modules/registry'
 
 export type MenuTarget = { kind: 'pane'; point: XYPosition } | { kind: 'selection' }
@@ -32,12 +34,15 @@ type Props = {
   children: ReactNode
 }
 
-const PLACE: { tool: PlaceTool; label: string; Icon: typeof Frame }[] = [
-  { tool: 'frame', label: 'Add frame', Icon: Frame },
-  { tool: 'sticky', label: 'Add sticky note', Icon: StickyNote },
-  { tool: 'text', label: 'Add text', Icon: Type },
-  { tool: 'code', label: 'Add code', Icon: Code },
-  { tool: 'timer', label: 'Add reminder', Icon: AlarmClock },
+type Placed = { tool: PlaceTool; label: string; Icon: typeof Frame }
+const LAYOUT: Placed[] = [
+  { tool: 'sticky', label: 'Sticky note', Icon: StickyNote },
+  { tool: 'text', label: 'Text', Icon: Type },
+  { tool: 'frame', label: 'Frame', Icon: Frame },
+]
+const EXTRAS: Placed[] = [
+  { tool: 'code', label: 'Code', Icon: Code },
+  { tool: 'timer', label: 'Reminder', Icon: AlarmClock },
 ]
 
 const KIT = {
@@ -49,6 +54,26 @@ const KIT = {
 const CANVAS_TARGETS =
   '.react-flow__pane, .react-flow__node, .react-flow__edge, .edge-label-place, .react-flow__nodesselection-rect'
 
+function AddItem({
+  Icon,
+  label,
+  shortcut,
+  onSelect,
+}: {
+  Icon: typeof Frame
+  label: string
+  shortcut?: ShortcutId
+  onSelect: () => void
+}) {
+  return (
+    <ContextMenuItem onSelect={onSelect}>
+      <Icon className="text-muted-foreground" strokeWidth={1.75} />
+      {label}
+      {shortcut && <ContextMenuShortcut>{menuKeys(shortcut)}</ContextMenuShortcut>}
+    </ContextMenuItem>
+  )
+}
+
 /** Right-click menu: add elements at the clicked spot, or act on the selection. */
 export function CanvasContextMenu({
   target,
@@ -59,7 +84,7 @@ export function CanvasContextMenu({
   actions,
   children,
 }: Props) {
-  // Screen point where "Add task card" opens its input; the card lands there too.
+  // Screen point where "Task card" opens its input; the card lands there too.
   const [cardAt, setCardAt] = useState<XYPosition | null>(null)
   const { later, onCloseAutoFocus } = useAfterClose()
   // Pictures land where the menu was opened.
@@ -67,6 +92,15 @@ export function CanvasContextMenu({
   const images = useImagePicker((files) => {
     if (imagesAt.current) onAddImages(files, imagesAt.current)
   })
+  const place = ({ tool, label, Icon }: Placed, point: XYPosition) => (
+    <AddItem
+      key={tool}
+      Icon={Icon}
+      label={label}
+      shortcut={tool}
+      onSelect={later(() => onPlace(tool, point))}
+    />
+  )
 
   return (
     <>
@@ -81,35 +115,41 @@ export function CanvasContextMenu({
         >
           {children}
         </ContextMenuTrigger>
-        <ContextMenuContent className="w-56" onCloseAutoFocus={onCloseAutoFocus}>
+        <ContextMenuContent
+          className={target?.kind === 'pane' ? 'w-48' : 'w-56'}
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
           {target?.kind === 'pane' && (
             <>
-              <ContextMenuItem onSelect={later(() => setCardAt(target.point))}>
-                <TicketPlus strokeWidth={1.75} />
-                Add task card
-              </ContextMenuItem>
-              {PLACE.map(({ tool, label, Icon }) => (
-                <ContextMenuItem key={tool} onSelect={later(() => onPlace(tool, target.point))}>
-                  <Icon strokeWidth={1.75} />
-                  {label}
-                </ContextMenuItem>
+              <ContextMenuLabel>Add</ContextMenuLabel>
+              <AddItem
+                Icon={TicketPlus}
+                label="Task card"
+                shortcut="card"
+                onSelect={later(() => setCardAt(target.point))}
+              />
+              {MODULES.map(({ kind, name, Icon }) => (
+                <AddItem
+                  key={kind}
+                  Icon={Icon}
+                  label={name}
+                  onSelect={later(() => onAddModule(kind, target.point))}
+                />
               ))}
-              <ContextMenuItem
+              <ContextMenuSeparator />
+              {LAYOUT.map((one) => place(one, target.point))}
+              <ContextMenuSeparator />
+              <AddItem
+                Icon={ImagePlus}
+                label="Image"
+                shortcut="image"
                 onSelect={() => {
                   // Opened in the click itself: a picker needs the person's gesture.
                   imagesAt.current = target.point
                   images.open()
                 }}
-              >
-                <ImagePlus strokeWidth={1.75} />
-                Add image
-              </ContextMenuItem>
-              {MODULES.map(({ kind, name, Icon }) => (
-                <ContextMenuItem key={kind} onSelect={later(() => onAddModule(kind, target.point))}>
-                  <Icon strokeWidth={1.75} />
-                  Add {name}
-                </ContextMenuItem>
-              ))}
+              />
+              {EXTRAS.map((one) => place(one, target.point))}
             </>
           )}
           {target?.kind === 'selection' && <ActionItems groups={actions} kit={KIT} later={later} />}
