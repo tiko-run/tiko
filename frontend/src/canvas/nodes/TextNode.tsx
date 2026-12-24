@@ -25,8 +25,9 @@ function TextNodeView({ id, data, selected }: NodeProps<TextNodeType>) {
           'h-full w-full rounded-sm px-1 leading-[1.35]',
           selected && 'outline-primary outline-1',
         )}
+        data-align={data.align}
         style={{
-          fontSize: textPx('text', data.size),
+          fontSize: textPx('text', data.size, data.font),
           fontWeight: data.bold ? 600 : undefined,
           color: data.opacity === undefined ? undefined : faded('var(--foreground)', data.opacity),
           ['--link' as string]:

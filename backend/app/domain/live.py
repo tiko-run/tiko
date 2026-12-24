@@ -243,9 +243,16 @@ def repaired(
             good[node_id] = kept
             notes.append("locked_restored")
     holders = {previous[n]["place"].get("parentId") for n in locked & previous.keys()}
-    for node_id in (holders - {None}) & previous.keys() - good.keys():
-        good[node_id] = previous[node_id]
-        notes.append("locked_restored")
+    for node_id in (holders - {None}) & previous.keys():
+        frame, was = good.get(node_id), previous[node_id]
+        if frame is None:
+            good[node_id] = was
+            notes.append("locked_restored")
+        elif frame["data"].get("hidden") and not was["data"].get("hidden"):
+            # People cannot vote on what they do not see.
+            shown = {k: v for k, v in frame["data"].items() if k != "hidden"}
+            good[node_id] = {**frame, "data": shown}
+            notes.append("locked_restored")
 
     # Elements people locked in place stay as they were until an update takes the lock off.
     if hold:
@@ -373,7 +380,8 @@ def _stays_put(
 def held(
     before: dict[str, Any], now: dict[str, Any] | None, stays_put: bool = False
 ) -> dict[str, Any]:
-    """An element locked in place as it may be: reacted to, a module worked in, or unlocked;
+    """An element locked in place as it may be: reacted to, a module worked in, what a frame
+    holds hidden or shown, or unlocked;
     `now` itself when it already is."""
     if now is None:
         return before
@@ -384,6 +392,8 @@ def held(
     module = same and before["type"] == "module"
 
     def free(key: str) -> bool:
+        if key == "hidden":
+            return same and before["type"] == "frame"
         return same and (key.startswith(REACTION_KEY) or (module and key == "content"))
 
     size = before["size"]

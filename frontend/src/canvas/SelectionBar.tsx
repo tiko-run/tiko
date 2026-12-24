@@ -32,6 +32,12 @@ import {
   Type,
   Vote,
   type LucideIcon,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Eye,
+  EyeOff,
+  StickyNotes,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -54,13 +60,18 @@ import { lockOf } from '@/canvas/lock'
 import {
   SHAPE_COLORS,
   STROKES,
+  FONT_MAX,
+  FONT_MIN,
+  TEXT_ALIGNS,
   TEXT_SIZES,
+  type TextAlign,
   type AppEdge,
   type AppNode,
   type Turned,
 } from '@/canvas/types'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ReactionPicker } from '@/canvas/nodes/Reactions'
 import type { ReactionId } from '@/canvas/reactions'
@@ -232,6 +243,8 @@ type Props = {
    * is locked, and the bar then leaves out what a locked element does not take.
    */
   lock?: { locked: boolean; by: string | null; toggle: () => void }
+  /** Set when only frames are selected; a locked one is hidden and shown too. */
+  hide?: { hidden: boolean; toggle: () => void }
   /** Saves a stored picture to the workspace's stickers. */
   onSaveSticker?: (file: string) => void
   /** Files in the workspace's stickers already. */
@@ -256,6 +269,7 @@ export function SelectionBar({
   onDuplicate,
   onDelete,
   lock,
+  hide,
   onSaveSticker,
   savedStickers,
   controls,
@@ -288,7 +302,11 @@ export function SelectionBar({
   const dashed = free.every((n) => n.type === 'shape' && n.data.dash)
   const sizes = shares(free, 'size') ? stylesOf(free, 'size') : []
   const bold = shares(free, 'bold') ? stylesOf(free, 'bold') : []
-  const styled = [choices, opacities, strokes, sizes, bold].some((values) => values.length > 0)
+  const fonts = shares(free, 'font') ? stylesOf(free, 'font') : []
+  const sides = shares(free, 'align') ? stylesOf(free, 'align') : []
+  const stacks = shares(free, 'stack') ? stylesOf(free, 'stack') : []
+  const SideIcon = SIDES[sides.length === 1 ? sides[0] : 'left'].Icon
+  const styled = [choices, opacities, strokes, fonts, bold].some((values) => values.length > 0)
   // One value marks its choice as picked; several mark none.
   const only = <T,>(values: T[], value: T) => values.length === 1 && values[0] === value
   const pick = (style: Style) => {
@@ -477,16 +495,17 @@ export function SelectionBar({
           </PopoverContent>
         </Popover>
       )}
-      {sizes.length > 0 && (
+      {fonts.length > 0 && (
         <Popover {...popover('size')}>
           <PopoverTrigger asChild>
             <Button
               variant={open === 'size' ? 'secondary' : 'ghost'}
-              size="icon"
+              className="gap-1 px-2 text-xs tabular-nums"
               aria-label="Text size"
               title="Text size"
             >
               <ALargeSmall className="size-[18px]" strokeWidth={1.75} />
+              {fonts.length === 1 && fonts[0]}
             </Button>
           </PopoverTrigger>
           <PopoverContent
@@ -495,6 +514,10 @@ export function SelectionBar({
             className="w-32 gap-0 p-1"
             onPointerLeave={() => onPreview(null)}
           >
+            <FontInput
+              value={fonts.length === 1 ? fonts[0] : undefined}
+              onPick={(font) => pick({ font })}
+            />
             {TEXT_SIZES.map((size) => (
               <Choice
                 key={size}
@@ -521,6 +544,41 @@ export function SelectionBar({
         >
           <Bold className="size-[18px]" strokeWidth={only(bold, true) ? 2.5 : 1.75} />
         </Button>
+      )}
+      {sides.length > 0 && (
+        <Popover {...popover('side')}>
+          <PopoverTrigger asChild>
+            <Button
+              variant={open === 'side' ? 'secondary' : 'ghost'}
+              size="icon"
+              aria-label="Text alignment"
+              title="Text alignment"
+            >
+              <SideIcon className="size-[18px]" strokeWidth={1.75} />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            side={side}
+            sideOffset={8}
+            className="w-auto flex-row gap-0.5 p-1"
+            onPointerLeave={() => onPreview(null)}
+          >
+            {TEXT_ALIGNS.map((align) => {
+              const { label, Icon } = SIDES[align]
+              return (
+                <Choice
+                  key={align}
+                  label={label}
+                  pressed={only(sides, align)}
+                  onPreview={() => onPreview({ align })}
+                  onPick={() => pick({ align })}
+                >
+                  <Icon className="size-[18px]" strokeWidth={1.75} />
+                </Choice>
+              )
+            })}
+          </PopoverContent>
+        </Popover>
       )}
       {movable >= 2 && (
         <>
@@ -563,6 +621,20 @@ export function SelectionBar({
         </>
       )}
       <Divider />
+      {hide && (
+        <IconButton
+          Icon={hide.hidden ? Eye : EyeOff}
+          label={hide.hidden ? 'Show contents' : 'Hide contents'}
+          onClick={hide.toggle}
+        />
+      )}
+      {stacks.length > 0 && (
+        <IconButton
+          Icon={only(stacks, true) ? StickyNote : StickyNotes}
+          label={only(stacks, true) ? 'Turn into a note' : 'Make a stack'}
+          onClick={() => pick({ stack: !only(stacks, true) })}
+        />
+      )}
       {onSaveSticker && savable && (
         <IconButton
           Icon={Sticker}
@@ -617,6 +689,36 @@ export function SelectionBar({
       )}
       {onDelete && <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />}
     </div>
+  )
+}
+
+const SIDES: Record<TextAlign, { label: string; Icon: LucideIcon }> = {
+  left: { label: 'Text left', Icon: AlignLeft },
+  center: { label: 'Text centered', Icon: AlignCenter },
+  right: { label: 'Text right', Icon: AlignRight },
+}
+
+/** A size typed as a number: taken as soon as it is one the board can hold. */
+function FontInput({ value, onPick }: { value?: number; onPick: (font: number) => void }) {
+  // Null while what is typed is what the selection has.
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <Input
+      type="number"
+      min={FONT_MIN}
+      max={FONT_MAX}
+      aria-label="Text size in pixels"
+      placeholder="Mixed"
+      className="mb-1 h-8 text-[13px] tabular-nums"
+      value={draft ?? value ?? ''}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        const next = Number(event.target.value)
+        if (Number.isInteger(next) && next >= FONT_MIN && next <= FONT_MAX) onPick(next)
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+    />
   )
 }
 
@@ -765,7 +867,7 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
   )
 }
 
-type Menu = 'filter' | 'fill' | 'opacity' | 'outline' | 'size' | 'align' | 'react'
+type Menu = 'filter' | 'fill' | 'opacity' | 'outline' | 'size' | 'side' | 'align' | 'react'
 
 const ALIGNMENTS: { how: Alignment; label: string; Icon: LucideIcon }[] = [
   { how: 'left', label: 'Align left', Icon: AlignStartVertical },

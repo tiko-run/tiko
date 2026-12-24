@@ -13,6 +13,7 @@ import type {
   TaskCardNode,
   TextNode,
 } from '@/canvas/types'
+import { STACK } from '@/canvas/stack'
 import { cn } from '@/lib/utils'
 
 /**
@@ -83,8 +84,9 @@ export const FarSticky = memo(function FarSticky({ data, selected }: NodeProps<S
   return (
     <div
       className={cn(
-        'flex h-full w-full flex-col gap-2.5 rounded-md p-3',
+        'relative flex h-full w-full flex-col gap-2.5 rounded-md p-3',
         selected && 'ring-primary ring-2',
+        data.stack && STACK,
       )}
       style={{
         background: faded(`var(--sticky-${data.color})`, data.opacity),

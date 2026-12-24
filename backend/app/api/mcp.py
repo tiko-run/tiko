@@ -97,6 +97,16 @@ class NoteIn(BaseModel):
     size: Literal["small", "medium", "large"] | None = Field(
         default=None, description="Text size; plain text only."
     )
+    font_size: int | None = Field(
+        default=None,
+        description="Text size in pixels, 8 to 144, in place of size. A note's text still "
+        "shrinks to fit.",
+    )
+    align: Literal["left", "center", "right"] | None = None
+    stack: bool | None = Field(
+        default=None,
+        description="A note only: a pile people drag new empty notes off, its text the label.",
+    )
     opacity: int | None = Field(default=None, description="Percent, 10 to 100 in steps of 5.")
     rotation: float | None = Field(default=None, description="Degrees clockwise.")
     id: str | None = Field(default=None, description="Your own id for it.")
@@ -108,7 +118,9 @@ class NoteIn(BaseModel):
     @model_validator(mode="after")
     def _fits(self) -> "NoteIn":
         if self.kind == "note" and self.size is not None:
-            raise ValueError("size is for plain text; a sticky note has none")
+            raise ValueError("size is for plain text; a sticky note takes font_size")
+        if self.kind == "text" and self.stack is not None:
+            raise ValueError("only a sticky note is a stack")
         if self.kind == "text" and self.color is not None:
             raise ValueError("plain text has no colour")
         if (self.text is None) == (self.markdown is None):
@@ -596,10 +608,12 @@ def create(app: FastAPI) -> TikoMCP:
         moves with it: `on` puts it on another element, `on: null` frees it, and a free one
         takes a place and a frame. `done` ticks a reminder done or brings it back; a repeating
         one is not ticked: give it a new `at` instead. Restyles any element: colour, bold, text
-        size, opacity, rotation, a shape's stroke and dash, a code block's language, folding,
-        line numbers and marked lines. `markdown` in place of `text` gives a note, text or shape
-        **bold**, *italic*, ~~struck~~, [words](address) and lists; `text` alone takes the marks
-        off. `locked: true` keeps an element in place for everyone, as
+        size (a word, or `font_size` in pixels), align, opacity, rotation, a shape's stroke and
+        dash, a code block's language, folding, line numbers and marked lines. `hidden: true`
+        on a frame keeps what it holds out of sight for everyone until `false`; `stack: true`
+        makes a note a pile people drag new notes off. `markdown` in place of `text` gives a
+        note, text or shape **bold**, *italic*, ~~struck~~, [words](address) and lists; `text`
+        alone takes the marks off. `locked: true` keeps an element in place for everyone, as
         it is; a locked one takes no other change until `locked: false`, alone or in the same
         change, so unlock only when asked to. Changes the text of what you added, and the label
         of an arrow you drew (empty removes it). Text people wrote changes only with a key that

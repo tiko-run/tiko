@@ -1,3 +1,4 @@
+import { hiddenIds } from '@/canvas/hidden'
 import { absolute, detach } from '@/canvas/frames'
 import type { AppNode } from '@/canvas/types'
 import { findModule, parseContent } from '@/modules/registry'
@@ -27,6 +28,7 @@ export function absorbCards(
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const dropped = new Set(droppedIds)
   const absorbed = new Set<string>()
+  const hidden = hiddenIds(nodes)
   const contents = new Map<string, unknown>()
 
   for (const card of nodes) {
@@ -35,7 +37,7 @@ export function absorbCards(
     const box = size(card)
     const center = { x: position.x + box.width / 2, y: position.y + box.height / 2 }
     const target = nodes.findLast((m) => {
-      if (m.type !== 'module') return false
+      if (m.type !== 'module' || hidden.has(m.id)) return false
       const { width, height } = size(m)
       return (
         center.x >= m.position.x &&

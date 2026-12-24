@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - Point a teammate at the exact note: right-click any element and pick **Copy link**, and the link opens the board right there for everyone it is shared with. Or paste it into search (`⌘K`) and press Enter. See [Link to an element](https://docs.tiko.run/on-the-board/#link-to-an-element).
 - Web addresses in notes, texts and shapes are links you can click, shown short so a long one does not fill the note.
 - Keep the layout your team agreed on: lock a frame, a heading, a card or a whole Gantt, and a stray drag no longer moves it for everyone. Anyone who can edit the board unlocks it, and AI agents lock and unlock too. See [Lock an element in place](https://docs.tiko.run/on-the-board/#lock-an-element-in-place).
+- Lead a retro one topic at a time: hide what a frame holds, and everyone sees only its title until an editor shows it. See [Run a retro](https://docs.tiko.run/on-the-board/#run-a-retro).
+- Hand out notes: turn any sticky note into a stack, and each drag from it takes a new empty note of the same color. See [Run a retro](https://docs.tiko.run/on-the-board/#run-a-retro).
+- Set a text size in pixels, from 8 to 144, in sticky notes, texts and shapes, and align the text left, center or right.
+- Choose what lies on top: bring an element to the front or send it to the back from the right-click menu, or with `]` and `[`. See [What lies on top](https://docs.tiko.run/on-the-board/#what-lies-on-top).
+- AI agents and API v1 set text size in pixels and alignment, hide and show frames, and make stacks of notes.
 - Tell open boards apart: the browser tab shows the board's name.
 - Hold `Shift` while you resize to keep an element's proportions.
 - Several selected elements snap to their neighbors together, with the same guides one element gets. See [Move, resize and rotate](https://docs.tiko.run/on-the-board/#move-resize-and-rotate).

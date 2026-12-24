@@ -1,11 +1,40 @@
-import { type NodeProps } from '@xyflow/react'
+import { useReactFlow, useStore, type NodeProps } from '@xyflow/react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Resizer } from '@/canvas/nodes/Resizer'
-import { memo } from 'react'
+import { memo, useContext } from 'react'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
 import type { FrameNode as FrameNodeType } from '@/canvas/types'
 import { cn } from '@/lib/utils'
-import { useReadOnly } from '@/canvas/readonly'
+import { ReadOnlyContext, useReadOnly } from '@/canvas/readonly'
+import { Button } from '@/components/ui/button'
+
+/** In place of what a frame hides. A locked frame opens too: only a viewer cannot. */
+function HiddenContent({ id }: { id: string }) {
+  const viewer = useContext(ReadOnlyContext)
+  const { updateNodeData } = useReactFlow()
+  const count = useStore(
+    (state) =>
+      [...(state.parentLookup.get(id)?.values() ?? [])].filter((n) => n.type !== 'anchor').length,
+  )
+  return (
+    <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2 p-2 text-center text-[13px]">
+      <EyeOff className="size-5" strokeWidth={1.75} />
+      {count === 1 ? '1 element hidden' : `${count} elements hidden`}
+      {!viewer && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="nodrag"
+          onClick={() => updateNodeData(id, { hidden: undefined })}
+        >
+          <Eye strokeWidth={1.75} />
+          Show
+        </Button>
+      )}
+    </div>
+  )
+}
 
 function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
   const readOnly = useReadOnly()
@@ -30,6 +59,7 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
         )}
         style={{ background: tint, opacity }}
       />
+      {data.hidden && <HiddenContent id={id} />}
       <Resizer isVisible={selected && !readOnly} minWidth={160} minHeight={120} />
       <div
         className="frame-title absolute bottom-full left-0 mb-1 max-w-full text-[13px] font-medium"

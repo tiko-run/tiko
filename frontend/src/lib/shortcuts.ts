@@ -48,6 +48,8 @@ export const SHORTCUTS = {
   pasteCode: { keys: 'mod+shift+v', label: 'Paste as code', group: 'Edit' },
   duplicate: { keys: 'mod+d', label: 'Duplicate', group: 'Edit' },
   lock: { keys: 'mod+shift+l', label: 'Lock or unlock', group: 'Edit' },
+  toFront: { keys: 'bracketright', display: ']', label: 'Bring to front', group: 'Edit' },
+  toBack: { keys: 'bracketleft', display: '[', label: 'Send to back', group: 'Edit' },
   selectAll: { keys: 'mod+a', label: 'Select all', group: 'Edit' },
   labelArrow: { keys: 'enter', label: 'Label the selected arrow', group: 'Edit' },
   // Handled by the text editor; listed so the help dialog is complete.

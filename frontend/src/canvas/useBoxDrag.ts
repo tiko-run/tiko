@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent } from 'react'
+import { STACK } from '@/canvas/stack'
 
 const SLOP = 3
 // What takes its own press inside an element: a card's links (one in text gives way to a drag), buttons, fields, a module's content, arrows.
@@ -29,7 +30,8 @@ export function useBoxDrag(enabled: boolean) {
     if (event.pointerType === 'touch') return
     // Alt drags a copy, of a frame too.
     const frame = onFrameInside(target) && !event.altKey
-    if (!frame && !onLocked(target)) return
+    // A locked stack still gives notes.
+    if (!frame && (!onLocked(target) || target.closest(`.${STACK}`))) return
     press.current = { x: event.clientX, y: event.clientY, id: event.pointerId, frame }
   }
 

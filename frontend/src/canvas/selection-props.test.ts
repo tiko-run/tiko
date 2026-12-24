@@ -6,6 +6,7 @@ import {
   kindCounts,
   selectionLabel,
   shares,
+  styleOf,
   stylesOf,
   textPx,
   withStyle,
@@ -67,7 +68,8 @@ test('a style lands only on the elements that take it, a missing field reads as 
   expect(shares(nodes, 'opacity')).toBe(true)
   expect(shares([...nodes, card('c')], 'opacity')).toBe(false)
   expect(shares([sticky('a'), shape('b')], 'bold')).toBe(true)
-  expect(shares([sticky('a'), shape('b')], 'size')).toBe(false)
+  expect(shares([sticky('a'), shape('b')], 'size')).toBe(true)
+  expect(shares([frame('f'), shape('b')], 'size')).toBe(false)
   expect(stylesOf(nodes, 'opacity')).toEqual([100])
   const faded = nodes.map((n) => withStyle(n, { opacity: 40, stroke: 3 }))
   expect(stylesOf(faded, 'opacity')).toEqual([40])
@@ -75,7 +77,7 @@ test('a style lands only on the elements that take it, a missing field reads as 
   expect(faded[1].data).toMatchObject({ opacity: 40, stroke: 3 })
   const note = sticky('a')
   expect(withStyle(note, { opacity: 100, bold: false })).toBe(note)
-  expect(withStyle(note, { size: 'large' })).toBe(note)
+  expect(withStyle(note, { size: 'medium' })).toBe(note)
 })
 
 test('medium is the size each type had before', () => {
@@ -93,4 +95,33 @@ test('the label names one type or counts objects', () => {
     { kind: 'sticky', count: 2 },
     { kind: 'shape', count: 1 },
   ])
+})
+
+test('a size as a number and as a word replace each other', () => {
+  const at = { position: { x: 0, y: 0 } }
+  const text = { ...at, id: 't', type: 'text', data: { text: '', size: 'large' } } as AppNode
+  const note = { ...at, id: 'n', type: 'sticky', data: { text: '', color: 'yellow' } } as AppNode
+  expect([styleOf(text, 'font'), styleOf(note, 'font')]).toEqual([24, 14])
+  const typed = withStyle(text, { font: 33 })
+  expect(styleOf(typed, 'font')).toBe(33)
+  expect(styleOf(typed, 'size')).toBeUndefined()
+  expect(withStyle(typed, { size: 'large' }).data).toEqual({ text: '', size: 'large' })
+  const large = withStyle(note, { size: 'large' })
+  expect(large.data).toMatchObject({ font: 20 })
+  expect(styleOf(large, 'size')).toBe('large')
+})
+
+test('shapes start centered, other texts left; a stack turned back stores nothing', () => {
+  const at = { position: { x: 0, y: 0 } }
+  const shape = {
+    ...at,
+    id: 's',
+    type: 'shape',
+    data: { shape: 'ellipse', text: '', color: 'none' },
+  } as AppNode
+  const note = { ...at, id: 'n', type: 'sticky', data: { text: '', color: 'yellow' } } as AppNode
+  expect([styleOf(shape, 'align'), styleOf(note, 'align')]).toEqual(['center', 'left'])
+  const stack = withStyle(note, { stack: true })
+  expect(stack.data).toMatchObject({ stack: true })
+  expect('stack' in withStyle(stack, { stack: false }).data).toBe(false)
 })

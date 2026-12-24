@@ -12,14 +12,21 @@ import {
   TicketPlus,
   Trash2,
   Type,
+  BringToFront,
+  Eye,
+  EyeOff,
+  SendToBack,
+  StickyNotes,
 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import type { Place } from '@/canvas/order'
 import type { XYPosition } from '@xyflow/react'
 import type { Task } from '@/api/tasks'
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -47,6 +54,12 @@ type Props = {
   /** How many selected cards are expanded and collapsed, for the collapse items. */
   cards: { expanded: number; collapsed: number }
   onCollapse: (collapsed: boolean) => void
+  /** Set when the selection has something to put over or under the rest. */
+  onOrder?: (to: Place) => void
+  /** Set when only frames are selected. */
+  hide?: { hidden: boolean; toggle: () => void }
+  /** Set when only sticky notes are selected. */
+  stack?: { on: boolean; toggle: () => void }
   /** Set when the selection is one element a timer can attach to. */
   onAddTimer?: () => void
   children: ReactNode
@@ -75,6 +88,9 @@ export function CanvasContextMenu({
   lock,
   cards,
   onCollapse,
+  onOrder,
+  hide,
+  stack,
   onAddTimer,
   children,
 }: Props) {
@@ -162,6 +178,36 @@ export function CanvasContextMenu({
                   <AlarmClock strokeWidth={1.75} />
                   Add reminder
                 </ContextMenuItem>
+              )}
+              {hide && (
+                <ContextMenuItem onSelect={hide.toggle}>
+                  {hide.hidden ? <Eye strokeWidth={1.75} /> : <EyeOff strokeWidth={1.75} />}
+                  {hide.hidden ? 'Show contents' : 'Hide contents'}
+                </ContextMenuItem>
+              )}
+              {stack && (
+                <ContextMenuItem onSelect={stack.toggle}>
+                  {stack.on ? (
+                    <StickyNote strokeWidth={1.75} />
+                  ) : (
+                    <StickyNotes strokeWidth={1.75} />
+                  )}
+                  {stack.on ? 'Turn into a note' : 'Make a stack'}
+                </ContextMenuItem>
+              )}
+              {onOrder && (
+                <>
+                  <ContextMenuItem onSelect={() => onOrder('front')}>
+                    <BringToFront strokeWidth={1.75} />
+                    Bring to front
+                    <ContextMenuShortcut>]</ContextMenuShortcut>
+                  </ContextMenuItem>
+                  <ContextMenuItem onSelect={() => onOrder('back')}>
+                    <SendToBack strokeWidth={1.75} />
+                    Send to back
+                    <ContextMenuShortcut>[</ContextMenuShortcut>
+                  </ContextMenuItem>
+                </>
               )}
               {onCopyLink && (
                 <ContextMenuItem onSelect={onCopyLink}>

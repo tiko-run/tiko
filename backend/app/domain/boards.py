@@ -123,6 +123,9 @@ class TaskCardData(_Reactable):
 FrameFill = Literal["none", "yellow", "orange", "pink", "violet", "blue", "green"]
 Opacity = Annotated[int, Field(ge=10, le=100, multiple_of=5)]
 TextSize = Literal["small", "medium", "large"]
+# Pixels at 100% zoom; it wins over `size`. A sticky note shrinks below it to fit its text.
+FontSize = Annotated[int, Field(ge=8, le=144)]
+TextAlign = Literal["left", "center", "right"]
 # Degrees clockwise; a turned element is drawn around its center.
 Rotation = Annotated[int, Field(ge=-180, le=180)]
 
@@ -131,6 +134,8 @@ class FrameData(_Lockable):
     title: str = Field(default="", max_length=200)
     color: absent_or(FrameFill) = None
     opacity: absent_or(Opacity) = None
+    # What is inside is not drawn, for anyone; it is still in the document.
+    hidden: absent_or(bool) = None
 
 
 Markdown = Annotated[str, Field(max_length=MARKDOWN_MAX)]
@@ -142,7 +147,11 @@ class StickyData(_Reactable):
     color: str = Field(default="yellow", max_length=20)
     opacity: absent_or(Opacity) = None
     bold: absent_or(bool) = None
+    font: absent_or(FontSize) = None
+    align: absent_or(TextAlign) = None
     rotation: absent_or(Rotation) = None
+    # A pile: a drag takes a new empty note off it.
+    stack: absent_or(bool) = None
 
 
 ShapeKind = Literal[
@@ -169,6 +178,8 @@ class ShapeData(_Lockable):
     dash: absent_or(bool) = None
     bold: absent_or(bool) = None
     size: absent_or(TextSize) = None
+    font: absent_or(FontSize) = None
+    align: absent_or(TextAlign) = None
     rotation: absent_or(Rotation) = None
 
 
@@ -178,6 +189,8 @@ class TextData(_Lockable):
     opacity: absent_or(Opacity) = None
     bold: absent_or(bool) = None
     size: absent_or(TextSize) = None
+    font: absent_or(FontSize) = None
+    align: absent_or(TextAlign) = None
     rotation: absent_or(Rotation) = None
 
 

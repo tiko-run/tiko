@@ -186,3 +186,11 @@ def test_a_code_block_is_drawn_in_monospace_and_folded_without_its_lines():
     svg, root = parsed(doc)
     assert texts(root) == ["def f():return 1", "Health"]
     assert "font-family='monospace'" in svg
+
+
+def test_a_hidden_frame_shows_its_title_and_not_what_it_holds():
+    nodes = [
+        node("f", "frame", {"title": "Went well", "hidden": True}, width=400, height=300),
+        node("s", "sticky", {"text": "secret"}, parentId="f", width=100, height=100),
+    ]
+    assert texts(parsed(board(nodes))[1]) == ["Went well"]

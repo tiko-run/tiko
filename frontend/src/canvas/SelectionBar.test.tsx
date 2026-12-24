@@ -176,10 +176,22 @@ test('text takes size and bold, no outline; a note has bold only', () => {
   expect(on.onStyle).toHaveBeenLastCalledWith({ size: 'small' })
 })
 
-test('a note has bold but no text size', () => {
-  renderBar([sticky('a', 'yellow')])
-  expect(button('Bold')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Text size' })).toBeNull()
+test('a note takes a size as a number or a word, a side, and becomes a stack', () => {
+  const on = renderBar([sticky('a', 'yellow')])
+  expect(button('Text size').textContent).toBe('14')
+  fireEvent.click(button('Text size'))
+  const field = screen.getByRole('spinbutton', { name: 'Text size in pixels' })
+  fireEvent.change(field, { target: { value: '3' } })
+  fireEvent.change(field, { target: { value: '300' } })
+  expect(on.onStyle).not.toHaveBeenCalled()
+  fireEvent.change(field, { target: { value: '30' } })
+  expect(on.onStyle).toHaveBeenLastCalledWith({ font: 30 })
+  fireEvent.click(button('Text alignment'))
+  expect(button('Text left').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(button('Text centered'))
+  expect(on.onStyle).toHaveBeenLastCalledWith({ align: 'center' })
+  fireEvent.click(button('Make a stack'))
+  expect(on.onStyle).toHaveBeenLastCalledWith({ stack: true })
 })
 
 test('a module brings its own controls into the bar', () => {

@@ -46,6 +46,8 @@ Press `?` in the app to see this list. `⌘` is `Ctrl` on Windows and Linux.
 | `⌘D` | Duplicate |
 | `Alt` + drag | Drag a copy, the original stays |
 | `⌘⇧L` | Lock or unlock (coming in the next release) |
+| `]` | Bring to front (coming in the next release) |
+| `[` | Send to back (coming in the next release) |
 | `⌘A` | Select all |
 | `Enter` | Label the selected arrow |
 | `⌘B`, `⌘I`, `⇧⌘X` | Bold, italic, struck words while editing a text (coming in the next release) |

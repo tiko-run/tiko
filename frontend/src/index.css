@@ -591,15 +591,41 @@
   max-height: 100%;
   text-align: center;
 }
+/* The side of the text, where a person picked one. A field does not take it from its parent. */
+[data-align='left'] {
+  text-align: left;
+}
+[data-align='center'] {
+  text-align: center;
+}
+[data-align='right'] {
+  text-align: right;
+}
+[data-align] textarea {
+  text-align: inherit;
+}
+.shape-text[data-align='left'] > div {
+  justify-content: flex-start;
+}
+.shape-text[data-align='right'] > div {
+  justify-content: flex-end;
+}
 /* Lists in a text, shown and edited alike. */
 .text-list {
   margin: 0;
   padding-inline-start: 1.5em;
   text-align: start;
 }
-.shape-text .text-list {
+.shape-text .text-list,
+[data-align] .text-list {
   width: fit-content;
   margin-inline: auto;
+}
+[data-align='left'] .text-list {
+  margin-inline: 0 auto;
+}
+[data-align='right'] .text-list {
+  margin-inline: auto 0;
 }
 .shape-text > .rich-text {
   display: block;

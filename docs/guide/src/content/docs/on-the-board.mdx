@@ -81,7 +81,7 @@ A bar appears next to the selection: above it, or below it when there is no room
 - **Fill:** pick a color and every selected element takes it, with one Undo to bring them back. Rest the pointer on a color to see it on the board before you pick.
 - **Opacity:** a slider fades the elements.
 - **Outline:** a thicker or dashed outline for shapes.
-- **Text:** size and bold.
+- **Text:** size, bold and the side it aligns to. Type a size in pixels, from 8 to 144, or pick **Small**, **Medium** or **Large**. On a sticky note it is the largest size: a long text still shrinks to fit.
 - **Align:** with two or more elements, line up their edges or centers; with three or more, space them evenly. One Undo step.
 - **Collapse** cards, add a **reminder**, **duplicate** and **delete**.
 
@@ -100,6 +100,25 @@ Double-click a sticky note, a text or a shape and select some words. The bar of 
 - **Start a list** with `- ` or `1. ` at the beginning of a line. Enter on an empty item ends it.
 
 The bold button you see while the text is not being edited makes the whole element bold. If two people edit one text at the same moment, the last one's words stay, and the formatting may be lost.
+
+## What lies on top
+
+:::note[Coming in the next release]
+The order of elements, hidden frames and stacks of notes are merged and ship with the next release of tiko.
+:::
+
+Right-click an element and pick **Bring to front** or **Send to back**, or press `]` or `[`. The order counts among the elements of one frame, or of the board outside frames. Frames always lie under everything else, and reminders on top.
+
+## Run a retro
+
+A board for a retro takes a frame per topic, a stack of notes beside each, and [a vote](/working-together/reactions-and-voting/) at the end.
+
+- **Hide a frame** you have not reached yet: select it and press **Hide contents** in the bar. Everyone sees its title and how many elements it holds, and nothing else, until an editor presses **Show**. A locked frame hides and shows too; a frame with a running vote stays in view.
+- **Make a stack** of a sticky note: select the note and press **Make a stack**. Drag from it to take a new empty note of the same color and size, and type where you let go. The text of the stack is its label, for example "Went well". To move the stack, click it first, then drag.
+
+:::caution
+Hiding helps people look at one thing at a time. It does not keep secrets: what a hidden frame holds still reaches the browser of everyone who can open the board, and the API still answers with it.
+:::
 
 ## Link to an element
 

@@ -679,3 +679,16 @@ def test_a_dry_run_sees_an_edit_made_between_unlocking_and_locking_again():
     fixed, _ = live.repair(last)
     assert seen["s"]["place"]["x"] == 99
     assert seen == from_board(fixed)[0]
+
+
+def test_a_frame_holding_a_vote_comes_back_into_view():
+    live, last = locked_board()
+    with live.doc.transaction():
+        live.doc["nodes"]["f"]["data"]["hidden"] = True
+    held_back, notes = live.repair(last, frozenset({"s"}))
+    assert notes == ["locked_restored"]
+    assert "hidden" not in {n["id"]: n for n in as_json(held_back)["nodes"]}["f"]["data"]
+    with live.doc.transaction():
+        live.doc["nodes"]["f"]["data"]["hidden"] = True
+    _, notes = live.repair(held_back)
+    assert notes == []

@@ -17,12 +17,25 @@ export const STROKES = [1, 1.5, 3] as const
 export type Stroke = (typeof STROKES)[number]
 export const TEXT_SIZES = ['small', 'medium', 'large'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
+/** Font sizes in pixels at 100% zoom, and the text's side. */
+export const FONT_MIN = 8
+export const FONT_MAX = 144
+export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
+export type TextAlign = (typeof TEXT_ALIGNS)[number]
+/** `font` wins over `size`; on a sticky it is the largest its text gets. */
+type Lettered = { font?: number; align?: TextAlign }
 /** Percent, 10 to 100 in steps of 5. */
 type Faded = { opacity?: number }
 
 // A frame saved before frames took a fill has no `color`; it reads as `none`.
 export const FRAME_COLORS = ['none', ...STICKY_COLORS] as const
-export type FrameData = { title: string; color?: (typeof FRAME_COLORS)[number] } & Faded & Lockable
+export type FrameData = {
+  title: string
+  color?: (typeof FRAME_COLORS)[number]
+  /** What is inside is not drawn, for anyone. */
+  hidden?: boolean
+} & Faded &
+  Lockable
 export type FrameNode = Node<FrameData, 'frame'>
 
 /** Degrees clockwise around the center; absent is 0. */
@@ -34,7 +47,10 @@ export type StickyData = {
   markdown?: string
   color: StickyColor
   bold?: boolean
-} & Faded &
+  /** A pile: a drag takes a new empty note off it. */
+  stack?: boolean
+} & Lettered &
+  Faded &
   Turned &
   Lockable
 export type StickyNode = Node<StickyData, 'sticky'>
@@ -50,7 +66,8 @@ export type ShapeData = {
   dash?: boolean
   bold?: boolean
   size?: TextSize
-} & Faded &
+} & Lettered &
+  Faded &
   Turned &
   Lockable
 export type ShapeNode = Node<ShapeData, 'shape'>
@@ -60,7 +77,8 @@ export type TextData = {
   markdown?: string
   bold?: boolean
   size?: TextSize
-} & Faded &
+} & Lettered &
+  Faded &
   Turned &
   Lockable
 export type TextNode = Node<TextData, 'text'>

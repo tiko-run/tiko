@@ -37,8 +37,29 @@ _PLACED = ("id", "kind", "x", "y", "w", "h", "frame", "editable", "locked")
 # What each kind answers with; a field of its kind stays even when it is null.
 FIELDS: dict[str, tuple[str, ...]] = {
     "card": (*_PLACED, "source", "key", "task"),
-    "note": (*_PLACED, "text", "markdown", "color", "bold", "opacity", "rotation"),
-    "text": (*_PLACED, "text", "markdown", "bold", "size", "opacity", "rotation"),
+    "note": (
+        *_PLACED,
+        "text",
+        "markdown",
+        "color",
+        "bold",
+        "font_size",
+        "align",
+        "opacity",
+        "rotation",
+        "stack",
+    ),
+    "text": (
+        *_PLACED,
+        "text",
+        "markdown",
+        "bold",
+        "size",
+        "font_size",
+        "align",
+        "opacity",
+        "rotation",
+    ),
     "code": (*_PLACED, "title", "text", "language", "collapsed", "numbered", "marked"),
     "shape": (
         *_PLACED,
@@ -48,12 +69,27 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "color",
         "bold",
         "size",
+        "font_size",
+        "align",
         "opacity",
         "rotation",
         "stroke",
         "dash",
     ),
-    "frame": ("id", "kind", "x", "y", "w", "h", "editable", "locked", "title", "color", "opacity"),
+    "frame": (
+        "id",
+        "kind",
+        "x",
+        "y",
+        "w",
+        "h",
+        "editable",
+        "locked",
+        "title",
+        "color",
+        "opacity",
+        "hidden",
+    ),
     "arrow": ("id", "kind", "editable", "from", "to", "label"),
     "image": (*_PLACED,),
     "module": (*_PLACED, "module", "title"),
@@ -112,10 +148,17 @@ class Element(BaseModel):
     color: str | None = None
     bold: bool | None = None
     size: str | None = None
+    # Pixels, when set as a number: it wins over `size`. On a note the largest its text gets.
+    font_size: int | None = None
+    align: str | None = None
     opacity: int | None = None
     rotation: int | None = None
     stroke: float | None = None
     dash: bool | None = None
+    # A frame that keeps what it holds out of sight, for everyone; reads still answer with it.
+    hidden: bool | None = None
+    # A note people pull new notes off.
+    stack: bool | None = None
     shape: str | None = None
     language: str | None = None
     collapsed: bool | None = None
@@ -157,11 +200,13 @@ class Element(BaseModel):
         return self.model_copy(update={"compact": True, "task": None, **found})
 
 
-_LOOK = ("color", "bold", "size", "opacity", "rotation", "stroke", "dash")
+_LOOK = ("color", "bold", "size", "align", "opacity", "rotation", "stroke", "dash")
 
 
 def _look(data: BaseModel) -> dict[str, Any]:
-    return {name: getattr(data, name) for name in _LOOK if hasattr(data, name)}
+    look = {name: getattr(data, name) for name in _LOOK if hasattr(data, name)}
+    look |= {name: bool(getattr(data, name)) for name in ("hidden", "stack") if hasattr(data, name)}
+    return look | ({"font_size": data.font} if hasattr(data, "font") else {})
 
 
 def _marks(data: Any) -> str | None:

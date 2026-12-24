@@ -36,7 +36,8 @@ export function framesFirst(nodes: AppNode[]): AppNode[] {
 /** Puts each dropped node into the frame under its center, or takes it out of its frame. */
 export function reparent(nodes: AppNode[], droppedIds: string[]): AppNode[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
-  const frames = nodes.filter((n) => n.type === 'frame')
+  // Nothing falls into a frame that hides what it holds: it would vanish.
+  const frames = nodes.filter((n) => n.type === 'frame' && !n.data.hidden)
   const dropped = new Set(droppedIds)
   let changed = false
 

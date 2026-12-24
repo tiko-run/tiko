@@ -404,3 +404,23 @@ test('a patch can clear a field of the data', () => {
     expect(data?.file).toBe('e'.repeat(32))
   }
 })
+
+test('an element sent to the back writes its own order and no other', () => {
+  ann.set(['a', 'b', 'c', 'd'].map((id) => sticky(id)))
+  ann.pull()
+  const orders = () =>
+    Object.fromEntries(
+      ann.nodes.map((n) => [
+        n.id,
+        (ann.doc.getMap('nodes').get(n.id) as Y.Map<unknown>).get('order'),
+      ]),
+    )
+  const before = orders()
+  ann.set([ann.nodes[3], ...ann.nodes.slice(0, 3)])
+  const { d: _was, ...rest } = before
+  const { d: now, ...kept } = orders()
+  expect(kept).toEqual(rest)
+  expect(now as number).toBeLessThan(before.a as number)
+  sync(ann, bob)
+  expect(bob.nodes.map((n) => n.id)).toEqual(['d', 'a', 'b', 'c'])
+})
