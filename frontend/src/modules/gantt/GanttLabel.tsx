@@ -1,20 +1,14 @@
 import {
-  CalendarSync,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
+  Ellipsis,
   GripVertical,
-  ListIndentDecrease,
-  ListIndentIncrease,
   ListPlus,
-  ListTree,
   OctagonAlert,
-  PinOff,
   TriangleAlert,
-  X,
   type LucideIcon,
 } from 'lucide-react'
-import { useContext, useState, type PointerEvent } from 'react'
+import { useContext, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { Task } from '@/api/tasks'
 import { Checkbox } from '@/components/ui/checkbox'
 import { TypeIcon } from '@/canvas/nodes/TaskBits'
@@ -34,25 +28,19 @@ type Props = {
   hasChildren: boolean
   height: number
   task?: Task
-  /** Where the task opens in the tracker; only from its own button, never from a drag. */
+  /** Where the task opens in the tracker: a viewer's key is the link, others have the menu. */
   url?: string
   /** A row just added by the user opens with its title in edit mode. */
   fresh?: boolean
   onTitle: (title: string) => void
-  onRemove: () => void
   onToggle: () => void
-  onIndent: () => void
-  onOutdent: () => void
   onAddChild: () => void
-  /** Offers the tasks under and linked to the row's task in its tracker; undefined without one. */
-  onBring?: () => void
+  /** Opens the row's menu at a point of the screen. */
+  onMenu: (at: { x: number; y: number }) => void
   /** A press on the row, which may become a drag; the Gantt tracks the pointer from here. */
   onPress: (event: PointerEvent) => void
   /** A press on the row's blank space: a drag draws a lasso, a click picks the row. */
   onLasso?: (event: PointerEvent) => void
-  /** Whether the bar follows the tracker's dates; undefined for a row that cannot. */
-  follow?: boolean
-  onFollow?: (follow: boolean) => void
   /** A leaf's done, ticked here or read from the tracker. */
   done?: boolean
   /** Ticks a row tiko owns; undefined for a task row and for viewers. */
@@ -73,16 +61,11 @@ export function GanttLabel({
   url,
   fresh,
   onTitle,
-  onRemove,
   onToggle,
-  onIndent,
-  onOutdent,
   onAddChild,
-  onBring,
+  onMenu,
   onPress,
   onLasso,
-  follow,
-  onFollow,
   done: leafDone = false,
   onDone,
   progress,
@@ -110,6 +93,13 @@ export function GanttLabel({
   return (
     <div
       onPointerDown={down}
+      onContextMenu={(event) => {
+        if (readOnly || (event.target as Element).closest('input')) return
+        // The board's own menu is about the whole Gantt.
+        event.preventDefault()
+        event.stopPropagation()
+        onMenu({ x: event.clientX, y: event.clientY })
+      }}
       // The press captures the pointer, so the double-click lands here and not on the title.
       onDoubleClick={(event) => {
         if (!row.key && !(event.target as Element).closest('a, button, input')) setEditing(true)
@@ -255,23 +245,15 @@ export function GanttLabel({
         // Out of sight but in the tab order: hover or keyboard focus shows them.
         className="bg-panel sr-only ml-auto shrink-0 items-center focus-within:not-sr-only focus-within:flex group-hover/label:not-sr-only group-hover/label:flex"
       >
-        {url && <RowAction label={`Open ${name} in the tracker`} Icon={ExternalLink} href={url} />}
-        {follow !== undefined && onFollow && (
-          <RowAction
-            label={follow ? `Keep own dates for ${name}` : `Follow tracker dates for ${name}`}
-            Icon={follow ? PinOff : CalendarSync}
-            onClick={() => onFollow(!follow)}
-          />
-        )}
-        {onBring && (
-          <RowAction label={`Bring along with ${name}…`} Icon={ListTree} onClick={onBring} />
-        )}
         <RowAction label={`Add a task under ${name}`} Icon={ListPlus} onClick={onAddChild} />
-        {depth > 0 && (
-          <RowAction label={`Outdent ${name}`} Icon={ListIndentDecrease} onClick={onOutdent} />
-        )}
-        <RowAction label={`Indent ${name}`} Icon={ListIndentIncrease} onClick={onIndent} />
-        <RowAction label={`Remove ${name}`} Icon={X} onClick={onRemove} />
+        <RowAction
+          label={`More for ${name}`}
+          Icon={Ellipsis}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            onMenu({ x: box.left, y: box.bottom })
+          }}
+        />
       </span>
     </div>
   )
@@ -281,24 +263,19 @@ function RowAction({
   label,
   Icon,
   onClick,
-  href,
 }: {
   label: string
   Icon: LucideIcon
-  onClick?: () => void
-  href?: string
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
-  const className = 'text-muted-foreground hover:text-foreground rounded-sm p-0.5'
-  const linkProps = useTaskLinkProps()
-  if (href) {
-    return (
-      <a href={href} {...linkProps} aria-label={label} title={label} className={className}>
-        <Icon className="size-3.5" />
-      </a>
-    )
-  }
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className={className}>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="text-muted-foreground hover:text-foreground rounded-sm p-0.5"
+    >
       <Icon className="size-3.5" />
     </button>
   )

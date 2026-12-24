@@ -126,10 +126,10 @@ Without parameters, an outline:
 | Kind | Fields besides `id`, `kind`, `x`, `y`, `w`, `h`, `frame`, `editable`, `locked` |
 |---|---|
 | `card` | `source`, `key`, `task`: `{title, status, assignee, due, url, fetched_at}`, or `null` when the person's credentials cannot read it |
-| `note` | `text`, `color` |
-| `text` | `text` |
+| `note` | `text`, `markdown`, `color` |
+| `text` | `text`, `markdown` |
 | `code` | `title` (empty for none), `text`, `language` (one of the 28 ids of spec 049, `plain` for none), `collapsed`, `numbered`, `marked` (line numbers from 1) |
-| `shape` | `shape` (`rectangle`, `rounded`, `ellipse`, `rhombus`, `triangle`, `parallelogram`, `hexagon`, `cylinder`), `text`, `color` |
+| `shape` | `shape` (`rectangle`, `rounded`, `ellipse`, `rhombus`, `triangle`, `parallelogram`, `hexagon`, `cylinder`), `text`, `markdown`, `color` |
 | `frame` | `title`, `color` |
 | `arrow` | `from`, `to`: element ids, or `null` for an end that points at no element; `label`: the words on the arrow, empty for none (spec 051); no `x`, `y`, `w`, `h`, `frame`, `locked` |
 | `timer` | `note`, `due_at`, `attached_to` (an element id or `null`), `frame` for a free timer in a frame (spec 054); no `locked` |
@@ -154,6 +154,7 @@ Without parameters, an outline:
 
 - `id` is optional: `[A-Za-z0-9-]{1,64}`, not a name `Object.prototype` holds, free among elements and arrows. Without one, a retry adds the element again.
 - `x` and `y` come together or not at all. Without them, the call's new elements are placed in a grid of 4 per row below everything on the board, or below the content of `frame` when it is given; the frame grows downwards to hold them.
+- A note, a text or a shape takes `markdown` in place of `text` (spec 068), up to 10 000 characters: `**bold**`, `*italic*`, `~~struck~~`, `[words](address)`, lines that start with `- ` or `1. `. Both together, or `markdown` on another kind, answer `422 invalid_request`.
 - A card takes `ref`: a key or a link, resolved the way the card tool resolves it. At most 50 cards per call.
 - A code block (spec 049) takes `text` up to 10 000 characters, `language` (default `plain`), `title`, `collapsed`, `numbered` and `marked`; those fields on any other kind, or `text` over 5000 characters on one, answer `422`.
 - Sizes: `w` and `h` within 1 – 20 000 for notes, shapes and frames, `w` only for text and code; cards take none. Coordinates within ±1 000 000.
@@ -173,6 +174,7 @@ Without parameters, an outline:
 - On any element but an arrow or a timer: `locked` (spec 066). The lock carries the key's person. A change of a locked element, `arrange` included, answers `409 element_locked` unless it sends `locked: false` itself; `locked: true` with other fields applies them, then locks. A batch removes first, so an unlock and a removal take two calls.
 - On a timer: `on`, an element id it moves to sit on, beside its top-left corner; `null` frees it where it stands. A status timer stays on a card of its task. `on` with `x`, `y` or `frame` answers `422`.
 - On any code block: `language`, `collapsed`, `numbered`, `marked`.
+- On a note, a text or a shape: `markdown` in place of `text` (spec 068), up to 10 000 characters; both together answer `422`. The words go to `text`; `markdown` reads back as sent, or `null` when it had no marks. A change of `text` removes it. Same rights as `text`.
 - Only on elements added through the API: `text`, `title`, `color`, `shape`.
 - On an arrow added through the API: `label` only (spec 051); an empty one removes the label, a new one keeps the label's place and look. Any other field on an arrow answers `422`; `label` on a person's arrow answers `409 not_api_element`, on any other kind `422`.
 - `frame: null` takes the element out of its frame and keeps it where it is on the board. Leaving `frame` out never changes it, even when `x` and `y` move the element outside the frame. Moving a frame moves its content.
@@ -212,6 +214,7 @@ Before a call by a `full` key changes the words of, or removes, people's work, t
 
 - `POST /api/v1/boards/{id}/modules` (write) `{id?, title?, start, end, scale?, x?, y?}` → `201`, the elements answer. An empty Gantt at 960×320, below the board when x/y are left out. It cannot sit in a frame.
 - `PATCH /api/v1/boards/{id}/modules/{module}` (write) `{steps: [{op, ...}]}`, up to 200 steps → `{rows, created: [{step, id}], kept}`. Steps apply in order, all or none; a failing one answers `422` with `step N (op): …`. Ops: `add_row`, `update_row`, `move_row`, `remove_row`, `set_range`, `add_stage`, `update_stage`, `remove_stage`, `add_milestone`, `update_milestone`, `remove_milestone`, `link`, `unlink`. `rows` are the rows the call touched, in `read_gantt`'s shape; `kept` lists rows that follow their task and stayed when their branch shifted. A Gantt the key's person added through the API is the key's; a person's Gantt needs full access (`not_api_element` otherwise). Every change saves a copy of the board first, unless the newest copy already holds the Gantt as it stands, so key calls in a row with no other edit between share one copy. At most 50 steps of a call name a task (`task`).
+- `POST /api/v1/boards/{id}/modules/{module}/move` (write; spec 067) `{rows, to, parent?, after?, dry_run?}` → `{rows, renamed: {old: new}, unlinked: [{from, to}], overwrote, dry_run}`. Moves rows with their branches to the Gantt `to`, all or none; `after` as in `move_row`. Dates stay and the target's range widens over them when a Gantt may be that long. Links to rows that stay are removed. A row takes a new id only when the target has its id. `422` when the target already plans one of the tasks or a limit would break. Rights and copies as for the steps, on both Gantts.
 
 ## Tasks
 
@@ -249,6 +252,7 @@ Streamable HTTP, JSON answers, the same key as `Authorization: Bearer`. `/api/mc
 | `remove_elements(board, ids, dry_run?)` | write | destructive, idempotent; answers `{removed, overwrote, dry_run}` | `POST /elements/remove` |
 | `add_gantt(board, start, end, title?, scale?, x?, y?, id?)` | write | idempotent with an id | `POST /modules` |
 | `change_gantt(board, gantt, steps, dry_run?)` | write | destructive | `PATCH /modules/{module}` |
+| `move_gantt_rows(board, gantt, rows, to, parent?, after?, dry_run?)` | write | destructive | `POST /modules/{module}/move` |
 | `list_copies(board)` | write | read-only | `GET /copies` |
 | `restore_copy(board, copy)` | full | destructive, idempotent | `POST /copies/{copy}/restore` |
 

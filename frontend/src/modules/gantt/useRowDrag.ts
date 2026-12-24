@@ -1,10 +1,12 @@
 import { useReactFlow } from '@xyflow/react'
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { dropTarget, INDENT, type DropTarget } from '@/modules/gantt/drag'
+import { peerAt, type DropPeer } from '@/modules/gantt/drop-peers'
 import type { DragStore, Layout } from '@/modules/gantt/drag-store'
 import type { Row } from '@/modules/gantt/rows'
 import { MAX_DEPTH, movingDepth, movingRows, type TreeRow } from '@/modules/gantt/tree'
 import { useZoom } from '@/modules/expanded'
+import { isMac } from '@/lib/shortcuts'
 
 // A press that moves further than this starts a drag.
 const DRAG_SLOP = 4
@@ -30,6 +32,8 @@ type Drag = {
   last: Point
   target: DropTarget | null
   outside: boolean
+  /** Another Gantt under the pointer, which shows where the rows land in it. */
+  over: { id: string; peer: DropPeer } | null
   dragging: boolean
   /** The visible rows the layout was drawn for, so a change by someone else redraws it. */
   rowsKey: string
@@ -39,6 +43,9 @@ type Drag = {
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** On a Mac a click with Ctrl is the right click: it opens the menu and picks nothing. */
+const opensMenu = (event: { ctrlKey: boolean }) => isMac && event.ctrlKey
 
 /** How far the pointer is into an edge zone, as a step in pixels; negative toward the start. */
 export function edgeStep(at: number, start: number, end: number) {
@@ -55,6 +62,7 @@ export function edgeStep(at: number, start: number, end: number) {
  * on blank space draws a lasso that selects the rows it touches.
  */
 export function useRowDrag({
+  id: own,
   store,
   rowsEl,
   ghostEl,
@@ -65,9 +73,11 @@ export function useRowDrag({
   edgeTop,
   onDrop,
   onEject,
+  onCross,
   onClick,
   onSelect,
 }: {
+  id: string
   store: DragStore
   rowsEl: React.RefObject<HTMLDivElement | null>
   ghostEl: React.RefObject<HTMLDivElement | null>
@@ -79,6 +89,8 @@ export function useRowDrag({
   edgeTop: number
   onDrop: (ids: string[], aboveId: string | null, depth: number) => void
   onEject: (ids: string[], screen: Point) => void
+  /** Rows dropped into another Gantt on the board, after its row above the gap. */
+  onCross?: (ids: string[], to: string, target: DropTarget) => void
   /** A press that never became a drag. */
   onClick?: (id: string, event: PointerEvent) => void
   /** What a lasso selected; the selection before it for a click on blank space. */
@@ -92,7 +104,18 @@ export function useRowDrag({
   // A drop gliding into place, or rows gliding back after a cancel; ended when the Gantt goes.
   const settle = useRef<{ animation?: Animation; timer?: ReturnType<typeof setTimeout> }>({})
   const alive = useRef(true)
-  const props = { rows, visible, rowHeight, expanded, edgeTop, onDrop, onEject, onClick, onSelect }
+  const props = {
+    rows,
+    visible,
+    rowHeight,
+    expanded,
+    edgeTop,
+    onDrop,
+    onEject,
+    onCross,
+    onClick,
+    onSelect,
+  }
   const latest = useRef(props)
   useEffect(() => {
     latest.current = props
@@ -154,6 +177,10 @@ export function useRowDrag({
       ghostEl.current?.style.setProperty('transform', `translate(${dx}px, ${top}px)`)
     place()
     const lifted = visible.filter((t) => moving.has(t.row.id))
+    const over = inside || expanded || !latest.current.onCross ? null : peerAt(point, own)
+    if (d.over && d.over.id !== over?.id) d.over.peer.hover(null)
+    d.over = over
+    const zoom = getZoom()
     const target = inside
       ? dropTarget({
           rest: visible.filter((t) => !moving.has(t.row.id)),
@@ -163,8 +190,19 @@ export function useRowDrag({
           startDepth: d.startDepth,
           deepest: movingDepth(rows, tops),
         })
-      : null
-    const outside = !inside && !expanded
+      : over
+        ? over.peer.hover({
+            // Where the ghost is drawn: as far from the pointer as the press was from the row.
+            ghost: {
+              x: point.x - d.grab.x * zoom,
+              y: point.y - (d.grab.y + d.ghostIndex * h) * zoom,
+            },
+            startDepth: d.startDepth,
+            deepest: movingDepth(rows, tops),
+            count: lifted.length,
+          })
+        : null
+    const outside = !inside && !expanded && !over
     const rowsKey = visible.map((t) => t.row.id).join(' ')
     const same =
       d.rowsKey === rowsKey &&
@@ -173,13 +211,15 @@ export function useRowDrag({
       d.target?.fits === target?.fits &&
       d.target?.aboveId === target?.aboveId &&
       d.outside === outside &&
+      store.ghost?.outside === outside &&
       store.layout?.hidden.size === lifted.length &&
       store.ghost?.count === moving.size
     d.target = target
     d.outside = outside
     d.rowsKey = rowsKey
     if (same && store.ghost) return
-    store.set(layoutOf(moving, target, true), {
+    // Over another Gantt the gap is there, not here.
+    store.set(layoutOf(moving, over ? null : target, true), {
       rows: lifted,
       startDepth: d.startDepth,
       outside,
@@ -207,7 +247,13 @@ export function useRowDrag({
 
   const refresh = (point: Point) => (drag.current?.mode === 'lasso' ? updateLasso : update)(point)
 
+  const lift = (on: boolean) =>
+    // Over a Gantt drawn after this one the ghost would go under it.
+    rowsEl.current?.closest('.react-flow__node')?.classList.toggle('rows-dragged', on)
+
   const finish = () => {
+    drag.current?.over?.peer.hover(null)
+    lift(false)
     drag.current = null
     unlisten.current?.()
     unlisten.current = null
@@ -259,10 +305,11 @@ export function useRowDrag({
     d.ghostIndex = Math.max(index, 0)
     d.startDepth = visible.find((t) => t.row.id === tops[0])?.depth ?? 0
     d.dragging = true
+    lift(true)
   }
 
   const press = (event: ReactPointerEvent, id: string, ids: string[]) => {
-    if (event.button !== 0 || drag.current || settle.current.animation) return
+    if (event.button !== 0 || opensMenu(event) || drag.current || settle.current.animation) return
     const point = { x: event.clientX, y: event.clientY }
     const pressed = latest.current.visible.findIndex((t) => t.row.id === id)
     if (pressed < 0) return
@@ -282,6 +329,7 @@ export function useRowDrag({
       last: point,
       target: null,
       outside: false,
+      over: null,
       dragging: false,
     }
     // Bound by hand rather than through state, so a press does not render the whole Gantt again.
@@ -290,7 +338,7 @@ export function useRowDrag({
 
   /** `id`: the row whose blank space was pressed; a click there picks that row. */
   const lasso = (event: ReactPointerEvent, base: Set<string>, id?: string) => {
-    if (event.button !== 0 || drag.current) return
+    if (event.button !== 0 || opensMenu(event) || drag.current) return
     // The board must not start its own selection box or pan from here.
     event.stopPropagation()
     const point = { x: event.clientX, y: event.clientY }
@@ -305,6 +353,7 @@ export function useRowDrag({
       last: point,
       target: null,
       outside: false,
+      over: null,
       dragging: false,
       rowsKey: '',
       startY: local(point).y,
@@ -347,8 +396,14 @@ export function useRowDrag({
         return
       }
       update({ x: event.clientX, y: event.clientY })
-      const { target, outside } = d
-      const { rows, onEject } = latest.current
+      const { target, outside, over } = d
+      const { rows, onEject, onCross } = latest.current
+      if (over) {
+        if (!target?.fits) return cancel()
+        finish()
+        store.set(null, null)
+        return onCross?.(d.ids, over.id, target)
+      }
       if (outside) {
         finish()
         store.set(null, null)
@@ -434,6 +489,7 @@ export function useRowDrag({
     const pending = settle.current
     return () => {
       alive.current = false
+      drag.current?.over?.peer.hover(null)
       unlisten.current?.()
       pending.animation?.cancel()
       clearTimeout(pending.timer)

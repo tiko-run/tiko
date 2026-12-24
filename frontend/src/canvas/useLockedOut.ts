@@ -19,17 +19,23 @@ async function copyTyped(text: string) {
  * Closes an open editor when someone locks its element: the text would not be saved. What was
  * typed can still be copied from the toast.
  */
-export function useLockedOut(editing: boolean, draft: string, saved: string, close: () => void) {
+export function useLockedOut(
+  editing: boolean,
+  draft: string,
+  unsaved: () => boolean,
+  close: () => void,
+) {
   const locked = useContext(LockedContext)
-  const latest = useRef({ draft, saved, close })
+  const latest = useRef({ draft, unsaved, close })
   useEffect(() => {
-    latest.current = { draft, saved, close }
+    latest.current = { draft, unsaved, close }
   })
   useEffect(() => {
     if (!editing || !locked) return
-    const { draft: typed, saved: before, close: leave } = latest.current
+    const { draft: typed, unsaved: changed, close: leave } = latest.current
+    const lost = changed()
     leave()
-    if (typed === before) return
+    if (!lost) return
     toast('Locked while you were typing', {
       description: 'Your text is not saved.',
       duration: KEPT_MS,

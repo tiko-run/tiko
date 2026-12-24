@@ -49,8 +49,9 @@ export function followBoardLink(link: BoardLink) {
 
 export type TextPart = { text: string; href?: string }
 
+// Mirrored in backend/app/domain/marks.py, checked by marks.fixtures.json.
 const ADDRESS = /https?:\/\/[^\s<>"“”«»]+/gi
-const AFTER = /[.,;:!?'*’…。，]/
+const AFTER = /[.,;:!?'*~’…。，]/
 const CLOSES: Record<string, string> = { ')': '(', ']': '[' }
 
 /** A sentence's own full stop or bracket right after an address is not a part of it. */
@@ -69,16 +70,29 @@ function trimAddress(address: string) {
   return address.slice(0, end)
 }
 
+/** The bare web address that starts at a place, or nothing. */
+export function addressAt(text: string, at: number): string {
+  if (text[at] !== 'h' && text[at] !== 'H') return ''
+  const from = new RegExp(ADDRESS, 'iy')
+  from.lastIndex = at
+  const found = from.exec(text)
+  return found ? trimAddress(found[0]) : ''
+}
+
+/** Where the bare web addresses of a text are. */
+export function addressesIn(text: string): { at: number; address: string }[] {
+  return [...text.matchAll(ADDRESS)].map((m) => ({ at: m.index, address: trimAddress(m[0]) }))
+}
+
 /** The text cut into plain parts and web addresses, in order. */
 export function textParts(text: string): TextPart[] {
   const parts: TextPart[] = []
   let from = 0
-  for (const match of text.matchAll(ADDRESS)) {
-    const address = trimAddress(match[0])
+  for (const { at, address } of addressesIn(text)) {
     if (!URL.canParse(address)) continue
-    if (match.index > from) parts.push({ text: text.slice(from, match.index) })
+    if (at > from) parts.push({ text: text.slice(from, at) })
     parts.push({ text: address, href: address })
-    from = match.index + address.length
+    from = at + address.length
   }
   if (from < text.length) parts.push({ text: text.slice(from) })
   return parts

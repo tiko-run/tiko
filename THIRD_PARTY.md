@@ -27,6 +27,7 @@
 | shadcn/ui, cn | MIT | Components, theme, class merging |
 | Radix UI | MIT | Accessible primitives for shadcn |
 | lucide-react | ISC | Icons |
+| lexical, @lexical/history, @lexical/link, @lexical/list, @lexical/rich-text, @lexical/utils | MIT | Editor for formatted text on the board |
 | Octicons `mark-github` (inlined SVG path) | MIT | GitHub icon in the About panel |
 | Jira icon (`frontend/src/sources/marks/jira.svg`, from `@atlaskit/logo` 23.3.1) | Apache-2.0 for the file; the mark is a trademark of Atlassian, used unchanged under its [trademark guidelines](https://www.atlassian.com/legal/trademark) | Marks tasks that come from Jira |
 | simple-icons 16 (devDependency of `site/`) | CC0-1.0 for the files; each mark is a trademark of its owner, shown unchanged in its brand color to name trackers on the landing page | Logos of trackers other than Jira and GitHub on tiko.run |

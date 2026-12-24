@@ -1,0 +1,212 @@
+[
+  {
+    "markdown": "plain words, nothing more",
+    "words": "plain words, nothing more",
+    "marked": false
+  },
+  {
+    "markdown": "**bold** and *italic* and ~~struck~~",
+    "words": "bold and italic and struck",
+    "marked": true
+  },
+  {
+    "markdown": "***both***",
+    "words": "both",
+    "marked": true
+  },
+  {
+    "markdown": "**a *b***",
+    "words": "a b",
+    "marked": true
+  },
+  {
+    "markdown": "**a**b",
+    "words": "ab",
+    "marked": true
+  },
+  {
+    "markdown": "a**b**c",
+    "words": "abc",
+    "marked": true
+  },
+  {
+    "markdown": "**not closed",
+    "words": "**not closed",
+    "marked": false
+  },
+  {
+    "markdown": "a ** b ** c",
+    "words": "a ** b ** c",
+    "marked": false
+  },
+  {
+    "markdown": "2\\*3\\*4",
+    "words": "2*3*4",
+    "marked": false
+  },
+  {
+    "markdown": "2*3*4",
+    "words": "234",
+    "marked": true
+  },
+  {
+    "markdown": "*a*b*c",
+    "words": "ab*c",
+    "marked": true
+  },
+  {
+    "markdown": "** a**",
+    "words": "** a**",
+    "marked": false
+  },
+  {
+    "markdown": "~~~~",
+    "words": "~~~~",
+    "marked": false
+  },
+  {
+    "markdown": "~one~",
+    "words": "~one~",
+    "marked": false
+  },
+  {
+    "markdown": "****",
+    "words": "****",
+    "marked": false
+  },
+  {
+    "markdown": "**a\nb**",
+    "words": "**a\nb**",
+    "marked": false
+  },
+  {
+    "markdown": "[words](https://a.dev/x)",
+    "words": "words",
+    "marked": true
+  },
+  {
+    "markdown": "**see [the *plan*](https://a.dev/x) now**",
+    "words": "see the plan now",
+    "marked": true
+  },
+  {
+    "markdown": "[a\\]b](https://a.dev)",
+    "words": "a]b",
+    "marked": true
+  },
+  {
+    "markdown": "[x](javascript:alert(1))",
+    "words": "[x](javascript:alert(1))",
+    "marked": false
+  },
+  {
+    "markdown": "[x](ftp://a.dev)",
+    "words": "[x](ftp://a.dev)",
+    "marked": false
+  },
+  {
+    "markdown": "[ ](https://a.dev)",
+    "words": "[ ](https://a.dev)",
+    "marked": false
+  },
+  {
+    "markdown": "[](https://a.dev)",
+    "words": "[](https://a.dev)",
+    "marked": false
+  },
+  {
+    "markdown": "[x](https://a.dev/%28y%29) z)",
+    "words": "x z)",
+    "marked": true
+  },
+  {
+    "markdown": "[mail](mailto:ann@example.com)",
+    "words": "mail",
+    "marked": true
+  },
+  {
+    "markdown": "[a [b](https://a.dev) c](https://b.dev)",
+    "words": "a [b c](https://b.dev)",
+    "marked": true
+  },
+  {
+    "markdown": "[**half](https://a.dev)**",
+    "words": "**half**",
+    "marked": true
+  },
+  {
+    "markdown": "https://a.dev/*x*y and *z*",
+    "words": "https://a.dev/*x*y and z",
+    "marked": true
+  },
+  {
+    "markdown": "**https://a.dev/x**",
+    "words": "https://a.dev/x",
+    "marked": true
+  },
+  {
+    "markdown": "(see https://a.dev/x).",
+    "words": "(see https://a.dev/x).",
+    "marked": false
+  },
+  {
+    "markdown": "https://a.dev/~ann~~",
+    "words": "https://a.dev/~ann~~",
+    "marked": false
+  },
+  {
+    "markdown": "text https://a.dev/a_(b)) end",
+    "words": "text https://a.dev/a_(b)) end",
+    "marked": false
+  },
+  {
+    "markdown": "- one\n- **two**\n1. first\n12. twelfth\n1234. no",
+    "words": "- one\n- two\n1. first\n12. twelfth\n1234. no",
+    "marked": true
+  },
+  {
+    "markdown": "\\- not an item\n1\\. nor this",
+    "words": "- not an item\n1. nor this",
+    "marked": false
+  },
+  {
+    "markdown": "-no\n - nor this",
+    "words": "-no\n - nor this",
+    "marked": false
+  },
+  {
+    "markdown": "- ",
+    "words": "- ",
+    "marked": true
+  },
+  {
+    "markdown": "\\\\ \\a \\*",
+    "words": "\\ \\a *",
+    "marked": false
+  },
+  {
+    "markdown": "",
+    "words": "",
+    "marked": false
+  },
+  {
+    "markdown": "\n\n",
+    "words": "\n\n",
+    "marked": false
+  },
+  {
+    "markdown": "слово **жирное** 😀 *курсив*",
+    "words": "слово жирное 😀 курсив",
+    "marked": true
+  },
+  {
+    "markdown": "a **b **c",
+    "words": "a **b **c",
+    "marked": false
+  },
+  {
+    "markdown": "007. seven",
+    "words": "7. seven",
+    "marked": true
+  }
+]

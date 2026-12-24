@@ -8,11 +8,20 @@ applied whole or not at all.
 import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain import gantt_steps, layout
-from app.domain.boards import LABEL_MAX, LOCK_KEY, CodeLanguage, Opacity, ShapeKind, TextSize
+from app.domain.boards import (
+    LABEL_MAX,
+    LOCK_KEY,
+    MARKDOWN_MAX,
+    CodeLanguage,
+    Opacity,
+    ShapeKind,
+    TextSize,
+)
 from app.domain.errors import (
     Conflict,
     ElementLocked,
@@ -23,7 +32,9 @@ from app.domain.errors import (
     ValidationFailed,
     VoteRunning,
 )
+from app.domain.gantt_move import GanttMove, MoveResult, move_rows
 from app.domain.live import held, repaired
+from app.domain.marks import read_marks
 from app.domain.modules import validate_module
 
 Stored = dict[str, dict[str, Any]]
@@ -60,6 +71,8 @@ _BESIDE = {"x": -46.0, "y": 0.0}
 Repeat = Literal["daily", "weekdays", "weekly"]
 # The data key that holds each stored type's text.
 _TEXT = {"sticky": "text", "text": "text", "shape": "text", "frame": "title"}
+# What takes marks inside its text, by its stored type.
+_MARKED = {"sticky", "text", "shape"}
 # The look each stored type takes, as the web app's style bar offers it; a key may set these on
 # any element, its person's included.
 _STYLES = {
@@ -90,6 +103,14 @@ def _free_name(value: str | None) -> str | None:
     if value is not None and value in _TAKEN:
         raise ValueError(f"{value} cannot be an id")
     return value
+
+
+def _worded(markdown: str) -> dict[str, Any]:
+    """The words of a text with marks, and the marks when there are any."""
+    text, marked = read_marks(markdown)
+    if len(text) > TEXT_MAX:
+        raise ValueError(f"text holds up to {TEXT_MAX} characters")
+    return {"text": text} | ({"markdown": markdown} if marked else {})
 
 
 class _Styled(BaseModel):
@@ -125,6 +146,9 @@ class NewElement(_Styled):
     h: float | None = _SIZE
     frame: str | None = Field(default=None, max_length=100)
     text: str | None = Field(default=None, max_length=CODE_MAX)
+    # In place of `text`: the same words with `**bold**`, `*italic*`, `~~struck~~`,
+    # `[words](address)` and lines that start with `- ` or `1. `.
+    markdown: str | None = Field(default=None, max_length=MARKDOWN_MAX)
     title: str | None = Field(default=None, max_length=200)
     color: str | None = Field(default=None, max_length=20)
     shape: ShapeKind | None = None
@@ -145,6 +169,11 @@ class NewElement(_Styled):
     def _fits_its_kind(self) -> "NewElement":
         _free_name(self.id)
         _code_only(self.kind, self.model_fields_set, self.text)
+        if self.markdown is not None:
+            if _TYPES.get(self.kind) not in _MARKED:
+                raise ValueError("only a note, a text or a shape takes markdown")
+            if self.text is not None:
+                raise ValueError("give text or markdown, not both")
         timed = {"note", "at", "repeat", "status", "on"} & self.model_fields_set
         if self.kind != "timer" and timed:
             raise ValueError(f"only a reminder takes {sorted(timed)[0]}")
@@ -186,7 +215,20 @@ class NewElement(_Styled):
         return self
 
 
-_NOT_NULL = ("x", "y", "w", "h", "note", "at", "done", "label", "locked", *_STYLE_FIELDS, *_CODE)
+_NOT_NULL = (
+    "markdown",
+    "x",
+    "y",
+    "w",
+    "h",
+    "note",
+    "at",
+    "done",
+    "label",
+    "locked",
+    *_STYLE_FIELDS,
+    *_CODE,
+)
 
 
 def _not_nullable(schema: dict[str, Any]) -> None:
@@ -217,6 +259,9 @@ class Change(_Styled):
     # Null takes the element out of its frame; left out, the frame stays as it is.
     frame: str | None = Field(default=None, max_length=100)
     text: str | None = Field(default=None, max_length=CODE_MAX)
+    # In place of `text`: the same words with `**bold**`, `*italic*`, `~~struck~~`,
+    # `[words](address)` and lines that start with `- ` or `1. `.
+    markdown: str | None = Field(default=None, max_length=MARKDOWN_MAX)
     title: str | None = Field(default=None, max_length=200)
     color: str | None = Field(default=None, max_length=20)
     shape: ShapeKind | None = None
@@ -229,6 +274,8 @@ class Change(_Styled):
     def _together(self) -> "Change":
         if (self.x is None) != (self.y is None):
             raise ValueError("give x and y together, or neither")
+        if self.markdown is not None and self.text is not None:
+            raise ValueError("give text or markdown, not both")
         for name in _NOT_NULL:
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null; leave it out to keep it")
@@ -306,6 +353,8 @@ class Batch(BaseModel):
     dry: bool = False
     new_gantt: NewGantt | None = None
     gantt: GanttCall | None = None
+    # Rows from one Gantt to another (spec 067).
+    move: GanttMove | None = None
 
 
 class Applied(BaseModel):
@@ -317,6 +366,7 @@ class Applied(BaseModel):
     # A dry run's planned board as JSON: the answer is built from it, not from a saved board.
     planned: dict[str, Any] | None = None
     gantt: gantt_steps.Result | None = None
+    move: MoveResult | None = None
 
 
 def iso(moment: datetime) -> str:
@@ -482,18 +532,26 @@ class _Plan:
                 raise ValidationFailed(f"card {element.id}: its task was not found")
             return {"key": card.key, "source": card.source, "collapsed": False}
         if element.kind == "note":
-            return {"text": element.text or "", "color": element.color or "yellow"}
+            return self._words(element) | {"color": element.color or "yellow"}
         if element.kind == "text":
-            return {"text": element.text or ""}
+            return self._words(element)
         if element.kind == "code":
             data = {"text": element.text or "", "language": element.language or "plain"}
             shown = {name: getattr(element, name) for name in ("title", *_CODE[1:])}
             return data | {name: value for name, value in shown.items() if value is not None}
         if element.kind == "shape":
-            data = {"shape": element.shape, "text": element.text or ""}
+            data = {"shape": element.shape} | self._words(element)
             return data | {"color": element.color or "none"}
         data = {"title": element.title or element.text or ""}
         return data | ({"color": element.color} if element.color else {})
+
+    def _words(self, element: NewElement) -> dict[str, Any]:
+        if element.markdown is None:
+            return {"text": element.text or ""}
+        try:
+            return _worded(element.markdown)
+        except ValueError as error:
+            raise ValidationFailed(f"{element.id}: {error}") from error
 
     def _timer(self, element: NewElement) -> dict[str, Any]:
         data: dict[str, Any] = {"note": element.note or ""}
@@ -605,7 +663,7 @@ class _Plan:
         self.applied.ids.append(change.id)
 
     def _restyle(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
-        words = given & {"text", "title", "shape"}
+        words = given & {"text", "markdown", "title", "shape"}
         looks = given & {"color", *_STYLE_FIELDS, *_CODE}
         if not (words or looks):
             return node
@@ -620,7 +678,17 @@ class _Plan:
             _code_only(kind, given, change.text)
         except ValueError as error:
             raise ValidationFailed(f"{change.id}: {error}") from error
-        for name in words | looks:
+        if words & {"text", "markdown"}:
+            # New words come with their own marks or with none.
+            data.pop("markdown", None)
+        if change.markdown is not None:
+            if kind not in _MARKED:
+                raise ValidationFailed(f"{change.id}: a {kind} takes no markdown")
+            try:
+                data |= _worded(change.markdown)
+            except ValueError as error:
+                raise ValidationFailed(f"{change.id}: {error}") from error
+        for name in (words | looks) - {"markdown"}:
             value = getattr(change, name)
             if name == "shape":
                 key = "shape" if kind == "shape" else None
@@ -824,17 +892,36 @@ class _Plan:
         call = self.batch.gantt
         if call is None:
             return
-        node = self.nodes.get(call.module)
-        if node is None or node["type"] != "module" or node["data"].get("kind") != "gantt":
-            raise NotFound(f"gantt {call.module} not found")
-        self._own(call.module, "change")
-        # A plan collects people's edits even when a key made it: every change keeps a way back.
-        if call.module not in self.applied.overwrote:
-            self.applied.overwrote.append(call.module)
-        result = gantt_steps.apply(node["data"]["content"], call.steps, call.context)
-        self._put(call.module, {**node, "data": {**node["data"], "content": result.content}})
-        self.applied.ids.append(call.module)
+        result = gantt_steps.apply(self._plan_of(call.module), call.steps, call.context)
+        self._set_plan(call.module, result.content)
         self.applied.gantt = result
+
+    def _plan_of(self, module: str) -> dict[str, Any]:
+        node = self.nodes.get(module)
+        if node is None or node["type"] != "module" or node["data"].get("kind") != "gantt":
+            raise NotFound(f"gantt {module} not found")
+        self._own(module, "change")
+        # A plan collects people's edits even when a key made it: every change keeps a way back.
+        if module not in self.applied.overwrote:
+            self.applied.overwrote.append(module)
+        return node["data"]["content"]
+
+    def _set_plan(self, module: str, content: dict[str, Any]) -> None:
+        node = self.nodes[module]
+        self._put(module, {**node, "data": {**node["data"], "content": content}})
+        self.applied.ids.append(module)
+
+    def move(self) -> None:
+        move = self.batch.move
+        if move is None:
+            return
+        if move.module == move.to:
+            raise ValidationFailed("to: name another Gantt; change_gantt moves rows inside one")
+        source, target = self._plan_of(move.module), self._plan_of(move.to)
+        result = move_rows(source, target, move, lambda: uuid4().hex)
+        self._set_plan(move.module, result.source)
+        self._set_plan(move.to, result.target)
+        self.applied.move = result
 
     def _new_gantt(self, new: NewGantt) -> None:
         if new.id in self.nodes or new.id in self.edges:
@@ -901,5 +988,6 @@ def plan(
     work.change()
     work.arrange()
     work.gantt()
+    work.move()
     work.check()
     return work.nodes, work.edges, work.applied

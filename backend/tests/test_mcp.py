@@ -199,6 +199,7 @@ WRITE_TOOLS = [
     "add_reminder",
     "arrange",
     "change_gantt",
+    "move_gantt_rows",
     "connect",
     "create_board",
     "list_copies",

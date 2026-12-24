@@ -77,6 +77,8 @@ curl -X PATCH -H "Authorization: Bearer tiko_…" -H "Content-Type: application/
 - The answer holds the rows the call touched, the ids each step made, in `kept` rows that stayed on their tracker's dates when their branch shifted, and in `brought` what each `bring` brought.
 - A Gantt the key added is its own. Someone's hand-made plan needs a key with [full access](#full-access-and-saved-copies). Every change saves a copy of the board first, so **Saved copies** can put the plan back. Calls in a row with nobody else editing in between share one copy. At most 50 steps of a call name a task.
 
+**Coming in the next release:** `POST /api/v1/boards/<id>/modules/<module>/move` takes rows to another Gantt on the board: `{"rows": [...], "to": "<module>", "parent"?, "after"?}`. Each row brings its branch, dates stay, and the answer lists the rows as they stand there, the ids that had to change in `renamed` and the links to rows left behind in `unlinked`. If the other Gantt already plans one of the tasks, nothing moves. The key must be allowed to change both Gantts.
+
 ## Planning
 
 `GET /api/v1/planning` gives the lists the Gantts plan with: stage types, people with their teams and the time off still ahead, fields, and the workspace's days off from today on. Reference: [Read Planning](../reference/operations/read-planning/).
@@ -115,6 +117,8 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 ```
 
 What people made stays theirs: a key moves and restyles any element, but changes the text of, and removes, only what was added through the API by you, unless it has full access (below). Text people wrote never changes behind their back, and nothing they made disappears. During a vote, the elements in it keep their words and look.
+
+**Coming in the next release:** notes, texts and shapes take `markdown` in place of `text`: `**bold**`, `*italic*`, `~~struck~~`, `[words](https://…)`, and lines that start with `- ` or `1. `. Other Markdown is shown as typed, and a backslash makes a sign literal. Reads give `text` as the words alone, always, and `markdown` when there are marks. Changing `text` takes the marks off. A note written earlier with `**` in its `text` stays as it is: send it again as `markdown`.
 
 **Coming in the next release:** `locked: true` in a change keeps any element but an arrow or a reminder in place, for everyone, and every element that can be locked says whether it is `locked`. The rows of a locked Gantt still change. Any other call that would move, change or remove a locked element is refused whole with `409 element_locked`; so is adding to a locked frame that would have to grow. Send `locked: false` first, or in the same change as the move; to remove the element, unlock it in a call before.
 

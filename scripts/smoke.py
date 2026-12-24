@@ -456,11 +456,13 @@ if body["enabled"]:
             rows = key_get(f"/api/v1/boards/{mine['id']}/modules/g")["gantt"]["rows"]
             check(rows[0]["key"] == "DEMO-7" and rows[0]["task"], "v1 reads the gantt's tasks")
 
-            def key_post(path: str, body: dict) -> tuple[int, dict | None]:
+            def key_post(
+                path: str, body: dict, method: str = "POST"
+            ) -> tuple[int, dict | None]:
                 request = urllib.request.Request(
                     f"{WEB}{path}",
                     data=json.dumps(body).encode(),
-                    method="POST",
+                    method=method,
                     headers={
                         "authorization": f"Bearer {made['token']}",
                         "content-type": "application/json",
@@ -470,13 +472,39 @@ if body["enabled"]:
                     raw = response.read()
                     return response.status, json.loads(raw) if raw else None
 
-            note = {"id": "smoke-note", "kind": "note", "text": "added by smoke"}
+            note = {"id": "smoke-note", "kind": "note", "markdown": "**added** by smoke"}
             status, wrote = key_post(f"/api/v1/boards/{mine['id']}/elements", {"elements": [note]})
             check(status == 200 and wrote["created"] == ["smoke-note"], "v1 adds a note")
+            check(
+                wrote["elements"][0]["text"] == "added by smoke"
+                and wrote["elements"][0]["markdown"] == "**added** by smoke",
+                "v1 keeps the words of a formatted note apart",
+            )
             status, _ = key_post(
                 f"/api/v1/boards/{mine['id']}/elements/remove", {"ids": ["smoke-note"]}
             )
             check(status == 204, "v1 removes its note")
+            for gantt_id, start, end in (
+                ("smoke-q4", "2026-10-01", "2026-12-31"),
+                ("smoke-q1", "2027-01-01", "2027-03-31"),
+            ):
+                key_post(
+                    f"/api/v1/boards/{mine['id']}/modules",
+                    {"id": gantt_id, "start": start, "end": end},
+                )
+            steps = [
+                {"op": "add_row", "id": "epic", "title": "Payments"},
+                {"op": "add_row", "id": "task", "title": "Checkout", "parent": "epic"},
+            ]
+            path = f"/api/v1/boards/{mine['id']}/modules/smoke-q4"
+            key_post(path, {"steps": steps}, "PATCH")
+            status, moved = key_post(f"{path}/move", {"rows": ["epic"], "to": "smoke-q1"})
+            check(
+                status == 200
+                and [r["id"] for r in moved["rows"]] == ["epic", "task"]
+                and key_get(path)["gantt"]["rows"] == [],
+                "v1 moves a branch to another gantt",
+            )
         finally:
             call("DELETE", f"{API}/api/boards/{mine['id']}")
             call("DELETE", f"{API}/api/boards/{mine['id']}?forever=true")

@@ -61,6 +61,7 @@ function ShapeNodeView({ id, data, selected, width = 0, height = 0 }: NodeProps<
             nodeId={id}
             value={data.text}
             field="text"
+            markdown={data.markdown ?? null}
             maxLength={SHAPE_MAX_CHARS}
             placeholder="Text"
           />

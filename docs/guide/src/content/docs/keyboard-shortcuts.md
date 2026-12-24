@@ -48,6 +48,8 @@ Press `?` in the app to see this list. `⌘` is `Ctrl` on Windows and Linux.
 | `⌘⇧L` | Lock or unlock (coming in the next release) |
 | `⌘A` | Select all |
 | `Enter` | Label the selected arrow |
+| `⌘B`, `⌘I`, `⇧⌘X` | Bold, italic, struck words while editing a text (coming in the next release) |
+| `⌘K` while editing a text | Link on words (coming in the next release) |
 | `Delete`, `Backspace` | Delete selection |
 | `Shift` + click | Add to selection |
 

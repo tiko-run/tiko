@@ -80,7 +80,13 @@ class CardIn(BaseModel):
 
 
 class NoteIn(BaseModel):
-    text: str = Field(max_length=5000)
+    text: str | None = Field(default=None, max_length=5000, description="Shown as typed.")
+    markdown: str | None = Field(
+        default=None,
+        max_length=10_000,
+        description="In place of text: words with **bold**, *italic*, ~~struck~~, [words](address) "
+        "and lines starting with '- ' or '1. '. Other Markdown is shown as typed.",
+    )
     kind: Literal["note", "text"] = Field(
         default="note", description="A sticky note or plain text."
     )
@@ -105,6 +111,8 @@ class NoteIn(BaseModel):
             raise ValueError("size is for plain text; a sticky note has none")
         if self.kind == "text" and self.color is not None:
             raise ValueError("plain text has no colour")
+        if (self.text is None) == (self.markdown is None):
+            raise ValueError("give text or markdown")
         return self
 
 
@@ -589,7 +597,9 @@ def create(app: FastAPI) -> TikoMCP:
         takes a place and a frame. `done` ticks a reminder done or brings it back; a repeating
         one is not ticked: give it a new `at` instead. Restyles any element: colour, bold, text
         size, opacity, rotation, a shape's stroke and dash, a code block's language, folding,
-        line numbers and marked lines. `locked: true` keeps an element in place for everyone, as
+        line numbers and marked lines. `markdown` in place of `text` gives a note, text or shape
+        **bold**, *italic*, ~~struck~~, [words](address) and lists; `text` alone takes the marks
+        off. `locked: true` keeps an element in place for everyone, as
         it is; a locked one takes no other change until `locked: false`, alone or in the same
         change, so unlock only when asked to. Changes the text of what you added, and the label
         of an arrow you drew (empty removes it). Text people wrote changes only with a key that
@@ -718,6 +728,41 @@ def create(app: FastAPI) -> TikoMCP:
             lambda request: elements.change_gantt(
                 board, gantt, body, None, deps.person(request), deps.key(request), request
             ).model_dump(mode="json"),
+        )
+
+    @server.tool(annotations=_REMOVES.model_copy(update={"idempotentHint": False}))
+    def move_gantt_rows(
+        ctx: Context,
+        board: Annotated[str, _BOARD],
+        gantt: Annotated[str, Field(description="The gantt the rows are in now.")],
+        rows: Annotated[
+            list[str],
+            Field(min_length=1, max_length=200, description="Row ids; each takes its branch."),
+        ],
+        to: Annotated[str, Field(description="Another gantt on the same board.")],
+        parent: Annotated[
+            str | None, Field(description="A row there to put them under; none for the top level.")
+        ] = None,
+        after: Annotated[
+            str | None, Field(description="A sibling there to put them after; none for last.")
+        ] = None,
+        dry_run: Annotated[bool, _DRY] = False,
+    ) -> dict[str, Any]:
+        """Moves rows to another Gantt on the board, all or none: what slipped to the next
+        quarter's plan, for one. Stages, people, flags, values and the links among the rows go
+        along. Dates stay as they are and the other plan widens to show them, unless it would
+        pass 3 years; shift the rows there with change_gantt if asked to. Links to rows that
+        stay are removed and listed in `unlinked`. Row ids stay, except those in `renamed`.
+        Refused when the other plan already has one of the tasks. A key changes Gantts it added;
+        a person's need full access. tiko saves a copy of the board first (see list_copies)."""
+        placed = {"after": after} if after is not None else {}
+        body = elements.MoveIn(rows=rows, to=to, parent=parent, dry_run=dry_run, **placed)
+        return write(
+            ctx,
+            board,
+            lambda request: elements.move_gantt_rows(board, gantt, body, None, request).model_dump(
+                mode="json", by_alias=True
+            ),
         )
 
     @server.tool(annotations=_READ_ONLY)

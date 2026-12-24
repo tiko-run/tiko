@@ -228,9 +228,9 @@ CASES = json.loads(
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_the_clean_up_matches_the_web_app(case):
-    from app.domain.gantt_steps import _Plan
+    from app.domain.gantt_steps import Plan
 
-    work = _Plan(case["before"], Context(today=TODAY))
+    work = Plan(case["before"], Context(today=TODAY))
     work.clean()
     assert work.content == case["after"]
 
@@ -242,9 +242,9 @@ PUSHES = json.loads(
 
 @pytest.mark.parametrize("case", PUSHES, ids=[c["name"] for c in PUSHES])
 def test_waiting_rows_are_pushed_as_the_web_app_pushes_them(case):
-    from app.domain.gantt_steps import _Plan
+    from app.domain.gantt_steps import Plan
 
-    work = _Plan(case["after"], Context(today=TODAY))
+    work = Plan(case["after"], Context(today=TODAY))
     work.push(case["before"]["rows"])
     assert work.content == case["expected"]
     assert sorted(work.pushed) == sorted(case["pushed"])

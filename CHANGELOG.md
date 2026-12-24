@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Make the line that matters stand out: bold, italic, struck words, links and lists inside sticky notes, texts and shapes. Select words and paste an address to turn them into a link, and choose what any link says. AI agents write formatted notes too. See [Format text](https://docs.tiko.run/on-the-board/#format-text).
+- What slipped moves to the next plan whole: drag rows from one Gantt onto another on the same board, or pick **Move to…** in a row's menu. Stages, people, dates and the links inside go along, and AI agents can do it too. See [Move rows to another Gantt](https://docs.tiko.run/gantt/#move-rows-to-another-gantt).
+- Duplicate a Gantt row with everything under it from its menu.
 - Point a teammate at the exact note: right-click any element and pick **Copy link**, and the link opens the board right there for everyone it is shared with. Or paste it into search (`⌘K`) and press Enter. See [Link to an element](https://docs.tiko.run/on-the-board/#link-to-an-element).
 - Web addresses in notes, texts and shapes are links you can click, shown short so a long one does not fill the note.
 - Keep the layout your team agreed on: lock a frame, a heading, a card or a whole Gantt, and a stray drag no longer moves it for everyone. Anyone who can edit the board unlocks it, and AI agents lock and unlock too. See [Lock an element in place](https://docs.tiko.run/on-the-board/#lock-an-element-in-place).
@@ -17,6 +20,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - Pick notes inside a frame without moving it: a drag that starts inside a frame draws the selection box. Move the frame by its title, or select it first and drag any spot. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
+- A Gantt row's title stays readable on hover: its small icons are now one menu with words, on **⋯** or a right-click on the row or its bar.
 - The first tab of a Gantt's **Add** reads **From tracker**: it takes tasks from any tracker you connected, not only the one it was named after.
 
 ### Fixed

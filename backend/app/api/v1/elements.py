@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api import deps
 from app.api.v1 import planning
@@ -57,6 +57,7 @@ from app.domain.boards import (
 from app.domain.copies import Reason
 from app.domain.demo import board_limit
 from app.domain.errors import InvalidRef, NotApiElement, NotFound, TaskNotFound, ValidationFailed
+from app.domain.gantt_move import GanttMove
 from app.domain.gantt_steps import (
     MAX_STEPS,
     BroughtOut,
@@ -182,6 +183,37 @@ class GanttWritten(BaseModel):
     # What each add_row with bring brought; those rows are in `rows` too.
     brought: list[BroughtStep] = []
     # People's work the call changes or removes; a saved copy holds it.
+    overwrote: list[str] = []
+    dry_run: bool = False
+
+
+class MoveIn(BaseModel):
+    # Rows to take along, each with everything under it.
+    rows: list[str] = Field(min_length=1, max_length=MAX_ELEMENTS)
+    # The other Gantt on this board.
+    to: str = Field(max_length=100)
+    # A row there to put them under; left out, the top level.
+    parent: str | None = Field(default=None, max_length=40)
+    # A sibling's id there; null for first, left out for last.
+    after: str | None = Field(default=None, max_length=40)
+    # Planned and answered as the real call would be, never written (spec 057).
+    dry_run: bool = False
+
+
+class LinkOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from")
+    to: str
+
+
+class RowsMoved(BaseModel):
+    # The moved rows as the target plan has them, in plan order.
+    rows: list[RowOut]
+    # Rows that took a new id because the target already had theirs: old id to new.
+    renamed: dict[str, str] = {}
+    # Links to rows that stayed; they are gone, as two plans share no lines.
+    unlinked: list[LinkOut] = []
     overwrote: list[str] = []
     dry_run: bool = False
 
@@ -390,6 +422,36 @@ def change_gantt(
         brought=[
             BroughtStep(step=i, **out.model_dump()) for i, out in sorted(result.brought.items())
         ],
+        overwrote=applied.overwrote,
+        dry_run=body.dry_run,
+    )
+
+
+@router.post("/{board_id}/modules/{module_id}/move", responses=refuses(NOT_YOURS, SAVING, RELOAD))
+def move_gantt_rows(
+    board_id: str, module_id: str, body: MoveIn, _: Writable, request: Request
+) -> RowsMoved:
+    """Moves rows to another Gantt on the board, all or none, with stages, values, dates and the
+    links among them. Dates stay; the target's range widens to show them. A key changes Gantts it
+    added; a person's need full access. tiko saves the board before."""
+    placed = {"after": body.after} if "after" in body.model_fields_set else {}
+    move = GanttMove(
+        module=module_id,
+        to=body.to,
+        rows=body.rows,
+        parent=body.parent,
+        tracked=_tracked(board_id, module_id, request),
+        tracked_to=_tracked(board_id, body.to, request),
+        today=date.today(),
+        **placed,
+    )
+    applied = _applied(board_id, Batch(move=move, dry=body.dry_run), request)
+    result = applied.move
+    assert result is not None
+    return RowsMoved(
+        rows=_rows(result.target, result.rows, request),
+        renamed=result.renamed,
+        unlinked=[LinkOut(from_=u.from_, to=u.to) for u in result.unlinked],
         overwrote=applied.overwrote,
         dry_run=body.dry_run,
     )
