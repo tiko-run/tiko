@@ -24,15 +24,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The toolbar holds what you take most, task cards first. The Gantt, reminders, pictures, stickers and code are under **+**, by name and with their keys; every key works as before. See [Add elements](https://docs.tiko.run/on-the-board/#add-elements).
-- The bar over a selection stays short: color and text each open in one place, one or two actions that fit the element stay in sight, and **⋯** holds the rest. A right-click lists everything the selection can do, with the keys, and the menu of an empty spot groups what you can add. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
+- A calmer toolbar: tasks, notes, text, frames and shapes stay in reach, and the rest is one click away under **+**, by name. Every key works as before. See [Add elements](https://docs.tiko.run/on-the-board/#add-elements).
+- The bar over a selection no longer grows with every feature: it keeps what you use most, and **⋯** holds the rest. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
 - Pick notes inside a frame without moving it: a drag that starts inside a frame draws the selection box. Move the frame by its title, or select it first and drag any spot. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
 - A Gantt row's title stays readable on hover: its small icons are now one menu with words, on **⋯** or a right-click on the row or its bar.
 - The first tab of a Gantt's **Add** reads **From tracker**: it takes tasks from any tracker you connected, not only the one it was named after.
 
 ### Fixed
 
-- The hand tool always moves the board, even when the drag starts on a frame or a note.
+- Resizing with `Shift` held no longer clears the selection.
+- The hand tool always moves
 - Search (`⌘K`) no longer slides out of its window after you paste a long address that finds nothing.
 - Deleting elements of a running vote says why they stay, instead of doing nothing.
 

@@ -6,7 +6,7 @@
 
 **Status**: Approved by the owner at G2 on 2026-12-24.
 
-**Input**: A team lead ran a retro in tiko and sent ten points. Four are done on this branch (board name in the tab, proportions on Shift, a selection box inside frames, guides for several elements). Groups wait for their own spec. This one covers the other five.
+**Input**: An early user ran a retro in tiko and sent ten points. Four are done on this branch (board name in the tab, proportions on Shift, a selection box inside frames, guides for several elements). Groups wait for their own spec. This one covers the other five.
 
 ## Why
 
