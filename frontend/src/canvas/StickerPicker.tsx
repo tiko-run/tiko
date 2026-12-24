@@ -11,12 +11,11 @@ import {
   Plane,
   Search,
   Smile,
-  Sticker as StickerIcon,
   Users,
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { getAuthStatus } from '@/api/auth'
 import {
@@ -36,11 +35,9 @@ import {
   STICKER_DRAG,
   type StickerChoice,
 } from '@/canvas/stickers'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useReducedMotion } from '@/lib/motion'
-import { SHORTCUTS, withShortcut } from '@/lib/shortcuts'
 import { ERROR_MS } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -151,10 +148,13 @@ export function StickerPicker({
   open,
   onOpenChange: setOpen,
   onPick,
+  children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPick: (choice: StickerChoice) => void
+  /** The control the panel opens over. */
+  children?: ReactNode
 }) {
   const [query, setQuery] = useState('')
   const [recent, setRecent] = useState(readRecentStickers)
@@ -229,16 +229,9 @@ export function StickerPicker({
         setOpen(next)
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          variant={open ? 'secondary' : 'ghost'}
-          size="icon"
-          aria-label={SHORTCUTS.sticker.label}
-          title={withShortcut('sticker')}
-        >
-          <StickerIcon className="size-[18px]" strokeWidth={1.75} />
-        </Button>
-      </PopoverTrigger>
+      <PopoverAnchor asChild>
+        <span className="flex">{children}</span>
+      </PopoverAnchor>
       <PopoverContent side="top" sideOffset={10} className="w-[392px] p-0">
         <div className="relative border-b p-2">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2" />

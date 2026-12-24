@@ -30,7 +30,7 @@ Press `?` in the app to see this list. `⌘` is `Ctrl` on Windows and Linux.
 | `I` | Image |
 | `E` | Stickers |
 | `C` | Task card |
-| `M` | Modules |
+| `M` | More tools: Gantt, reminder, image, sticker, code |
 | `Esc` | Back to Select |
 
 ## Edit

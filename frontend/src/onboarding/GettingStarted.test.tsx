@@ -69,7 +69,7 @@ test('show me walks the person through the item, and the tracker opens Settings'
   const list = screen.getByRole('list', { name: 'Getting started' })
   const gantt = within(list).getByText('Put a task into a Gantt chart').closest('li')!
   fireEvent.click(within(gantt).getByRole('button', { name: 'Show me' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Click Modules')
+  expect(await screen.findByRole('status')).toHaveTextContent('Click +')
   act(() => setChecklistOpen(true))
   const tracker = within(screen.getByRole('list')).getByText('Connect your tracker').closest('li')!
   fireEvent.click(within(tracker).getByRole('button', { name: 'Show me' }))

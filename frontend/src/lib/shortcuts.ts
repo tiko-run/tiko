@@ -38,7 +38,7 @@ export const SHORTCUTS = {
   image: { keys: 'i', label: 'Image', group: 'Tools' },
   sticker: { keys: 'e', label: 'Stickers', group: 'Tools' },
   card: { keys: 'c', label: 'Task card', group: 'Tools' },
-  module: { keys: 'm', label: 'Modules', group: 'Tools' },
+  module: { keys: 'm', label: 'More tools', group: 'Tools' },
   cancel: { keys: 'escape', label: 'Back to Select', group: 'Tools' },
   undo: { keys: 'mod+z', label: 'Undo', group: 'Edit' },
   redo: { keys: 'mod+shift+z, ctrl+y', label: 'Redo', group: 'Edit' },

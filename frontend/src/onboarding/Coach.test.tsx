@@ -10,9 +10,9 @@ afterEach(() => {
 
 function board() {
   document.body.innerHTML =
-    '<button data-tour="tool-timer" aria-pressed="false">Reminder</button>' +
+    '<button data-tour="tool-more" aria-pressed="false">Reminder</button>' +
     '<button data-tour="main-menu">Main menu</button>'
-  return document.querySelector<HTMLElement>('[data-tour="tool-timer"]')!
+  return document.querySelector<HTMLElement>('[data-tour="tool-more"]')!
 }
 
 test('points at the control, leaves it usable and moves on once it is turned on', async () => {
@@ -20,7 +20,7 @@ test('points at the control, leaves it usable and moves on once it is turned on'
   const clicked = vi.fn()
   button.addEventListener('click', clicked)
   render(<Coach item="set_timer" onClose={() => {}} />)
-  expect(screen.getByRole('status')).toHaveTextContent('Click the reminder button')
+  expect(screen.getByRole('status')).toHaveTextContent('Click +, or press R.')
   expect(button).toHaveClass('coach-target')
   fireEvent.click(button)
   expect(clicked).toHaveBeenCalled()
@@ -29,6 +29,15 @@ test('points at the control, leaves it usable and moves on once it is turned on'
     await screen.findByText('Now click a card. The reminder sits next to it.'),
   ).toBeInTheDocument()
   expect(button).not.toHaveClass('coach-target')
+})
+
+test('the reminder picked from the menu asks for a pick first', async () => {
+  const more = board()
+  render(<Coach item="set_timer" onClose={() => {}} />)
+  act(() => more.setAttribute('aria-expanded', 'true'))
+  expect(await screen.findByText('Pick Reminder.')).toBeInTheDocument()
+  act(() => more.setAttribute('aria-expanded', 'false'))
+  expect(await screen.findByText(/Now click a card/)).toBeInTheDocument()
 })
 
 test('says done when the item is done, then goes', () => {
@@ -46,7 +55,7 @@ test('another item being done does not end it', () => {
   board()
   render(<Coach item="set_timer" onClose={() => {}} />)
   act(() => didOnboarding('focus'))
-  expect(screen.getByRole('status')).toHaveTextContent('Click the reminder button')
+  expect(screen.getByRole('status')).toHaveTextContent('Click +, or press R.')
 })
 
 test('without the timer list on screen it points at the main menu', () => {
@@ -65,8 +74,9 @@ test('the close button stops it', () => {
 })
 
 test('a pick from a menu moves on once the menu closes', async () => {
-  document.body.innerHTML = '<button data-tour="tool-module" aria-expanded="false">Modules</button>'
-  const modules = document.querySelector<HTMLElement>('[data-tour="tool-module"]')!
+  document.body.innerHTML =
+    '<button data-tour="tool-more" aria-expanded="false">More tools</button>'
+  const modules = document.querySelector<HTMLElement>('[data-tour="tool-more"]')!
   render(<Coach item="gantt_task" onClose={() => {}} />)
   act(() => modules.setAttribute('aria-expanded', 'true'))
   expect(await screen.findByText('Pick Gantt.')).toBeInTheDocument()

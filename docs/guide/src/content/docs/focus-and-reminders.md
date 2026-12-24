@@ -9,7 +9,7 @@ A reminder is a small countdown cube next to the thing you are waiting for. The 
 
 ### Add a reminder
 
-Pick the reminder tool (`R`) and click a card, sticky note, text or module, or right-click one and choose **Add reminder**. It attaches beside the element, moves with it and goes away with it. A reminder on an empty spot stays on its own.
+Pick **Reminder** under **+** in the toolbar (`R`) and click a card, sticky note, text or module, or right-click one and choose **Add reminder**. It attaches beside the element, moves with it and goes away with it. A reminder on an empty spot stays on its own.
 
 ### Set when it goes off
 

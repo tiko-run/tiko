@@ -157,13 +157,32 @@ test('picks tools from the keyboard', () => {
   expect(screen.getByRole('button', { name: 'Frame' })).toHaveAttribute('title', 'Frame (F)')
 })
 
-test('adds a module picked from the gallery', async () => {
+const openMore = () =>
+  fireEvent.keyDown(screen.getByRole('button', { name: 'More tools' }), { key: 'Enter' })
+
+test('the toolbar keeps eight buttons; the rest is under + by name', async () => {
   const onAddModule = vi.fn()
-  renderToolbar(vi.fn(), vi.fn(), onAddModule)
-  fireEvent.click(screen.getByRole('button', { name: 'Modules' }))
-  fireEvent.click(await screen.findByRole('button', { name: /Gantt/ }))
+  const onTool = vi.fn()
+  renderToolbar(vi.fn(), onTool, onAddModule)
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Select',
+    'Hand',
+    'Task card',
+    'Sticky note',
+    'Text',
+    'Frame',
+    'Shapes',
+    'More tools',
+  ])
+  openMore()
+  const names = screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))
+  expect(names).toEqual(['Gantt', 'Reminder', 'Image', 'Sticker', 'Code'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
   expect(onAddModule).toHaveBeenCalledWith('gantt')
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Gantt/ })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+  openMore()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Code' }))
+  expect(onTool).toHaveBeenCalledWith('code')
 })
 
 test('picks a shape from the gallery and closes it', async () => {
@@ -241,7 +260,7 @@ test('an add that leaves the form open shows itself in the list at once', async 
   expect(within(list).getByRole('option')).toHaveTextContent('DEMO-1, NOPE')
 })
 
-test('the image button and I open the picker, and picked files are added', () => {
+test('Image under + and I open the picker, and picked files are added', () => {
   const onImages = vi.fn()
   const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
   render(
@@ -257,7 +276,8 @@ test('the image button and I open the picker, and picked files are added', () =>
       />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Image' }))
+  openMore()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Image' }))
   fireEvent.keyDown(document.body, { key: 'i', code: 'KeyI' })
   expect(click).toHaveBeenCalledTimes(2)
   const shot = new File(['png'], 'shot.png', { type: 'image/png' })
