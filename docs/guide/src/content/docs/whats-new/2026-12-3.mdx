@@ -1,0 +1,96 @@
+---
+title: '2026.12.3'
+description: Move what slipped to the next plan whole, lead a retro one topic at a time, and keep a busy board in order with formatted text, groups and locks.
+date: '2026-12-25'
+cover: /casts/moverows-motion.jpg
+prev: false
+next: false
+---
+
+import Feature from '../../../components/Feature.astro'
+import Details from '../../../components/Details.astro'
+import Detail from '../../../components/Detail.astro'
+
+## ✨ New
+
+<Feature area="Gantt" title="Move rows to another Gantt" href="/gantt/#move-rows-to-another-gantt" video="/casts/moverows-motion.mp4" poster="/casts/moverows-motion.jpg">
+  When work slips to the next plan, nobody has to build it again. Drag rows onto another Gantt on the same board, and their stages, people, dates and the links between them go along.
+
+  <Details>
+    <Detail wide title="Duplicate a whole branch" image="/casts/gantt-row-menu.webp">
+      Plan similar work from a copy: a row is duplicated with everything under it.
+    </Detail>
+  </Details>
+</Feature>
+
+<Feature area="Board" title="One topic at a time" href="/on-the-board/#run-a-retro" video="/casts/onetopic-motion.mp4" poster="/casts/onetopic-motion.jpg">
+  Keep the team on the topic you are discussing. Hide what the other frames hold, and everyone sees only their titles until you show the next one.
+
+  <Details>
+    <Detail wide title="A stack of notes" video="/casts/board-stack.mp4" poster="/casts/board-stack.jpg">
+      Nobody hunts for the right color: each drag from the stack takes a new note.
+    </Detail>
+  </Details>
+</Feature>
+
+<Feature area="Board" title="Format text" href="/on-the-board/#format-text" video="/casts/board-format.mp4" poster="/casts/board-format.jpg">
+  Make the line that matters stand out in a note, a text or a shape: bold, italic, struck words, lists and links. Web addresses are clickable and shown short, so a long one no longer fills the note.
+
+  <Details>
+    <Detail wide title="The exact size you need" image="/casts/board-text-size.webp">
+      Set text from 8 to 144 pixels and align it left, center or right.
+    </Detail>
+  </Details>
+</Feature>
+
+<Feature area="Board" title="Group elements" href="/on-the-board/#group-elements" video="/casts/board-group.mp4" poster="/casts/board-group.jpg">
+  A heading stays with its notes and a picture with its caption when you rearrange the board. Press `⌘G` to group them, and you can still pick one element out with a second click.
+</Feature>
+
+<Feature area="Board" title="Lock in place" href="/on-the-board/#lock-an-element-in-place" video="/casts/board-lock.mp4" poster="/casts/board-lock.jpg">
+  Keep the layout your team agreed on: a locked frame, heading, card or Gantt no longer moves for everyone after one stray drag. Anyone who can edit the board can unlock it.
+</Feature>
+
+<Feature area="Board" title="A calmer board" href="/on-the-board/#select-and-change-elements">
+  The board now has more tools and fewer buttons in your way. What you use most stays in reach, and the rest is one click away, by name.
+
+  <Details>
+    <Detail title="A shorter toolbar" image="/casts/board-toolbar.webp">
+      Everyday tools stay in view; every key works as before.
+    </Detail>
+    <Detail title="A shorter selection bar" image="/casts/board-selection-menu.webp">
+      It no longer grows with every new feature.
+    </Detail>
+    <Detail title="Link to an element" image="/casts/link-copy.webp">
+      Point a teammate at the exact note, not at the whole board.
+    </Detail>
+    <Detail title="Choose what lies on top" image="/casts/board-layers.webp">
+      Bring a covered note to the front, or send a background to the back.
+    </Detail>
+    <Detail wide title="Pick notes inside a frame" video="/casts/board-box.mp4" poster="/casts/board-box.jpg">
+      Select a few of them at once without moving the frame.
+    </Detail>
+  </Details>
+</Feature>
+
+## 💎 Improvements
+
+- **Gantt:** Row titles stay readable on hover: the small icons are now one menu with words.
+- **Gantt:** The first tab of **Add** reads **From tracker**, as it takes tasks from any tracker you connected.
+- **Board:** The browser tab shows the board's name, so open boards are easy to tell apart.
+- **Board:** Several selected elements snap to their neighbors together, and holding `Shift` while you resize keeps the proportions.
+- **Board:** AI assistants can do the new things too: write formatted notes, move rows between Gantts, group and lock elements, hide frames and make stacks of notes.
+
+## 🐞 Fixes
+
+- **Board:** Fixed the hand tool and `Space` moving a frame or a note instead of the board when the drag started on one.
+- **Board:** Fixed the selection being lost when you resized with `Shift` held.
+- **Board:** Fixed deleting elements of a running vote doing nothing; tiko now says why they stay.
+- **Search:** Fixed search sliding out of its window after you pasted a long address that finds nothing.
+
+<details>
+<summary>🔧 Under the hood</summary>
+
+- **Server:** The API v1 schema declares every `409` refusal with its reasons, so generated clients know about them.
+
+</details>
