@@ -596,6 +596,20 @@ def test_an_element_in_a_vote_can_be_locked_in_place():
     assert notes == [] and as_json(fixed)["nodes"][0]["data"]["lock"] == "ann"
 
 
+def test_a_group_changes_during_a_vote_and_not_under_a_lock():
+    start = board([sticky("s"), sticky("k", data={"text": "k", "color": "pink", "lock": "ann"})])
+    live = LiveDoc()
+    live.apply_json(start)
+    last, _ = live.repair(start, frozenset({"s"}))
+    with live.doc.transaction():
+        for node_id in ("s", "k"):
+            live.doc["nodes"][node_id]["data"]["group"] = "g1"
+    fixed, notes = live.repair(last, frozenset({"s"}))
+    data = {n["id"]: n["data"] for n in as_json(fixed)["nodes"]}
+    assert data["s"]["group"] == "g1" and "group" not in data["k"]
+    assert notes == ["lock_restored"]
+
+
 def test_a_restored_copy_moves_locked_elements_back():
     live, last = locked_board()
     copy = last.model_copy(deep=True)

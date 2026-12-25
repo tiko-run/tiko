@@ -59,6 +59,8 @@ def absent_or(kind: Any) -> Any:
 
 
 LOCK_KEY = "lock"
+GROUP_KEY = "group"
+GroupId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 
 # The same words as the element's `text`, with marks (spec 068); shown only while they agree.
 MARKDOWN_MAX = 10_000
@@ -67,6 +69,11 @@ MARKDOWN_MAX = 10_000
 class _Lockable(_Strict):
     # The id of the person who locked the element in place; anyone who may edit unlocks it.
     lock: absent_or(Annotated[str, Field(min_length=1, max_length=100)]) = None
+
+
+class _Groupable(_Strict):
+    # Elements with the same id are selected and moved together; what can live in a frame.
+    group: absent_or(GroupId) = None
 
 
 class _Reactable(_Lockable):
@@ -107,7 +114,7 @@ class Position(_Strict):
     y: float
 
 
-class TaskCardData(_Reactable):
+class TaskCardData(_Groupable, _Reactable):
     key: str
     # The tracker of `key`; absent on cards saved before trackers could be mixed.
     source: str | None = Field(default=None, pattern=SOURCE_PATTERN)
@@ -141,7 +148,7 @@ class FrameData(_Lockable):
 Markdown = Annotated[str, Field(max_length=MARKDOWN_MAX)]
 
 
-class StickyData(_Reactable):
+class StickyData(_Groupable, _Reactable):
     text: str = Field(default="", max_length=5000)
     markdown: absent_or(Markdown) = None
     color: str = Field(default="yellow", max_length=20)
@@ -166,7 +173,7 @@ ShapeKind = Literal[
 ]
 
 
-class ShapeData(_Lockable):
+class ShapeData(_Groupable, _Lockable):
     shape: ShapeKind
     text: str = Field(default="", max_length=500)
     markdown: absent_or(Markdown) = None
@@ -183,7 +190,7 @@ class ShapeData(_Lockable):
     rotation: absent_or(Rotation) = None
 
 
-class TextData(_Lockable):
+class TextData(_Groupable, _Lockable):
     text: str = Field(default="", max_length=5000)
     markdown: absent_or(Markdown) = None
     opacity: absent_or(Opacity) = None
@@ -226,7 +233,7 @@ CodeLanguage = Literal[
 ]
 
 
-class CodeData(_Lockable):
+class CodeData(_Groupable, _Lockable):
     # Shown in place of the first line when the block is folded.
     title: absent_or(Annotated[str, Field(max_length=200)]) = None
     text: str = Field(default="", max_length=10_000)
@@ -244,7 +251,7 @@ FileId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 PictureSide = Annotated[int, Field(ge=1, le=100_000)]
 
 
-class ImageData(_Lockable):
+class ImageData(_Groupable, _Lockable):
     # Absent while the picture uploads: the board shows a placeholder of its size until then.
     file: absent_or(FileId) = None
     # The picture's own size and average colour, known before its bytes arrive.

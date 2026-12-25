@@ -10,6 +10,7 @@ import {
 } from '@xyflow/react'
 import { useCallback, useRef, useState } from 'react'
 import { matchSize, snap, type Box, type Guide } from '@/canvas/snap'
+import { around } from '@/canvas/align'
 import { MIN_SIZE } from '@/canvas/min-size'
 import type { AppNode } from '@/canvas/types'
 
@@ -39,18 +40,6 @@ function asDrags(changes: NodeChange<AppNode>[]): Drag[] | undefined {
     changes.every((c) => c.type === 'position' && c.dragging && c.position)
     ? (changes as Drag[])
     : undefined
-}
-
-/** The box around all of them. */
-function around(boxes: Box[]): Box {
-  const x = Math.min(...boxes.map((b) => b.x))
-  const y = Math.min(...boxes.map((b) => b.y))
-  return {
-    x,
-    y,
-    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
-    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
-  }
 }
 
 // A resize handle sends the new size, plus the new position when it moves the top or left edge.

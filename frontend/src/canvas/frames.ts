@@ -1,4 +1,6 @@
 import type { XYPosition } from '@xyflow/react'
+import { groupOf, groupsOf } from '@/canvas/groups'
+import { lockOf } from '@/canvas/lock'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 function size(node: AppNode) {
@@ -33,23 +35,31 @@ export function framesFirst(nodes: AppNode[]): AppNode[] {
   return nodes.toSorted((a, b) => layer(a) - layer(b))
 }
 
-/** Puts each dropped node into the frame under its center, or takes it out of its frame. */
+/**
+ * Puts each dropped node into the frame under its center, or takes it out of its frame. A group
+ * goes as one, by the center of all of it, also when only a part of it was dropped.
+ */
 export function reparent(nodes: AppNode[], droppedIds: string[]): AppNode[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   // Nothing falls into a frame that hides what it holds: it would vanish.
   const frames = nodes.filter((n) => n.type === 'frame' && !n.data.hidden)
   const dropped = new Set(droppedIds)
+  const centers = groupCenters(nodes, byId, dropped)
   let changed = false
 
   const next = nodes.map((node) => {
-    if (!dropped.has(node.id) || node.type === 'frame' || node.type === 'module') return node
+    const group = centers.get(groupOf(node) ?? '')
+    // A locked element keeps its frame, so the rest of its group does too.
+    if (group === null) return node
+    if (!group && !dropped.has(node.id)) return node
+    if (node.type === 'frame' || node.type === 'module') return node
     // A timer on an element goes wherever the element goes.
     if (node.type === 'timer' && node.parentId && byId.get(node.parentId)?.type !== 'frame') {
       return node
     }
     const position = absolute(node, byId)
     const { width, height } = size(node)
-    const center = { x: position.x + width / 2, y: position.y + height / 2 }
+    const center = group ?? { x: position.x + width / 2, y: position.y + height / 2 }
     const frame = frames.findLast((f) => {
       const box = size(f)
       return (
@@ -70,6 +80,25 @@ export function reparent(nodes: AppNode[], droppedIds: string[]): AppNode[] {
     } as AppNode
   })
   return changed ? framesFirst(next) : nodes
+}
+
+/** The middle of each group that has a dropped node; null for one held by a locked element. */
+function groupCenters(nodes: AppNode[], byId: Map<string, AppNode>, dropped: Set<string>) {
+  const centers = new Map<string, XYPosition | null>()
+  for (const [id, members] of groupsOf(nodes)) {
+    if (!members.some((n) => dropped.has(n.id))) continue
+    if (members.some(lockOf)) {
+      centers.set(id, null)
+      continue
+    }
+    const boxes = members.map((n) => ({ ...absolute(n, byId), ...size(n) }))
+    const left = Math.min(...boxes.map((b) => b.x))
+    const top = Math.min(...boxes.map((b) => b.y))
+    const right = Math.max(...boxes.map((b) => b.x + b.width))
+    const bottom = Math.max(...boxes.map((b) => b.y + b.height))
+    centers.set(id, { x: (left + right) / 2, y: (top + bottom) / 2 })
+  }
+  return centers
 }
 
 /**

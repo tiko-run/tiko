@@ -110,7 +110,7 @@ function Spots({ id, rotation }: { id: string; rotation: number }) {
         role={icon ? 'button' : undefined}
         aria-label={icon ? 'Rotate' : undefined}
         title={icon ? 'Rotate (Shift or arrow keys: 15° steps)' : undefined}
-        className="nodrag nopan text-muted-foreground hover:text-foreground absolute flex items-center justify-center"
+        className="rotate-spot nodrag nopan text-muted-foreground hover:text-foreground absolute flex items-center justify-center"
         style={{
           width: size,
           height: size,

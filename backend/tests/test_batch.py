@@ -143,6 +143,26 @@ def test_locking_applies_the_rest_of_the_change_first_and_keeps_who_locked():
     assert again["n"]["data"]["lock"] == "ann"
 
 
+def test_an_element_joins_and_leaves_a_group_unless_locked():
+    nodes = {"n": node("sticky", 0, 0), "k": node("sticky", 0, 0, lock="bob", group="g1")}
+    planned, _, _ = plan(nodes, {}, change(id="n", group="g1"))
+    assert planned["n"]["data"]["group"] == "g1"
+    left, _, _ = plan(planned, {}, change(id="n", group=None))
+    assert "group" not in left["n"]["data"]
+    for group in (None, "g2"):
+        with pytest.raises(ElementLocked):
+            plan(nodes, {}, change(id="k", group=group))
+    # A vote keeps the words and the look; which elements go together is neither.
+    voted, _, _ = plan(nodes, {}, change(id="n", group="g1"), frozenset({"n"}))
+    assert voted["n"]["data"]["group"] == "g1"
+
+
+@pytest.mark.parametrize("kind", ["frame", "timer"])
+def test_only_what_lives_in_a_frame_takes_a_group(kind):
+    with pytest.raises(ValidationFailed):
+        plan({"n": node(kind, 0, 0)}, {}, change(id="n", group="g1"))
+
+
 def test_reminders_and_arrows_cannot_be_locked():
     nodes = {"a": node("sticky", 0, 0), "b": node("sticky", 300, 0), "t": node("timer", 0, 0)}
     edges = {"e": {"source": "a", "target": "b"}}

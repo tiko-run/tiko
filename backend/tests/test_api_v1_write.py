@@ -824,3 +824,26 @@ def test_retro_looks_are_written_and_read_back(setup):
         {"id": "f1", "hidden": None},
     ):
         assert key.patch(url, json={"changes": [odd]}).status_code == 422, odd
+
+
+def test_elements_are_grouped_and_read_back(setup):
+    board_id, key = setup
+    made = add(
+        key,
+        board_id,
+        {"id": "a", "kind": "note", "text": "A", "group": "pair"},
+        {"id": "b", "kind": "text", "text": "B", "group": "pair"},
+    )
+    assert made.status_code == 200, made.json()
+    now = elements(key, board_id)
+    assert (now["a"]["group"], now["b"]["group"], now["n1"]["group"]) == ("pair", "pair", None)
+    assert "group" not in now["f1"]
+    url = f"/api/v1/boards/{board_id}/elements"
+    out = key.patch(url, json={"changes": [{"id": "a", "group": None}, {"id": "n1", "group": "x"}]})
+    assert out.status_code == 200, out.json()
+    now = elements(key, board_id)
+    assert (now["a"]["group"], now["b"]["group"], now["n1"]["group"]) == (None, "pair", "x")
+    for odd in ({"id": "f1", "group": "x"}, {"id": "a", "group": "two words"}):
+        assert key.patch(url, json={"changes": [odd]}).status_code == 422, odd
+    refused = add(key, board_id, {"id": "f9", "kind": "frame", "title": "F", "group": "x"})
+    assert refused.status_code == 422

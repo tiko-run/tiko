@@ -17,6 +17,8 @@ import {
   type OnConnectEnd,
   type XYPosition,
   type OnBeforeDelete,
+  useStoreApi,
+  useKeyPress,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { ArrowLeft, Code, Map as MapIcon, Maximize } from 'lucide-react'
@@ -75,17 +77,26 @@ import {
 } from '@/canvas/hidden'
 import { restacked, stackable, type Place } from '@/canvas/order'
 import { PulledNote, stickySize, useStackPull, type Pulled } from '@/canvas/stack'
+import { useGroupPress } from '@/canvas/useGroupPress'
 import { useBoxDrag, useNoLockedZoom } from '@/canvas/useBoxDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
+import { GroupOutlines } from '@/canvas/GroupOutlines'
+import {
+  groupOffers,
+  groupsOf,
+  heldIds,
+  wholeGroups,
+  withGroup,
+  withoutGroups,
+} from '@/canvas/groups'
 import { Guides } from '@/canvas/Guides'
 import { CARD_GUESS, columnPositions } from '@/canvas/layout'
 import {
   alignShifts,
+  alignUnits,
   applyShifts,
-  boxesOf,
   distributeShifts,
-  movers,
   type Alignment,
   type Distribution,
 } from '@/canvas/align'
@@ -353,6 +364,8 @@ export function BoardCanvas({
   useLayoutEffect(() => {
     fixedRef.current = fixed
   }, [fixed])
+  // Elements a locked one of their group keeps in place.
+  const held = useMemo(() => heldIds(nodes), [nodes])
   // Fetched while the board is quiet, so the first double-click finds the editor here.
   useEffect(() => {
     if (readOnly) return
@@ -503,7 +516,10 @@ export function BoardCanvas({
     const standing = copying ? withStandIns(painted, dragFrom) : painted
     const raised = raiseAnchors(
       standing.map((n) =>
-        asHidden(asLocked(withHandles(n), fixed.has(n.id)), gone.nodes.has(sourceId(n.id))),
+        asHidden(
+          asLocked(withHandles(n), fixed.has(n.id), held.has(n.id)),
+          gone.nodes.has(sourceId(n.id)),
+        ),
       ),
       (copying ? edgesToStandIns(labels.shown, standing) : labels.shown).map((e) =>
         gone.edges.has(e.id) ? { ...e, hidden: true } : e,
@@ -570,20 +586,34 @@ export function BoardCanvas({
   const guides = useGuides(onNodesChange)
   const touch = useTouchSelect()
   const boxDrag = useBoxDrag(tool === 'select')
+  // Held Space pans the board from any spot, as the hand does; a drag on its way goes on.
+  const spaceHeld = useKeyPress('Space')
+  const panning = spaceHeld && !nodes.some((n) => n.dragging)
+  // The press that panned ends as a click on what is under the pointer; it selects nothing.
+  const pannedPress = useRef(false)
   const wheel = useWheel()
   // State, not a ref: the surface mounts after the first render, once the board loads.
   const [surfaceEl, setSurfaceEl] = useState<HTMLDivElement | null>(null)
   useWheelMode(surfaceEl, wheel)
   useNoLockedZoom(surfaceEl, far, tool === 'hand')
   const { nodes: touchNodes, edges: touchEdges } = touch
+  const store = useStoreApi<AppNode, AppEdge>()
   const onNodesChangeShown = useMemo(() => {
-    const change = touchNodes(guides.onNodesChange)
+    const change = touchNodes((changes) => {
+      const { nodeLookup, userSelectionRect } = store.getState()
+      const whole = wholeGroups(changes, flow.getNodes(), userSelectionRect !== null, (id) => {
+        // xyflow marked the node already; the mark goes back to what the board has.
+        const node = nodeLookup.get(id)
+        if (node) node.selected = node.internals.userNode.selected
+      })
+      if (whole.length) guides.onNodesChange(whole)
+    })
     // Stand-ins are drawn only; xyflow still measures them.
     return (changes: Parameters<typeof change>[0]) => {
       const real = changes.filter((c) => !('id' in c) || !isStandIn(c.id))
       if (real.length) change(real)
     }
-  }, [touchNodes, guides.onNodesChange])
+  }, [touchNodes, guides.onNodesChange, store, flow])
   const onEdgesChangeShown = useMemo(() => touchEdges(onEdgesChange), [touchEdges, onEdgesChange])
   useShortcut('undo', live.undo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
   useShortcut('redo', live.redo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
@@ -1304,24 +1334,43 @@ export function BoardCanvas({
     setEdges((current) => current.map((e) => ({ ...e, selected: kind === 'edge' && e.id === id })))
   }
 
+  /** The element's group, or the element alone. */
+  const together = (id: string) =>
+    [...groupsOf(getNodes()).values()].find((members) => members.some((n) => n.id === id)) ?? []
+  const selectNodes = (ids: string[]) => {
+    const picked = new Set(ids)
+    setNodes((current) => current.map((n) => ({ ...n, selected: picked.has(n.id) })))
+    setEdges((current) => current.map((e) => ({ ...e, selected: picked.has(e.id) })))
+  }
+
+  const groupPress = useGroupPress(tool === 'select', getNodes, selectNodes)
+
   const openNodeMenu = (node: AppNode) => {
     if (readOnly) return
-    if (!node.selected) selectOnly(node.id, 'node')
+    if (!node.selected) {
+      const members = together(node.id)
+      if (members.length) selectNodes(members.map((n) => n.id))
+      else selectOnly(node.id, 'node')
+    }
     setMenuTarget({ kind: 'selection' })
   }
 
   // Node handlers keep one identity: a new one redraws every node on each frame of a remote drag.
-  const nodeEvents = useRef({ place, openNodeMenu })
+  const pickOne = groupPress.onNodeClick
+  const nodeEvents = useRef({ place, openNodeMenu, pickOne })
   useLayoutEffect(() => {
-    nodeEvents.current = { place, openNodeMenu }
+    nodeEvents.current = { place, openNodeMenu, pickOne }
   })
-  const onNodeClick = useCallback((event: ReactMouseEvent) => nodeEvents.current.place(event), [])
+  const onNodeClick = useCallback((event: ReactMouseEvent, node: AppNode) => {
+    nodeEvents.current.place(event)
+    nodeEvents.current.pickOne(node.id)
+  }, [])
   // Far out an element has no editor: a double-click zooms in at that point, like on the empty board.
   const onNodeDoubleClick = useCallback(
     (event: ReactMouseEvent, node?: AppNode) => {
       const { x, y, zoom } = flow.getViewport()
       // xyflow zooms on a locked element by itself, as it takes no drag.
-      if (zoom > FAR_ZOOM || (node && lockOf(node))) return
+      if (zoom > FAR_ZOOM || node?.draggable === false) return
       const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
       const next = zoom * 2
       void flow.setViewport(
@@ -1335,12 +1384,6 @@ export function BoardCanvas({
     (_: ReactMouseEvent, node: AppNode) => nodeEvents.current.openNodeMenu(node),
     [],
   )
-
-  const selectNodes = (ids: string[]) => {
-    const picked = new Set(ids)
-    setNodes((current) => current.map((n) => ({ ...n, selected: picked.has(n.id) })))
-    setEdges((current) => current.map((e) => ({ ...e, selected: picked.has(e.id) })))
-  }
 
   const jumpTo = (wanted: string) => {
     const edge = flow.getEdge(wanted)
@@ -1378,18 +1421,17 @@ export function BoardCanvas({
     )
   const align = (how: Alignment | Distribution) =>
     setNodes((current) => {
-      const moving = movers(current)
-      if (moving.length < 2) return current
-      const boxes = boxesOf(moving, current)
-      const shifts =
+      const { boxes, ids } = alignUnits(current)
+      if (boxes.length < 2) return current
+      const units =
         how === 'horizontal' || how === 'vertical'
           ? distributeShifts(boxes, how)
           : alignShifts(boxes, how)
-      // Like a drop: an element that lands in a frame or leaves one changes frame.
-      return reparent(
-        applyShifts(current, shifts),
-        moving.map((n) => n.id),
+      const shifts = new Map(
+        [...units].flatMap(([unit, by]) => ids.get(unit)!.map((id) => [id, by] as const)),
       )
+      // Like a drop: an element that lands in a frame or leaves one changes frame.
+      return reparent(applyShifts(current, shifts), [...ids.values()].flat())
     })
   const order = (to: Place) => setNodes((current) => restacked(current, to))
   const narrowTo = (kind: Kind) => {
@@ -1462,6 +1504,19 @@ export function BoardCanvas({
           )
       : undefined
 
+  const grouping = groupOffers(inBar, nodes)
+  const group = () => {
+    if (!grouping.group) return
+    const ids = inBar.map((n) => n.id)
+    const id = newId()
+    // Like a drop: the group is in a frame whole or not at all.
+    setNodes((current) => reparent(withGroup(current, new Set(ids), id), ids))
+  }
+  const ungroup = () => grouping.ungroup && setNodes(withoutGroups)
+  // Always taken, or the browser would open its own search.
+  useShortcut('group', group, { enabled: !readOnly && !expandedId })
+  useShortcut('ungroup', ungroup, { enabled: !readOnly && !expandedId })
+
   const toLock = inBar.filter(lockable)
   // Unlock only when all of it is locked: a mixed selection is locked whole.
   const allLocked = toLock.length > 0 && toLock.every(lockOf)
@@ -1527,6 +1582,8 @@ export function BoardCanvas({
         ? () => setVoteStarting(true)
         : undefined,
     onAddTimer: timerHolder && (() => addTimer({ holder: timerHolder })),
+    onGroup: grouping.group ? group : undefined,
+    onUngroup: grouping.ungroup ? ungroup : undefined,
     onOrder: orderable ? order : undefined,
     lock: lockAction,
     onDelete: deletable ? deleteSelection : undefined,
@@ -1621,7 +1678,9 @@ export function BoardCanvas({
         presence.cursor(null)
       }}
       onPointerDownCapture={(event) => {
+        pannedPress.current = panning && event.button === 0
         draw.onPointerDownCapture(event)
+        groupPress.onPointerDownCapture(event)
         stackPull.onPointerDownCapture(event)
         boxDrag.onPointerDownCapture(event)
         const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
@@ -1635,6 +1694,16 @@ export function BoardCanvas({
         boxDrag.onMouseDownCapture(event)
       }}
       onTouchStartCapture={stackPull.onTouchStartCapture}
+      onPointerUpCapture={() => {
+        if (!pannedPress.current) return
+        // The press focused the element under it, and the next Space would select that one.
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement && focused.matches('.react-flow__node')) focused.blur()
+      }}
+      onClickCapture={(event) => {
+        // A click from the keyboard comes with no press.
+        if (pannedPress.current && event.detail > 0) event.stopPropagation()
+      }}
       onPointerMoveCapture={(event) => {
         touch.onPointerMoveCapture(event)
         boxDrag.onPointerMoveCapture(event)
@@ -1731,7 +1800,7 @@ export function BoardCanvas({
           panOnScroll={wheel !== 'zoom'}
           elementsSelectable={!placing}
           // The hand moves the board alone, wherever the drag starts.
-          nodesDraggable={tool === 'select' && !readOnly}
+          nodesDraggable={tool === 'select' && !readOnly && !panning}
           nodesConnectable={!readOnly}
           edgesReconnectable={!readOnly}
           style={placing ? { cursor: toolCursor(tool) } : undefined}
@@ -1741,6 +1810,7 @@ export function BoardCanvas({
             placing && 'placing',
             voting.host.active && 'voting',
             tool === 'hand' && 'cursor-grab',
+            inBar.length > 1 && 'several-selected',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -1780,6 +1850,7 @@ export function BoardCanvas({
             </Controls>
           </Panel>
           <Guides guides={guides.guides} />
+          <GroupOutlines nodes={shown.nodes} />
           <PresenceLayer />
         </ReactFlow>
       </LabelEditing.Provider>
@@ -1793,7 +1864,7 @@ export function BoardCanvas({
           onStyle={setStyle}
           onPreview={setPreview}
           onNarrow={narrowTo}
-          movable={movers(nodes).length}
+          movable={alignUnits(nodes).boxes.length}
           onAlign={align}
           onReact={
             reactions.react && inBar.every((n) => reacts(n.type))

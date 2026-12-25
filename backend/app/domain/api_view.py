@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from app.domain import layout
 from app.domain.boards import (
+    GROUP_KEY,
     LOCK_KEY,
     AnchorNode,
     BoardDoc,
@@ -34,11 +35,13 @@ Kind = Literal[
 ]
 
 _PLACED = ("id", "kind", "x", "y", "w", "h", "frame", "editable", "locked")
+# What can live in a frame can be in a group.
+_GROUPED = (*_PLACED, "group")
 # What each kind answers with; a field of its kind stays even when it is null.
 FIELDS: dict[str, tuple[str, ...]] = {
-    "card": (*_PLACED, "source", "key", "task"),
+    "card": (*_GROUPED, "source", "key", "task"),
     "note": (
-        *_PLACED,
+        *_GROUPED,
         "text",
         "markdown",
         "color",
@@ -50,7 +53,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "stack",
     ),
     "text": (
-        *_PLACED,
+        *_GROUPED,
         "text",
         "markdown",
         "bold",
@@ -60,9 +63,9 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "opacity",
         "rotation",
     ),
-    "code": (*_PLACED, "title", "text", "language", "collapsed", "numbered", "marked"),
+    "code": (*_GROUPED, "title", "text", "language", "collapsed", "numbered", "marked"),
     "shape": (
-        *_PLACED,
+        *_GROUPED,
         "shape",
         "text",
         "markdown",
@@ -91,7 +94,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "hidden",
     ),
     "arrow": ("id", "kind", "editable", "from", "to", "label"),
-    "image": (*_PLACED,),
+    "image": (*_GROUPED,),
     "module": (*_PLACED, "module", "title"),
     "timer": (
         "id",
@@ -112,7 +115,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
-_COMPACT_CARD = (*_PLACED, "source", "key", "title", "status")
+_COMPACT_CARD = (*_GROUPED, "source", "key", "title", "status")
 
 
 class TaskOut(BaseModel):
@@ -141,6 +144,8 @@ class Element(BaseModel):
     editable: bool = False
     # Locked in place: it takes no move, change or removal until it is unlocked.
     locked: bool = False
+    # The same on every element of a group; null outside one.
+    group: str | None = None
     text: str | None = None
     # The text with its marks; null on a plain one. `text` is always the words alone.
     markdown: str | None = None
@@ -311,6 +316,7 @@ class BoardShape:
             "h": height,
             "editable": node.id in self._editable,
             "locked": getattr(node.data, LOCK_KEY, None) is not None,
+            "group": getattr(node.data, GROUP_KEY, None),
         }
         if isinstance(node, TaskCardNode):
             source = node.data.source or self._default_source

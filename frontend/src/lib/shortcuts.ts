@@ -47,6 +47,8 @@ export const SHORTCUTS = {
   paste: { keys: 'mod+v', label: 'Paste at the cursor', group: 'Edit' },
   pasteCode: { keys: 'mod+shift+v', label: 'Paste as code', group: 'Edit' },
   duplicate: { keys: 'mod+d', label: 'Duplicate', group: 'Edit' },
+  group: { keys: 'mod+g', label: 'Group', group: 'Edit' },
+  ungroup: { keys: 'mod+shift+g', label: 'Ungroup', group: 'Edit' },
   lock: { keys: 'mod+shift+l', label: 'Lock or unlock', group: 'Edit' },
   toFront: { keys: 'bracketright', display: ']', label: 'Bring to front', group: 'Edit' },
   toBack: { keys: 'bracketleft', display: '[', label: 'Send to back', group: 'Edit' },

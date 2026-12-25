@@ -33,6 +33,7 @@ With a key that can also write, it can:
 - **Write formatted notes** (coming in the next release): bold, italic, links on words and lists.
 - **Move work between plans** (coming in the next release): "move what is not done to the Q1 Gantt". Stages, people and dates go along.
 - **Lock in place** (coming in the next release): "lock the team frames", or unlock them. A locked element keeps its place, size, text and look until someone unlocks it; the rows of a locked Gantt can still change.
+- **Group elements** (coming in the next release): "group the heading with its notes". People then select and move them together.
 - **Tidy what is there:** colours, bold, text size, opacity, rotation: "make the headings bold and colour the blocked frame pink".
 - **Set reminders,** at a time or for when a task on the board moves: "remind me at 3 pm to call about DEMO-4", "tell me when DEMO-2 leaves In progress". A reminder rings in tiko while the board is open in a tab; the agent cannot reach you anywhere else. It also ticks reminders done, or brings one back.
 

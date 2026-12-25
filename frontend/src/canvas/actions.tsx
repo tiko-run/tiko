@@ -6,6 +6,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Group,
   Link,
   Lock,
   LockOpen,
@@ -17,6 +18,7 @@ import {
   StickyNotes,
   Trash2,
   Type,
+  Ungroup,
   Vote,
 } from 'lucide-react'
 import { Fragment, useRef, type ComponentType, type ReactNode } from 'react'
@@ -36,6 +38,8 @@ export type ActionId =
   | 'sticker'
   | 'vote'
   | 'timer'
+  | 'group'
+  | 'ungroup'
   | 'front'
   | 'back'
   | 'lock'
@@ -71,6 +75,10 @@ export type Offers = {
   onVote?: () => void
   /** One element a reminder can sit on. */
   onAddTimer?: () => void
+  /** Several elements that can move as one. */
+  onGroup?: () => void
+  /** A whole group is selected. */
+  onUngroup?: () => void
   /** Something to put over or under the rest. */
   onOrder?: (to: Place) => void
   lock?: { locked: boolean; toggle: () => void }
@@ -149,6 +157,20 @@ export function selectionActions(offers: Offers): Action[][] {
       },
     ),
     some(
+      offers.onGroup && {
+        id: 'group',
+        label: 'Group',
+        Icon: Group,
+        shortcut: 'group',
+        run: offers.onGroup,
+      },
+      offers.onUngroup && {
+        id: 'ungroup',
+        label: 'Ungroup',
+        Icon: Ungroup,
+        shortcut: 'ungroup',
+        run: offers.onUngroup,
+      },
       onOrder && {
         id: 'front',
         label: 'Bring to front',
