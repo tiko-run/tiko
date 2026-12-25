@@ -1514,7 +1514,7 @@
           "Writing"
         ],
         "summary": "Move Gantt Rows",
-        "description": "Moves rows to another Gantt on the board, all or none, with stages, values, dates and the\nlinks among them. Dates stay; the target's range widens to show them. A key changes Gantts it\nadded; a person's need full access. tiko saves the board before.",
+        "description": "Moves rows to another Gantt on the board, all or none, with stages, values, dates and the\nlinks among them. Dates stay; the target's range widens to show them, unless it would pass 3\nyears. A key changes Gantts it added; a person's need full access. tiko saves the board\nbefore.",
         "operationId": "move-gantt-rows",
         "security": [
           {

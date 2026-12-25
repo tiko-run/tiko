@@ -178,7 +178,8 @@ export function useRowDrag({
     place()
     const lifted = visible.filter((t) => moving.has(t.row.id))
     const over = inside || expanded || !latest.current.onCross ? null : peerAt(point, own)
-    if (d.over && d.over.id !== over?.id) d.over.peer.hover(null)
+    const crossed = d.over?.id !== over?.id
+    if (crossed) d.over?.peer.hover(null)
     d.over = over
     const zoom = getZoom()
     const target = inside
@@ -205,6 +206,7 @@ export function useRowDrag({
     const outside = !inside && !expanded && !over
     const rowsKey = visible.map((t) => t.row.id).join(' ')
     const same =
+      !crossed &&
       d.rowsKey === rowsKey &&
       d.target?.slot === target?.slot &&
       d.target?.depth === target?.depth &&

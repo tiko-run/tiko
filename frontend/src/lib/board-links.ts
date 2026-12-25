@@ -51,11 +51,12 @@ export type TextPart = { text: string; href?: string }
 
 // Mirrored in backend/app/domain/marks.py, checked by marks.fixtures.json.
 const ADDRESS = /https?:\/\/[^\s<>"“”«»]+/gi
-const AFTER = /[.,;:!?'*~’…。，]/
+const AFTER = /[.,;:!?'*’…。，]/
+const AFTER_IN_MARKS = /[.,;:!?'*~’…。，]/
 const CLOSES: Record<string, string> = { ')': '(', ']': '[' }
 
 /** A sentence's own full stop or bracket right after an address is not a part of it. */
-function trimAddress(address: string) {
+function trimAddress(address: string, after = AFTER) {
   // Counted once: a long run of brackets must not be counted again for each of them.
   const seen: Record<string, number> = { '(': 0, ')': 0, '[': 0, ']': 0 }
   for (const sign of address) if (sign in seen) seen[sign]++
@@ -63,23 +64,23 @@ function trimAddress(address: string) {
   while (end > 0) {
     const last = address[end - 1]
     const opens = CLOSES[last]
-    if (opens ? seen[last] <= seen[opens] : !AFTER.test(last)) break
+    if (opens ? seen[last] <= seen[opens] : !after.test(last)) break
     if (opens) seen[last]--
     end--
   }
   return address.slice(0, end)
 }
 
-/** The bare web address that starts at a place, or nothing. */
+/** The bare web address that starts at a place of a text with marks, or nothing. */
 export function addressAt(text: string, at: number): string {
   if (text[at] !== 'h' && text[at] !== 'H') return ''
   const from = new RegExp(ADDRESS, 'iy')
   from.lastIndex = at
   const found = from.exec(text)
-  return found ? trimAddress(found[0]) : ''
+  return found ? trimAddress(found[0], AFTER_IN_MARKS) : ''
 }
 
-/** Where the bare web addresses of a text are. */
+/** Where the bare web addresses of plain words are. */
 export function addressesIn(text: string): { at: number; address: string }[] {
   return [...text.matchAll(ADDRESS)].map((m) => ({ at: m.index, address: trimAddress(m[0]) }))
 }

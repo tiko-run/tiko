@@ -101,3 +101,24 @@ test('a wall of marks is read in time', () => {
   for (const wall of walls) parseMarks(wall)
   expect(performance.now() - started).toBeLessThan(1000)
 })
+
+test('looks on a part of an address keep it whole', () => {
+  const spans = [
+    { text: 'see https://' },
+    { text: 'a.dev', bold: true as const },
+    { text: '/x now' },
+  ]
+  const markdown = writeMarks([{ spans }])
+  expect(markdown).toBe('see [https://**a.dev**/x](https://a.dev/x) now')
+  expect(plainOf(parseMarks(markdown))).toBe('see https://a.dev/x now')
+})
+
+test('an address that ends with a tilde keeps it among looks', () => {
+  const markdown = writeMarks([
+    { spans: [{ text: 'a', bold: true }, { text: ' https://a.dev/f~' }] },
+  ])
+  expect(parseMarks(markdown)[0].spans.at(-1)).toEqual({
+    text: 'https://a.dev/f~',
+    href: 'https://a.dev/f~',
+  })
+})

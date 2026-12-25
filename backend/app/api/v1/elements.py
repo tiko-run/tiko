@@ -432,8 +432,9 @@ def move_gantt_rows(
     board_id: str, module_id: str, body: MoveIn, _: Writable, request: Request
 ) -> RowsMoved:
     """Moves rows to another Gantt on the board, all or none, with stages, values, dates and the
-    links among them. Dates stay; the target's range widens to show them. A key changes Gantts it
-    added; a person's need full access. tiko saves the board before."""
+    links among them. Dates stay; the target's range widens to show them, unless it would pass 3
+    years. A key changes Gantts it added; a person's need full access. tiko saves the board
+    before."""
     placed = {"after": body.after} if "after" in body.model_fields_set else {}
     move = GanttMove(
         module=module_id,

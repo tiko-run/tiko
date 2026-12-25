@@ -76,3 +76,22 @@ test('line order and tracker dates are nobody’s edit; a title is', () => {
   const edited = { ...before, rows: before.rows.map((r) => ({ ...r, title: 'New' })) }
   expect(sameWork(before, edited)).toBe(false)
 })
+
+test('a row called like a built-in of an object keeps its id', () => {
+  const row = { id: 'constructor', title: 'A', start: '2026-12-01', end: '2026-12-02' }
+  const out = moveAcross(plan([row]), plan([]), ['constructor'], null, ids())
+  expect(out).toMatchObject({ ids: ['constructor'], to: { rows: [{ id: 'constructor' }] } })
+})
+
+test('new dates of a parent are an edit, though it is marked to follow the tracker', () => {
+  const days = { start: '2026-12-01', end: '2026-12-02' }
+  const before = plan([
+    { id: 'p', title: 'P', key: 'DEMO-1', follow: true, ...days },
+    { id: 'c', title: 'C', parent: 'p', ...days },
+  ])
+  const edited = {
+    ...before,
+    rows: before.rows.map((r) => (r.id === 'p' ? { ...r, end: '2026-12-09' } : r)),
+  }
+  expect(sameWork(before, edited)).toBe(false)
+})

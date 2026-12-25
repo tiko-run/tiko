@@ -424,6 +424,24 @@ def test_read_gantt_finds_the_boards_gantt_and_narrows_a_big_one(served):
     assert missing.is_error and "no gantt" in missing.content[0].text
 
 
+def test_rows_moved_to_another_gantt_land_first_or_last(served):
+    app, url, admin = served
+    assert admin.put("/api/settings", json={"full_keys": True}).status_code == 200
+    here, there = gantt_node("a", epics(2, 0)), gantt_node("b", [], 900)
+    there["data"]["content"]["rows"] = [{**epics(1, 0)[0], "id": "x"}]
+    one = board(admin, "Move", {"nodes": [here, there], "edges": []})
+    token = make_key(admin, scope="full")["token"]
+
+    async def steps(client):
+        move = {"board": one, "gantt": "a", "to": "b"}
+        await client.call_tool("move_gantt_rows", {**move, "rows": ["e0"], "after": None})
+        await client.call_tool("move_gantt_rows", {**move, "rows": ["e1"]})
+        return await client.call_tool("read_gantt", {"board": one, "gantt": "b"})
+
+    rows = call(url, token, steps).structured_content["gantt"]["rows"]
+    assert [r["id"] for r in rows] == ["e0", "x", "e1"]
+
+
 def test_read_workload_asks_which_of_two_namesakes(served):
     app, url, admin = served
     first = admin.post("/api/planning/people", json={"name": "Ivan", "teams": ["Web"]}).json()

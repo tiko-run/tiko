@@ -208,5 +208,15 @@
     "markdown": "007. seven",
     "words": "7. seven",
     "marked": true
+  },
+  {
+    "markdown": "[x](maılto:a)",
+    "words": "[x](maılto:a)",
+    "marked": false
+  },
+  {
+    "markdown": "httpſ://a*b*",
+    "words": "httpſ://ab",
+    "marked": true
   }
 ]

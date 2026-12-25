@@ -35,7 +35,7 @@ export function trackerSpan(task: Task | undefined): Tracked | null {
   return null
 }
 
-function parentIds(content: GanttContent) {
+export function parentIds(content: GanttContent) {
   return new Set(content.rows.flatMap((r) => r.parent ?? []))
 }
 

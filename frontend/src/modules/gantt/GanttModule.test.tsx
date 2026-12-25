@@ -2406,6 +2406,33 @@ describe('rows of one Gantt go to another', () => {
     expect(idsOf('h')).toEqual(['x'])
   })
 
+  test('only the Gantt under the pointer shows a gap, also between two first places', () => {
+    const screenBox = placeOnScreen()
+    const shared = screenBox.getMockImplementation()!
+    // The other Gantt stands to the right.
+    screenBox.mockImplementation(function (this: Element) {
+      const box = shared.call(this)
+      const node = this.closest<HTMLElement>('.react-flow__node')
+      if (node?.dataset.id !== 'h' || !box.width) return box
+      return { ...box, left: 2000, x: 2000, right: 2000 + box.width }
+    })
+    second = plan([plain('x')])
+    renderGantt(boardHost, plan([plain('a'), plain('b')]))
+    const gaps = () =>
+      screen
+        .queryAllByTestId('gantt-drop-place')
+        .map((el) => el.closest<HTMLElement>('.react-flow__node')!.dataset.id)
+    pressRow('a', 0)
+    moveTo(50, rowY(0) + 8)
+    expect(gaps()).toEqual(['g'])
+    moveTo(2050, rowY(0) - 8)
+    expect(gaps()).toEqual(['h'])
+    moveTo(50, rowY(0) - 8)
+    expect(gaps()).toEqual(['g'])
+    fireEvent.pointerCancel(window, { pointerId: 1 })
+    screenBox.mockRestore()
+  })
+
   test('a task the other Gantt already plans keeps everything in place', async () => {
     second = content
     renderGantt(boardHost)
