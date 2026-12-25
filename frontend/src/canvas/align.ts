@@ -55,20 +55,34 @@ export function around(boxes: Omit<Box, 'id'>[]) {
 }
 
 /**
- * What aligning works on: a group selected whole is one box among the others, and alone it gives
- * the elements inside it. `ids` has the elements of each box.
+ * What aligning works on: a group selected whole is one box among the others, and with nothing
+ * else selected it gives the elements inside it. `ids` has the elements of each box.
  */
 export function alignUnits(nodes: AppNode[]): { boxes: Box[]; ids: Map<string, string[]> } {
   const boxes = boxesOf(movers(nodes), nodes)
   const byId = new Map(nodes.map((n) => [n.id, n]))
-  const whole = new Map(pickedGroups(nodes))
+  const unitOf = new Map<string, string>()
+  for (const [group, members] of pickedGroups(nodes)) {
+    // Through the API a group may reach out of a frame. Selected with that frame, the two move
+    // as one, or the part inside would leave the rest.
+    const frame = members.find((n) => n.parentId && byId.get(n.parentId)?.selected)?.parentId
+    unitOf.set(group, frame ? `node:${frame}` : `group:${group}`)
+  }
   const units = new Map<string, Box[]>()
   for (const box of boxes) {
-    const group = groupOf(byId.get(box.id)!)
-    const unit = group && whole.has(group) ? `group:${group}` : box.id
+    const unit = unitOf.get(groupOf(byId.get(box.id)!) ?? '') ?? `node:${box.id}`
     units.set(unit, [...(units.get(unit) ?? []), box])
   }
-  if (units.size < 2) return { boxes, ids: new Map(boxes.map((b) => [b.id, [b.id]])) }
+  const only = units.size === 1 ? groupOf(byId.get(boxes[0].id)!) : undefined
+  // What sits on an element of the group, as a reminder does, is a part of it here.
+  const alone = nodes.every(
+    (n) =>
+      !n.selected ||
+      n.type === 'anchor' ||
+      groupOf(n) === only ||
+      (n.parentId !== undefined && groupOf(byId.get(n.parentId)!) === only),
+  )
+  if (only && alone) return { boxes, ids: new Map(boxes.map((b) => [b.id, [b.id]])) }
   return {
     boxes: [...units].map(([id, parts]) => ({ id, ...around(parts) })),
     ids: new Map([...units].map(([id, parts]) => [id, parts.map((b) => b.id)])),

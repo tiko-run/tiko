@@ -35,6 +35,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Resizing with `Shift` held no longer clears the selection.
 - The hand tool always moves the board, even when the drag starts on a frame or a note.
+- Hold `Space` and drag to move around the board from any spot, also from a note or inside a frame.
 - Search (`⌘K`) no longer slides out of its window after you paste a long address that finds nothing.
 - Deleting elements of a running vote says why they stay, instead of doing nothing.
 

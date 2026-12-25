@@ -18,6 +18,7 @@ import {
   type XYPosition,
   type OnBeforeDelete,
   useStoreApi,
+  useKeyPress,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { ArrowLeft, Code, Map as MapIcon, Maximize } from 'lucide-react'
@@ -30,7 +31,6 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { canEdit, getBoard, listBoardPeople, type Board, type BoardList } from '@/api/boards'
 import { parseBoardLink } from '@/lib/board-links'
@@ -77,6 +77,7 @@ import {
 } from '@/canvas/hidden'
 import { restacked, stackable, type Place } from '@/canvas/order'
 import { PulledNote, stickySize, useStackPull, type Pulled } from '@/canvas/stack'
+import { useGroupPress } from '@/canvas/useGroupPress'
 import { useBoxDrag, useNoLockedZoom } from '@/canvas/useBoxDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
@@ -585,6 +586,11 @@ export function BoardCanvas({
   const guides = useGuides(onNodesChange)
   const touch = useTouchSelect()
   const boxDrag = useBoxDrag(tool === 'select')
+  // Held Space pans the board from any spot, as the hand does; a drag on its way goes on.
+  const spaceHeld = useKeyPress('Space')
+  const panning = spaceHeld && !nodes.some((n) => n.dragging)
+  // The press that panned ends as a click on what is under the pointer; it selects nothing.
+  const pannedPress = useRef(false)
   const wheel = useWheel()
   // State, not a ref: the surface mounts after the first render, once the board loads.
   const [surfaceEl, setSurfaceEl] = useState<HTMLDivElement | null>(null)
@@ -1331,20 +1337,13 @@ export function BoardCanvas({
   /** The element's group, or the element alone. */
   const together = (id: string) =>
     [...groupsOf(getNodes()).values()].find((members) => members.some((n) => n.id === id)) ?? []
-  // A press takes the whole group, before a drag asks what is selected; a click on a group that
-  // was selected already picks the one element.
-  const pickOnClick = useRef<string | null>(null)
-  const pressGroup = (event: ReactPointerEvent) => {
-    pickOnClick.current = null
-    if (tool !== 'select' || event.button !== 0 || !event.isPrimary || event.shiftKey) return
-    const id = (event.target as Element).closest<HTMLElement>('.react-flow__node')?.dataset.id
-    const members = id ? together(id) : []
-    if (!id || members.length === 0) return
-    const picked = getNodes().filter((n) => n.selected)
-    if (!picked.some((n) => n.id === id)) selectNodes(members.map((n) => n.id))
-    else if (picked.length === members.length && members.every((n) => n.selected))
-      pickOnClick.current = id
+  const selectNodes = (ids: string[]) => {
+    const picked = new Set(ids)
+    setNodes((current) => current.map((n) => ({ ...n, selected: picked.has(n.id) })))
+    setEdges((current) => current.map((e) => ({ ...e, selected: picked.has(e.id) })))
   }
+
+  const groupPress = useGroupPress(tool === 'select', getNodes, selectNodes)
 
   const openNodeMenu = (node: AppNode) => {
     if (readOnly) return
@@ -1357,10 +1356,7 @@ export function BoardCanvas({
   }
 
   // Node handlers keep one identity: a new one redraws every node on each frame of a remote drag.
-  const pickOne = (id: string) => {
-    if (pickOnClick.current === id) selectOnly(id, 'node')
-    pickOnClick.current = null
-  }
+  const pickOne = groupPress.onNodeClick
   const nodeEvents = useRef({ place, openNodeMenu, pickOne })
   useLayoutEffect(() => {
     nodeEvents.current = { place, openNodeMenu, pickOne }
@@ -1388,12 +1384,6 @@ export function BoardCanvas({
     (_: ReactMouseEvent, node: AppNode) => nodeEvents.current.openNodeMenu(node),
     [],
   )
-
-  const selectNodes = (ids: string[]) => {
-    const picked = new Set(ids)
-    setNodes((current) => current.map((n) => ({ ...n, selected: picked.has(n.id) })))
-    setEdges((current) => current.map((e) => ({ ...e, selected: picked.has(e.id) })))
-  }
 
   const jumpTo = (wanted: string) => {
     const edge = flow.getEdge(wanted)
@@ -1688,8 +1678,9 @@ export function BoardCanvas({
         presence.cursor(null)
       }}
       onPointerDownCapture={(event) => {
+        pannedPress.current = panning && event.button === 0
         draw.onPointerDownCapture(event)
-        pressGroup(event)
+        groupPress.onPointerDownCapture(event)
         stackPull.onPointerDownCapture(event)
         boxDrag.onPointerDownCapture(event)
         const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
@@ -1703,6 +1694,16 @@ export function BoardCanvas({
         boxDrag.onMouseDownCapture(event)
       }}
       onTouchStartCapture={stackPull.onTouchStartCapture}
+      onPointerUpCapture={() => {
+        if (!pannedPress.current) return
+        // The press focused the element under it, and the next Space would select that one.
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement && focused.matches('.react-flow__node')) focused.blur()
+      }}
+      onClickCapture={(event) => {
+        // A click from the keyboard comes with no press.
+        if (pannedPress.current && event.detail > 0) event.stopPropagation()
+      }}
       onPointerMoveCapture={(event) => {
         touch.onPointerMoveCapture(event)
         boxDrag.onPointerMoveCapture(event)
@@ -1799,7 +1800,7 @@ export function BoardCanvas({
           panOnScroll={wheel !== 'zoom'}
           elementsSelectable={!placing}
           // The hand moves the board alone, wherever the drag starts.
-          nodesDraggable={tool === 'select' && !readOnly}
+          nodesDraggable={tool === 'select' && !readOnly && !panning}
           nodesConnectable={!readOnly}
           edgesReconnectable={!readOnly}
           style={placing ? { cursor: toolCursor(tool) } : undefined}

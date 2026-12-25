@@ -159,7 +159,7 @@ test('a copy is a group of its own, and a copy of one element is in none', () =>
   expect(c).toBeUndefined()
 })
 
-test('align takes a group as one element, and alone lines up what is inside', () => {
+describe('align', () => {
   const nodes = [
     note('a', 'g', at(100, 0, true)),
     note('b', 'g', at(250, 50, true)),
@@ -167,6 +167,7 @@ test('align takes a group as one element, and alone lines up what is inside', ()
   ]
   const run = (list: AppNode[]) => {
     const { boxes, ids } = alignUnits(list)
+    if (boxes.length < 2) return 'nothing to align'
     const shifts = new Map(
       [...alignShifts(boxes, 'left')].flatMap(([unit, by]) =>
         ids.get(unit)!.map((id) => [id, by] as const),
@@ -174,8 +175,35 @@ test('align takes a group as one element, and alone lines up what is inside', ()
     )
     return applyShifts(list, shifts).map((n) => n.position.x)
   }
-  expect(run(nodes)).toEqual([0, 150, 0])
-  expect(run(nodes.slice(0, 2))).toEqual([100, 100])
+
+  test('a group is one element among others, and alone lines up what is inside', () => {
+    expect(run(nodes)).toEqual([0, 150, 0])
+    expect(run(nodes.slice(0, 2))).toEqual([100, 100])
+  })
+
+  test('a reminder on the group does not stand in the way, a locked element beside it does', () => {
+    const timer = { id: 't', type: 'timer', parentId: 'a', ...at(-46, 0, true), data: {} }
+    expect(run([...nodes.slice(0, 2), timer as unknown as AppNode])).toEqual([100, 100, -46])
+    expect(run([...nodes.slice(0, 2), note('c', undefined, at(0, 300, true), locked)])).toBe(
+      'nothing to align',
+    )
+  })
+
+  test('an element called like a group is not taken for it', () => {
+    const odd = note('group:g', undefined, at(0, 300, true))
+    expect(run([...nodes.slice(0, 2), odd])).toEqual([0, 150, 0])
+  })
+
+  test('a group that reaches out of a selected frame moves with the frame', () => {
+    const list = [
+      { ...frame, ...at(500, 0, true) } as AppNode,
+      note('a', 'g', { ...at(10, 10, true), parentId: 'f' }),
+      note('b', 'g', at(950, 0, true)),
+      note('c', undefined, at(0, 600, true)),
+    ]
+    // The part inside goes along with the frame, so `b` shifts by as much.
+    expect(run(list)).toEqual([0, 10, 450, 0])
+  })
 })
 
 test('a note turned into code stays in its group', () => {
