@@ -7,9 +7,10 @@ const CLICK_SLOP = 4
 // A site named in words: with its scheme or `www.`, or bare, as `bank.com`.
 const SITES =
   /(?:https?:\/\/|www\.)[^\s<>"“”«»]+|(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}-])/giu
-// Bare names that end like a file are files: "contract.docx", "main.py", "Node.js".
+// Bare names that end like a file are files: "contract.docx", "main.py", "Node.js". `.net` is a
+// site far more often, so only ASP.NET passes.
 const FILE =
-  /\.(?:docx?|xlsx?|pptx?|pdf|csv|txt|md|rtf|odt|zip|png|jpe?g|gif|svg|mp[34]|mov|html?|css|jsx?|tsx?|json|ya?ml|xml|toml|py|rb|go|rs|java|kt|php|sh|sql|net)$/i
+  /^asp\.net$|\.(?:docx?|xlsx?|pptx?|pdf|csv|txt|md|rtf|odt|zip|png|jpe?g|gif|svg|mp[34]|mov|html?|css|jsx?|tsx?|json|ya?ml|xml|toml|py|rb|go|rs|java|kt|php|sh|sql)$/i
 
 function hostOf(address: string) {
   if (!URL.canParse(address)) return ''
@@ -59,6 +60,8 @@ export function TextLink({
     event.preventDefault()
     followBoardLink(own)
   }
+  // An address from the API may only look like one; its words stay words.
+  if (!URL.canParse(href)) return children ?? href
   return (
     <a
       href={parseBoardLink(href)?.href ?? href}

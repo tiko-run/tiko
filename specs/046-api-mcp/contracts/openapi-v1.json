@@ -5219,7 +5219,7 @@
     },
     "/boards/{board_id}/modules/{module_id}/move": {
       "post": {
-        "description": "Moves rows to another Gantt on the board, all or none, with stages, values, dates and the\nlinks among them. Dates stay; the target's range widens to show them. A key changes Gantts it\nadded; a person's need full access. tiko saves the board before.",
+        "description": "Moves rows to another Gantt on the board, all or none, with stages, values, dates and the\nlinks among them. Dates stay; the target's range widens to show them, unless it would pass 3\nyears. A key changes Gantts it added; a person's need full access. tiko saves the board\nbefore.",
         "operationId": "move_gantt_rows_boards__board_id__modules__module_id__move_post",
         "parameters": [
           {

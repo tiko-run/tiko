@@ -1,5 +1,6 @@
 import type { GanttContent } from '@/modules/gantt/schema'
 import { canon } from '@/live/doc'
+import { follows, parentIds } from '@/modules/gantt/follow'
 import { MAX_LINKS } from '@/modules/gantt/plan'
 import { fitsRange, formatDay, parseDay } from '@/modules/gantt/timeline'
 import { MAX_DEPTH, movingDepth, movingRows, moveRows } from '@/modules/gantt/tree'
@@ -55,7 +56,8 @@ export function moveAcross(
   const renamed = Object.fromEntries(
     leaving.filter((r) => taken.has(r.id)).map((r) => [r.id, newId()]),
   )
-  const idOf = (id: string) => renamed[id] ?? id
+  // Own names only: a row may be called `constructor`.
+  const idOf = (id: string) => (Object.hasOwn(renamed, id) ? renamed[id] : id)
   const takenStages = new Set(to.rows.flatMap((r) => (r.stages ?? []).map((s) => s.id)))
   const takenLinks = new Set(to.links.map((l) => l.id))
   const top = new Set(tops)
@@ -143,16 +145,18 @@ export function duplicateBranch(
  * order, and rows that follow the tracker take its dates by themselves: neither is someone's edit.
  */
 export function sameWork(a: GanttContent, b: GanttContent) {
-  const plain = (plan: GanttContent) =>
-    canon({
+  const plain = (plan: GanttContent) => {
+    const parents = parentIds(plan)
+    return canon({
       ...plan,
       rows: plan.rows.map(({ collapsed, start, end, ...row }) => ({
         ...row,
         ...(collapsed && { collapsed }),
-        ...(!row.follow && { start, end }),
+        ...(!follows({ ...row, start, end }, parents.has(row.id)) && { start, end }),
       })),
       links: plan.links.toSorted((x, y) => (x.id < y.id ? -1 : 1)),
       milestones: plan.milestones.toSorted((x, y) => (x.id < y.id ? -1 : 1)),
     })
+  }
   return plain(a) === plain(b)
 }

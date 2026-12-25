@@ -49,13 +49,20 @@ function scan(line: string, inLink: boolean): Item[] {
       ends[i] = end
     }
   }
+  // By closing bracket: many opening ones may share one long address.
+  const targets = new Map<number, string | null>()
   const link = (at: number) => {
     const close = closes[at + 1] ?? -1
     if (close <= at + 1 || line[close + 1] !== '(') return null
     const end = ends[close + 2] ?? -1
+    if (!targets.has(close)) {
+      const target = line.slice(close + 2, Math.max(end, 0))
+      targets.set(close, HREF.test(target) ? target : null)
+    }
+    const href = targets.get(close)
+    if (!href) return null
     const words = line.slice(at + 1, close)
-    const href = line.slice(close + 2, end)
-    return end > 0 && HREF.test(href) && words.trim() ? { words, href, next: end + 1 } : null
+    return words.trim() ? { words, href, next: end + 1 } : null
   }
   const mark = (which: Mark, run: number, canClose: boolean, canOpen: boolean) => {
     const opener = open.get(which)
@@ -253,16 +260,45 @@ function word(text: string, next: Unit | undefined) {
     out += escape(text.slice(from, at))
     from = at + address.length
     // An address runs to the next space, so nothing with a mark may follow it before one.
-    const alone = (!next || next.blank) && !/[\\*~[\]]/.test(text.slice(from))
+    const alone =
+      (!next || next.blank) && !address.endsWith('~') && !/[\\*~[\]]/.test(text.slice(from))
     out += alone ? address : `[${escape(address)}](${encode(address)})`
   }
   return out + escape(text.slice(from))
 }
 
+/** Spans with each bare address that changes looks on its way made a link: marks cannot cut one. */
+function wholeAddresses(spans: Span[]): Span[] {
+  const text = spans.map((span) => (span.href === undefined ? span.text : ' ')).join('')
+  const found = addressesIn(text).filter(({ address }) => URL.canParse(address))
+  let start = 0
+  return spans.flatMap((span) => {
+    if (span.href !== undefined) {
+      start++
+      return span
+    }
+    const from = start
+    const to = (start += span.text.length)
+    const out: Span[] = []
+    let at = from
+    for (const one of found) {
+      const end = one.at + one.address.length
+      const cut = one.at < to && end > from && (one.at < from || end > to)
+      if (!cut) continue
+      const [a, b] = [Math.max(one.at, from), Math.min(end, to)]
+      if (a > at) out.push({ ...span, text: text.slice(at, a) })
+      out.push({ ...span, text: text.slice(a, b), href: one.address })
+      at = b
+    }
+    if (at < to) out.push({ ...span, text: text.slice(at, to) })
+    return out
+  })
+}
+
 function writeLine(spans: Span[]) {
   const units: Unit[] = []
   let i = 0
-  const all = spans.filter((span) => span.text)
+  const all = wholeAddresses(spans.filter((span) => span.text))
   while (i < all.length) {
     const { href } = all[i]
     let end = i

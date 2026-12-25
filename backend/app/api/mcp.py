@@ -744,8 +744,11 @@ def create(app: FastAPI) -> TikoMCP:
             str | None, Field(description="A row there to put them under; none for the top level.")
         ] = None,
         after: Annotated[
-            str | None, Field(description="A sibling there to put them after; none for last.")
-        ] = None,
+            str | None,
+            Field(
+                description="A sibling there to put them after; null for first, left out for last."
+            ),
+        ] = "",
         dry_run: Annotated[bool, _DRY] = False,
     ) -> dict[str, Any]:
         """Moves rows to another Gantt on the board, all or none: what slipped to the next
@@ -755,7 +758,8 @@ def create(app: FastAPI) -> TikoMCP:
         stay are removed and listed in `unlinked`. Row ids stay, except those in `renamed`.
         Refused when the other plan already has one of the tasks. A key changes Gantts it added;
         a person's need full access. tiko saves a copy of the board first (see list_copies)."""
-        placed = {"after": after} if after is not None else {}
+        # A default no row has as its id tells "left out" from null.
+        placed = {} if after == "" else {"after": after}
         body = elements.MoveIn(rows=rows, to=to, parent=parent, dry_run=dry_run, **placed)
         return write(
             ctx,

@@ -10,10 +10,12 @@ import re
 # What JavaScript calls a space, which is not quite what Python does.
 _WS = "\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 _SPACE = re.compile(f"[{_WS}]")
-_ADDRESS = re.compile(f'https?://[^{_WS}<>"“”«»]+', re.IGNORECASE)
+# ASCII: a dotless `ı` is no `i` in JavaScript either.
+_ANY_CASE = re.IGNORECASE | re.ASCII
+_ADDRESS = re.compile(f'https?://[^{_WS}<>"“”«»]+', _ANY_CASE)
 _AFTER = ".,;:!?'*~’…。，"
 _CLOSES = {")": "(", "]": "["}
-_HREF = re.compile(f'(?:https?://|mailto:)[^{_WS}<>"()]+', re.IGNORECASE)
+_HREF = re.compile(f'(?:https?://|mailto:)[^{_WS}<>"()]+', _ANY_CASE)
 _ITEM = re.compile(r"- |[0-9]{1,3}\. ")
 _ESCAPED = "\\*~[]-."
 _SIGN = {"strike": "~~", "bold": "**", "italic": "*"}
@@ -68,6 +70,8 @@ class _Line:
         line = self.line
         self.closes: list[int] = []
         self.ends: list[int] = []
+        # By closing bracket: many opening ones may share one long address.
+        self.targets: dict[int, bool] = {}
         if self.in_link or "](" not in line:
             return
         literal: set[int] = set()
@@ -91,9 +95,11 @@ class _Line:
         if close <= at + 1 or self.line[close + 1 : close + 2] != "(":
             return None
         end = self.ends[close + 2] if close + 2 < len(self.ends) else -1
-        words = self.line[at + 1 : close]
-        if end <= 0 or not _HREF.fullmatch(self.line[close + 2 : end]):
+        if close not in self.targets:
+            self.targets[close] = end > 0 and bool(_HREF.fullmatch(self.line[close + 2 : end]))
+        if not self.targets[close]:
             return None
+        words = self.line[at + 1 : close]
         return (words, end + 1) if _SPACE.sub("", words) else None
 
     def _mark(self, which: str, run: int, can_close: bool, can_open: bool) -> bool:

@@ -30,6 +30,8 @@ import {
   createEditor,
   FORMAT_TEXT_COMMAND,
   INDENT_CONTENT_COMMAND,
+  INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
   mergeRegister,
   PASTE_COMMAND,
   RootNode,
@@ -277,13 +279,15 @@ export function RichEditor(props: Props) {
       if (over.current) return
       const now = current()
       // A word may still be in composition when the editor goes: past the limit it stays out.
-      const next = now.text.length > most() ? within.read(() => written($read())) : now
+      const read = now.text.length > most() ? within.read(() => written($read())) : now
+      // Compared as read: marks written anew may be longer than the ones that were stored.
+      if (read.text === kept.text && read.markdown === kept.markdown) return
+      kept = read
+      const next = { ...read }
       if (next.markdown && next.markdown.length > MARKDOWN_MAX) {
         toast('The formatting is too long to keep', { description: 'The words are saved.' })
         next.markdown = undefined
       }
-      if (next.text === kept.text && next.markdown === kept.markdown) return
-      kept = next
       latest.current.onWrite(next)
     }
     const close = () => {
@@ -428,6 +432,17 @@ export function RichEditor(props: Props) {
         COMMAND_PRIORITY_CRITICAL,
       ),
       editor.registerCommand(INDENT_CONTENT_COMMAND, () => true, COMMAND_PRIORITY_CRITICAL),
+      // The marks have no second line in an item: Shift+Enter begins the next one.
+      editor.registerCommand(
+        INSERT_LINE_BREAK_COMMAND,
+        () => {
+          const selection = $getSelection()
+          if (!$isRangeSelection(selection)) return false
+          if (!$findMatchingParent(selection.anchor.getNode(), $isListItemNode)) return false
+          return editor.dispatchCommand(INSERT_PARAGRAPH_COMMAND, undefined)
+        },
+        COMMAND_PRIORITY_CRITICAL,
+      ),
       editor.registerCommand(
         PASTE_COMMAND,
         (event) => {
@@ -498,6 +513,20 @@ export function RichEditor(props: Props) {
       if (!document.hasFocus()) return save.current()
       if (draft === null) close()
     }
+    const inEditing = (at: Element | null) =>
+      element.contains(at) || Boolean(at?.closest(`[${TEXT_TOOLS}]`))
+    let left: ReturnType<typeof setTimeout> | undefined
+    const onToolsLeft = (event: FocusEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest(`[${TEXT_TOOLS}]`)) return
+      clearTimeout(left)
+      // The link form goes before the caret is back in the words: judged once the focus has landed.
+      left = setTimeout(() => {
+        if (inEditing(document.activeElement)) return
+        if (!document.hasFocus()) return save.current()
+        if (draft === null) close()
+      })
+    }
+    document.addEventListener('focusout', onToolsLeft)
     element.addEventListener('keydown', onKeyDown)
     element.addEventListener('blur', onBlur)
     editor.update(() => void $selectAll(), { discrete: true, tag: 'history-merge' })
@@ -505,6 +534,8 @@ export function RichEditor(props: Props) {
     editor.focus()
     publish()
     return () => {
+      clearTimeout(left)
+      document.removeEventListener('focusout', onToolsLeft)
       element.removeEventListener('keydown', onKeyDown)
       element.removeEventListener('blur', onBlur)
       // Zoomed far out or scrolled away, the editor goes without a blur; the words are kept.

@@ -4,6 +4,7 @@ import {
   $createParagraphNode,
   $createTextNode,
   FORMAT_TEXT_COMMAND,
+  INSERT_LINE_BREAK_COMMAND,
   PASTE_COMMAND,
   type LexicalEditor,
 } from 'lexical'
@@ -172,4 +173,42 @@ test('an editor that goes without a blur, as far out, keeps the words', () => {
   run(() => $getRoot().selectEnd().insertText(' b'))
   unmount()
   expect(onWrite).toHaveBeenCalledWith({ text: 'a b', markdown: undefined })
+})
+
+test('Shift+Enter in an item begins the next one, as it is saved', () => {
+  const { editor, leave, onWrite, run } = setup('- ab')
+  run(() => void $getRoot().getAllTextNodes()[0].select(1, 1))
+  act(() => void editor.dispatchCommand(INSERT_LINE_BREAK_COMMAND, false))
+  leave()
+  expect(onWrite.mock.calls[0][0].markdown).toBe('- a\n- b')
+})
+
+test('focus that goes on from the tools ends the editing; back to the words it does not', async () => {
+  const { box, onClose, onWrite, run } = setup('a')
+  const tools = document.body.appendChild(document.createElement('div'))
+  tools.setAttribute('data-text-tools', '')
+  const [tool, next, outside] = [0, 1, 2].map(() => document.createElement('button'))
+  tools.append(tool, next)
+  document.body.append(outside)
+  const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 5)))
+  box.tabIndex = 0
+  run(() => void $getRoot().selectEnd().insertText('b'))
+  for (const to of [tool, next, box, tool]) {
+    act(() => to.focus())
+    await settle()
+    expect(onClose).not.toHaveBeenCalled()
+  }
+  act(() => outside.focus())
+  await settle()
+  expect(onWrite).toHaveBeenCalledExactlyOnceWith({ text: 'ab', markdown: undefined })
+  expect(onClose).toHaveBeenCalledOnce()
+  tools.remove()
+  outside.remove()
+})
+
+test('stored marks that grow past the limit when written anew are left alone', () => {
+  const { leave, onWrite } = setup(`**${'['.repeat(5000)}**`, { max: 5000 })
+  leave()
+  expect(onWrite).not.toHaveBeenCalled()
+  expect(toast).not.toHaveBeenCalled()
 })

@@ -32,12 +32,21 @@ test('words that name another site give way to the real address', () => {
   expect(words('[bank.com](https://evil.dev/login)')).toBe('evil.dev/login')
   expect(words('[https://bank.com/in](https://evil.dev)')).toBe('evil.dev')
   expect(words('[www.a.dev/x](https://a.dev/x)')).toBe('www.a.dev/x')
-  for (const fine of ['v2.0 notes', 'contract.docx', 'main.py', 'Node.js', 'a.dev', 'the plan'])
+  for (const fine of [
+    'v2.0 notes',
+    'contract.docx',
+    'main.py',
+    'Node.js',
+    'ASP.NET',
+    'a.dev',
+    'the plan',
+  ])
     expect(misleads(fine, 'https://docs.a.dev/x')).toBe(false)
   expect(misleads('пример.рф', 'https://xn--e1afmkfd.xn--p1ai/')).toBe(false)
   expect(misleads('ann@a.dev', 'mailto:ann@a.dev')).toBe(false)
   for (const trick of [
     'bank.com.',
+    'bank.net',
     '(bank.com)',
     'bank.com →',
     'bank\u200b.com',
@@ -46,6 +55,14 @@ test('words that name another site give way to the real address', () => {
     'help@bank.com',
   ])
     expect(misleads(trick, 'https://evil.dev')).toBe(true)
+})
+
+test('an address that cannot be opened leaves its words, and the board stands', () => {
+  for (const broken of ['https://[', 'http://%']) {
+    const box = show(`[bank.com](${broken})`)
+    expect(box.textContent).toBe('bank.com')
+    expect(box.querySelector('a')).toBeNull()
+  }
 })
 
 test('what is not a page or mail never becomes a link', () => {
