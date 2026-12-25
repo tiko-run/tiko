@@ -312,6 +312,7 @@ def test_every_route_that_can_refuse_declares_its_409(app):
         ("post", f"{board}/copies/{{copy_id}}/restore"),
         ("post", f"{board}/modules"),
         ("patch", f"{board}/modules/{{module_id}}"),
+        ("post", f"{board}/modules/{{module_id}}/move"),
         ("post", "/tasks/relations"),
     }
     body = paths[f"{board}/elements"]["patch"]["responses"]["409"]

@@ -13,6 +13,8 @@ export type DropTarget = {
   parentId: string | null
   /** False when no depth keeps the tree within its levels. */
   fits: boolean
+  /** The rows go to the end of the plan: the screen it lands on is sorted. */
+  end?: boolean
 }
 
 /**

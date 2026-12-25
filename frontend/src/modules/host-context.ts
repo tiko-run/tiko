@@ -6,4 +6,6 @@ export const ModuleHostContext = createContext<ModuleHost>({
   ejectCard: () => {},
   ejectNote: () => {},
   syncContent: () => {},
+  siblings: () => [],
+  writeContents: () => {},
 })

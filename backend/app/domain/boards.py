@@ -60,6 +60,9 @@ def absent_or(kind: Any) -> Any:
 
 LOCK_KEY = "lock"
 
+# The same words as the element's `text`, with marks (spec 068); shown only while they agree.
+MARKDOWN_MAX = 10_000
+
 
 class _Lockable(_Strict):
     # The id of the person who locked the element in place; anyone who may edit unlocks it.
@@ -130,8 +133,12 @@ class FrameData(_Lockable):
     opacity: absent_or(Opacity) = None
 
 
+Markdown = Annotated[str, Field(max_length=MARKDOWN_MAX)]
+
+
 class StickyData(_Reactable):
     text: str = Field(default="", max_length=5000)
+    markdown: absent_or(Markdown) = None
     color: str = Field(default="yellow", max_length=20)
     opacity: absent_or(Opacity) = None
     bold: absent_or(bool) = None
@@ -153,6 +160,7 @@ ShapeKind = Literal[
 class ShapeData(_Lockable):
     shape: ShapeKind
     text: str = Field(default="", max_length=500)
+    markdown: absent_or(Markdown) = None
     color: Literal["none", "surface", "yellow", "orange", "pink", "violet", "blue", "green"] = (
         "none"
     )
@@ -166,6 +174,7 @@ class ShapeData(_Lockable):
 
 class TextData(_Lockable):
     text: str = Field(default="", max_length=5000)
+    markdown: absent_or(Markdown) = None
     opacity: absent_or(Opacity) = None
     bold: absent_or(bool) = None
     size: absent_or(TextSize) = None

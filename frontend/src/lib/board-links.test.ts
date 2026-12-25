@@ -79,3 +79,9 @@ test('an address cannot draw line breaks or turn the text around', () => {
   expect(shortAddress('https://a.dev/%E2%80%AEx')).toBe('a.dev/%E2%80%AEx')
   expect(shortAddress('https://a.dev/%D0%B4%D0%BE%D0%BA')).toBe('a.dev/док')
 })
+
+test('a tilde at the end of an address in plain words is a part of it', () => {
+  expect(textParts('https://a.dev/file~')).toEqual([
+    { text: 'https://a.dev/file~', href: 'https://a.dev/file~' },
+  ])
+})

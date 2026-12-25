@@ -30,7 +30,8 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
-import { canEdit, getBoard, listBoardPeople, type Board } from '@/api/boards'
+import { canEdit, getBoard, listBoardPeople, type Board, type BoardList } from '@/api/boards'
+import { parseBoardLink } from '@/lib/board-links'
 import type { Task } from '@/api/tasks'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -76,7 +77,7 @@ import {
   type Alignment,
   type Distribution,
 } from '@/canvas/align'
-import { absorbCards } from '@/canvas/modules'
+import { absorbCards, MODULE_HEADER } from '@/canvas/modules'
 import { useTouchSelect } from '@/canvas/touch-select'
 import { useWheel, useWheelMode } from '@/canvas/wheel'
 import { moduleControls } from '@/canvas/module-controls'
@@ -139,6 +140,8 @@ import { Minimap, readMinimapShown, saveMinimapShown } from '@/canvas/Minimap'
 import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
 import { CLIPBOARD_MARKER, classifyPaste, isEditable, readPasteAs } from '@/canvas/paste'
 import { MAX_REFS, resolveAll } from '@/canvas/refs'
+import { ActiveTextBar } from '@/canvas/TextBar'
+import { loadRichEditor, useTextEditing } from '@/canvas/text-editing'
 import { ArrowBar, SelectionBar } from '@/canvas/SelectionBar'
 import { LabelEditing } from '@/canvas/label-editing'
 import { useArrowLabels } from '@/canvas/useArrowLabels'
@@ -235,6 +238,8 @@ const MIN_FRAME = { width: 160, height: 120 }
 // An arrow released closer than this to where it started was a click on the handle, not a drag.
 const MIN_ARROW = 16
 
+// A link named after an element takes this much of its first line.
+const LINK_NAME = 60
 // Leaves room for the top bar, the focus capsule and the toolbar over the board.
 // At 20% and below text is under 3 screen pixels: elements are drawn as blocks.
 const FAR_ZOOM = 0.2
@@ -336,6 +341,17 @@ export function BoardCanvas({
   useLayoutEffect(() => {
     fixedRef.current = fixed
   }, [fixed])
+  // Fetched while the board is quiet, so the first double-click finds the editor here.
+  useEffect(() => {
+    if (readOnly) return
+    const load = () => void loadRichEditor().catch(() => {})
+    if (!('requestIdleCallback' in window)) {
+      const timer = setTimeout(load, 1500)
+      return () => clearTimeout(timer)
+    }
+    const wait = window.requestIdleCallback(load, { timeout: 4000 })
+    return () => window.cancelIdleCallback(wait)
+  }, [readOnly])
   const [voteStarting, setVoteStarting] = useState(false)
   // Shown on a board just made from a file, until closed.
   const [report, setReport] = useState(() => importReport(board.id))
@@ -1114,8 +1130,35 @@ export function BoardCanvas({
       },
       syncContent: (id, content, base) =>
         patchData(id, { content }, base === undefined ? undefined : { content: base }),
+      siblings: (id) => {
+        const modules = getNodes().filter((n): n is ModuleNodeType => n.type === 'module')
+        const kind = modules.find((n) => n.id === id)?.data.kind
+        return modules
+          .filter((n) => n.id !== id && n.data.kind === kind)
+          .map(({ id: other, data }) => ({
+            id: other,
+            title: data.title || findModule(data.kind)?.name || data.kind,
+            content: data.content,
+          }))
+      },
+      writeContents: (contents) =>
+        setNodes((current) =>
+          current.map((n) => {
+            if (n.type !== 'module' || !(n.id in contents)) return n
+            const content = contents[n.id]
+            // Grown here and not when it is next drawn: that would be an undo step of its own,
+            // and Undo would never reach this change.
+            const def = findModule(n.data.kind)
+            const needs = MODULE_HEADER + (def?.minHeight?.(content, planning) ?? 0)
+            return {
+              ...n,
+              ...(n.height !== undefined && n.height < needs && { height: needs }),
+              data: { ...n.data, content },
+            }
+          }),
+        ),
     }),
-    [screenToFlowPosition, setNodes, patchData],
+    [screenToFlowPosition, setNodes, patchData, getNodes, planning],
   )
 
   const addModule = (kind: string, screen: XYPosition) => {
@@ -1284,14 +1327,17 @@ export function BoardCanvas({
   )
   const inBar = barNodes(nodes)
   // Hidden while the selection moves or changes size: it would cover the guides and the neighbors.
+  const textEditing = useTextEditing()
   const barShown =
     !readOnly &&
+    !textEditing &&
     !placing &&
     !expandedNode &&
     inBar.length > 0 &&
     !nodes.some((n) => n.dragging || n.resizing)
   const barEdges = inBar.length === 0 ? edges.filter((e) => e.selected) : []
-  const arrowBarShown = !readOnly && !placing && !expandedNode && !far && barEdges.length > 0
+  const arrowBarShown =
+    !readOnly && !textEditing && !placing && !expandedNode && !far && barEdges.length > 0
   const timerHolder = selected.length === 1 && holdsTimers(selected[0]) ? selected[0] : undefined
   const soleSelected = inBar.length === 1 ? inBar[0] : undefined
   // An element in a running vote keeps its type until the end, like its text.
@@ -1335,6 +1381,21 @@ export function BoardCanvas({
   const selectedEdges = edges.filter((e) => e.selected)
   const linkTo =
     selected.length + selectedEdges.length === 1 ? (selected[0] ?? selectedEdges[0]) : undefined
+  // What a link inside tiko opens, by name: an element of this board or a board of this person.
+  const nameOfLink = (href: string) => {
+    const link = parseBoardLink(href)
+    if (!link) return null
+    if (link.element) {
+      const to = link.board === board.id ? nodes.find((n) => n.id === link.element) : undefined
+      const { text, title } = (to?.data ?? {}) as { text?: string; title?: string }
+      const words = (title || text || '').trim().split('\n', 1)[0]
+      return words ? words.slice(0, LINK_NAME) : null
+    }
+    const known = queryClient.getQueryData<BoardList>(['boards'])
+    const all = known ? [...known.boards, ...known.all] : []
+    return all.find((one) => one.id === link.board)?.name ?? null
+  }
+
   const deletable = selectedEdges.length > 0 || selected.some((n) => !lockOf(n))
   const deleteSelection = () =>
     void deleteElements({
@@ -1589,6 +1650,7 @@ export function BoardCanvas({
       {arrowBarShown && (
         <ArrowBar edges={barEdges} {...labels.bar(barEdges)} onDelete={deleteSelection} />
       )}
+      {textEditing && !readOnly && <ActiveTextBar nameOf={nameOfLink} />}
       {barShown && (
         <SelectionBar
           nodes={inBar}

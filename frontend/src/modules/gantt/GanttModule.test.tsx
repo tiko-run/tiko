@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type Node } from '@xyflow/react'
 import { useLayoutEffect } from 'react'
-import { beforeAll, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { Task } from '@/api/tasks'
 import { moduleControls } from '@/canvas/module-controls'
 import { ReadOnlyContext } from '@/canvas/readonly'
@@ -66,6 +66,17 @@ let latest: Node[] = []
 let second: GanttContent | null = null
 // Writes a Gantt's content as someone else in the room would.
 let remote: (id: string, content: GanttContent) => void = () => {}
+// What the canvas does for a Gantt that writes into another one.
+let writeBoth: ModuleHost['writeContents'] = () => {}
+const boardHost: Partial<ModuleHost> = {
+  siblings: (id) =>
+    latest.flatMap((n) => {
+      if (n.id === id || n.type !== 'module') return []
+      const { title, content } = n.data as { title?: string; content: unknown }
+      return [{ id: n.id, title: title ?? 'Next quarter', content }]
+    }),
+  writeContents: (contents) => writeBoth(contents),
+}
 
 function Board({ start }: { start: GanttContent }) {
   const [nodes, , onNodesChange] = useNodesState<AppNode>([
@@ -91,7 +102,13 @@ function Board({ start }: { start: GanttContent }) {
         ]
       : []),
   ])
-  const { updateNodeData } = useReactFlow()
+  const { updateNodeData, setNodes } = useReactFlow()
+  writeBoth = (contents) =>
+    setNodes((all) =>
+      all.map((n) =>
+        n.id in contents ? { ...n, data: { ...n.data, content: contents[n.id] } } : n,
+      ),
+    )
   remote = (id, content) => updateNodeData(id, { content })
   useLayoutEffect(() => {
     latest = nodes
@@ -124,6 +141,12 @@ const OFF: PlanningState = {
   daysOff: [],
 }
 
+/** Opens a row's menu from its button and picks an item. */
+function rowAction(row: string, item: string) {
+  fireEvent.click(screen.getByRole('button', { name: `More for ${row}` }))
+  fireEvent.click(screen.getByRole('menuitem', { name: item }))
+}
+
 function renderGantt(
   host: Partial<ModuleHost> = {},
   start = content,
@@ -136,6 +159,8 @@ function renderGantt(
     ejectCard: vi.fn(),
     ejectNote: vi.fn(),
     syncContent: vi.fn(),
+    siblings: () => [],
+    writeContents: vi.fn(),
     ...host,
   }
   render(
@@ -179,7 +204,7 @@ test('adds a plain row and removes a row', () => {
   fireEvent.submit(field)
   expect(rows().map((r) => r.title)).toContain('Kickoff')
   expect(rows()).toHaveLength(3)
-  fireEvent.click(screen.getByRole('button', { name: 'Remove Design review' }))
+  rowAction('Design review', 'Remove')
   expect(rows().map((r) => r.id)).not.toContain('b')
 })
 
@@ -320,7 +345,7 @@ test('the module title is renamed in its header', () => {
 
 test('rows nest under rows, show a summary bar and collapse', () => {
   renderGantt()
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Design review' }))
+  rowAction('Design review', 'Indent')
   expect(rows()[1].parent).toBe('a')
   expect(screen.getByRole('slider', { name: /DEMO-1 .* summary/ })).toBeTruthy()
 
@@ -335,21 +360,22 @@ test('rows nest under rows, show a summary bar and collapse', () => {
 
 test('removing a parent removes its children too', () => {
   renderGantt()
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Design review' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Remove DEMO-1' }))
+  rowAction('Design review', 'Indent')
+  rowAction('DEMO-1', 'Remove')
   expect(rows()).toEqual([])
 })
 
-test('a task row links to the tracker from its own button only', () => {
+test('a task row links to the tracker from its menu only', () => {
   renderGantt()
-  const link = screen.getByRole('link', { name: 'Open DEMO-1 in the tracker' })
+  fireEvent.click(screen.getByRole('button', { name: 'More for DEMO-1' }))
+  const link = screen.getByRole('menuitem', { name: 'Open in the tracker' })
   expect(link.getAttribute('href')).toBe(task.url)
   expect(screen.getByText('DEMO-1').closest('a')).toBeNull()
 })
 
 test('a task that becomes a parent keeps its key, title and status color', () => {
   renderGantt()
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Design review' }))
+  rowAction('Design review', 'Indent')
   const summary = screen.getByRole('slider', { name: /DEMO-1 .* summary/ })
   expect(summary.textContent).toContain('Rotate the staging certificates')
   expect(summary.className).toContain('bg-status-done')
@@ -357,7 +383,7 @@ test('a task that becomes a parent keeps its key, title and status color', () =>
 
 test('dragging a parent moves its whole branch', () => {
   renderGantt()
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Design review' }))
+  rowAction('Design review', 'Indent')
   const summary = screen.getByRole('slider', { name: /DEMO-1 .* summary/ })
   // 92 days over 800px: about 8.7px a day, so 87px is ten days.
   fireEvent.pointerDown(summary, { clientX: 100, pointerId: 1 })
@@ -371,7 +397,7 @@ test('dragging a parent moves its whole branch', () => {
 
 test('stretching a parent grows its own dates and leaves the child alone', () => {
   renderGantt()
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Design review' }))
+  rowAction('Design review', 'Indent')
   const summary = screen.getByRole('slider', { name: /DEMO-1 .* summary/ })
   const end = summary.querySelectorAll('.cursor-ew-resize')[1]
   // About ten days to the right.
@@ -638,7 +664,7 @@ test('removing the last child of a stretched row brings its dates back to its st
     ],
   }
   renderGantt({}, start, PLANNING)
-  fireEvent.click(screen.getByRole('button', { name: 'Remove Child' }))
+  rowAction('Child', 'Remove')
   expect([rows()[0].start, rows()[0].end]).toEqual(['2026-10-05', '2026-10-09'])
 })
 
@@ -1254,7 +1280,8 @@ test('a row cut into stages keeps its own dates and shows the tracker ones besid
   expect(host.syncContent).not.toHaveBeenCalled()
   const bar = screen.getByRole('slider', { name: /DEMO-1/ })
   expect(bar.getAttribute('aria-valuetext')).toBe('Mon Oct 5 – Fri Oct 9 · 5 days')
-  expect(screen.queryByRole('button', { name: /^Keep own dates for/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More for DEMO-1' }))
+  expect(screen.queryByRole('menuitem', { name: /own dates|tracker dates/ })).toBeNull()
 })
 
 test('stages fit into the tracker dates in equal shares at one press', () => {
@@ -1287,11 +1314,11 @@ test('stages fit into the tracker dates in equal shares at one press', () => {
   expect(document.querySelector('[data-tracker-dates]')).toBeNull()
 })
 
-test('a row stops and starts following from its own button', () => {
+test('a row stops and starts following from its menu', () => {
   renderGantt({}, following, OFF, { 'DEMO-1': { ...task, due: '2026-10-09' } })
-  fireEvent.click(screen.getByRole('button', { name: /^Keep own dates for/ }))
+  rowAction('DEMO-1', 'Keep own dates')
   expect(rows()[0].follow).toBeUndefined()
-  fireEvent.click(screen.getByRole('button', { name: /^Follow tracker dates for/ }))
+  rowAction('DEMO-1', 'Follow tracker dates')
   expect(rows()[0].follow).toBe(true)
 })
 
@@ -1312,7 +1339,7 @@ test('tracker dates are written when this tab’s tracker data changes, not on e
   const host = renderGantt({}, following, OFF, { 'DEMO-1': { ...task, due: '2026-10-30' } })
   expect(host.syncContent).toHaveBeenCalledTimes(1)
   // An edit of another row leaves the stored dates as they are: someone else may have newer ones.
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Design review' }))
+  rowAction('Design review', 'Indent')
   expect(host.syncContent).toHaveBeenCalledTimes(1)
 })
 
@@ -1867,10 +1894,10 @@ test('selected rows are options in a list of rows', () => {
   const options = within(list).getAllByRole('option')
   expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
   // A row button gives focus back once clicked: the board ignores keys while focus is in the list.
-  const indent = screen.getByRole('button', { name: 'Indent Row b' })
-  indent.focus()
-  fireEvent.click(indent)
-  expect(document.activeElement).not.toBe(indent)
+  const add = screen.getByRole('button', { name: 'Add a task under Row b' })
+  add.focus()
+  fireEvent.click(add)
+  expect(document.activeElement).not.toBe(add)
   screenBox.mockRestore()
 })
 
@@ -2174,7 +2201,7 @@ test('a sort survives a reload and keeps rows from moving', () => {
   const start = quarters()
   renderGantt({}, start, FIELDS)
   expect(order()).toEqual(['Gamma', 'Alpha', 'Alpha one', 'Beta'])
-  fireEvent.click(screen.getByRole('button', { name: 'Indent Beta' }))
+  rowAction('Beta', 'Indent')
   expect(rows()).toEqual(start.rows)
   writeSort('g', [])
 })
@@ -2343,4 +2370,95 @@ test('a reason is cut at 200 characters as the backend counts them, emoji includ
   expect([...reason.value]).toHaveLength(200)
   fireEvent.blur(reason)
   expect([...rows()[0].stages![0].flag!.reason!]).toHaveLength(200)
+})
+
+const planOf = (id: string) =>
+  (latest.find((n) => n.id === id)!.data as { content: GanttContent }).content
+const idsOf = (id: string) => planOf(id).rows.map((r) => r.id)
+
+describe('rows of one Gantt go to another', () => {
+  afterEach(() => {
+    second = null
+  })
+
+  test('Move to… takes the branch along with its dates, and Undo brings it back', async () => {
+    second = plan([plain('x')])
+    const here = plan([plain('a'), plain('b'), plain('b1', 'b'), plain('c')])
+    here.links = [
+      { id: 'l1', from: 'b', to: 'c' },
+      { id: 'l2', from: 'a', to: 'c' },
+    ]
+    renderGantt(boardHost, here)
+    fireEvent.click(screen.getByRole('button', { name: 'More for Row b' }))
+    const move = screen.getByRole('menuitem', { name: 'Move to…' })
+    fireEvent.keyDown(move, { key: 'ArrowRight' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Next quarter/ }))
+    expect(idsOf('g')).toEqual(['a', 'c'])
+    expect(planOf('g').links.map((l) => l.id)).toEqual(['l2'])
+    expect(idsOf('h')).toEqual(['x', 'b', 'b1'])
+    expect(planOf('h').rows[1].start).toBe(here.rows[1].start)
+    const [text, options] = toast.mock.calls.at(-1)!
+    expect(text).toBe('Moved 2 rows to "Next quarter"')
+    expect(options.description).toBe('1 line to rows left here is gone.')
+    act(() => options.action.onClick())
+    expect(idsOf('g')).toEqual(['a', 'b', 'b1', 'c'])
+    expect(planOf('g').links).toHaveLength(2)
+    expect(idsOf('h')).toEqual(['x'])
+  })
+
+  test('only the Gantt under the pointer shows a gap, also between two first places', () => {
+    const screenBox = placeOnScreen()
+    const shared = screenBox.getMockImplementation()!
+    // The other Gantt stands to the right.
+    screenBox.mockImplementation(function (this: Element) {
+      const box = shared.call(this)
+      const node = this.closest<HTMLElement>('.react-flow__node')
+      if (node?.dataset.id !== 'h' || !box.width) return box
+      return { ...box, left: 2000, x: 2000, right: 2000 + box.width }
+    })
+    second = plan([plain('x')])
+    renderGantt(boardHost, plan([plain('a'), plain('b')]))
+    const gaps = () =>
+      screen
+        .queryAllByTestId('gantt-drop-place')
+        .map((el) => el.closest<HTMLElement>('.react-flow__node')!.dataset.id)
+    pressRow('a', 0)
+    moveTo(50, rowY(0) + 8)
+    expect(gaps()).toEqual(['g'])
+    moveTo(2050, rowY(0) - 8)
+    expect(gaps()).toEqual(['h'])
+    moveTo(50, rowY(0) - 8)
+    expect(gaps()).toEqual(['g'])
+    fireEvent.pointerCancel(window, { pointerId: 1 })
+    screenBox.mockRestore()
+  })
+
+  test('a task the other Gantt already plans keeps everything in place', async () => {
+    second = content
+    renderGantt(boardHost)
+    fireEvent.click(screen.getAllByRole('button', { name: 'More for DEMO-1' })[0])
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Move to…' }), { key: 'ArrowRight' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Next quarter/ }))
+    expect(toast.mock.calls.at(-1)![1].description).toMatch(/^DEMO-1 is already in "Next quarter"/)
+    expect(idsOf('g')).toEqual(content.rows.map((r) => r.id))
+  })
+})
+
+test('a row menu offers what fits the row, and acts on every selected row', () => {
+  const screenBox = placeOnScreen()
+  renderGantt({}, plan([plain('a'), plain('b'), plain('c')]))
+  fireEvent.contextMenu(label('a'))
+  const items = () => screen.getAllByRole('menuitem').map((i) => i.textContent)
+  // No tracker task, no parent to leave, no other Gantt to go to.
+  expect(items()).toEqual(['Add a task under', 'Mark done', 'Duplicate', 'Indent', 'Remove'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
+  expect(rows().map((r) => r.title)).toEqual(['Row a', 'Row a', 'Row b', 'Row c'])
+  clickRow('b', 2)
+  clickRow('c', 3, { metaKey: true })
+  fireEvent.contextMenu(label('c'))
+  expect(screen.getByText('2 rows')).toBeTruthy()
+  expect(items()).toEqual(['Indent', 'Outdent', 'Remove'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+  expect(rows().map((r) => r.title)).toEqual(['Row a', 'Row a'])
+  screenBox.mockRestore()
 })

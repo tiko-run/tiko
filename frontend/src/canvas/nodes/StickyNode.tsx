@@ -40,11 +40,11 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
   }, [])
 
   // Bold text is wider, so it takes another fit.
-  useLayoutEffect(fit, [fit, data.text, data.bold, width, height])
+  useLayoutEffect(fit, [fit, data.text, data.markdown, data.bold, width, height])
 
   useTurnedHandles(id, data.rotation)
 
-  const block = () => setBlocked((n) => n + 1)
+  const block = useCallback(() => setBlocked((n) => n + 1), [])
 
   return (
     <ReadOnlyContext.Provider value={boardReadOnly || inVote}>
@@ -85,6 +85,9 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
             nodeId={id}
             value={data.text}
             field="text"
+            markdown={data.markdown ?? null}
+            onEdit={fit}
+            onLimit={block}
             maxLength={STICKY_MAX_CHARS}
             placeholder="Note"
             onSwap={fit}

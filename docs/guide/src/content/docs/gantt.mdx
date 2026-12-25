@@ -26,11 +26,27 @@ Add a Gantt from the modules tool (`M`) to plan tasks on a timeline right on the
 - **Drag a row** by its title to move it. The other rows move aside, and a dashed gap shows where it will land. A parent takes its whole branch with it.
 - **Nest while you drag:** move the pointer right to put the row under the row above it, left to bring it back out. The gap steps in or out to show the level, and the new parent gets a blue mark at its edge. Dropped under a collapsed row, the row opens it. A plan goes five levels deep at most; a gap that turns red would go deeper, and dropping there changes nothing.
 - **Far places:** near the top or bottom edge the expanded view scrolls, and on the board the board pans.
+- **Everything else is in the row's menu** (coming in the next release; until then, small icons on the row): right-click a row or its bar, or press **⋯** at the end of its title: open the task in the tracker, bring tasks along, tick it done, duplicate it, indent, move, remove. With several rows selected, the menu acts on all of them.
 - **Changed your mind?** Press Esc while dragging, and the row goes back. One Undo takes a whole drop back.
 - **Select several rows:** click a row, Shift-click another to take every row between them, Cmd-click (Ctrl-click on Windows and Linux) to add or drop one. Or drag a box from the blank space right of the titles, or under the last row, where the expanded view keeps a few blank rows; hold Shift to add to what is selected. Esc clears the selection.
 - **Move them together:** drag any selected row. The rows land side by side at the level the gap shows, in the order they had; a selected parent brings its branch. Dropped on the board, they become cards and sticky notes in a column.
-- **Remove them:** press Delete or Backspace, or the remove button of any selected row. A parent goes with all its rows, and the Gantt itself stays on the board.
-- **Nest them together:** the indent and outdent buttons of a selected row move every selected row a level in or out; rows side by side keep their order, and a selected parent brings its branch.
+- **Remove them:** press Delete or Backspace, or pick **Remove** in the menu of any selected row. A parent goes with all its rows, and the Gantt itself stays on the board.
+- **Nest them together:** **Indent** and **Outdent** in the menu of a selected row move every selected row a level in or out; rows side by side keep their order, and a selected parent brings its branch.
+
+## Move rows to another Gantt
+
+:::note[Coming in the next release]
+Moving rows between Gantts is merged and ships with the next release of tiko.
+:::
+
+When part of a plan slips to the next quarter, take it there whole. Drag the rows onto another Gantt on the same board, and a gap shows where they will land. Or open the row's menu and pick **Move to…**: that works from the expanded view too, and puts the rows at the end of the chosen plan.
+
+- **What goes along:** the whole branch with its stages, people, risks and blockers, field values and the dependency lines inside it.
+- **Dates stay as they are.** The other Gantt widens to show them, up to the three years a Gantt can cover; drag the parent's bar there to shift the branch.
+- **Lines to rows left behind are removed**, and a message says how many.
+- **A task is planned once per Gantt:** if the other one already has a task of the branch, nothing moves.
+
+One Undo puts the rows back in both plans.
 
 ## Track progress
 
@@ -48,7 +64,7 @@ tiko does not change dates in your tracker: plan dates you move stay on the boar
 :::
 
 - **One date only:** when the tracker has only one of the dates, the bar is a week long from it, and the missing end is drawn faded with a dashed edge. Hover the bar to see which end is a guess.
-- **Your own dates:** drag a bar, and it keeps the dates you gave it instead of the tracker's. Undo in the message that appears, or the calendar button on the row, makes it follow the tracker again.
+- **Your own dates:** drag a bar, and it keeps the dates you gave it instead of the tracker's. Undo in the message that appears, or **Follow tracker dates** in the row's menu, makes it follow the tracker again.
 - **Dates that differ:** a bar with its own dates gets a dashed amber frame where the tracker has the task, when the two differ. Click the frame to see the tracker's dates and follow them. Tasks planned before this keep their own dates and show the frame where they differ.
 - **Parents and stages:** a parent row still spans its children, and a row cut into [stages](../gantt/stages/) keeps the plan you made of them: both show the frame instead of moving. For a row with stages, **Fit stages to tracker dates** in the frame lines them up inside the tracker's dates in equal shares, ready for you to adjust. With [working days only](../gantt/working-time/) on, the shares count working days.
 

@@ -1,0 +1,1712 @@
+[
+  {
+    "name": "a branch goes to the end with its stages, values and inner links",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b1",
+          "title": "B1",
+          "start": "2026-12-01",
+          "end": "2026-12-10",
+          "parent": "b",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-04",
+              "people": ["p1"]
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-12-07",
+              "end": "2026-12-10",
+              "people": ["p1"],
+              "flag": {
+                "kind": "risk",
+                "reason": "late"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "title": "B2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "b",
+          "values": {
+            "f": "High"
+          },
+          "key": "DEMO-1",
+          "source": "demo"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "b1b2",
+          "from": "b1",
+          "to": "b2"
+        },
+        {
+          "id": "ab1",
+          "from": "a",
+          "to": "b1"
+        },
+        {
+          "id": "b2c",
+          "from": "b2",
+          "to": "c"
+        }
+      ]
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08"
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["b"],
+    "place": null,
+    "api": {},
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "c",
+            "title": "C",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          }
+        ],
+        "milestones": [],
+        "links": []
+      },
+      "to": {
+        "start": "2026-12-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          },
+          {
+            "id": "b",
+            "title": "B",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b1",
+            "title": "B1",
+            "start": "2026-12-01",
+            "end": "2026-12-10",
+            "parent": "b",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-04",
+                "people": ["p1"]
+              },
+              {
+                "id": "s2",
+                "type": "t",
+                "start": "2026-12-07",
+                "end": "2026-12-10",
+                "people": ["p1"],
+                "flag": {
+                  "kind": "risk",
+                  "reason": "late"
+                }
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "key": "DEMO-1",
+            "source": "demo",
+            "title": "B2",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "b",
+            "values": {
+              "f": "High"
+            }
+          }
+        ],
+        "milestones": [],
+        "links": [
+          {
+            "id": "b1b2",
+            "from": "b1",
+            "to": "b2"
+          }
+        ]
+      },
+      "ids": ["b", "b1", "b2"],
+      "renamed": {},
+      "unlinked": 2
+    }
+  },
+  {
+    "name": "rows land under a parent, after its child",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b1",
+          "title": "B1",
+          "start": "2026-12-01",
+          "end": "2026-12-10",
+          "parent": "b",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-04",
+              "people": ["p1"]
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-12-07",
+              "end": "2026-12-10",
+              "people": ["p1"],
+              "flag": {
+                "kind": "risk",
+                "reason": "late"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "title": "B2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "b",
+          "values": {
+            "f": "High"
+          },
+          "key": "DEMO-1",
+          "source": "demo"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "b1b2",
+          "from": "b1",
+          "to": "b2"
+        },
+        {
+          "id": "ab1",
+          "from": "a",
+          "to": "b1"
+        },
+        {
+          "id": "b2c",
+          "from": "b2",
+          "to": "c"
+        }
+      ]
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08"
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["b"],
+    "place": {
+      "aboveId": "x1",
+      "depth": 1
+    },
+    "api": {
+      "parent": "x",
+      "after": "x1"
+    },
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "c",
+            "title": "C",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          }
+        ],
+        "milestones": [],
+        "links": []
+      },
+      "to": {
+        "start": "2026-12-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "b",
+            "title": "B",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "x"
+          },
+          {
+            "id": "b1",
+            "title": "B1",
+            "start": "2026-12-01",
+            "end": "2026-12-10",
+            "parent": "b",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-04",
+                "people": ["p1"]
+              },
+              {
+                "id": "s2",
+                "type": "t",
+                "start": "2026-12-07",
+                "end": "2026-12-10",
+                "people": ["p1"],
+                "flag": {
+                  "kind": "risk",
+                  "reason": "late"
+                }
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "key": "DEMO-1",
+            "source": "demo",
+            "title": "B2",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "b",
+            "values": {
+              "f": "High"
+            }
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          }
+        ],
+        "milestones": [],
+        "links": [
+          {
+            "id": "b1b2",
+            "from": "b1",
+            "to": "b2"
+          }
+        ]
+      },
+      "ids": ["b", "b1", "b2"],
+      "renamed": {},
+      "unlinked": 2
+    }
+  },
+  {
+    "name": "rows land first at the top",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b1",
+          "title": "B1",
+          "start": "2026-12-01",
+          "end": "2026-12-10",
+          "parent": "b",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-04",
+              "people": ["p1"]
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-12-07",
+              "end": "2026-12-10",
+              "people": ["p1"],
+              "flag": {
+                "kind": "risk",
+                "reason": "late"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "title": "B2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "b",
+          "values": {
+            "f": "High"
+          },
+          "key": "DEMO-1",
+          "source": "demo"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "b1b2",
+          "from": "b1",
+          "to": "b2"
+        },
+        {
+          "id": "ab1",
+          "from": "a",
+          "to": "b1"
+        },
+        {
+          "id": "b2c",
+          "from": "b2",
+          "to": "c"
+        }
+      ]
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08"
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["c"],
+    "place": {
+      "aboveId": null,
+      "depth": 0
+    },
+    "api": {
+      "after": null
+    },
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b",
+            "title": "B",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b1",
+            "title": "B1",
+            "start": "2026-12-01",
+            "end": "2026-12-10",
+            "parent": "b",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-04",
+                "people": ["p1"]
+              },
+              {
+                "id": "s2",
+                "type": "t",
+                "start": "2026-12-07",
+                "end": "2026-12-10",
+                "people": ["p1"],
+                "flag": {
+                  "kind": "risk",
+                  "reason": "late"
+                }
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "key": "DEMO-1",
+            "source": "demo",
+            "title": "B2",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "b",
+            "values": {
+              "f": "High"
+            }
+          }
+        ],
+        "milestones": [],
+        "links": [
+          {
+            "id": "b1b2",
+            "from": "b1",
+            "to": "b2"
+          },
+          {
+            "id": "ab1",
+            "from": "a",
+            "to": "b1"
+          }
+        ]
+      },
+      "to": {
+        "start": "2026-12-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "c",
+            "title": "C",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          }
+        ],
+        "milestones": [],
+        "links": []
+      },
+      "ids": ["c"],
+      "renamed": {},
+      "unlinked": 1
+    }
+  },
+  {
+    "name": "several rows keep their order; one under a picked row rides along",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b1",
+          "title": "B1",
+          "start": "2026-12-01",
+          "end": "2026-12-10",
+          "parent": "b",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-04",
+              "people": ["p1"]
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-12-07",
+              "end": "2026-12-10",
+              "people": ["p1"],
+              "flag": {
+                "kind": "risk",
+                "reason": "late"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "title": "B2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "b",
+          "values": {
+            "f": "High"
+          },
+          "key": "DEMO-1",
+          "source": "demo"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "b1b2",
+          "from": "b1",
+          "to": "b2"
+        },
+        {
+          "id": "ab1",
+          "from": "a",
+          "to": "b1"
+        },
+        {
+          "id": "b2c",
+          "from": "b2",
+          "to": "c"
+        }
+      ]
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08"
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["c", "b1", "b", "a"],
+    "place": null,
+    "api": {},
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [],
+        "milestones": [],
+        "links": []
+      },
+      "to": {
+        "start": "2026-12-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          },
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b",
+            "title": "B",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b1",
+            "title": "B1",
+            "start": "2026-12-01",
+            "end": "2026-12-10",
+            "parent": "b",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-04",
+                "people": ["p1"]
+              },
+              {
+                "id": "s2",
+                "type": "t",
+                "start": "2026-12-07",
+                "end": "2026-12-10",
+                "people": ["p1"],
+                "flag": {
+                  "kind": "risk",
+                  "reason": "late"
+                }
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "key": "DEMO-1",
+            "source": "demo",
+            "title": "B2",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "b",
+            "values": {
+              "f": "High"
+            }
+          },
+          {
+            "id": "c",
+            "title": "C",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          }
+        ],
+        "milestones": [],
+        "links": [
+          {
+            "id": "b1b2",
+            "from": "b1",
+            "to": "b2"
+          },
+          {
+            "id": "ab1",
+            "from": "a",
+            "to": "b1"
+          },
+          {
+            "id": "b2c",
+            "from": "b2",
+            "to": "c"
+          }
+        ]
+      },
+      "ids": ["a", "b", "b1", "b2", "c"],
+      "renamed": {},
+      "unlinked": 0
+    }
+  },
+  {
+    "name": "a child leaves its parent",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b1",
+          "title": "B1",
+          "start": "2026-12-01",
+          "end": "2026-12-10",
+          "parent": "b",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-04",
+              "people": ["p1"]
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-12-07",
+              "end": "2026-12-10",
+              "people": ["p1"],
+              "flag": {
+                "kind": "risk",
+                "reason": "late"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "title": "B2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "b",
+          "values": {
+            "f": "High"
+          },
+          "key": "DEMO-1",
+          "source": "demo"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "b1b2",
+          "from": "b1",
+          "to": "b2"
+        },
+        {
+          "id": "ab1",
+          "from": "a",
+          "to": "b1"
+        },
+        {
+          "id": "b2c",
+          "from": "b2",
+          "to": "c"
+        }
+      ]
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08"
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["b2"],
+    "place": null,
+    "api": {},
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b",
+            "title": "B",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "b1",
+            "title": "B1",
+            "start": "2026-12-01",
+            "end": "2026-12-10",
+            "parent": "b",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-04",
+                "people": ["p1"]
+              },
+              {
+                "id": "s2",
+                "type": "t",
+                "start": "2026-12-07",
+                "end": "2026-12-10",
+                "people": ["p1"],
+                "flag": {
+                  "kind": "risk",
+                  "reason": "late"
+                }
+              }
+            ]
+          },
+          {
+            "id": "c",
+            "title": "C",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          }
+        ],
+        "milestones": [],
+        "links": [
+          {
+            "id": "ab1",
+            "from": "a",
+            "to": "b1"
+          }
+        ]
+      },
+      "to": {
+        "start": "2026-12-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          },
+          {
+            "id": "b2",
+            "key": "DEMO-1",
+            "source": "demo",
+            "title": "B2",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "values": {
+              "f": "High"
+            }
+          }
+        ],
+        "milestones": [],
+        "links": []
+      },
+      "ids": ["b2"],
+      "renamed": {},
+      "unlinked": 2
+    }
+  },
+  {
+    "name": "a collapsed new parent opens",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "collapsed": true
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["a"],
+    "place": {
+      "aboveId": "x",
+      "depth": 1
+    },
+    "api": {
+      "parent": "x"
+    },
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [],
+        "milestones": [],
+        "links": []
+      },
+      "to": {
+        "start": "2026-12-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "x"
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          }
+        ],
+        "milestones": [],
+        "links": []
+      },
+      "ids": ["a"],
+      "renamed": {},
+      "unlinked": 0
+    }
+  },
+  {
+    "name": "a range that would be too long stays",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2020-01-01",
+          "end": "2020-01-05"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "to": {
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2027-01-04",
+          "end": "2027-01-08"
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2027-01-04",
+          "end": "2027-01-08",
+          "parent": "x"
+        },
+        {
+          "id": "y",
+          "title": "Y",
+          "start": "2027-01-11",
+          "end": "2027-01-15"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["a"],
+    "place": null,
+    "api": {},
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [],
+        "milestones": [],
+        "links": []
+      },
+      "to": {
+        "start": "2027-01-01",
+        "end": "2027-03-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2027-01-04",
+            "end": "2027-01-08"
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2027-01-04",
+            "end": "2027-01-08",
+            "parent": "x"
+          },
+          {
+            "id": "y",
+            "title": "Y",
+            "start": "2027-01-11",
+            "end": "2027-01-15"
+          },
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2020-01-01",
+            "end": "2020-01-05"
+          }
+        ],
+        "milestones": [],
+        "links": []
+      },
+      "ids": ["a"],
+      "renamed": {},
+      "unlinked": 0
+    }
+  },
+  {
+    "name": "ids the target has are made anew",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-05",
+              "people": ["p1"]
+            }
+          ]
+        },
+        {
+          "id": "x1",
+          "title": "X1",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "x"
+        },
+        {
+          "id": "z",
+          "title": "Z",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "x1z",
+          "from": "x1",
+          "to": "z"
+        }
+      ]
+    },
+    "to": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "x",
+          "title": "X",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-05",
+              "people": ["p1"]
+            }
+          ]
+        },
+        {
+          "id": "w",
+          "title": "W",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "x1z",
+          "from": "x",
+          "to": "w"
+        }
+      ]
+    },
+    "rows": ["x", "z"],
+    "place": null,
+    "api": {},
+    "expect": {
+      "from": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [],
+        "milestones": [],
+        "links": []
+      },
+      "to": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "labelWidth": 160,
+        "rows": [
+          {
+            "id": "x",
+            "title": "X",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-05",
+                "people": ["p1"]
+              }
+            ]
+          },
+          {
+            "id": "w",
+            "title": "W",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          },
+          {
+            "id": "new-1",
+            "title": "X",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "stages": [
+              {
+                "id": "new-2",
+                "type": "t",
+                "start": "2026-12-01",
+                "end": "2026-12-05",
+                "people": ["p1"]
+              }
+            ]
+          },
+          {
+            "id": "x1",
+            "title": "X1",
+            "start": "2026-12-01",
+            "end": "2026-12-05",
+            "parent": "new-1"
+          },
+          {
+            "id": "z",
+            "title": "Z",
+            "start": "2026-12-01",
+            "end": "2026-12-05"
+          }
+        ],
+        "milestones": [],
+        "links": [
+          {
+            "id": "x1z",
+            "from": "x",
+            "to": "w"
+          },
+          {
+            "id": "new-3",
+            "from": "x1",
+            "to": "z"
+          }
+        ]
+      },
+      "ids": ["new-1", "x1", "z"],
+      "renamed": {
+        "x": "new-1"
+      },
+      "unlinked": 0
+    }
+  },
+  {
+    "name": "a task planned there already refuses the whole move",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b",
+          "title": "B",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "b1",
+          "title": "B1",
+          "start": "2026-12-01",
+          "end": "2026-12-10",
+          "parent": "b",
+          "stages": [
+            {
+              "id": "s1",
+              "type": "t",
+              "start": "2026-12-01",
+              "end": "2026-12-04",
+              "people": ["p1"]
+            },
+            {
+              "id": "s2",
+              "type": "t",
+              "start": "2026-12-07",
+              "end": "2026-12-10",
+              "people": ["p1"],
+              "flag": {
+                "kind": "risk",
+                "reason": "late"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "title": "B2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "b",
+          "values": {
+            "f": "High"
+          },
+          "key": "DEMO-1",
+          "source": "demo"
+        },
+        {
+          "id": "c",
+          "title": "C",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        }
+      ],
+      "milestones": [],
+      "links": [
+        {
+          "id": "b1b2",
+          "from": "b1",
+          "to": "b2"
+        },
+        {
+          "id": "ab1",
+          "from": "a",
+          "to": "b1"
+        },
+        {
+          "id": "b2c",
+          "from": "b2",
+          "to": "c"
+        }
+      ]
+    },
+    "to": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "q",
+          "title": "Q",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "key": "DEMO-1",
+          "source": "demo"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["b"],
+    "place": null,
+    "api": {},
+    "refused": "planned"
+  },
+  {
+    "name": "a branch too deep for the place is refused",
+    "from": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "a",
+          "title": "A",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "a1",
+          "title": "A1",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "a"
+        },
+        {
+          "id": "a2",
+          "title": "A2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "a1"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "to": {
+      "start": "2026-10-01",
+      "end": "2026-12-31",
+      "scale": "week",
+      "labelWidth": 160,
+      "rows": [
+        {
+          "id": "k",
+          "title": "K",
+          "start": "2026-12-01",
+          "end": "2026-12-05"
+        },
+        {
+          "id": "k1",
+          "title": "K1",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "k"
+        },
+        {
+          "id": "k2",
+          "title": "K2",
+          "start": "2026-12-01",
+          "end": "2026-12-05",
+          "parent": "k1"
+        }
+      ],
+      "milestones": [],
+      "links": []
+    },
+    "rows": ["a"],
+    "place": {
+      "aboveId": "k2",
+      "depth": 3
+    },
+    "api": {
+      "parent": "k2"
+    },
+    "refused": "deep"
+  }
+]

@@ -19,6 +19,10 @@ export type ModuleHost = {
    * `base`, the content it was made from, only what differs from that is written.
    */
   syncContent: (id: string, content: unknown, base?: unknown) => void
+  /** The board's other modules of the same kind, as they are now. */
+  siblings: (id: string) => { id: string; title: string; content: unknown }[]
+  /** Writes several modules' contents as one change and one undo step. */
+  writeContents: (contents: Record<string, unknown>) => void
 }
 
 export type ModuleViewProps<C> = {
