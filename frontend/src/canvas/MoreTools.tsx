@@ -49,10 +49,15 @@ export function MoreTools({
   onModule,
 }: Props) {
   const { later, onCloseAutoFocus } = useAfterClose()
-  // What the menu was closed with, for the getting started hints; nothing when it was dismissed.
+  // What the menu was closed with, for the getting started hints; it outdoes the tool in use, which
+  // may be from before, until that changes.
   const chosen = useRef<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
-  if (open && picked) setPicked(null)
+  const [was, setWas] = useState(active)
+  if (active !== was) {
+    setWas(active)
+    setPicked(null)
+  } else if (open && picked) setPicked(null)
   const groups: { name: string; items: Item[] }[] = [
     {
       name: 'Plan',
@@ -117,7 +122,7 @@ export function MoreTools({
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
-        if (!next) setPicked(chosen.current)
+        if (!next) setPicked(chosen.current ?? 'nothing')
         chosen.current = null
         onOpenChange(next)
       }}
@@ -131,7 +136,7 @@ export function MoreTools({
           aria-pressed={active !== null}
           title={withShortcut('module')}
           data-tour="tool-more"
-          data-picked={active ?? picked ?? undefined}
+          data-picked={picked ?? active ?? undefined}
         >
           <Icon className="size-[18px]" strokeWidth={1.75} />
         </Button>

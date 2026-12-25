@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { trackInputModality } from '@/lib/input-modality'
+import { MoreTools } from '@/canvas/MoreTools'
 import { isJql, Toolbar } from '@/canvas/Toolbar'
 
 const task = {
@@ -298,7 +300,7 @@ test('the button of the menu tells what it was closed with, and forgets it', () 
   expect(more.dataset.picked).toBeUndefined()
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
   expect(more.getAttribute('aria-expanded')).toBe('false')
-  expect(more.dataset.picked).toBeUndefined()
+  expect(more.dataset.picked).toBe('nothing')
 })
 
 test('Escape hands the focus back to the menu button for the keyboard, from stickers too', async () => {
@@ -321,4 +323,28 @@ test('Escape hands the focus back to the menu button for the keyboard, from stic
   fireEvent.keyDown(search, { key: 'Escape' })
   await waitFor(() => expect(document.activeElement).toBe(more))
   fireEvent.pointerDown(document.body)
+})
+
+test('a pick from the menu outdoes the tool in use, and a new tool outdoes the pick', () => {
+  function Menu({ active }: { active: 'timer' | 'code' }) {
+    const [open, setOpen] = useState(false)
+    const none = vi.fn()
+    return (
+      <MoreTools
+        {...{ open, active, onTool: none, onImage: none, onStickers: none, onModule: none }}
+        onOpenChange={setOpen}
+      />
+    )
+  }
+  const { rerender } = render(<Menu active="timer" />)
+  const more = screen.getByRole('button', { name: 'More tools' })
+  expect(more.dataset.picked).toBe('timer')
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
+  expect(more.dataset.picked).toBe('gantt')
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(more.dataset.picked).toBe('nothing')
+  rerender(<Menu active="code" />)
+  expect(more.dataset.picked).toBe('code')
 })

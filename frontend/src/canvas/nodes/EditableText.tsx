@@ -62,11 +62,14 @@ export function EditableText({
     [rich, value, markdown],
   )
   const [draft, setDraft] = useState(value)
+  // The text editing started from: a draft equal to it changed nothing, though someone else may
+  // have changed the stored text meanwhile.
+  const [base, setBase] = useState(value)
   useLayoutEffect(() => onSwap?.(), [editing, onSwap])
   useLockedOut(
     editing === 'plain',
     draft,
-    () => draft !== value,
+    () => draft !== base,
     () => setEditing(false),
   )
 
@@ -85,11 +88,12 @@ export function EditableText({
       return
     }
     setDraft(value)
+    setBase(value)
     setEditing(kind())
   }
   const finish = () => {
     setEditing(false)
-    if (draft !== value)
+    if (draft !== base && draft !== value)
       updateNodeData(nodeId, { [field]: draft, ...(rich && { markdown: undefined }) })
   }
 
