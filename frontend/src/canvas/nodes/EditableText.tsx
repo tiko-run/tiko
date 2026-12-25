@@ -1,5 +1,5 @@
 import { useReactFlow } from '@xyflow/react'
-import { useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { takeFresh } from '@/canvas/editing'
 import { cn } from '@/lib/utils'
@@ -92,6 +92,18 @@ export function EditableText({
     if (draft !== value)
       updateNodeData(nodeId, { [field]: draft, ...(rich && { markdown: undefined }) })
   }
+
+  // Far zoom, or someone hiding the frame, unmounts the field without a blur; the draft is kept.
+  const open = useRef({ editing, finish })
+  useEffect(() => {
+    open.current = { editing, finish }
+  })
+  useEffect(
+    () => () => {
+      if (open.current.editing === 'plain') open.current.finish()
+    },
+    [],
+  )
 
   if (!editing) {
     return (

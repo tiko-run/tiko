@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent } from 'react'
+import { useKeyPress } from '@xyflow/react'
 import { STACK } from '@/canvas/stack'
 
 const SLOP = 3
@@ -20,13 +21,15 @@ const onFrameInside = (target: Element) =>
  * a click.
  */
 export function useBoxDrag(enabled: boolean) {
+  // Held Space pans the board, from any spot.
+  const panning = useKeyPress('Space')
   const press = useRef<{ x: number; y: number; id: number; frame: boolean } | null>(null)
 
   const onPointerDownCapture = (event: PointerEvent) => {
     press.current = null
     const target = event.target as Element
     // Shift draws the box over any element by itself; a finger pans, as on the empty board.
-    if (!enabled || event.button !== 0 || !event.isPrimary || event.shiftKey) return
+    if (!enabled || panning || event.button !== 0 || !event.isPrimary || event.shiftKey) return
     if (event.pointerType === 'touch') return
     // Alt drags a copy, of a frame too.
     const frame = onFrameInside(target) && !event.altKey

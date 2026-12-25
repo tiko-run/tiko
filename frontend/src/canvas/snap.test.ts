@@ -88,3 +88,15 @@ describe('matchSize', () => {
     expect(result.guides.every((g) => g.y1 === g.y2)).toBe(true)
   })
 })
+
+it('a match does not take an element under its smallest size', () => {
+  const box = { x: 0, y: 0, width: 120, height: 60 }
+  const near = [{ x: 300, y: 0, width: 116, height: 200 }]
+  const all = { width: true, height: true }
+  expect(matchSize(box, near, 6, 8, all, true)).toMatchObject({ width: 116, height: 58 })
+  expect(matchSize(box, near, 6, 8, all, true, { width: 80, height: 60 })).toEqual({
+    width: 120,
+    height: 60,
+    guides: [],
+  })
+})

@@ -11,6 +11,8 @@ type Hint = {
   anchor?: string
   // A control whose menu is open while this hint shows; the hint moves on once it closes.
   closes?: string
+  // What has to be picked there.
+  picks?: string
   text: string
 }
 
@@ -46,7 +48,7 @@ const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
   set_timer: {
     hints: [
       { anchor: 'tool-more', text: `Click +, or press ${key('timer')}.` },
-      { closes: 'tool-more', text: 'Pick Reminder.' },
+      { closes: 'tool-more', picks: 'timer', text: 'Pick Reminder.' },
       { text: 'Now click a card. The reminder sits next to it.' },
     ],
   },
@@ -57,7 +59,7 @@ const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
   gantt_task: {
     hints: [
       { anchor: 'tool-more', text: `Click +, or press ${key('module')}.` },
-      { closes: 'tool-more', text: 'Pick Gantt.' },
+      { closes: 'tool-more', picks: 'gantt', text: 'Pick Gantt.' },
       {
         text: 'Drag a card onto the chart, or click Add on it and type a task key or a plain task.',
       },
@@ -83,6 +85,7 @@ const CONFETTI_COLORS = [
   'var(--sync-ok)',
 ]
 const GAP = 12
+const WATCHED = ['aria-expanded', 'aria-pressed', 'data-picked']
 const WIDTH = 288
 
 function find(anchor?: string) {
@@ -170,28 +173,32 @@ export default function Coach({
     target.classList.add('coach-target')
     const on = (name: string) => target.getAttribute(name) === 'true'
     const watch = new MutationObserver(() => {
-      if (!on('aria-expanded') && !on('aria-pressed')) return
+      const pick = hints[at + 1]?.picks
       // A tool taken with its key opened no menu, so there is nothing to pick from one.
-      const next = at + (hints[at + 1]?.closes && !on('aria-expanded') ? 2 : 1)
+      const taken = on('aria-pressed') && (!pick || target.dataset.picked === pick)
+      if (!on('aria-expanded') && !taken) return
+      const next = at + (pick && !on('aria-expanded') ? 2 : 1)
       if (next < hints.length) setAt(next)
     })
-    watch.observe(target, { attributes: true, attributeFilter: ['aria-expanded', 'aria-pressed'] })
+    watch.observe(target, { attributes: true, attributeFilter: WATCHED })
     return () => {
       watch.disconnect()
       target.classList.remove('coach-target')
     }
   }, [target, done, at, hints])
 
-  // A pick from an open menu: the hint moves on once the menu closes.
+  // A pick from an open menu: the hint moves on once the menu closes with it, and goes back to
+  // opening the menu when it closes with something else or with nothing.
   const menu = done ? null : find(hint.closes)
   useEffect(() => {
     if (!menu) return
     const watch = new MutationObserver(() => {
-      if (menu.getAttribute('aria-expanded') !== 'true' && at < hints.length - 1) setAt(at + 1)
+      if (menu.getAttribute('aria-expanded') === 'true') return
+      setAt(menu.dataset.picked === hint.picks ? at + 1 : at - 1)
     })
-    watch.observe(menu, { attributes: true, attributeFilter: ['aria-expanded'] })
+    watch.observe(menu, { attributes: true, attributeFilter: WATCHED })
     return () => watch.disconnect()
-  }, [menu, at, hints.length])
+  }, [menu, at, hint.picks])
 
   useEffect(() => onOnboardingDone((doneItem) => doneItem === item && setDone(true)), [item])
 

@@ -118,7 +118,7 @@ export default function App() {
   const current = boardId
     ? [...(mine ?? []), ...(others ?? [])].find((b) => b.id === boardId)
     : undefined
-  useBoardTitle(current?.name)
+  useBoardTitle(signedIn ? current?.name : undefined)
   // A board stays in the list while it is open; one that leaves it is gone for this person.
   const opened = useRef(new Set<string>())
   const meId = auth.data?.me?.id

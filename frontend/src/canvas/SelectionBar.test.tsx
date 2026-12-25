@@ -55,7 +55,7 @@ function renderBar(
     onDuplicate: vi.fn(),
   }
   const { onCollapse, onDuplicate, ...bar } = on
-  render(
+  const ui = (nodes: AppNode[]) => (
     <ReactFlowProvider>
       <div style={{ width: 800, height: 600 }}>
         <ReactFlow nodes={nodes} />
@@ -74,9 +74,10 @@ function renderBar(
           })}
         />
       </div>
-    </ReactFlowProvider>,
+    </ReactFlowProvider>
   )
-  return on
+  const view = render(ui(nodes))
+  return { ...on, show: (next: AppNode[]) => view.rerender(ui(next)) }
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -375,4 +376,17 @@ test('beside a locked element the controls follow the ones that can change', () 
   expect(button('Bold').getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(button('Bold'))
   expect(on.onStyle).toHaveBeenCalledWith({ bold: false })
+})
+
+test('an undo under the open slider brings Mixed back', () => {
+  const at = (opacity: number) => ({ ...shape, data: { ...shape.data, opacity } }) as AppNode
+  const { show } = renderBar([sticky('a', 'yellow'), at(40)])
+  fireEvent.click(button('Color'))
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Opacity' }), { key: 'ArrowLeft' })
+  expect(screen.getByText('95%')).toBeTruthy()
+  const faint = sticky('a', 'yellow')
+  show([{ ...faint, data: { ...faint.data, opacity: 95 } } as AppNode, at(95)])
+  expect(screen.getByText('95%')).toBeTruthy()
+  show([sticky('a', 'yellow'), at(40)])
+  expect(screen.getByText('Mixed')).toBeTruthy()
 })

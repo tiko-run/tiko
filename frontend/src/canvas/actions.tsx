@@ -22,6 +22,7 @@ import {
 import { Fragment, useRef, type ComponentType, type ReactNode } from 'react'
 import type { Place } from '@/canvas/order'
 import type { Kind } from '@/canvas/selection-props'
+import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { menuKeys, type ShortcutId } from '@/lib/shortcuts'
 
 export type ActionId =
@@ -266,8 +267,9 @@ export function useAfterClose() {
       pending.current = action
     },
     onCloseAutoFocus: (event: Event) => {
+      if (!pending.current) return restoreFocusForKeyboard(event)
       event.preventDefault()
-      pending.current?.()
+      pending.current()
       pending.current = null
     },
   }

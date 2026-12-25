@@ -37,6 +37,7 @@ import {
 } from '@/canvas/stickers'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { useReducedMotion } from '@/lib/motion'
 import { ERROR_MS } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -220,6 +221,8 @@ export function StickerPicker({
     />
   )
 
+  const anchor = useRef<HTMLSpanElement>(null)
+
   return (
     <Popover
       open={open}
@@ -230,9 +233,20 @@ export function StickerPicker({
       }}
     >
       <PopoverAnchor asChild>
-        <span className="flex">{children}</span>
+        <span ref={anchor} className="flex">
+          {children}
+        </span>
       </PopoverAnchor>
-      <PopoverContent side="top" sideOffset={10} className="w-[392px] p-0">
+      <PopoverContent
+        side="top"
+        sideOffset={10}
+        className="w-[392px] p-0"
+        onCloseAutoFocus={(event) => {
+          restoreFocusForKeyboard(event)
+          // An anchor is no trigger, so the popover does not know where to return.
+          if (!event.defaultPrevented) anchor.current?.querySelector('button')?.focus()
+        }}
+      >
         <div className="relative border-b p-2">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2" />
           <Input

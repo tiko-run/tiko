@@ -154,6 +154,7 @@ export function matchSize(
   inset: number,
   changing: { width: boolean; height: boolean },
   keepRatio = false,
+  min = { width: 0, height: 0 },
 ) {
   let width = changing.width
     ? nearestSize(
@@ -178,6 +179,12 @@ export function matchSize(
     if (width !== undefined) final.height = (width * box.height) / box.width
     else if (height !== undefined) final.width = (height * box.width) / box.height
   }
+  // The handles stop at the smallest size, and a match must not go under it.
+  if (
+    final.width < Math.min(min.width, box.width) ||
+    final.height < Math.min(min.height, box.height)
+  )
+    return { width: box.width, height: box.height, guides: [] }
   const guides: Guide[] = []
   if (width !== undefined) {
     for (const b of [final, ...others.filter((o) => o.width === width)]) {

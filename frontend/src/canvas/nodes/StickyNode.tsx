@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { MIN_SIZE } from '@/canvas/min-size'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { Ban } from 'lucide-react'
@@ -57,8 +58,8 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
         <Resizer
           isVisible={selected && !readOnly}
           rotation={data.rotation}
-          minWidth={80}
-          minHeight={60}
+          minWidth={MIN_SIZE.sticky.width}
+          minHeight={MIN_SIZE.sticky.height}
         />
         {data.stack && <Pile color={data.color} opacity={data.opacity} />}
         <div

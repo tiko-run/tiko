@@ -142,6 +142,9 @@ const GHOST = 'drag-ghost'
 /** Not a node of the board: a stand-in drawn where a copying drag began. */
 export const isStandIn = (id: string) => id.startsWith(STAY)
 
+/** The board's own node behind a drawn one. */
+export const sourceId = (id: string) => (isStandIn(id) ? id.slice(STAY.length) : id)
+
 /**
  * While a drag copies, the originals look as if they stayed: stand-ins sit where the drag began,
  * and the dragged nodes are drawn as ghosts of the copies.

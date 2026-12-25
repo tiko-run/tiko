@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { AUTH_REQUIRED_EVENT } from '@/api/client'
@@ -205,6 +205,18 @@ test('drops back to the sign-in screen when the session is gone', async () => {
     window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
   })
   expect(await screen.findByLabelText('Password')).toBeInTheDocument()
+})
+
+test('the tab forgets the board once the session is gone', async () => {
+  window.history.replaceState(null, '', '/?board=b1')
+  mockFetch(200, { boards: [summary('b1', 'Roadmap')], all: [] }, signedIn)
+  renderApp()
+  await waitFor(() => expect(document.title).toBe('Roadmap – tiko'))
+  act(() => {
+    window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
+  })
+  expect(await screen.findByLabelText('Password')).toBeInTheDocument()
+  expect(document.title).toBe('tiko')
 })
 
 test('keeps the way into the demo when a visitor is signed out', async () => {

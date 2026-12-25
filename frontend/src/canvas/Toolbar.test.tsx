@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { trackInputModality } from '@/lib/input-modality'
 import { isJql, Toolbar } from '@/canvas/Toolbar'
 
 const task = {
@@ -284,4 +285,40 @@ test('Image under + and I open the picker, and picked files are added', () => {
   fireEvent.change(screen.getByTestId('image-picker'), { target: { files: [shot] } })
   expect(onImages).toHaveBeenCalledWith([shot])
   click.mockRestore()
+})
+
+test('the button of the menu tells what it was closed with, and forgets it', () => {
+  renderToolbar()
+  const more = screen.getByRole('button', { name: 'More tools' })
+  const open = () => fireEvent.keyDown(more, { key: 'Enter' })
+  open()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
+  expect(more.dataset.picked).toBe('gantt')
+  open()
+  expect(more.dataset.picked).toBeUndefined()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  expect(more.dataset.picked).toBeUndefined()
+})
+
+test('Escape hands the focus back to the menu button for the keyboard, from stickers too', async () => {
+  trackInputModality()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ stickers: [] }), { status: 200 })),
+  )
+  renderToolbar()
+  const more = screen.getByRole('button', { name: 'More tools' })
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  more.focus()
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  await waitFor(() => expect(document.activeElement).toBe(more))
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Sticker' }))
+  const search = await screen.findByRole('textbox', { name: 'Search stickers' })
+  await waitFor(() => expect(document.activeElement).toBe(search))
+  fireEvent.keyDown(search, { key: 'Escape' })
+  await waitFor(() => expect(document.activeElement).toBe(more))
+  fireEvent.pointerDown(document.body)
 })

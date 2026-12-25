@@ -86,3 +86,12 @@ test('a frame moves by its title, once selected by any spot, and with Alt as a c
   expect(onPane).not.toHaveBeenCalled()
   expect(onPane.onNode).toHaveBeenCalledTimes(3)
 })
+
+test('with Space held a press inside a frame reaches the board, which pans', () => {
+  const onPane = setup()
+  fireEvent.keyDown(document, { key: ' ', code: 'Space' })
+  drag(screen.getByText('inside'), 40)
+  fireEvent.keyUp(document, { key: ' ', code: 'Space' })
+  expect(onPane.onNode).toHaveBeenCalledOnce()
+  expect(onPane).not.toHaveBeenCalled()
+})

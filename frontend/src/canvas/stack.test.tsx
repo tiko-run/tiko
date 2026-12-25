@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, expect, test, vi } from 'vitest'
 import { useStackPull } from '@/canvas/stack'
 
@@ -17,8 +17,8 @@ beforeAll(() => {
 function setup() {
   const onPull = vi.fn()
   const onNode = vi.fn()
-  function Board() {
-    const { pulled, ...handlers } = useStackPull(true, onPull)
+  function Board({ enabled = true }) {
+    const { pulled, ...handlers } = useStackPull(enabled, onPull)
     const stack = (id: string, extra = '') => (
       <div className={`react-flow__node ${extra}`} data-id={id} onMouseDown={onNode}>
         <div className="sticky-stack">{id}</div>
@@ -33,8 +33,9 @@ function setup() {
       </div>
     )
   }
-  render(<Board />)
-  return { onPull, onNode }
+  const view = render(<Board />)
+  const lose = () => view.rerender(<Board enabled={false} />)
+  return { onPull, onNode, lose, unmount: view.unmount }
 }
 
 const base = { pointerId: 1, isPrimary: true, button: 0, buttons: 1 }
@@ -88,4 +89,29 @@ test('Escape puts the note back; Shift and Alt pull nothing', () => {
   drag('free', { altKey: true })
   drop()
   expect(onPull).not.toHaveBeenCalled()
+})
+
+test('a pull ends with the right to edit, and with the board', () => {
+  const { onPull, lose } = setup()
+  drag('free')
+  lose()
+  expect(screen.queryByText('in hand')).toBeNull()
+  drop()
+  cleanup()
+  const second = setup()
+  drag('free')
+  second.unmount()
+  drop()
+  expect(onPull).not.toHaveBeenCalled()
+  expect(second.onPull).not.toHaveBeenCalled()
+})
+
+test('with Space held a drag from a stack is left to the board', () => {
+  const { onPull, onNode } = setup()
+  fireEvent.keyDown(document, { key: ' ', code: 'Space' })
+  drag('free')
+  drop()
+  fireEvent.keyUp(document, { key: ' ', code: 'Space' })
+  expect(onPull).not.toHaveBeenCalled()
+  expect(onNode).toHaveBeenCalledOnce()
 })

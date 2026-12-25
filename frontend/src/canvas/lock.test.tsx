@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
+import { ReactFlow, ReactFlowProvider, useReactFlow, type NodeProps } from '@xyflow/react'
 import { Toaster } from 'sonner'
 import { expect, test } from 'vitest'
 import { movers } from '@/canvas/align'
@@ -143,4 +143,27 @@ test('a lock set while someone types closes the editor and offers the text', () 
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.getByText('old')).toBeTruthy()
   return screen.findByText('Copy text')
+})
+
+test('a plain field that goes without a blur, as with its frame hidden, keeps the words', () => {
+  let words: unknown
+  function Reader() {
+    const { getNode } = useReactFlow()
+    return <button onClick={() => (words = getNode('a')?.data.text)}>read</button>
+  }
+  const ui = (shown: boolean) => (
+    <ReactFlowProvider>
+      <ReactFlow defaultNodes={[note('a')]} />
+      <Reader />
+      {shown && (
+        <EditableText nodeId="a" value="a" field="text" maxLength={100} placeholder="Note" />
+      )}
+    </ReactFlowProvider>
+  )
+  const view = render(ui(true))
+  fireEvent.doubleClick(screen.getAllByText('a').at(-1)!)
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'typed' } })
+  view.rerender(ui(false))
+  fireEvent.click(screen.getByText('read'))
+  expect(words).toBe('typed')
 })

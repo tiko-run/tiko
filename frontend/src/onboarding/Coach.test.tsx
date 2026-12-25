@@ -24,7 +24,10 @@ test('points at the control, leaves it usable and moves on once it is turned on'
   expect(button).toHaveClass('coach-target')
   fireEvent.click(button)
   expect(clicked).toHaveBeenCalled()
-  act(() => button.setAttribute('aria-pressed', 'true'))
+  // Another tool of the same button is not the one asked for.
+  await act(async () => button.setAttribute('aria-pressed', 'true'))
+  expect(screen.getByRole('status')).toHaveTextContent('Click +, or press R.')
+  act(() => (button.dataset.picked = 'timer'))
   expect(
     await screen.findByText('Now click a card. The reminder sits next to it.'),
   ).toBeInTheDocument()
@@ -36,7 +39,15 @@ test('the reminder picked from the menu asks for a pick first', async () => {
   render(<Coach item="set_timer" onClose={() => {}} />)
   act(() => more.setAttribute('aria-expanded', 'true'))
   expect(await screen.findByText('Pick Reminder.')).toBeInTheDocument()
+  // Dismissed: back to opening it.
   act(() => more.setAttribute('aria-expanded', 'false'))
+  expect(await screen.findByText(/Click \+, or press R/)).toBeInTheDocument()
+  act(() => more.setAttribute('aria-expanded', 'true'))
+  expect(await screen.findByText('Pick Reminder.')).toBeInTheDocument()
+  act(() => {
+    more.dataset.picked = 'timer'
+    more.setAttribute('aria-expanded', 'false')
+  })
   expect(await screen.findByText(/Now click a card/)).toBeInTheDocument()
 })
 
@@ -80,6 +91,9 @@ test('a pick from a menu moves on once the menu closes', async () => {
   render(<Coach item="gantt_task" onClose={() => {}} />)
   act(() => modules.setAttribute('aria-expanded', 'true'))
   expect(await screen.findByText('Pick Gantt.')).toBeInTheDocument()
-  act(() => modules.setAttribute('aria-expanded', 'false'))
+  act(() => {
+    modules.dataset.picked = 'gantt'
+    modules.setAttribute('aria-expanded', 'false')
+  })
   expect(await screen.findByText(/Drag a card onto the chart, or click Add/)).toBeInTheDocument()
 })

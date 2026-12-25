@@ -191,6 +191,19 @@ def test_a_frame_of_a_running_vote_is_not_hidden():
         plan(nodes, {}, change(id="f", hidden=True), frozenset({"n"}))
 
 
+def test_an_element_of_a_running_vote_does_not_go_into_a_hidden_frame():
+    nodes = {"f": node("frame", 0, 0), "n": node("sticky", 900, 20)}
+    hide, into = Change(id="f", hidden=True), Change(id="n", frame="f")
+    batches = [[hide, into], [into, hide]]
+    for changes in batches:
+        with pytest.raises(VoteRunning):
+            plan(nodes, {}, Batch(changes=changes), frozenset({"n"}))
+    hidden, _, _ = plan(nodes, {}, Batch(changes=[hide]))
+    with pytest.raises(VoteRunning):
+        plan(hidden, {}, Batch(changes=[into]), frozenset({"n"}))
+    assert plan(hidden, {}, Batch(changes=[into]))[0]["n"]["place"]["parentId"] == "f"
+
+
 def test_only_a_note_becomes_a_stack():
     nodes = {"n": node("sticky", 0, 0), "t": node("text", 0, 0)}
     planned, _, _ = plan(nodes, {}, change(id="n", stack=True))

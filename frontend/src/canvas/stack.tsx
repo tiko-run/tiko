@@ -1,5 +1,6 @@
-import type { XYPosition } from '@xyflow/react'
+import { useKeyPress, type XYPosition } from '@xyflow/react'
 import {
+  useEffect,
   useRef,
   useState,
   type SyntheticEvent,
@@ -85,11 +86,19 @@ export function useStackPull(enabled: boolean, onPull: (pulled: Pulled) => void)
   const [pulled, setPulled] = useState<Pulled | null>(null)
   // The press belongs to the pull: xyflow would move the stack with it.
   const pressed = useRef(false)
+  // Held Space pans the board, from a stack too.
+  const panning = useKeyPress('Space')
+  const stop = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (!enabled) stop.current?.()
+  }, [enabled])
+  useEffect(() => () => stop.current?.(), [])
 
   const onPointerDownCapture = (event: ReactPointerEvent) => {
     pressed.current = false
     // Shift selects and Alt copies the stack itself.
-    if (!enabled || event.button !== 0 || !event.isPrimary || event.shiftKey || event.altKey) return
+    if (!enabled || panning || event.button !== 0 || !event.isPrimary) return
+    if (event.shiftKey || event.altKey) return
     const id = stackAt(event.target as Element)
     if (!id) return
     pressed.current = true
@@ -104,6 +113,7 @@ export function useStackPull(enabled: boolean, onPull: (pulled: Pulled) => void)
       if (moving) setPulled({ id, at: { x: e.clientX, y: e.clientY } })
     }
     const finish = () => {
+      stop.current = null
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
@@ -123,6 +133,7 @@ export function useStackPull(enabled: boolean, onPull: (pulled: Pulled) => void)
       e.stopPropagation()
       finish()
     }
+    stop.current = finish
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)

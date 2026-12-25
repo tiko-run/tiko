@@ -1,5 +1,6 @@
 import { useReactFlow, useStore, type NodeProps } from '@xyflow/react'
 import { Eye, EyeOff } from 'lucide-react'
+import { MIN_SIZE } from '@/canvas/min-size'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { memo, useContext } from 'react'
 import { EditableText } from '@/canvas/nodes/EditableText'
@@ -60,7 +61,11 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
         style={{ background: tint, opacity }}
       />
       {data.hidden && <HiddenContent id={id} />}
-      <Resizer isVisible={selected && !readOnly} minWidth={160} minHeight={120} />
+      <Resizer
+        isVisible={selected && !readOnly}
+        minWidth={MIN_SIZE.frame.width}
+        minHeight={MIN_SIZE.frame.height}
+      />
       <div
         className="frame-title absolute bottom-full left-0 mb-1 max-w-full text-[13px] font-medium"
         style={{ opacity }}

@@ -35,7 +35,7 @@ from app.domain.errors import (
     VoteRunning,
 )
 from app.domain.gantt_move import GanttMove, MoveResult, move_rows
-from app.domain.live import held, repaired
+from app.domain.live import held, out_of_sight, repaired
 from app.domain.marks import read_marks
 from app.domain.modules import validate_module
 
@@ -1019,6 +1019,8 @@ class _Plan:
             now = self.nodes.get(node_id)
             if held(before, now) is not now:
                 raise ElementLocked(f"{node_id} is locked in place; send locked: false first.")
+        for node_id in out_of_sight(self.nodes, self.before, self.locked):
+            raise VoteRunning(f"{node_id} is in a running vote and cannot go into a hidden frame.")
         good, kept, notes = repaired(self.nodes, self.edges, self.before, self.changed, self.locked)
         if notes or good != self.nodes or kept != self.edges:
             reason = notes[0].replace("_", " ") if notes else "board rules"

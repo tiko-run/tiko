@@ -10,6 +10,7 @@ import {
 } from '@xyflow/react'
 import { useCallback, useRef, useState } from 'react'
 import { matchSize, snap, type Box, type Guide } from '@/canvas/snap'
+import { MIN_SIZE } from '@/canvas/min-size'
 import type { AppNode } from '@/canvas/types'
 
 // How close in screen pixels an edge or size must come before it snaps, at any zoom.
@@ -88,6 +89,8 @@ export function useGuides(onNodesChange: OnNodesChange<AppNode>) {
       })
       if (!moving.length || free) {
         setGuides((current) => (current.length ? [] : current))
+        // Moved freely since the last snap: letting go must not bring that place back.
+        if (free && (drags || resize)) last.current = null
         const snapped = last.current
         if (!snapped) return onNodesChange(changes)
         let ended = false
@@ -171,6 +174,7 @@ export function useGuides(onNodesChange: OnNodesChange<AppNode>) {
           height: box.height !== node.measured.height,
         },
         shift || node.type === 'image',
+        MIN_SIZE[node.type as keyof typeof MIN_SIZE],
       )
       setGuides(result.guides)
       const next: NodeChange<AppNode>[] = [

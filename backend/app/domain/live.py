@@ -7,6 +7,7 @@ instead, a row per entry (`gantt_shape`, spec 063); everything outside this modu
 binding of the web app reads it joined, as `content`.
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from pycrdt import Doc, Map
@@ -253,6 +254,9 @@ def repaired(
             shown = {k: v for k, v in frame["data"].items() if k != "hidden"}
             good[node_id] = {**frame, "data": shown}
             notes.append("locked_restored")
+    for node_id in out_of_sight(good, previous, locked):
+        good[node_id] = {**good[node_id], "place": previous[node_id]["place"]}
+        notes.append("locked_restored")
 
     # Elements people locked in place stay as they were until an update takes the lock off.
     if hold:
@@ -338,6 +342,20 @@ def _mended(node: dict[str, Any], was: dict[str, Any] | None, fix: Any) -> tuple
     if not notes:
         return node, notes
     return {**node, "data": {**node["data"], "content": content}}, notes
+
+
+def out_of_sight(nodes: Stored, previous: Stored, locked: Collection[str]) -> list[str]:
+    """Elements of a running vote that were moved into a frame that hides what it holds."""
+    moved = []
+    for node_id in locked:
+        if node_id not in nodes or node_id not in previous:
+            continue
+        parent = nodes[node_id]["place"].get("parentId")
+        if parent == previous[node_id]["place"].get("parentId") or parent not in nodes:
+            continue
+        if nodes[parent]["data"].get("hidden"):
+            moved.append(node_id)
+    return sorted(moved)
 
 
 def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:

@@ -805,10 +805,11 @@ function OpacitySlider({
   const [value, setValue] = useState(start)
   const [moved, setMoved] = useState(false)
   // An undo while the popover is open moves the selection under the slider.
-  const [was, setWas] = useState(start)
-  if (start !== was) {
-    setWas(start)
+  const [was, setWas] = useState({ start, mixed })
+  if (start !== was.start || mixed !== was.mixed) {
+    setWas({ start, mixed })
     setValue(start)
+    setMoved(false)
   }
   return (
     <div className="flex items-center gap-3">

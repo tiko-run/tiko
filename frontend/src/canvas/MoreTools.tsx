@@ -1,5 +1,5 @@
 import { AlarmClock, Code, ImagePlus, Plus, Sticker, type LucideIcon } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useAfterClose } from '@/canvas/actions'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,6 +49,10 @@ export function MoreTools({
   onModule,
 }: Props) {
   const { later, onCloseAutoFocus } = useAfterClose()
+  // What the menu was closed with, for the getting started hints; nothing when it was dismissed.
+  const chosen = useRef<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  if (open && picked) setPicked(null)
   const groups: { name: string; items: Item[] }[] = [
     {
       name: 'Plan',
@@ -110,7 +114,15 @@ export function MoreTools({
 
   return (
     // Not modal: the hint of the getting started list beside it can still be closed.
-    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setPicked(chosen.current)
+        chosen.current = null
+        onOpenChange(next)
+      }}
+      modal={false}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           variant={open || active ? 'secondary' : 'ghost'}
@@ -119,6 +131,7 @@ export function MoreTools({
           aria-pressed={active !== null}
           title={withShortcut('module')}
           data-tour="tool-more"
+          data-picked={active ?? picked ?? undefined}
         >
           <Icon className="size-[18px]" strokeWidth={1.75} />
         </Button>
@@ -139,7 +152,10 @@ export function MoreTools({
                 key={id}
                 className="gap-3"
                 aria-label={name}
-                onSelect={after ? later(run) : run}
+                onSelect={() => {
+                  chosen.current = id
+                  ;(after ? later(run) : run)()
+                }}
               >
                 <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-md">
                   <ItemIcon className="size-[18px]" strokeWidth={1.75} />

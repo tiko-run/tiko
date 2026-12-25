@@ -43,6 +43,7 @@ import {
   dragCopy,
   edgesToStandIns,
   isStandIn,
+  sourceId,
   withStandIns,
   withoutStandIns,
   clipboardId,
@@ -502,7 +503,7 @@ export function BoardCanvas({
     const standing = copying ? withStandIns(painted, dragFrom) : painted
     const raised = raiseAnchors(
       standing.map((n) =>
-        asHidden(asLocked(withHandles(n), fixed.has(n.id)), gone.nodes.has(n.id)),
+        asHidden(asLocked(withHandles(n), fixed.has(n.id)), gone.nodes.has(sourceId(n.id))),
       ),
       (copying ? edgesToStandIns(labels.shown, standing) : labels.shown).map((e) =>
         gone.edges.has(e.id) ? { ...e, hidden: true } : e,

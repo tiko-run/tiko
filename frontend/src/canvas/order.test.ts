@@ -32,3 +32,19 @@ test('locked elements keep their place and nothing to move changes nothing', () 
   const top = [node('a'), node('b', 'sticky', picked)]
   expect(restacked(top, 'front')).toBe(top)
 })
+
+test('an element moves only among those of its own frame, as the board stores it', () => {
+  const nodes = [
+    node('f', 'frame'),
+    node('a', 'sticky', { ...picked, parentId: 'f' }),
+    node('b', 'sticky', { parentId: 'f' }),
+    node('x'),
+  ]
+  expect(ids(restacked(nodes, 'front'))).toBe('fbax')
+  expect(restacked(restacked(nodes, 'front'), 'front').map((n) => n.id)).toEqual([
+    'f',
+    'b',
+    'a',
+    'x',
+  ])
+})
