@@ -1809,6 +1809,7 @@ export function BoardCanvas({
             placing && 'placing',
             voting.host.active && 'voting',
             tool === 'hand' && 'cursor-grab',
+            inBar.length > 1 && 'several-selected',
           ]
             .filter(Boolean)
             .join(' ')}

@@ -361,6 +361,13 @@
   pointer-events: auto;
 }
 
+/* These belong to one element: with several selected the bar reacts for all of them, and nothing
+   turns them together. */
+.react-flow.several-selected .react-flow__node.selected .reactions:not(.picking) .reaction-add,
+.react-flow.several-selected .rotate-spot {
+  display: none;
+}
+
 /* A side grip is 8 screen pixels wide at any zoom; the visible line stays 1px. */
 .react-flow__resize-control {
   z-index: 1;
