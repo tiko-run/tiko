@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-25
+
 ### Added
 
 - Make the line that matters stand out: bold, italic, struck words, links and lists inside sticky notes, texts and shapes. Select words and paste an address to turn them into a link, and choose what any link says. AI agents write formatted notes too. See [Format text](https://docs.tiko.run/on-the-board/#format-text).

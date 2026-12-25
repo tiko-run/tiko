@@ -30,10 +30,10 @@ With a key that can also write, it can:
 - **Lay cards out** in rows or a column per status, sorted by key or status, in as many columns as fit a frame: "put DEMO-1 to DEMO-12 in the narrow frame, by key, and fit the frame". New cards, notes and frames can land exactly where the agent puts them.
 - **Keep a Gantt plan current:** "from these notes: add DEMO-14 under Payments, move Search two weeks later". It adds, moves and removes rows, adds a goal with the tasks under it and what blocks it, shifts dates, links rows to tasks, cuts them into stages with people, ticks stages done, and sets milestones and dependencies, all in one change. A plan someone made by hand needs a key with full access, and tiko saves a copy of the board before every change to a plan. Changes the agent makes one after another, with nobody else editing in between, share one copy: restoring it undoes all of them.
 - **Show a big change first:** "show me what tidying the Archive frame would do, then do it". The agent tries the change, tells you what would move or go, and makes it after your yes.
-- **Write formatted notes** (coming in the next release): bold, italic, links on words and lists.
-- **Move work between plans** (coming in the next release): "move what is not done to the Q1 Gantt". Stages, people and dates go along.
-- **Lock in place** (coming in the next release): "lock the team frames", or unlock them. A locked element keeps its place, size, text and look until someone unlocks it; the rows of a locked Gantt can still change.
-- **Group elements** (coming in the next release): "group the heading with its notes". People then select and move them together.
+- **Write formatted notes**: bold, italic, links on words and lists.
+- **Move work between plans**: "move what is not done to the Q1 Gantt". Stages, people and dates go along.
+- **Lock in place**: "lock the team frames", or unlock them. A locked element keeps its place, size, text and look until someone unlocks it; the rows of a locked Gantt can still change.
+- **Group elements**: "group the heading with its notes". People then select and move them together.
 - **Tidy what is there:** colours, bold, text size, opacity, rotation: "make the headings bold and colour the blocked frame pink".
 - **Set reminders,** at a time or for when a task on the board moves: "remind me at 3 pm to call about DEMO-4", "tell me when DEMO-2 leaves In progress". A reminder rings in tiko while the board is open in a tab; the agent cannot reach you anywhere else. It also ticks reminders done, or brings one back.
 

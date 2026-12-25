@@ -45,15 +45,15 @@ Press `?` in the app to see this list. `⌘` is `Ctrl` on Windows and Linux.
 | `⇧⌘V` | Paste as code |
 | `⌘D` | Duplicate |
 | `Alt` + drag | Drag a copy, the original stays |
-| `⌘G` | Group (coming in the next release) |
-| `⌘⇧G` | Ungroup (coming in the next release) |
-| `⌘⇧L` | Lock or unlock (coming in the next release) |
-| `]` | Bring to front (coming in the next release) |
-| `[` | Send to back (coming in the next release) |
+| `⌘G` | Group |
+| `⌘⇧G` | Ungroup |
+| `⌘⇧L` | Lock or unlock |
+| `]` | Bring to front |
+| `[` | Send to back |
 | `⌘A` | Select all |
 | `Enter` | Label the selected arrow |
-| `⌘B`, `⌘I`, `⇧⌘X` | Bold, italic, struck words while editing a text (coming in the next release) |
-| `⌘K` while editing a text | Link on words (coming in the next release) |
+| `⌘B`, `⌘I`, `⇧⌘X` | Bold, italic, struck words while editing a text |
+| `⌘K` while editing a text | Link on words |
 | `Delete`, `Backspace` | Delete selection |
 | `Shift` + click | Add to selection |
 
