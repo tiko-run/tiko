@@ -1,3 +1,4 @@
+import { hiddenIds } from '@/canvas/hidden'
 import type { XYPosition } from '@xyflow/react'
 import { absolute, framesFirst } from '@/canvas/frames'
 import type { AppNode, TaskCardData, ModuleData } from '@/canvas/types'
@@ -41,6 +42,7 @@ function contains(node: AppNode, byId: Map<string, AppNode>, point: XYPosition, 
 export function dropTimers(nodes: AppNode[], droppedIds: string[]): AppNode[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const dropped = new Set(droppedIds)
+  const hidden = hiddenIds(nodes)
   let changed = false
 
   const next = nodes.map((node) => {
@@ -48,7 +50,9 @@ export function dropTimers(nodes: AppNode[], droppedIds: string[]): AppNode[] {
     const position = absolute(node, byId)
     const center = { x: position.x + TIMER_SIZE / 2, y: position.y + TIMER_SIZE / 2 }
     const holder = holderOf(node, byId)
-    const target = nodes.findLast((n) => holdsTimers(n) && contains(n, byId, center))
+    const target = nodes.findLast(
+      (n) => holdsTimers(n) && !hidden.has(n.id) && contains(n, byId, center),
+    )
     if (target && target.id !== holder?.id) {
       changed = true
       return { ...node, parentId: target.id, position: BESIDE }

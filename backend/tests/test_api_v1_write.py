@@ -789,3 +789,38 @@ def test_marks_go_in_and_out_and_text_stays_the_words(setup):
     key.patch(url, json={"changes": [{"id": "m1", "text": "Later"}]})
     note = elements(key, board_id)["m1"]
     assert (note["text"], note["markdown"]) == ("Later", None)
+
+
+def test_retro_looks_are_written_and_read_back(setup):
+    board_id, key = setup
+    made = add(
+        key,
+        board_id,
+        {
+            "id": "pile",
+            "kind": "note",
+            "text": "Went well",
+            "stack": True,
+            "font_size": 24,
+            "align": "center",
+        },
+        {"id": "plain", "kind": "text", "text": "Title", "size": "large"},
+    )
+    assert made.status_code == 200, made.json()
+    url = f"/api/v1/boards/{board_id}/elements"
+    assert key.patch(url, json={"changes": [{"id": "f1", "hidden": True}]}).status_code == 200
+    now = elements(key, board_id)
+    assert (now["pile"]["stack"], now["pile"]["font_size"], now["pile"]["align"]) == (
+        True,
+        24,
+        "center",
+    )
+    assert (now["plain"]["size"], now["plain"]["font_size"]) == ("large", None)
+    assert now["f1"]["hidden"] is True and now["n1"]["stack"] is False
+    for odd in (
+        {"id": "f1", "stack": True},
+        {"id": "n1", "font_size": 200},
+        {"id": "n1", "align": "justify"},
+        {"id": "f1", "hidden": None},
+    ):
+        assert key.patch(url, json={"changes": [odd]}).status_code == 422, odd

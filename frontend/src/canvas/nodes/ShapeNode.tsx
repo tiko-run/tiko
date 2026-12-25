@@ -51,9 +51,10 @@ function ShapeNodeView({ id, data, selected, width = 0, height = 0 }: NodeProps<
         </svg>
         <div
           className={cn('shape-text', !data.text && !selected && 'shape-text-empty')}
+          data-align={data.align}
           style={{
             inset: textInset(data.shape),
-            fontSize: textPx('shape', data.size),
+            fontSize: textPx('shape', data.size, data.font),
             fontWeight: data.bold ? 600 : undefined,
           }}
         >

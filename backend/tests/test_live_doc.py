@@ -679,3 +679,28 @@ def test_a_dry_run_sees_an_edit_made_between_unlocking_and_locking_again():
     fixed, _ = live.repair(last)
     assert seen["s"]["place"]["x"] == 99
     assert seen == from_board(fixed)[0]
+
+
+def test_an_element_of_a_vote_dragged_into_a_hidden_frame_comes_back():
+    start = board([frame("f") | {"data": {"title": "", "hidden": True}}, sticky("s")])
+    live = LiveDoc()
+    live.apply_json(start)
+    last, _ = live.repair(start)
+    with live.doc.transaction():
+        live.doc["nodes"]["s"]["place"] = {"x": 10, "y": 10, "parentId": "f"}
+    fixed, notes = live.repair(last, frozenset({"s"}))
+    assert notes == ["locked_restored"]
+    assert "parentId" not in {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]
+
+
+def test_a_frame_holding_a_vote_comes_back_into_view():
+    live, last = locked_board()
+    with live.doc.transaction():
+        live.doc["nodes"]["f"]["data"]["hidden"] = True
+    held_back, notes = live.repair(last, frozenset({"s"}))
+    assert notes == ["locked_restored"]
+    assert "hidden" not in {n["id"]: n for n in as_json(held_back)["nodes"]}["f"]["data"]
+    with live.doc.transaction():
+        live.doc["nodes"]["f"]["data"]["hidden"] = True
+    _, notes = live.repair(held_back)
+    assert notes == []

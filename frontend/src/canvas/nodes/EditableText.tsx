@@ -1,5 +1,5 @@
 import { useReactFlow } from '@xyflow/react'
-import { useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { takeFresh } from '@/canvas/editing'
 import { cn } from '@/lib/utils'
@@ -62,11 +62,14 @@ export function EditableText({
     [rich, value, markdown],
   )
   const [draft, setDraft] = useState(value)
+  // The text editing started from: a draft equal to it changed nothing, though someone else may
+  // have changed the stored text meanwhile.
+  const [base, setBase] = useState(value)
   useLayoutEffect(() => onSwap?.(), [editing, onSwap])
   useLockedOut(
     editing === 'plain',
     draft,
-    () => draft !== value,
+    () => draft !== base,
     () => setEditing(false),
   )
 
@@ -85,13 +88,26 @@ export function EditableText({
       return
     }
     setDraft(value)
+    setBase(value)
     setEditing(kind())
   }
   const finish = () => {
     setEditing(false)
-    if (draft !== value)
+    if (draft !== base && draft !== value)
       updateNodeData(nodeId, { [field]: draft, ...(rich && { markdown: undefined }) })
   }
+
+  // Far zoom, or someone hiding the frame, unmounts the field without a blur; the draft is kept.
+  const open = useRef({ editing, finish })
+  useEffect(() => {
+    open.current = { editing, finish }
+  })
+  useEffect(
+    () => () => {
+      if (open.current.editing === 'plain') open.current.finish()
+    },
+    [],
+  )
 
   if (!editing) {
     return (

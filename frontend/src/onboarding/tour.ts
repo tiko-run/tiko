@@ -35,15 +35,15 @@ export const STEPS: Step[] = [
   },
   {
     id: 'timer',
-    anchor: 'tool-timer',
+    anchor: 'tool-more',
     title: 'Set a reminder',
-    text: `A reminder by a card goes off later or on a status change. Find them all top right or in the main menu. ${key('timer')}`,
+    text: `Pick it under <b>+</b>, click a card: it goes off later or on a status change. All of them are top right. ${key('timer')}`,
   },
   {
     id: 'gantt',
-    anchor: 'tool-module',
+    anchor: 'tool-more',
     title: 'Plan on a Gantt',
-    text: `Add a Gantt chart from Modules and drag cards onto it. Bars keep the live status. ${key('module')}`,
+    text: `Add a Gantt chart from <b>+</b> and drag cards onto it. Bars keep the live status. ${key('module')}`,
   },
   {
     id: 'focus',

@@ -5,8 +5,8 @@ import {
   Frame,
   Hand,
   ImagePlus,
-  LayoutTemplate,
   MousePointer2,
+  Plus,
   Shapes,
   Sticker,
   StickyNote,
@@ -20,6 +20,7 @@ import { getTracker } from '@/api/settings'
 import { searchTasks, type Task } from '@/api/tasks'
 import { CalDavPicker } from '@/canvas/CalDavPicker'
 import { useImagePicker } from '@/canvas/ImagePicker'
+import { MoreTools } from '@/canvas/MoreTools'
 import { StickerPicker } from '@/canvas/StickerPicker'
 import type { StickerChoice } from '@/canvas/stickers'
 import { SHAPES, shapePath, type ShapeKind } from '@/canvas/shapes'
@@ -36,7 +37,6 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import { ModulePicker } from '@/modules/ModulePicker'
 import { MODULES } from '@/modules/registry'
 import { useCommands } from '@/search/commands'
 import { JqlInput, keepOpenWhileSuggesting, useJqlCount } from '@/canvas/JqlInput'
@@ -47,14 +47,15 @@ import { readRecentInputs, rememberInput } from '@/lib/recent-inputs'
 
 export type Tool = 'select' | 'hand' | 'frame' | 'sticky' | 'text' | 'code' | 'shape' | 'timer'
 
-const TOOLS: { tool: Exclude<Tool, 'shape'>; Icon: LucideIcon }[] = [
+type Direct = { tool: 'select' | 'hand' | 'sticky' | 'text' | 'frame'; Icon: LucideIcon }
+const MODES: Direct[] = [
   { tool: 'select', Icon: MousePointer2 },
   { tool: 'hand', Icon: Hand },
-  { tool: 'frame', Icon: Frame },
+]
+const PLACED: Direct[] = [
   { tool: 'sticky', Icon: StickyNote },
   { tool: 'text', Icon: Type },
-  { tool: 'code', Icon: Code },
-  { tool: 'timer', Icon: AlarmClock },
+  { tool: 'frame', Icon: Frame },
 ]
 
 // Tools that place an element; the palette offers them as "Add …".
@@ -65,6 +66,8 @@ const PLACE_COMMANDS = [
   { tool: 'frame', title: 'Add frame', Icon: Frame },
   { tool: 'timer', title: 'Add reminder', Icon: AlarmClock },
 ] as const
+
+const Divider = () => <span aria-hidden className="bg-border mx-1 h-5 w-px" />
 
 // Input with a JQL operator that is not just keys and links is a query; a lone typo stays a key.
 const JQL_OPERATOR = /[=~<>!]|\b(in|is|was|changed)\b/i
@@ -333,7 +336,7 @@ export function Toolbar({
   const { input: imagePicker, open: pickImages } = useImagePicker(onImages)
   const [shapesOpen, setShapesOpen] = useState(false)
   const [stickersOpen, setStickersOpen] = useState(false)
-  const [modulesOpen, setModulesOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   // The toolbar is on screen only on a board the person can edit, where the tour may start.
   useAutoTour()
 
@@ -348,7 +351,7 @@ export function Toolbar({
   useShortcut('image', pickImages)
   useShortcut('sticker', () => setStickersOpen(true))
   useShortcut('card', () => setOpen(true))
-  useShortcut('module', () => setModulesOpen(true))
+  useShortcut('module', () => setMoreOpen(true))
   useCommands([
     ...PLACE_COMMANDS.map(({ tool: value, title, Icon }) => ({
       id: `tool:${value}`,
@@ -395,11 +398,11 @@ export function Toolbar({
     },
     {
       id: 'tool:module',
-      title: 'Add module',
+      title: 'More tools',
       group: 'Commands',
-      Icon: LayoutTemplate,
+      Icon: Plus,
       shortcut: 'module',
-      run: () => setModulesOpen(true),
+      run: () => setMoreOpen(true),
     },
     ...MODULES.map((def) => ({
       id: `module:${def.kind}`,
@@ -411,22 +414,47 @@ export function Toolbar({
     })),
   ])
 
+  const direct = ({ tool: value, Icon }: Direct) => (
+    <Button
+      key={value}
+      variant={tool === value ? 'secondary' : 'ghost'}
+      size="icon"
+      aria-label={SHORTCUTS[value].label}
+      aria-pressed={tool === value}
+      title={withShortcut(value)}
+      onClick={() => onTool(value)}
+    >
+      <Icon className="size-[18px]" strokeWidth={1.75} />
+    </Button>
+  )
+
   return (
     <div className="bg-card absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border p-1 shadow-md">
-      {TOOLS.map(({ tool: value, Icon }) => (
-        <Button
-          key={value}
-          variant={tool === value ? 'secondary' : 'ghost'}
-          size="icon"
-          aria-label={SHORTCUTS[value].label}
-          aria-pressed={tool === value}
-          title={withShortcut(value)}
-          data-tour={value === 'timer' ? 'tool-timer' : undefined}
-          onClick={() => onTool(value)}
+      {MODES.map(direct)}
+      <Divider />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant={open ? 'secondary' : 'ghost'}
+            size="icon"
+            aria-label={SHORTCUTS.card.label}
+            title={withShortcut('card')}
+            data-tour="tool-card"
+          >
+            <TicketPlus className="size-[18px]" strokeWidth={1.75} />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          sideOffset={10}
+          className="w-96 p-2"
+          onEscapeKeyDown={keepOpenWhileSuggesting}
+          onInteractOutside={keepOpenWhileAsking}
         >
-          <Icon className="size-[18px]" strokeWidth={1.75} />
-        </Button>
-      ))}
+          <CardSources onAdd={onAddCards} onDone={() => setOpen(false)} />
+        </PopoverContent>
+      </Popover>
+      {PLACED.map(direct)}
       <Popover open={shapesOpen} onOpenChange={setShapesOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -466,60 +494,19 @@ export function Toolbar({
           ))}
         </PopoverContent>
       </Popover>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={SHORTCUTS.image.label}
-        title={withShortcut('image')}
-        onClick={pickImages}
-      >
-        <ImagePlus className="size-[18px]" strokeWidth={1.75} />
-      </Button>
+      <Divider />
       {imagePicker}
-      <StickerPicker open={stickersOpen} onOpenChange={setStickersOpen} onPick={onSticker} />
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant={open ? 'secondary' : 'ghost'}
-            size="icon"
-            aria-label={SHORTCUTS.card.label}
-            title={withShortcut('card')}
-            data-tour="tool-card"
-          >
-            <TicketPlus className="size-[18px]" strokeWidth={1.75} />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          side="top"
-          sideOffset={10}
-          className="w-96 p-2"
-          onEscapeKeyDown={keepOpenWhileSuggesting}
-          onInteractOutside={keepOpenWhileAsking}
-        >
-          <CardSources onAdd={onAddCards} onDone={() => setOpen(false)} />
-        </PopoverContent>
-      </Popover>
-      <Popover open={modulesOpen} onOpenChange={setModulesOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant={modulesOpen ? 'secondary' : 'ghost'}
-            size="icon"
-            aria-label={SHORTCUTS.module.label}
-            title={withShortcut('module')}
-            data-tour="tool-module"
-          >
-            <LayoutTemplate className="size-[18px]" strokeWidth={1.75} />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="top" sideOffset={10} className="w-80 p-1">
-          <ModulePicker
-            onPick={(kind) => {
-              onAddModule(kind)
-              setModulesOpen(false)
-            }}
-          />
-        </PopoverContent>
-      </Popover>
+      <StickerPicker open={stickersOpen} onOpenChange={setStickersOpen} onPick={onSticker}>
+        <MoreTools
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          active={stickersOpen ? 'sticker' : tool === 'code' || tool === 'timer' ? tool : null}
+          onTool={onTool}
+          onImage={pickImages}
+          onStickers={() => setStickersOpen(true)}
+          onModule={onAddModule}
+        />
+      </StickerPicker>
     </div>
   )
 }

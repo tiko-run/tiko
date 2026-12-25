@@ -1182,7 +1182,7 @@ const WORK: GanttContent = {
 
 test('working days only is switched on in the Gantt options', () => {
   renderGantt({}, content, PLANNING)
-  fireEvent.keyDown(screen.getByRole('button', { name: 'More Gantt options' }), { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Gantt options' }), { key: 'Enter' })
   fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Working days only' }))
   expect(current().workingDays).toBe(true)
 })

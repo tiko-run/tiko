@@ -60,6 +60,15 @@ export function useTextEditing() {
   )
 }
 
+/** The element whose text is edited here; like `useTextEditing`, it stays quiet while typing. */
+export function useEditedId() {
+  return useSyncExternalStore(
+    subscribe,
+    () => session?.id ?? null,
+    () => null,
+  )
+}
+
 type Editor = typeof import('@/canvas/nodes/RichEditor')
 let editor: Editor | null = null
 

@@ -131,12 +131,16 @@ export function useInVote(id: string) {
   return Boolean(round?.elements.includes(id))
 }
 
-const votable = (type: string | undefined) => type === 'sticky' || type === 'task_card'
+// A stack is a tool, not an idea to vote on.
+const votable = (node: AppNode) =>
+  (node.type === 'sticky' && !node.data.stack) || node.type === 'task_card'
 
 /** The notes and cards a vote takes from a selection: picked ones and those in picked frames. */
 export function voteElements(nodes: AppNode[]): string[] {
-  const frames = new Set(nodes.filter((n) => n.selected && n.type === 'frame').map((n) => n.id))
+  const frames = new Set(
+    nodes.filter((n) => n.selected && n.type === 'frame' && !n.data.hidden).map((n) => n.id),
+  )
   return nodes
-    .filter((n) => votable(n.type) && (n.selected || (n.parentId && frames.has(n.parentId))))
+    .filter((n) => votable(n) && (n.selected || (n.parentId && frames.has(n.parentId))))
     .map((n) => n.id)
 }

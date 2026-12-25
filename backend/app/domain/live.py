@@ -7,6 +7,7 @@ instead, a row per entry (`gantt_shape`, spec 063); everything outside this modu
 binding of the web app reads it joined, as `content`.
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from pycrdt import Doc, Map
@@ -243,8 +244,18 @@ def repaired(
             good[node_id] = kept
             notes.append("locked_restored")
     holders = {previous[n]["place"].get("parentId") for n in locked & previous.keys()}
-    for node_id in (holders - {None}) & previous.keys() - good.keys():
-        good[node_id] = previous[node_id]
+    for node_id in (holders - {None}) & previous.keys():
+        frame, was = good.get(node_id), previous[node_id]
+        if frame is None:
+            good[node_id] = was
+            notes.append("locked_restored")
+        elif frame["data"].get("hidden") and not was["data"].get("hidden"):
+            # People cannot vote on what they do not see.
+            shown = {k: v for k, v in frame["data"].items() if k != "hidden"}
+            good[node_id] = {**frame, "data": shown}
+            notes.append("locked_restored")
+    for node_id in out_of_sight(good, previous, locked):
+        good[node_id] = {**good[node_id], "place": previous[node_id]["place"]}
         notes.append("locked_restored")
 
     # Elements people locked in place stay as they were until an update takes the lock off.
@@ -333,6 +344,20 @@ def _mended(node: dict[str, Any], was: dict[str, Any] | None, fix: Any) -> tuple
     return {**node, "data": {**node["data"], "content": content}}, notes
 
 
+def out_of_sight(nodes: Stored, previous: Stored, locked: Collection[str]) -> list[str]:
+    """Elements of a running vote that were moved into a frame that hides what it holds."""
+    moved = []
+    for node_id in locked:
+        if node_id not in nodes or node_id not in previous:
+            continue
+        parent = nodes[node_id]["place"].get("parentId")
+        if parent == previous[node_id]["place"].get("parentId") or parent not in nodes:
+            continue
+        if nodes[parent]["data"].get("hidden"):
+            moved.append(node_id)
+    return sorted(moved)
+
+
 def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:
     """A locked node as it may be: moved and reacted to, otherwise as it was."""
     if now is None:
@@ -373,7 +398,8 @@ def _stays_put(
 def held(
     before: dict[str, Any], now: dict[str, Any] | None, stays_put: bool = False
 ) -> dict[str, Any]:
-    """An element locked in place as it may be: reacted to, a module worked in, or unlocked;
+    """An element locked in place as it may be: reacted to, a module worked in, what a frame
+    holds hidden or shown, or unlocked;
     `now` itself when it already is."""
     if now is None:
         return before
@@ -384,6 +410,8 @@ def held(
     module = same and before["type"] == "module"
 
     def free(key: str) -> bool:
+        if key == "hidden":
+            return same and before["type"] == "frame"
         return same and (key.startswith(REACTION_KEY) or (module and key == "content"))
 
     size = before["size"]

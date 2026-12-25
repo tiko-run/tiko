@@ -1,25 +1,15 @@
-import {
-  AlarmClock,
-  Code,
-  Frame,
-  ImagePlus,
-  Link,
-  Lock,
-  LockOpen,
-  Maximize2,
-  Minimize2,
-  StickyNote,
-  TicketPlus,
-  Trash2,
-  Type,
-} from 'lucide-react'
+import { AlarmClock, Code, Frame, ImagePlus, StickyNote, TicketPlus, Type } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { ActionItems, useAfterClose, type Action } from '@/canvas/actions'
 import type { XYPosition } from '@xyflow/react'
 import type { Task } from '@/api/tasks'
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -27,6 +17,7 @@ import { keepOpenWhileSuggesting } from '@/canvas/JqlInput'
 import { keepOpenWhileAsking } from '@/canvas/prefixQuestion'
 import { useImagePicker } from '@/canvas/ImagePicker'
 import { CardSources } from '@/canvas/Toolbar'
+import { menuKeys, type ShortcutId } from '@/lib/shortcuts'
 import { MODULES } from '@/modules/registry'
 
 export type MenuTarget = { kind: 'pane'; point: XYPosition } | { kind: 'selection' }
@@ -38,30 +29,50 @@ type Props = {
   onAddCards: (tasks: Task[], point: XYPosition) => void
   onAddModule: (kind: string, point: XYPosition) => void
   onAddImages: (files: File[], point: XYPosition) => void
-  /** Absent when everything selected is locked. */
-  onDelete?: () => void
-  /** Set when the selection is one element a link can point at. */
-  onCopyLink?: () => void
-  /** Set when the selection can be locked, or is locked whole and can be unlocked. */
-  lock?: { locked: boolean; toggle: () => void }
-  /** How many selected cards are expanded and collapsed, for the collapse items. */
-  cards: { expanded: number; collapsed: number }
-  onCollapse: (collapsed: boolean) => void
-  /** Set when the selection is one element a timer can attach to. */
-  onAddTimer?: () => void
+  /** What the selection can do. */
+  actions: Action[][]
   children: ReactNode
 }
 
-const PLACE: { tool: PlaceTool; label: string; Icon: typeof Frame }[] = [
-  { tool: 'frame', label: 'Add frame', Icon: Frame },
-  { tool: 'sticky', label: 'Add sticky note', Icon: StickyNote },
-  { tool: 'text', label: 'Add text', Icon: Type },
-  { tool: 'code', label: 'Add code', Icon: Code },
-  { tool: 'timer', label: 'Add reminder', Icon: AlarmClock },
+type Placed = { tool: PlaceTool; label: string; Icon: typeof Frame }
+const LAYOUT: Placed[] = [
+  { tool: 'sticky', label: 'Sticky note', Icon: StickyNote },
+  { tool: 'text', label: 'Text', Icon: Type },
+  { tool: 'frame', label: 'Frame', Icon: Frame },
 ]
+const EXTRAS: Placed[] = [
+  { tool: 'code', label: 'Code', Icon: Code },
+  { tool: 'timer', label: 'Reminder', Icon: AlarmClock },
+]
+
+const KIT = {
+  Item: ContextMenuItem,
+  Shortcut: ContextMenuShortcut,
+  Separator: ContextMenuSeparator,
+}
 
 const CANVAS_TARGETS =
   '.react-flow__pane, .react-flow__node, .react-flow__edge, .edge-label-place, .react-flow__nodesselection-rect'
+
+function AddItem({
+  Icon,
+  label,
+  shortcut,
+  onSelect,
+}: {
+  Icon: typeof Frame
+  label: string
+  shortcut?: ShortcutId
+  onSelect: () => void
+}) {
+  return (
+    <ContextMenuItem onSelect={onSelect}>
+      <Icon className="text-muted-foreground" strokeWidth={1.75} />
+      {label}
+      {shortcut && <ContextMenuShortcut>{menuKeys(shortcut)}</ContextMenuShortcut>}
+    </ContextMenuItem>
+  )
+}
 
 /** Right-click menu: add elements at the clicked spot, or act on the selection. */
 export function CanvasContextMenu({
@@ -70,27 +81,26 @@ export function CanvasContextMenu({
   onAddCards,
   onAddModule,
   onAddImages,
-  onDelete,
-  onCopyLink,
-  lock,
-  cards,
-  onCollapse,
-  onAddTimer,
+  actions,
   children,
 }: Props) {
-  // Screen point where "Add task card" opens its input; the card lands there too.
+  // Screen point where "Task card" opens its input; the card lands there too.
   const [cardAt, setCardAt] = useState<XYPosition | null>(null)
-  // The menu traps focus while open, so the chosen action runs once it has closed;
-  // otherwise a new note or the card input could not take focus.
-  const pending = useRef<(() => void) | null>(null)
-  const later = (action: () => void) => () => {
-    pending.current = action
-  }
+  const { later, onCloseAutoFocus } = useAfterClose()
   // Pictures land where the menu was opened.
   const imagesAt = useRef<XYPosition | null>(null)
   const images = useImagePicker((files) => {
     if (imagesAt.current) onAddImages(files, imagesAt.current)
   })
+  const place = ({ tool, label, Icon }: Placed, point: XYPosition) => (
+    <AddItem
+      key={tool}
+      Icon={Icon}
+      label={label}
+      shortcut={tool}
+      onSelect={later(() => onPlace(tool, point))}
+    />
+  )
 
   return (
     <>
@@ -106,83 +116,43 @@ export function CanvasContextMenu({
           {children}
         </ContextMenuTrigger>
         <ContextMenuContent
-          className="w-48"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            pending.current?.()
-            pending.current = null
-          }}
+          className={target?.kind === 'pane' ? 'w-48' : 'w-56'}
+          onCloseAutoFocus={onCloseAutoFocus}
         >
           {target?.kind === 'pane' && (
             <>
-              <ContextMenuItem onSelect={later(() => setCardAt(target.point))}>
-                <TicketPlus strokeWidth={1.75} />
-                Add task card
-              </ContextMenuItem>
-              {PLACE.map(({ tool, label, Icon }) => (
-                <ContextMenuItem key={tool} onSelect={later(() => onPlace(tool, target.point))}>
-                  <Icon strokeWidth={1.75} />
-                  {label}
-                </ContextMenuItem>
+              <ContextMenuLabel>Add</ContextMenuLabel>
+              <AddItem
+                Icon={TicketPlus}
+                label="Task card"
+                shortcut="card"
+                onSelect={later(() => setCardAt(target.point))}
+              />
+              {MODULES.map(({ kind, name, Icon }) => (
+                <AddItem
+                  key={kind}
+                  Icon={Icon}
+                  label={name}
+                  onSelect={later(() => onAddModule(kind, target.point))}
+                />
               ))}
-              <ContextMenuItem
+              <ContextMenuSeparator />
+              {LAYOUT.map((one) => place(one, target.point))}
+              <ContextMenuSeparator />
+              <AddItem
+                Icon={ImagePlus}
+                label="Image"
+                shortcut="image"
                 onSelect={() => {
                   // Opened in the click itself: a picker needs the person's gesture.
                   imagesAt.current = target.point
                   images.open()
                 }}
-              >
-                <ImagePlus strokeWidth={1.75} />
-                Add image
-              </ContextMenuItem>
-              {MODULES.map(({ kind, name, Icon }) => (
-                <ContextMenuItem key={kind} onSelect={later(() => onAddModule(kind, target.point))}>
-                  <Icon strokeWidth={1.75} />
-                  Add {name}
-                </ContextMenuItem>
-              ))}
+              />
+              {EXTRAS.map((one) => place(one, target.point))}
             </>
           )}
-          {target?.kind === 'selection' && (
-            <>
-              {cards.expanded > 0 && (
-                <ContextMenuItem onSelect={() => onCollapse(true)}>
-                  <Minimize2 strokeWidth={1.75} />
-                  {cards.expanded > 1 ? 'Collapse cards' : 'Collapse card'}
-                </ContextMenuItem>
-              )}
-              {cards.collapsed > 0 && (
-                <ContextMenuItem onSelect={() => onCollapse(false)}>
-                  <Maximize2 strokeWidth={1.75} />
-                  {cards.collapsed > 1 ? 'Expand cards' : 'Expand card'}
-                </ContextMenuItem>
-              )}
-              {onAddTimer && (
-                <ContextMenuItem onSelect={later(onAddTimer)}>
-                  <AlarmClock strokeWidth={1.75} />
-                  Add reminder
-                </ContextMenuItem>
-              )}
-              {onCopyLink && (
-                <ContextMenuItem onSelect={onCopyLink}>
-                  <Link strokeWidth={1.75} />
-                  Copy link
-                </ContextMenuItem>
-              )}
-              {lock && (
-                <ContextMenuItem onSelect={lock.toggle}>
-                  {lock.locked ? <LockOpen strokeWidth={1.75} /> : <Lock strokeWidth={1.75} />}
-                  {lock.locked ? 'Unlock' : 'Lock'}
-                </ContextMenuItem>
-              )}
-              {onDelete && (
-                <ContextMenuItem variant="destructive" onSelect={later(onDelete)}>
-                  <Trash2 strokeWidth={1.75} />
-                  Delete
-                </ContextMenuItem>
-              )}
-            </>
-          )}
+          {target?.kind === 'selection' && <ActionItems groups={actions} kit={KIT} later={later} />}
         </ContextMenuContent>
       </ContextMenu>
       <Popover open={cardAt !== null} onOpenChange={(open) => !open && setCardAt(null)}>

@@ -38,7 +38,7 @@ export const SHORTCUTS = {
   image: { keys: 'i', label: 'Image', group: 'Tools' },
   sticker: { keys: 'e', label: 'Stickers', group: 'Tools' },
   card: { keys: 'c', label: 'Task card', group: 'Tools' },
-  module: { keys: 'm', label: 'Modules', group: 'Tools' },
+  module: { keys: 'm', label: 'More tools', group: 'Tools' },
   cancel: { keys: 'escape', label: 'Back to Select', group: 'Tools' },
   undo: { keys: 'mod+z', label: 'Undo', group: 'Edit' },
   redo: { keys: 'mod+shift+z, ctrl+y', label: 'Redo', group: 'Edit' },
@@ -48,6 +48,8 @@ export const SHORTCUTS = {
   pasteCode: { keys: 'mod+shift+v', label: 'Paste as code', group: 'Edit' },
   duplicate: { keys: 'mod+d', label: 'Duplicate', group: 'Edit' },
   lock: { keys: 'mod+shift+l', label: 'Lock or unlock', group: 'Edit' },
+  toFront: { keys: 'bracketright', display: ']', label: 'Bring to front', group: 'Edit' },
+  toBack: { keys: 'bracketleft', display: '[', label: 'Send to back', group: 'Edit' },
   selectAll: { keys: 'mod+a', label: 'Select all', group: 'Edit' },
   labelArrow: { keys: 'enter', label: 'Label the selected arrow', group: 'Edit' },
   // Handled by the text editor; listed so the help dialog is complete.
@@ -104,6 +106,12 @@ export function formatShortcut(id: ShortcutId): string[][] {
       .split('+')
       .map((key) => KEY_NAMES[key] ?? key.toUpperCase()),
   )
+}
+
+/** Keys at the right of a menu item, as menus write them: "⌘⇧L" on a Mac, "Ctrl+Shift+L" elsewhere. */
+export function menuKeys(id: ShortcutId) {
+  const [keys] = formatShortcut(id)
+  return isMac ? keys.map((key) => (key === 'Shift' ? '⇧' : key)).join('') : keys.join('+')
 }
 
 /** Tooltip text like "Frame (F)". */

@@ -7,7 +7,7 @@ import { defineModule } from '@/modules/types'
 export const gantt = defineModule({
   kind: 'gantt',
   name: 'Gantt',
-  description: 'Plan live tasks on a timeline with quarters, months and weeks.',
+  description: 'Plan live tasks on a timeline.',
   Icon: ChartGantt,
   size: { width: 960, height: 320 },
   minSize: { width: 480, height: 200 },

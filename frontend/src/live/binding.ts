@@ -1,4 +1,5 @@
 import * as Y from 'yjs'
+import { positions } from '@/live/gantt-shape'
 import type { AppEdge, AppNode } from '@/canvas/types'
 import {
   canon,
@@ -336,20 +337,11 @@ export class LiveBinding {
     const changed = new Map<string, number>()
     if (sorted(known)) return changed
     for (const ids of groups.values()) {
-      let previous: number | undefined
+      const next = positions(ids, known)
       ids.forEach((id, index) => {
-        let order = known(id)
-        if (order === undefined || (previous !== undefined && order <= previous)) {
-          const next = ids
-            .slice(index + 1)
-            .map(known)
-            .find((later) => later !== undefined && (previous === undefined || later > previous))
-          if (previous === undefined) order = next === undefined ? 0 : next - 1
-          else order = next === undefined ? previous + 1 : (previous + next) / 2
-          changed.set(id, order)
-          this.seenOrder.set(id, order)
-        }
-        previous = order
+        if (known(id) === next[index]) return
+        changed.set(id, next[index])
+        this.seenOrder.set(id, next[index])
       })
     }
     return changed

@@ -1,3 +1,4 @@
+import { hiddenIds } from '@/canvas/hidden'
 import { shortKey } from '@/sources/registry'
 import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
@@ -89,6 +90,7 @@ export function buildIndex(
     }
     return undefined
   }
+  const hidden = hiddenIds(nodes)
   const entries: Entry[] = []
   const push = (entry: NewEntry) => {
     const { extra = [], ...rest } = entry
@@ -102,6 +104,8 @@ export function buildIndex(
   }
 
   for (const node of nodes) {
+    // What a frame hides is not found either: its words would show in the results.
+    if (hidden.has(node.id)) continue
     const base = { id: node.id, target: node.id }
     switch (node.type) {
       case 'sticky':
@@ -153,6 +157,7 @@ export function buildIndex(
     }
   }
   for (const edge of edges) {
+    if (hidden.has(edge.source) || hidden.has(edge.target)) continue
     const text = edge.data?.label?.text
     if (text?.trim()) push({ id: edge.id, target: edge.id, kind: 'arrow', text, context: 'Arrow' })
   }

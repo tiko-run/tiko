@@ -18,8 +18,10 @@ from app.domain.boards import (
     LOCK_KEY,
     MARKDOWN_MAX,
     CodeLanguage,
+    FontSize,
     Opacity,
     ShapeKind,
+    TextAlign,
     TextSize,
 )
 from app.domain.errors import (
@@ -33,7 +35,7 @@ from app.domain.errors import (
     VoteRunning,
 )
 from app.domain.gantt_move import GanttMove, MoveResult, move_rows
-from app.domain.live import held, repaired
+from app.domain.live import held, out_of_sight, repaired
 from app.domain.marks import read_marks
 from app.domain.modules import validate_module
 
@@ -76,12 +78,53 @@ _MARKED = {"sticky", "text", "shape"}
 # The look each stored type takes, as the web app's style bar offers it; a key may set these on
 # any element, its person's included.
 _STYLES = {
-    "sticky": {"color", "bold", "opacity", "rotation"},
-    "shape": {"color", "bold", "size", "opacity", "rotation", "stroke", "dash"},
-    "text": {"bold", "size", "opacity", "rotation"},
-    "frame": {"color", "opacity"},
+    "sticky": {"color", "bold", "font", "align", "opacity", "rotation", "stack"},
+    "shape": {
+        "color",
+        "bold",
+        "size",
+        "font",
+        "align",
+        "opacity",
+        "rotation",
+        "stroke",
+        "dash",
+    },
+    "text": {"bold", "size", "font", "align", "opacity", "rotation"},
+    "frame": {"color", "opacity", "hidden"},
 }
-_STYLE_FIELDS = ("bold", "size", "opacity", "rotation", "stroke", "dash")
+_STYLE_FIELDS = (
+    "bold",
+    "size",
+    "font_size",
+    "align",
+    "opacity",
+    "rotation",
+    "stroke",
+    "dash",
+    "hidden",
+    "stack",
+)
+
+
+def _style_key(kind: str, name: str) -> str | None:
+    """The data key a style is stored under; None when the type does not take it."""
+    key = "font" if name == "font_size" else name
+    return key if key in _STYLES.get(kind, ()) else None
+
+
+def _styled(data: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
+    """The data with these stored looks: a new size word takes the number off, unless one
+    comes with it, and a switch that is off is not stored."""
+    data = data | given
+    if "size" in given and "font" not in given:
+        data.pop("font", None)
+    for switch in ("hidden", "stack"):
+        if data.get(switch) is False:
+            del data[switch]
+    return data
+
+
 _SIZED = {"sticky": "wh", "shape": "wh", "frame": "wh", "text": "w", "code": "w"}
 # A code block's own fields: how it shows its code, not the code itself, so any element's
 # block takes them, as the look of a note does.
@@ -120,10 +163,17 @@ class _Styled(BaseModel):
     marked: Marked | None = None
     bold: bool | None = None
     size: TextSize | None = None
+    # Pixels; wins over `size`. On a note the largest its text gets.
+    font_size: FontSize | None = None
+    align: TextAlign | None = None
     opacity: Opacity | None = None
     rotation: float | None = Field(default=None, ge=-100_000, le=100_000)
     stroke: Literal[1, 1.5, 3] | None = None
     dash: bool | None = None
+    # A frame that keeps what it holds out of sight, for everyone.
+    hidden: bool | None = None
+    # A note people pull new notes off.
+    stack: bool | None = None
 
     @field_validator("rotation")
     @classmethod
@@ -519,9 +569,10 @@ class _Plan:
         kind = _TYPES.get(element.kind, element.kind)
         looks = [*styles, *(["color"] if element.color is not None else [])]
         for name in looks:
-            if name not in _STYLES.get(kind, ()):
+            if _style_key(kind, name) is None:
                 raise ValidationFailed(f"{element.id}: a {element.kind} has no {name}")
-        return self._content(element) | {k: v for k, v in styles.items() if v is not None}
+        given = {_style_key(kind, k): v for k, v in styles.items() if v is not None}
+        return _styled(self._content(element), given)
 
     def _content(self, element: NewElement) -> dict[str, Any]:
         if element.kind == "timer":
@@ -688,6 +739,12 @@ class _Plan:
                 data |= _worded(change.markdown)
             except ValueError as error:
                 raise ValidationFailed(f"{change.id}: {error}") from error
+        if change.hidden and any(
+            self.nodes[i]["place"].get("parentId") == change.id
+            for i in self.locked & self.nodes.keys()
+        ):
+            raise VoteRunning(f"{change.id} holds elements of a running vote.")
+        fresh = {}
         for name in (words | looks) - {"markdown"}:
             value = getattr(change, name)
             if name == "shape":
@@ -697,11 +754,11 @@ class _Plan:
             elif name in ("text", "title"):
                 key = _TEXT.get(kind)
             else:
-                key = name if name in _STYLES.get(kind, ()) else None
+                key = _style_key(kind, name)
             if key is None or value is None:
                 raise ValidationFailed(f"{change.id}: a {kind} has no {name} to change")
-            data[key] = value
-        return {**node, "data": data}
+            fresh[key] = value
+        return {**node, "data": _styled(data, fresh)}
 
     def _retime(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
         wanted = given & {"note", "at", "repeat", "done"}
@@ -962,6 +1019,8 @@ class _Plan:
             now = self.nodes.get(node_id)
             if held(before, now) is not now:
                 raise ElementLocked(f"{node_id} is locked in place; send locked: false first.")
+        for node_id in out_of_sight(self.nodes, self.before, self.locked):
+            raise VoteRunning(f"{node_id} is in a running vote and cannot go into a hidden frame.")
         good, kept, notes = repaired(self.nodes, self.edges, self.before, self.changed, self.locked)
         if notes or good != self.nodes or kept != self.edges:
             reason = notes[0].replace("_", " ") if notes else "board rules"

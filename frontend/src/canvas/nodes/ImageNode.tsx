@@ -7,6 +7,7 @@ import { useReducedMotion } from '@/lib/motion'
 import { useImagePicker } from '@/canvas/ImagePicker'
 import { copyWidth, PAST_COPIES } from '@/canvas/images'
 import { Handles } from '@/canvas/nodes/Handles'
+import { MIN_SIZE } from '@/canvas/min-size'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { useReadOnly } from '@/canvas/readonly'
@@ -86,8 +87,8 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
         isVisible={selected && !readOnly}
         rotation={data.rotation}
         keepAspectRatio
-        minWidth={24}
-        minHeight={24}
+        minWidth={MIN_SIZE.image.width}
+        minHeight={MIN_SIZE.image.height}
       />
       <div
         className={cn('relative h-full w-full overflow-hidden', selected && 'ring-primary ring-2')}

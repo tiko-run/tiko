@@ -6,6 +6,7 @@ import {
   edgesToStandIns,
   isStandIn,
   snippetOrigin,
+  sourceId,
   withStandIns,
   withoutStandIns,
 } from '@/canvas/clipboard'
@@ -163,4 +164,12 @@ test('a copy starts without reactions', () => {
     text: 'Hi',
     color: 'yellow',
   })
+})
+
+test('a stand-in leads to the node it stands for', () => {
+  const [standIn] = withStandIns(
+    [{ id: 'a', type: 'text', position: { x: 0, y: 0 }, data: { text: '' } }],
+    new Map([['a', { x: 5, y: 5 }]]),
+  )
+  expect([standIn.id, 'a'].map(sourceId)).toEqual(['a', 'a'])
 })

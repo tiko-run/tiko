@@ -43,6 +43,7 @@ import {
   dragCopy,
   edgesToStandIns,
   isStandIn,
+  sourceId,
   withStandIns,
   withoutStandIns,
   clipboardId,
@@ -63,7 +64,18 @@ import {
   withLockedView,
 } from '@/canvas/lock'
 import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
-import { useLockedDrag, useNoLockedZoom } from '@/canvas/useLockedDrag'
+import { selectionActions } from '@/canvas/actions'
+import {
+  asHidden,
+  hiddenIds,
+  hiddenWithEdges,
+  hidesContent,
+  visibleId,
+  withHidden,
+} from '@/canvas/hidden'
+import { restacked, stackable, type Place } from '@/canvas/order'
+import { PulledNote, stickySize, useStackPull, type Pulled } from '@/canvas/stack'
+import { useBoxDrag, useNoLockedZoom } from '@/canvas/useBoxDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
 import { Guides } from '@/canvas/Guides'
@@ -141,7 +153,7 @@ import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
 import { CLIPBOARD_MARKER, classifyPaste, isEditable, readPasteAs } from '@/canvas/paste'
 import { MAX_REFS, resolveAll } from '@/canvas/refs'
 import { ActiveTextBar } from '@/canvas/TextBar'
-import { loadRichEditor, useTextEditing } from '@/canvas/text-editing'
+import { loadRichEditor, useEditedId, useTextEditing } from '@/canvas/text-editing'
 import { ArrowBar, SelectionBar } from '@/canvas/SelectionBar'
 import { LabelEditing } from '@/canvas/label-editing'
 import { useArrowLabels } from '@/canvas/useArrowLabels'
@@ -466,6 +478,23 @@ export function BoardCanvas({
   // A style tried on the selection from the bar: drawn here only, never saved or sent.
   const [preview, setPreview] = useState<Style | null>(null)
   const labels = useArrowLabels({ edges, setEdges, hits, readOnly, far })
+  // Hidden with its frame, for everyone; a text being typed here waits until it is done.
+  const editedId = useEditedId()
+  const gone = useMemo(() => {
+    const ids = hiddenIds(nodes)
+    if (editedId) ids.delete(editedId)
+    return hiddenWithEdges(nodes, edges, ids)
+  }, [nodes, edges, editedId])
+  useEffect(() => {
+    if (nodes.some((n) => n.selected && gone.nodes.has(n.id)))
+      setNodes((current) =>
+        current.map((n) => (n.selected && gone.nodes.has(n.id) ? { ...n, selected: false } : n)),
+      )
+    if (edges.some((e) => e.selected && gone.edges.has(e.id)))
+      setEdges((current) =>
+        current.map((e) => (e.selected && gone.edges.has(e.id) ? { ...e, selected: false } : e)),
+      )
+  }, [nodes, edges, gone, setNodes, setEdges])
   const shown = useMemo(() => {
     const painted =
       preview === null
@@ -473,8 +502,12 @@ export function BoardCanvas({
         : moving.map((n) => (n.selected && !lockOf(n) ? withStyle(n, preview) : n))
     const standing = copying ? withStandIns(painted, dragFrom) : painted
     const raised = raiseAnchors(
-      standing.map((n) => asLocked(withHandles(n), fixed.has(n.id))),
-      copying ? edgesToStandIns(labels.shown, standing) : labels.shown,
+      standing.map((n) =>
+        asHidden(asLocked(withHandles(n), fixed.has(n.id)), gone.nodes.has(sourceId(n.id))),
+      ),
+      (copying ? edgesToStandIns(labels.shown, standing) : labels.shown).map((e) =>
+        gone.edges.has(e.id) ? { ...e, hidden: true } : e,
+      ),
     )
     if (!flashId && !hits && !locked) return raised
     const inVote = new Set(votingRound?.elements)
@@ -496,7 +529,19 @@ export function BoardCanvas({
         }
       }),
     }
-  }, [moving, preview, labels.shown, flashId, hits, copying, dragFrom, locked, fixed, votingRound])
+  }, [
+    moving,
+    preview,
+    labels.shown,
+    flashId,
+    hits,
+    copying,
+    dragFrom,
+    locked,
+    fixed,
+    votingRound,
+    gone,
+  ])
 
   // What the others see of this person: what is selected, and nodes on their way while dragged.
   const { presence } = live
@@ -524,12 +569,12 @@ export function BoardCanvas({
   }, [presence, nodes, flow])
   const guides = useGuides(onNodesChange)
   const touch = useTouchSelect()
-  const lockedDrag = useLockedDrag(tool === 'select')
+  const boxDrag = useBoxDrag(tool === 'select')
   const wheel = useWheel()
   // State, not a ref: the surface mounts after the first render, once the board loads.
   const [surfaceEl, setSurfaceEl] = useState<HTMLDivElement | null>(null)
   useWheelMode(surfaceEl, wheel)
-  useNoLockedZoom(surfaceEl, far)
+  useNoLockedZoom(surfaceEl, far, tool === 'hand')
   const { nodes: touchNodes, edges: touchEdges } = touch
   const onNodesChangeShown = useMemo(() => {
     const change = touchNodes(guides.onNodesChange)
@@ -997,8 +1042,10 @@ export function BoardCanvas({
   }
   useShortcut('duplicate', duplicate, { enabled: !readOnly })
   useShortcut('selectAll', () => {
-    setNodes((current) => current.map((n) => ({ ...n, selected: !lockOf(n) })))
-    setEdges((current) => current.map((e) => ({ ...e, selected: true })))
+    setNodes((current) =>
+      current.map((n) => ({ ...n, selected: !lockOf(n) && !gone.nodes.has(n.id) })),
+    )
+    setEdges((current) => current.map((e) => ({ ...e, selected: !gone.edges.has(e.id) })))
   })
 
   // A timer placed on an element attaches to it; on an empty spot it stays free.
@@ -1034,9 +1081,9 @@ export function BoardCanvas({
   const openTimer = useCallback(
     (id: string) => {
       rememberView(flow.getViewport())
-      flyTo(flow, id)
+      flyTo(flow, visibleId(getNodes(), id))
     },
-    [flow],
+    [flow, getNodes],
   )
 
   const placeAt = (kind: PlaceTool, screen: XYPosition) => {
@@ -1062,7 +1109,7 @@ export function BoardCanvas({
   }
 
   // The store also holds what is only drawn, such as the stand-ins of a copying drag.
-  const boardNodes = () => withoutStandIns(getNodes())
+  const boardNodes = () => withoutStandIns(getNodes()).map((n) => asHidden(n, false))
 
   // Cards dropped on a module that takes them join it; the rest may change frames.
   // The store has the final drag position; this render's nodes may not yet.
@@ -1194,6 +1241,31 @@ export function BoardCanvas({
       data: { title: '' },
     })
   }
+  // A note off a stack looks like it and opens for typing where it is let go.
+  const pullNote = ({ id, at }: Pulled) => {
+    const stack = getNodes().find((n) => n.id === id)
+    if (stack?.type !== 'sticky') return
+    const { color, font, align, bold, opacity } = stack.data
+    const { width, height } = stickySize(stack)
+    const point = screenToFlowPosition(at)
+    const looks = { font, align, bold, opacity }
+    const node: AppNode = {
+      id: newId(),
+      type: 'sticky',
+      position: { x: point.x - width / 2, y: point.y - height / 2 },
+      width,
+      height,
+      data: {
+        text: '',
+        color,
+        ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value !== undefined)),
+      },
+    }
+    markFresh(node.id)
+    setNodes((current) => reparent([...current, node], [node.id]))
+  }
+  const stackPull = useStackPull(tool === 'select' && !readOnly, pullNote)
+  const pulledFrom = stackPull.pulled && nodes.find((n) => n.id === stackPull.pulled?.id)
   // A drag sets the size; a click places the default size centered on the point.
   const drawShape = ({ x, y, width, height }: ScreenRect) => {
     setTool('select')
@@ -1270,8 +1342,13 @@ export function BoardCanvas({
     setEdges((current) => current.map((e) => ({ ...e, selected: picked.has(e.id) })))
   }
 
-  const jumpTo = (id: string) => {
-    selectOnly(id, flow.getEdge(id) ? 'edge' : 'node')
+  const jumpTo = (wanted: string) => {
+    const edge = flow.getEdge(wanted)
+    // An element out of sight is reached at the frame that hides it.
+    const ends = edge ? [edge.source, edge.target] : [wanted]
+    const holder = ends.map((id) => visibleId(getNodes(), id)).find((id, i) => id !== ends[i])
+    const id = holder ?? wanted
+    selectOnly(id, edge && !holder ? 'edge' : 'node')
     flyTo(flow, id)
   }
 
@@ -1314,6 +1391,7 @@ export function BoardCanvas({
         moving.map((n) => n.id),
       )
     })
+  const order = (to: Place) => setNodes((current) => restacked(current, to))
   const narrowTo = (kind: Kind) => {
     setNodes((current) =>
       current.map((n) => (n.selected && n.type !== kind ? { ...n, selected: false } : n)),
@@ -1325,7 +1403,34 @@ export function BoardCanvas({
   const expandedNode = nodes.find(
     (n): n is ModuleNodeType => n.id === expandedId && n.type === 'module',
   )
-  const inBar = barNodes(nodes)
+  const inBar = barNodes(nodes).filter((n) => !gone.nodes.has(n.id))
+  const orderable = nodes.some(stackable)
+  useShortcut('toFront', () => order('front'), { enabled: !readOnly && !expandedId && orderable })
+  useShortcut('toBack', () => order('back'), { enabled: !readOnly && !expandedId && orderable })
+  const framesHidden = inBar.length > 0 && inBar.every(hidesContent)
+  const hideAction =
+    inBar.length > 0 && inBar.every((n) => n.type === 'frame')
+      ? {
+          hidden: framesHidden,
+          toggle: () => {
+            const ids = inBar.map((n) => n.id)
+            const voted = new Set(votingRound?.elements)
+            if (
+              !framesHidden &&
+              nodes.some((n) => voted.has(n.id) && ids.includes(n.parentId ?? ''))
+            )
+              return void toast('Elements in a vote stay in view until it ends')
+            setNodes((current) => withHidden(current, ids, !framesHidden))
+          },
+        }
+      : undefined
+  const freeInBar = inBar.filter((n) => !lockOf(n) && !votingRound?.elements.includes(n.id))
+  const stacked =
+    freeInBar.length > 0 && freeInBar.every((n) => n.type === 'sticky' && n.data.stack)
+  const stackAction =
+    freeInBar.length > 0 && inBar.every((n) => n.type === 'sticky')
+      ? { on: stacked, toggle: () => setStyle({ stack: !stacked }) }
+      : undefined
   // Hidden while the selection moves or changes size: it would cover the guides and the neighbors.
   const textEditing = useTextEditing()
   const barShown =
@@ -1402,6 +1507,30 @@ export function BoardCanvas({
       nodes: nodes.filter((n) => n.selected),
       edges: edges.filter((e) => e.selected),
     })
+
+  // One stored picture can go to the workspace's stickers: not one still uploading, a built-in
+  // sticker or one in the pack already.
+  const picture = soleSelected?.type === 'image' ? soleSelected.data : undefined
+  const savable =
+    picture?.file && !picture.sticker && !savedStickers.has(picture.file) ? picture.file : undefined
+  const actions = selectionActions({
+    cards: cardCounts,
+    onCollapse: setCollapsed,
+    hide: hideAction,
+    onDuplicate: inBar.length > 0 ? duplicate : undefined,
+    onCopyLink: linkTo && (() => void copyElementLink(board.id, linkTo.id)),
+    convert: conversion ? { to: conversion.to, run: () => convertTo(conversion.node) } : undefined,
+    stack: stackAction,
+    onSaveSticker: savable ? () => void saveSticker(savable) : undefined,
+    onVote:
+      !guest && !votingRound && voteElements(nodes).length > 0
+        ? () => setVoteStarting(true)
+        : undefined,
+    onAddTimer: timerHolder && (() => addTimer({ holder: timerHolder })),
+    onOrder: orderable ? order : undefined,
+    lock: lockAction,
+    onDelete: deletable ? deleteSelection : undefined,
+  })
 
   const onConnect = useCallback(
     (connection: Connection) =>
@@ -1493,16 +1622,22 @@ export function BoardCanvas({
       }}
       onPointerDownCapture={(event) => {
         draw.onPointerDownCapture(event)
-        lockedDrag.onPointerDownCapture(event)
+        stackPull.onPointerDownCapture(event)
+        boxDrag.onPointerDownCapture(event)
         const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
         if (pressed?.dataset.id && fixed.size > 0 && event.button === 0 && !event.shiftKey) {
           const id = pressed.dataset.id
           setNodes((current) => withoutLockedParents(current, id))
         }
       }}
+      onMouseDownCapture={(event) => {
+        stackPull.onMouseDownCapture(event)
+        boxDrag.onMouseDownCapture(event)
+      }}
+      onTouchStartCapture={stackPull.onTouchStartCapture}
       onPointerMoveCapture={(event) => {
         touch.onPointerMoveCapture(event)
-        lockedDrag.onPointerMoveCapture(event)
+        boxDrag.onPointerMoveCapture(event)
       }}
       onDragOver={(event) => {
         const types = event.dataTransfer.types
@@ -1595,7 +1730,8 @@ export function BoardCanvas({
           panOnDrag={tool === 'hand' ? true : [1]}
           panOnScroll={wheel !== 'zoom'}
           elementsSelectable={!placing}
-          nodesDraggable={!placing && !readOnly}
+          // The hand moves the board alone, wherever the drag starts.
+          nodesDraggable={tool === 'select' && !readOnly}
           nodesConnectable={!readOnly}
           edgesReconnectable={!readOnly}
           style={placing ? { cursor: toolCursor(tool) } : undefined}
@@ -1657,10 +1793,8 @@ export function BoardCanvas({
           onStyle={setStyle}
           onPreview={setPreview}
           onNarrow={narrowTo}
-          onCollapse={setCollapsed}
           movable={movers(nodes).length}
           onAlign={align}
-          onAddTimer={timerHolder && (() => addTimer({ holder: timerHolder }))}
           onReact={
             reactions.react && inBar.every((n) => reacts(n.type))
               ? (emoji) =>
@@ -1670,19 +1804,8 @@ export function BoardCanvas({
                   )
               : undefined
           }
-          onVote={
-            !guest && !votingRound && voteElements(nodes).length > 0
-              ? () => setVoteStarting(true)
-              : undefined
-          }
-          onConvert={
-            conversion ? { to: conversion.to, run: () => convertTo(conversion.node) } : undefined
-          }
-          onDuplicate={duplicate}
-          onDelete={deletable ? deleteSelection : undefined}
-          lock={lockAction}
-          onSaveSticker={saveSticker}
-          savedStickers={savedStickers}
+          actions={actions}
+          locked={lockAction?.locked ? { by: lockAction.by } : undefined}
           controls={controls}
         />
       )}
@@ -1724,6 +1847,14 @@ export function BoardCanvas({
           onClose={() => setResults(undefined)}
           onFly={jumpTo}
           exists={(id) => nodes.some((n) => n.id === id)}
+        />
+      )}
+      {stackPull.pulled && pulledFrom?.type === 'sticky' && (
+        <PulledNote
+          at={stackPull.pulled.at}
+          color={pulledFrom.data.color}
+          size={stickySize(pulledFrom)}
+          zoom={flow.getZoom()}
         />
       )}
       {tool === 'shape' && (
@@ -1780,16 +1911,7 @@ export function BoardCanvas({
                                   onAddCards={addCards}
                                   onAddModule={addModule}
                                   onAddImages={(files, point) => void addImages(files, point)}
-                                  onDelete={deletable ? deleteSelection : undefined}
-                                  lock={lockAction}
-                                  onCopyLink={
-                                    linkTo && (() => void copyElementLink(board.id, linkTo.id))
-                                  }
-                                  cards={cardCounts}
-                                  onCollapse={setCollapsed}
-                                  onAddTimer={
-                                    timerHolder && (() => addTimer({ holder: timerHolder }))
-                                  }
+                                  actions={actions}
                                 >
                                   {surface}
                                 </CanvasContextMenu>

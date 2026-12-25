@@ -350,6 +350,19 @@
       "Change": {
         "additionalProperties": false,
         "properties": {
+          "align": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Align"
+          },
           "at": {
             "anyOf": [
               {
@@ -403,6 +416,16 @@
             ],
             "title": "Done"
           },
+          "font_size": {
+            "anyOf": [
+              {
+                "maximum": 144.0,
+                "minimum": 8.0,
+                "type": "integer"
+              }
+            ],
+            "title": "Font Size"
+          },
           "frame": {
             "anyOf": [
               {
@@ -424,6 +447,14 @@
               }
             ],
             "title": "H"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Hidden"
           },
           "id": {
             "maxLength": 100,
@@ -608,6 +639,14 @@
             ],
             "title": "Size"
           },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Stack"
+          },
           "stroke": {
             "anyOf": [
               {
@@ -783,6 +822,17 @@
       "Element": {
         "description": "One element; fields that do not belong to its kind are left out of the answer.",
         "properties": {
+          "align": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Align"
+          },
           "attached_to": {
             "anyOf": [
               {
@@ -865,6 +915,17 @@
             "title": "Editable",
             "type": "boolean"
           },
+          "font_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Size"
+          },
           "frame": {
             "anyOf": [
               {
@@ -897,6 +958,17 @@
               }
             ],
             "title": "H"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
           },
           "id": {
             "title": "Id",
@@ -1079,6 +1151,17 @@
               }
             ],
             "title": "Source"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
           },
           "status": {
             "anyOf": [
@@ -2016,6 +2099,22 @@
       "NewElement": {
         "additionalProperties": false,
         "properties": {
+          "align": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Align"
+          },
           "at": {
             "anyOf": [
               {
@@ -2073,6 +2172,19 @@
             ],
             "title": "Dash"
           },
+          "font_size": {
+            "anyOf": [
+              {
+                "maximum": 144.0,
+                "minimum": 8.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Size"
+          },
           "frame": {
             "anyOf": [
               {
@@ -2109,6 +2221,17 @@
               }
             ],
             "title": "H"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
           },
           "id": {
             "anyOf": [
@@ -2344,6 +2467,17 @@
               }
             ],
             "title": "Size"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
           },
           "status": {
             "anyOf": [

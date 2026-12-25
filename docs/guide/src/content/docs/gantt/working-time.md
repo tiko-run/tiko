@@ -9,7 +9,7 @@ Planning is on in a new tiko, and always on on the [public demo](https://demo.ti
 
 ## Working days
 
-With Planning on, **⋯ → Working days only** hides Saturdays and Sundays from a Gantt.
+With Planning on, **Gantt options → Working days only** (the sliders in the bar over the Gantt; **⋯** until the next release) hides Saturdays and Sundays from a Gantt.
 
 - **Stages** snap to working days, and a click on free days adds five of them.
 - **Date ranges** count working days only: "Mon Oct 12 – Fri Oct 16 · 5 days".

@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { trackInputModality } from '@/lib/input-modality'
+import { MoreTools } from '@/canvas/MoreTools'
 import { isJql, Toolbar } from '@/canvas/Toolbar'
 
 const task = {
@@ -157,13 +160,32 @@ test('picks tools from the keyboard', () => {
   expect(screen.getByRole('button', { name: 'Frame' })).toHaveAttribute('title', 'Frame (F)')
 })
 
-test('adds a module picked from the gallery', async () => {
+const openMore = () =>
+  fireEvent.keyDown(screen.getByRole('button', { name: 'More tools' }), { key: 'Enter' })
+
+test('the toolbar keeps eight buttons; the rest is under + by name', async () => {
   const onAddModule = vi.fn()
-  renderToolbar(vi.fn(), vi.fn(), onAddModule)
-  fireEvent.click(screen.getByRole('button', { name: 'Modules' }))
-  fireEvent.click(await screen.findByRole('button', { name: /Gantt/ }))
+  const onTool = vi.fn()
+  renderToolbar(vi.fn(), onTool, onAddModule)
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Select',
+    'Hand',
+    'Task card',
+    'Sticky note',
+    'Text',
+    'Frame',
+    'Shapes',
+    'More tools',
+  ])
+  openMore()
+  const names = screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))
+  expect(names).toEqual(['Gantt', 'Reminder', 'Image', 'Sticker', 'Code'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
   expect(onAddModule).toHaveBeenCalledWith('gantt')
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Gantt/ })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+  openMore()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Code' }))
+  expect(onTool).toHaveBeenCalledWith('code')
 })
 
 test('picks a shape from the gallery and closes it', async () => {
@@ -241,7 +263,7 @@ test('an add that leaves the form open shows itself in the list at once', async 
   expect(within(list).getByRole('option')).toHaveTextContent('DEMO-1, NOPE')
 })
 
-test('the image button and I open the picker, and picked files are added', () => {
+test('Image under + and I open the picker, and picked files are added', () => {
   const onImages = vi.fn()
   const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
   render(
@@ -257,11 +279,72 @@ test('the image button and I open the picker, and picked files are added', () =>
       />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Image' }))
+  openMore()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Image' }))
   fireEvent.keyDown(document.body, { key: 'i', code: 'KeyI' })
   expect(click).toHaveBeenCalledTimes(2)
   const shot = new File(['png'], 'shot.png', { type: 'image/png' })
   fireEvent.change(screen.getByTestId('image-picker'), { target: { files: [shot] } })
   expect(onImages).toHaveBeenCalledWith([shot])
   click.mockRestore()
+})
+
+test('the button of the menu tells what it was closed with, and forgets it', () => {
+  renderToolbar()
+  const more = screen.getByRole('button', { name: 'More tools' })
+  const open = () => fireEvent.keyDown(more, { key: 'Enter' })
+  open()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
+  expect(more.dataset.picked).toBe('gantt')
+  open()
+  expect(more.dataset.picked).toBeUndefined()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  expect(more.dataset.picked).toBe('nothing')
+})
+
+test('Escape hands the focus back to the menu button for the keyboard, from stickers too', async () => {
+  trackInputModality()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ stickers: [] }), { status: 200 })),
+  )
+  renderToolbar()
+  const more = screen.getByRole('button', { name: 'More tools' })
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  more.focus()
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  await waitFor(() => expect(document.activeElement).toBe(more))
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Sticker' }))
+  const search = await screen.findByRole('textbox', { name: 'Search stickers' })
+  await waitFor(() => expect(document.activeElement).toBe(search))
+  fireEvent.keyDown(search, { key: 'Escape' })
+  await waitFor(() => expect(document.activeElement).toBe(more))
+  fireEvent.pointerDown(document.body)
+})
+
+test('a pick from the menu outdoes the tool in use, and a new tool outdoes the pick', () => {
+  function Menu({ active }: { active: 'timer' | 'code' }) {
+    const [open, setOpen] = useState(false)
+    const none = vi.fn()
+    return (
+      <MoreTools
+        {...{ open, active, onTool: none, onImage: none, onStickers: none, onModule: none }}
+        onOpenChange={setOpen}
+      />
+    )
+  }
+  const { rerender } = render(<Menu active="timer" />)
+  const more = screen.getByRole('button', { name: 'More tools' })
+  expect(more.dataset.picked).toBe('timer')
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
+  expect(more.dataset.picked).toBe('gantt')
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(more.dataset.picked).toBe('nothing')
+  rerender(<Menu active="code" />)
+  expect(more.dataset.picked).toBe('code')
 })

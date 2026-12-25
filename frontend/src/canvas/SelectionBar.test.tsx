@@ -3,6 +3,7 @@ import { ReactFlow, ReactFlowProvider } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { beforeAll, expect, test, vi } from 'vitest'
 import { ArrowBar, placeBar, SelectionBar } from '@/canvas/SelectionBar'
+import { selectionActions, type Offers } from '@/canvas/actions'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 beforeAll(() => {
@@ -35,11 +36,15 @@ const card = (id: string, collapsed: boolean): AppNode => ({
 
 function renderBar(
   nodes: AppNode[],
-  withTimer = false,
-  controls?: (side: 'top' | 'bottom') => ReactNode,
-  movable = nodes.length,
-  lock?: { locked: boolean; by: string | null; toggle: () => void },
-  deletable = true,
+  {
+    controls,
+    movable = nodes.length,
+    lock,
+    ...offers
+  }: {
+    controls?: (side: 'top' | 'bottom') => ReactNode
+    movable?: number
+  } & Partial<Offers> = {},
 ) {
   const on = {
     onAlign: vi.fn(),
@@ -48,50 +53,72 @@ function renderBar(
     onNarrow: vi.fn(),
     onCollapse: vi.fn(),
     onDuplicate: vi.fn(),
-    onDelete: vi.fn(),
-    onAddTimer: withTimer ? vi.fn() : undefined,
   }
-  render(
+  const { onCollapse, onDuplicate, ...bar } = on
+  const ui = (nodes: AppNode[]) => (
     <ReactFlowProvider>
       <div style={{ width: 800, height: 600 }}>
         <ReactFlow nodes={nodes} />
         <SelectionBar
           nodes={nodes}
           movable={movable}
-          {...on}
-          onDelete={deletable ? on.onDelete : undefined}
+          {...bar}
           controls={controls}
-          lock={lock}
+          locked={lock?.locked ? { by: 'Ann' } : undefined}
+          actions={selectionActions({
+            cards: { expanded: 0, collapsed: 0 },
+            onCollapse,
+            onDuplicate,
+            lock,
+            ...offers,
+          })}
         />
       </div>
-    </ReactFlowProvider>,
+    </ReactFlowProvider>
   )
-  return on
+  const view = render(ui(nodes))
+  return { ...on, show: (next: AppNode[]) => view.rerender(ui(next)) }
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
+/** Opens the menu with everything the selection can do. */
+const openMenu = () => {
+  fireEvent.keyDown(button('More actions'), { key: 'Enter' })
+  return screen.getAllByRole('menuitem').map((item) => item.textContent)
+}
 const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
 
-test('one sticky note: its name, the fill and the actions', () => {
-  const on = renderBar([sticky('a', 'yellow')], true)
-  expect(screen.getByRole('toolbar', { name: 'Selection' }).textContent).toContain('Sticky note')
-  fireEvent.click(button('Fill'))
+test('one sticky note: its name, the look and what people do most; the rest is in the menu', () => {
+  const onDelete = vi.fn()
+  const on = renderBar([sticky('a', 'yellow')], {
+    onAddTimer: vi.fn(),
+    onOrder: vi.fn(),
+    stack: { on: false, toggle: vi.fn() },
+    onDelete,
+  })
+  expect(screen.getByRole('img', { name: 'Sticky note' })).toBeTruthy()
+  expect(names()).toEqual(['Color', 'Text', 'Duplicate', 'More actions'])
+  fireEvent.click(button('Color'))
   expect(button('yellow fill').getAttribute('aria-pressed')).toBe('true')
   expect(screen.queryByRole('button', { name: 'no fill' })).toBeNull()
   fireEvent.click(button('blue fill'))
   expect(on.onStyle).toHaveBeenCalledWith({ color: 'blue' })
-  fireEvent.click(button('Add reminder'))
   fireEvent.click(button('Duplicate'))
-  fireEvent.click(button('Delete'))
-  expect(on.onAddTimer).toHaveBeenCalled()
   expect(on.onDuplicate).toHaveBeenCalled()
-  expect(on.onDelete).toHaveBeenCalled()
+  const items = openMenu()
+  expect(items.map((text) => text?.replace(/[^A-Za-z ].*$/, ''))).toEqual([
+    'Make a stack',
+    'Add reminder',
+    'Bring to front',
+    'Send to back',
+    expect.stringContaining('Delete'),
+  ])
 })
 
 test('notes in two colors: no swatch is picked, and a swatch previews on hover', () => {
   const on = renderBar([sticky('a', 'yellow'), sticky('b', 'pink')])
-  expect(screen.getByRole('toolbar').textContent).toContain('2 sticky notes')
-  fireEvent.click(button('Fill'))
+  expect(screen.getByRole('img', { name: '2 sticky notes' }).textContent).toBe('2')
+  fireEvent.click(button('Color'))
   expect(button('yellow fill').getAttribute('aria-pressed')).toBe('false')
   expect(button('pink fill').getAttribute('aria-pressed')).toBe('false')
   fireEvent.pointerEnter(button('green fill'))
@@ -103,7 +130,7 @@ test('notes in two colors: no swatch is picked, and a swatch previews on hover',
 
 test('a shape and a frame share no fill and the six colors, a shape alone adds the plain fill', () => {
   renderBar([shape, frame])
-  fireEvent.click(button('Fill'))
+  fireEvent.click(button('Color'))
   expect(button('no fill')).toBeTruthy()
   for (const color of ['yellow', 'orange', 'pink', 'violet', 'blue', 'green'])
     expect(button(`${color} fill`)).toBeTruthy()
@@ -112,7 +139,7 @@ test('a shape and a frame share no fill and the six colors, a shape alone adds t
 
 test('a shape alone offers the plain fill', () => {
   renderBar([shape])
-  fireEvent.click(button('Fill'))
+  fireEvent.click(button('Color'))
   expect(button('plain fill')).toBeTruthy()
 })
 
@@ -124,39 +151,47 @@ test('a mixed selection narrows to one type', () => {
   expect(on.onNarrow).toHaveBeenCalledWith('shape')
 })
 
-test('cards alone get Collapse, cards with notes only the actions', () => {
-  const on = renderBar([card('a', false), card('b', true)])
-  expect(screen.queryByRole('button', { name: 'Fill' })).toBeNull()
-  fireEvent.click(button('Collapse cards'))
+test('cards alone get Collapse', () => {
+  const on = renderBar([card('a', false), card('b', true)], {
+    cards: { expanded: 1, collapsed: 1 },
+  })
+  expect(screen.queryByRole('button', { name: 'Color' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Expand card' })).toBeNull()
+  fireEvent.click(button('Collapse card'))
   expect(on.onCollapse).toHaveBeenCalledWith(true)
 })
 
-test('cards with a note: no fill, no collapse', () => {
-  renderBar([card('a', false), sticky('s', 'yellow')])
-  expect(names()).toEqual(['Filter 2 objects', 'Align', 'Duplicate', 'Delete'])
+test('several types: what they share, a vote, and the menu', () => {
+  renderBar([card('a', false), sticky('s', 'yellow')], {
+    cards: { expanded: 1, collapsed: 0 },
+    onVote: vi.fn(),
+  })
+  expect(names()).toEqual(['Filter 2 objects', 'Align', 'Start a vote', 'More actions'])
+  expect(openMenu()).toContain('Collapse card')
 })
 
 test('collapsed cards offer Expand', () => {
-  const on = renderBar([card('a', true)])
+  const on = renderBar([card('a', true)], { cards: { expanded: 0, collapsed: 1 } })
   fireEvent.click(button('Expand card'))
   expect(on.onCollapse).toHaveBeenCalledWith(false)
 })
 
 test('elements at different opacity read Mixed, and the slider starts at the highest', () => {
   renderBar([sticky('a', 'yellow'), { ...shape, data: { ...shape.data, opacity: 40 } } as AppNode])
-  fireEvent.click(button('Opacity'))
-  expect(button('Opacity').textContent).toBe('Mixed')
+  fireEvent.click(button('Color'))
+  expect(screen.getByText('Mixed')).toBeTruthy()
   expect(screen.getByRole('slider', { name: 'Opacity' }).getAttribute('aria-valuenow')).toBe('100')
 })
 
-test('a task card in the selection takes no opacity', () => {
+test('a task card in the selection takes no look', () => {
   renderBar([card('a', false), sticky('s', 'yellow')])
+  expect(screen.queryByRole('button', { name: 'Color' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Opacity' })).toBeNull()
 })
 
 test('a shape offers the outline: widths and dashed, previewed before the pick', () => {
   const on = renderBar([shape])
-  fireEvent.click(button('Outline'))
+  fireEvent.click(button('Color'))
   expect(button('1.5px outline').getAttribute('aria-pressed')).toBe('true')
   fireEvent.pointerEnter(button('3px outline'))
   expect(on.onPreview).toHaveBeenLastCalledWith({ stroke: 3 })
@@ -164,31 +199,42 @@ test('a shape offers the outline: widths and dashed, previewed before the pick',
   expect(on.onStyle).toHaveBeenCalledWith({ dash: true })
 })
 
-test('text takes size and bold, no outline; a note has bold only', () => {
+test('a text has no fill: its opacity, then size and bold in one place', () => {
   const on = renderBar([text('a', { size: 'large', bold: true }), text('b', { size: 'large' })])
-  expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull()
+  expect(button('Opacity').textContent).toBe('100%')
+  fireEvent.click(button('Text'))
   expect(button('Bold').getAttribute('aria-pressed')).toBe('false')
   fireEvent.click(button('Bold'))
   expect(on.onStyle).toHaveBeenLastCalledWith({ bold: true })
-  fireEvent.click(button('Text size'))
   expect(button('Large').getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(button('Small'))
   expect(on.onStyle).toHaveBeenLastCalledWith({ size: 'small' })
 })
 
-test('a note has bold but no text size', () => {
-  renderBar([sticky('a', 'yellow')])
-  expect(button('Bold')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Text size' })).toBeNull()
+test('a note takes a size as a number or a word, and a side', () => {
+  const on = renderBar([sticky('a', 'yellow')])
+  expect(button('Text').textContent).toBe('14')
+  fireEvent.click(button('Text'))
+  const field = screen.getByRole('spinbutton', { name: 'Text size in pixels' })
+  fireEvent.change(field, { target: { value: '3' } })
+  fireEvent.change(field, { target: { value: '300' } })
+  expect(on.onStyle).not.toHaveBeenCalled()
+  fireEvent.change(field, { target: { value: '30' } })
+  expect(on.onStyle).toHaveBeenLastCalledWith({ font: 30 })
+  expect(button('Text left').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(button('Text centered'))
+  expect(on.onStyle).toHaveBeenLastCalledWith({ align: 'center' })
 })
 
 test('a module brings its own controls into the bar', () => {
   const gantt = { id: 'g', type: 'module', ...at, data: { kind: 'gantt', content: {} } } as AppNode
-  renderBar([gantt], false, (side) => <button type="button">{`Weeks ${side}`}</button>)
+  renderBar([gantt], {
+    controls: (side) => <button type="button">{`Weeks ${side}`}</button>,
+  })
   const bar = screen.getByRole('toolbar', { name: 'Selection' })
   // No room above a module at the top of the canvas: the bar and its popovers go below.
   expect(within(bar).getByRole('button', { name: 'Weeks bottom' })).toBeTruthy()
-  expect(within(bar).getByRole('button', { name: 'Delete' })).toBeTruthy()
+  expect(within(bar).getByRole('button', { name: 'More actions' })).toBeTruthy()
 })
 
 test('two elements get the six alignments and no distribution', () => {
@@ -207,7 +253,7 @@ test('three elements can be distributed', () => {
 })
 
 test('one element on its own offers no align', () => {
-  renderBar([sticky('a', 'yellow'), sticky('b', 'blue')], false, undefined, 1)
+  renderBar([sticky('a', 'yellow'), sticky('b', 'blue')], { movable: 1 })
   expect(screen.queryByRole('button', { name: 'Align' })).toBeNull()
 })
 
@@ -303,34 +349,44 @@ test('labelled arrows take a fill and a text size, previewed on hover', () => {
 
 const held = (node: AppNode) => ({ ...node, data: { ...node.data, lock: 'ann' } }) as AppNode
 
-test('a locked element says who locked it and offers no edits, only Unlock', () => {
+test('a locked element says who locked it and keeps Unlock in sight', () => {
   const toggle = vi.fn()
-  const note = held(sticky('a', 'yellow'))
-  renderBar([note], true, undefined, 0, { locked: true, by: 'Ann', toggle }, false)
+  renderBar([held(sticky('a', 'yellow'))], { movable: 0, lock: { locked: true, toggle } })
   expect(screen.getByRole('toolbar', { name: 'Selection' }).textContent).toContain('Locked by Ann')
-  expect(names()).toEqual(['Add reminder', 'Duplicate', 'Unlock'])
+  expect(names()).toEqual(['Duplicate', 'Unlock', 'More actions'])
   fireEvent.click(button('Unlock'))
   expect(toggle).toHaveBeenCalled()
 })
 
-test('a selection that is not all locked keeps its edits and offers Lock', () => {
-  renderBar([sticky('a', 'yellow')], false, undefined, 1, {
-    locked: false,
-    by: null,
-    toggle: vi.fn(),
+test('a frame hides what it holds from the bar; Lock waits in the menu', () => {
+  const toggle = vi.fn()
+  renderBar([frame], {
+    hide: { hidden: false, toggle },
+    lock: { locked: false, toggle: vi.fn() },
   })
-  expect(names()).toEqual(expect.arrayContaining(['Fill', 'Lock', 'Delete']))
+  expect(names()).toEqual(['Color', 'Hide contents', 'Duplicate', 'More actions'])
+  fireEvent.click(button('Hide contents'))
+  expect(toggle).toHaveBeenCalled()
+  expect(openMenu().some((item) => item?.startsWith('Lock'))).toBe(true)
 })
 
 test('beside a locked element the controls follow the ones that can change', () => {
   const on = renderBar([held(text('a')), text('b', { bold: true })])
+  fireEvent.click(button('Text'))
   expect(button('Bold').getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(button('Bold'))
   expect(on.onStyle).toHaveBeenCalledWith({ bold: false })
 })
 
-test('a locked open card does not keep the others from opening', () => {
-  const on = renderBar([held(card('a', false)), card('b', true)])
-  fireEvent.click(button('Expand card'))
-  expect(on.onCollapse).toHaveBeenCalledWith(false)
+test('an undo under the open slider brings Mixed back', () => {
+  const at = (opacity: number) => ({ ...shape, data: { ...shape.data, opacity } }) as AppNode
+  const { show } = renderBar([sticky('a', 'yellow'), at(40)])
+  fireEvent.click(button('Color'))
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Opacity' }), { key: 'ArrowLeft' })
+  expect(screen.getByText('95%')).toBeTruthy()
+  const faint = sticky('a', 'yellow')
+  show([{ ...faint, data: { ...faint.data, opacity: 95 } } as AppNode, at(95)])
+  expect(screen.getByText('95%')).toBeTruthy()
+  show([sticky('a', 'yellow'), at(40)])
+  expect(screen.getByText('Mixed')).toBeTruthy()
 })

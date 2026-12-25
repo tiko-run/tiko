@@ -13,25 +13,22 @@ import {
   AlignVerticalSpaceBetween,
   Bold,
   ChevronDown,
-  Copy,
+  Ellipsis,
   Frame,
   Image as ImageIcon,
   LayoutTemplate,
   Lock,
-  LockOpen,
   MoveRight,
-  Maximize2,
-  Minimize2,
-  PenLine,
   Shapes,
   SmilePlus,
-  Sticker,
   StickyNote,
   Ticket,
   Trash2,
   Type,
-  Vote,
   type LucideIcon,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -49,18 +46,32 @@ import {
   type Kind,
   type Style,
 } from '@/canvas/selection-props'
+import { ActionItems, pinnedActions, unpinned, useAfterClose, type Action } from '@/canvas/actions'
 import type { Alignment, Distribution } from '@/canvas/align'
 import { lockOf } from '@/canvas/lock'
 import {
   SHAPE_COLORS,
   STROKES,
+  FONT_MAX,
+  FONT_MIN,
+  TEXT_ALIGNS,
   TEXT_SIZES,
+  type TextAlign,
   type AppEdge,
   type AppNode,
   type Turned,
 } from '@/canvas/types'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { ReactionPicker } from '@/canvas/nodes/Reactions'
 import type { ReactionId } from '@/canvas/reactions'
@@ -212,30 +223,15 @@ type Props = {
   /** A style to show on the selection before it is picked; null takes it back. */
   onPreview: (style: Style | null) => void
   onNarrow: (kind: Kind) => void
-  onCollapse: (collapsed: boolean) => void
   /** How many selected elements move on their own; align needs two, distribute three. */
   movable: number
   onAlign: (how: Alignment | Distribution) => void
-  /** Set when the selection is one element a timer can attach to. */
-  onAddTimer?: () => void
   /** Set when every selected element takes reactions and the person may react. */
   onReact?: (id: ReactionId) => void
-  /** Set when the selection holds notes or cards a vote can start on. */
-  onVote?: () => void
-  /** Set when the one selected element turns into a code block or back into a text. */
-  onConvert?: { to: 'code' | 'text'; run: () => void }
-  onDuplicate: () => void
-  /** Absent when everything selected is locked. */
-  onDelete?: () => void
-  /**
-   * Set when the selection can be locked or unlocked; `by` names who locked it when all of it
-   * is locked, and the bar then leaves out what a locked element does not take.
-   */
-  lock?: { locked: boolean; by: string | null; toggle: () => void }
-  /** Saves a stored picture to the workspace's stickers. */
-  onSaveSticker?: (file: string) => void
-  /** Files in the workspace's stickers already. */
-  savedStickers?: Set<string>
+  /** Everything the selection can do: the bar shows a few by itself, its menu the rest. */
+  actions: Action[][]
+  /** Set when all of it is locked: who locked it, if known. */
+  locked?: { by: string | null }
   /** The selected module's own controls, right after its name; null when it has none. */
   controls?: (side: 'top' | 'bottom') => ReactNode
 }
@@ -246,49 +242,39 @@ export function SelectionBar({
   onStyle,
   onPreview,
   onNarrow,
-  onCollapse,
   movable,
   onAlign,
-  onAddTimer,
   onReact,
-  onVote,
-  onConvert,
-  onDuplicate,
-  onDelete,
-  lock,
-  onSaveSticker,
-  savedStickers,
+  actions,
+  locked,
   controls,
 }: Props) {
   const layout = useBarLayout(nodes.map((n) => n.id))
   const [open, setOpen] = useState<Menu | null>(null)
+  const { later, onCloseAutoFocus } = useAfterClose()
   useEffect(() => () => onPreview(null), [onPreview])
 
   if (!layout.shown) return null
   const { bar, box, laidOut, left, top, above } = layout
 
   const kinds = kindCounts(nodes)
-  const locked = lock?.locked ?? false
   // Edits skip locked elements, so the controls show the values of the others.
   const free = nodes.filter((n) => !lockOf(n))
   const choices = fillChoices(free)
   const fills = fillsOf(free)
-  const cards = nodes.filter((n) => n.type === 'task_card')
-  // One stored picture can go to the workspace's stickers: not one still uploading, a built-in
-  // sticker or one in the pack already.
-  const single = nodes.length === 1 ? nodes[0] : null
-  const savable =
-    single?.type === 'image' && !single.data.sticker && !savedStickers?.has(single.data.file ?? '')
-      ? single.data.file
-      : undefined
-  const freeCards = cards.filter((n) => !lockOf(n))
-  const expanded = freeCards.filter((n) => !n.data.collapsed).length
   const opacities = shares(free, 'opacity') ? stylesOf(free, 'opacity') : []
   const strokes = shares(free, 'stroke') ? stylesOf(free, 'stroke') : []
   const dashed = free.every((n) => n.type === 'shape' && n.data.dash)
   const sizes = shares(free, 'size') ? stylesOf(free, 'size') : []
   const bold = shares(free, 'bold') ? stylesOf(free, 'bold') : []
-  const styled = [choices, opacities, strokes, sizes, bold].some((values) => values.length > 0)
+  const fonts = shares(free, 'font') ? stylesOf(free, 'font') : []
+  const sides = shares(free, 'align') ? stylesOf(free, 'align') : []
+  const looks = [choices, opacities, strokes].some((values) => values.length > 0)
+  const pinned = pinnedActions(actions, {
+    kinds: kinds.map((one) => one.kind),
+    count: nodes.length,
+    locked: locked !== undefined,
+  })
   // One value marks its choice as picked; several mark none.
   const only = <T,>(values: T[], value: T) => values.length === 1 && values[0] === value
   const pick = (style: Style) => {
@@ -317,9 +303,14 @@ export function SelectionBar({
       style={{ left, top, maxWidth: laidOut ? box.width - 2 * EDGE : undefined }}
     >
       {kinds.length === 1 ? (
-        <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-xs whitespace-nowrap">
+        <span
+          role="img"
+          aria-label={selectionLabel(nodes)}
+          title={selectionLabel(nodes)}
+          className="text-muted-foreground flex items-center gap-1 px-2 text-xs tabular-nums"
+        >
           <KindIcon className="size-4" strokeWidth={1.75} />
-          {selectionLabel(nodes)}
+          {nodes.length > 1 && nodes.length}
         </span>
       ) : (
         <Popover {...popover('filter')}>
@@ -360,7 +351,7 @@ export function SelectionBar({
       {locked && (
         <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-xs whitespace-nowrap">
           <Lock className="size-3.5" strokeWidth={1.75} />
-          {lock?.by ? `Locked by ${lock.by}` : 'Locked'}
+          {locked.by ? `Locked by ${locked.by}` : 'Locked'}
         </span>
       )}
       {own && (
@@ -369,158 +360,156 @@ export function SelectionBar({
           {own}
         </>
       )}
-      {styled && <Divider />}
-      {choices.length > 0 && (
-        <Popover {...popover('fill')}>
+      {(looks || fonts.length > 0) && <Divider />}
+      {looks && (
+        <Popover {...popover('look')}>
           <PopoverTrigger asChild>
             <Button
-              variant={open === 'fill' ? 'secondary' : 'ghost'}
-              size="icon"
-              aria-label="Fill"
-              title="Fill"
+              variant={open === 'look' ? 'secondary' : 'ghost'}
+              className="px-2 text-xs tabular-nums"
+              aria-label={choices.length > 0 ? 'Color' : 'Opacity'}
+              title={choices.length > 0 ? 'Color' : 'Opacity'}
             >
-              <span className="flex">
-                {fills.slice(0, 3).map((fill) => (
-                  <span
+              {choices.length > 0 ? (
+                <span className="flex pl-2">
+                  {fills.slice(0, 3).map((fill) => (
+                    <span
+                      key={fill}
+                      className="-ml-2 size-4 rounded-full border"
+                      style={swatch(fill)}
+                    />
+                  ))}
+                </span>
+              ) : opacities.length === 1 ? (
+                `${opacities[0]}%`
+              ) : (
+                'Mixed'
+              )}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent side={side} sideOffset={8} className="w-60 gap-3 p-3">
+            {choices.length > 0 && (
+              <div className="flex justify-between" onPointerLeave={() => onPreview(null)}>
+                {choices.map((fill) => (
+                  <button
                     key={fill}
-                    className="-ml-2 size-4 rounded-full border first:ml-0"
+                    type="button"
+                    aria-label={fillLabel(fill)}
+                    title={fillLabel(fill)}
+                    aria-pressed={only(fills, fill)}
+                    onPointerEnter={() => onPreview({ color: fill })}
+                    onClick={() => pick({ color: fill })}
+                    className={cn(
+                      'size-5 rounded-full border',
+                      only(fills, fill) && 'ring-primary ring-2 ring-offset-1',
+                    )}
                     style={swatch(fill)}
                   />
                 ))}
-              </span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            side={side}
-            sideOffset={8}
-            className="w-auto flex-row gap-1 p-1.5"
-            onPointerLeave={() => onPreview(null)}
-          >
-            {choices.map((fill) => (
-              <button
-                key={fill}
-                type="button"
-                aria-label={fillLabel(fill)}
-                title={fillLabel(fill)}
-                aria-pressed={fills.length === 1 && fills[0] === fill}
-                onPointerEnter={() => onPreview({ color: fill })}
-                onClick={() => pick({ color: fill })}
-                className={cn(
-                  'size-5 rounded-full border',
-                  fills.length === 1 && fills[0] === fill && 'ring-primary ring-2 ring-offset-1',
-                )}
-                style={swatch(fill)}
+              </div>
+            )}
+            {opacities.length > 0 && (
+              <OpacitySlider
+                start={Math.max(...opacities)}
+                mixed={opacities.length > 1}
+                onSlide={(opacity) => onPreview({ opacity })}
+                onPick={(opacity) => pick({ opacity })}
               />
-            ))}
+            )}
+            {strokes.length > 0 && (
+              <div className="flex items-center gap-0.5" onPointerLeave={() => onPreview(null)}>
+                {STROKES.map((stroke) => (
+                  <Choice
+                    key={stroke}
+                    label={`${stroke}px outline`}
+                    pressed={only(strokes, stroke)}
+                    onPreview={() => onPreview({ stroke })}
+                    onPick={() => pick({ stroke })}
+                  >
+                    <Line width={stroke} />
+                  </Choice>
+                ))}
+                <Divider />
+                <Choice
+                  label="Dashed"
+                  pressed={dashed}
+                  onPreview={() => onPreview({ dash: !dashed })}
+                  onPick={() => pick({ dash: !dashed })}
+                >
+                  <Line width={1.5} dashed />
+                </Choice>
+              </div>
+            )}
           </PopoverContent>
         </Popover>
       )}
-      {opacities.length > 0 && (
-        <Popover {...popover('opacity')}>
+      {fonts.length > 0 && (
+        <Popover {...popover('text')}>
           <PopoverTrigger asChild>
             <Button
-              variant={open === 'opacity' ? 'secondary' : 'ghost'}
-              className="w-14 px-2 text-xs tabular-nums"
-              aria-label="Opacity"
-              title="Opacity"
-            >
-              {opacities.length === 1 ? `${opacities[0]}%` : 'Mixed'}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent side={side} sideOffset={8} className="w-56 p-3">
-            <OpacitySlider
-              start={Math.max(...opacities)}
-              onSlide={(opacity) => onPreview({ opacity })}
-              onPick={(opacity) => pick({ opacity })}
-            />
-          </PopoverContent>
-        </Popover>
-      )}
-      {strokes.length > 0 && (
-        <Popover {...popover('outline')}>
-          <PopoverTrigger asChild>
-            <Button
-              variant={open === 'outline' ? 'secondary' : 'ghost'}
-              size="icon"
-              aria-label="Outline"
-              title="Outline"
-            >
-              <PenLine className="size-[18px]" strokeWidth={1.75} />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            side={side}
-            sideOffset={8}
-            className="w-auto flex-row items-center gap-0.5 p-1"
-            onPointerLeave={() => onPreview(null)}
-          >
-            {STROKES.map((stroke) => (
-              <Choice
-                key={stroke}
-                label={`${stroke}px outline`}
-                pressed={only(strokes, stroke)}
-                onPreview={() => onPreview({ stroke })}
-                onPick={() => pick({ stroke })}
-              >
-                <Line width={stroke} />
-              </Choice>
-            ))}
-            <Divider />
-            <Choice
-              label="Dashed"
-              pressed={dashed}
-              onPreview={() => onPreview({ dash: !dashed })}
-              onPick={() => pick({ dash: !dashed })}
-            >
-              <Line width={1.5} dashed />
-            </Choice>
-          </PopoverContent>
-        </Popover>
-      )}
-      {sizes.length > 0 && (
-        <Popover {...popover('size')}>
-          <PopoverTrigger asChild>
-            <Button
-              variant={open === 'size' ? 'secondary' : 'ghost'}
-              size="icon"
-              aria-label="Text size"
-              title="Text size"
+              variant={open === 'text' ? 'secondary' : 'ghost'}
+              className="gap-1 px-2 text-xs tabular-nums"
+              aria-label="Text"
+              title="Text size, bold and alignment"
             >
               <ALargeSmall className="size-[18px]" strokeWidth={1.75} />
+              {fonts.length === 1 && fonts[0]}
             </Button>
           </PopoverTrigger>
           <PopoverContent
             side={side}
             sideOffset={8}
-            className="w-32 gap-0 p-1"
+            className="w-60 gap-2 p-2"
             onPointerLeave={() => onPreview(null)}
           >
-            {TEXT_SIZES.map((size) => (
-              <Choice
-                key={size}
-                label={SIZE_NAMES[size]}
-                pressed={only(sizes, size)}
-                onPreview={() => onPreview({ size })}
-                onPick={() => pick({ size })}
-                wide
+            <div className="flex items-center gap-1">
+              <FontInput
+                value={fonts.length === 1 ? fonts[0] : undefined}
+                onPick={(font) => pick({ font })}
+              />
+              <Divider />
+              <Button
+                variant={only(bold, true) ? 'secondary' : 'ghost'}
+                size="icon"
+                aria-label="Bold"
+                title="Bold"
+                aria-pressed={only(bold, true)}
+                onClick={() => pick({ bold: !only(bold, true) })}
               >
-                {SIZE_NAMES[size]}
-              </Choice>
-            ))}
+                <Bold className="size-[18px]" strokeWidth={only(bold, true) ? 2.5 : 1.75} />
+              </Button>
+              <Divider />
+              {TEXT_ALIGNS.map((align) => {
+                const { label, Icon } = SIDES[align]
+                return (
+                  <Choice
+                    key={align}
+                    label={label}
+                    pressed={only(sides, align)}
+                    onPreview={() => onPreview({ align })}
+                    onPick={() => pick({ align })}
+                  >
+                    <Icon className="size-[18px]" strokeWidth={1.75} />
+                  </Choice>
+                )
+              })}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {TEXT_SIZES.map((size) => (
+                <Choice
+                  key={size}
+                  label={SIZE_NAMES[size]}
+                  pressed={only(sizes, size)}
+                  onPreview={() => onPreview({ size })}
+                  onPick={() => pick({ size })}
+                  wide
+                >
+                  {SIZE_NAMES[size]}
+                </Choice>
+              ))}
+            </div>
           </PopoverContent>
         </Popover>
-      )}
-      {bold.length > 0 && (
-        <Button
-          variant={only(bold, true) ? 'secondary' : 'ghost'}
-          size="icon"
-          aria-label="Bold"
-          title="Bold"
-          aria-pressed={only(bold, true)}
-          onClick={() => pick({ bold: !only(bold, true) })}
-        >
-          <Bold className="size-[18px]" strokeWidth={only(bold, true) ? 2.5 : 1.75} />
-        </Button>
       )}
       {movable >= 2 && (
         <>
@@ -552,24 +541,7 @@ export function SelectionBar({
           </Popover>
         </>
       )}
-      {freeCards.length > 0 && cards.length === nodes.length && (
-        <>
-          <Divider />
-          <IconButton
-            Icon={expanded > 0 ? Minimize2 : Maximize2}
-            label={`${expanded > 0 ? 'Collapse' : 'Expand'} ${freeCards.length > 1 ? 'cards' : 'card'}`}
-            onClick={() => onCollapse(expanded > 0)}
-          />
-        </>
-      )}
       <Divider />
-      {onSaveSticker && savable && (
-        <IconButton
-          Icon={Sticker}
-          label="Save to stickers"
-          onClick={() => onSaveSticker(savable)}
-        />
-      )}
       {onReact && (
         <Popover {...popover('react')}>
           <PopoverTrigger asChild>
@@ -592,32 +564,69 @@ export function SelectionBar({
           </PopoverContent>
         </Popover>
       )}
-      {onConvert && (
+      {pinned.map(({ id, label, Icon, shortcut, run }) => (
         <IconButton
-          Icon={onConvert.to === 'code' ? Code : Type}
-          label={onConvert.to === 'code' ? 'Turn into code' : 'Turn into text'}
-          onClick={onConvert.run}
+          key={id}
+          Icon={Icon}
+          label={label}
+          title={shortcut && `${label} (${formatShortcut(shortcut)[0].join('+')})`}
+          onClick={run}
         />
-      )}
-      {onVote && <IconButton Icon={Vote} label="Start a vote" onClick={onVote} />}
-      {onAddTimer && <IconButton Icon={AlarmClock} label="Add reminder" onClick={onAddTimer} />}
-      <IconButton
-        Icon={Copy}
-        label="Duplicate"
-        title={withShortcut('duplicate')}
-        onClick={onDuplicate}
-      />
-      {lock && (
-        <IconButton
-          Icon={locked ? LockOpen : Lock}
-          label={locked ? 'Unlock' : 'Lock'}
-          title={`${locked ? 'Unlock' : 'Lock'} (${formatShortcut('lock')[0].join('+')})`}
-          onClick={lock.toggle}
-        />
-      )}
-      {onDelete && <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />}
+      ))}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="More actions" title="More actions">
+            <Ellipsis className="size-[18px]" strokeWidth={1.75} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          side={side}
+          sideOffset={8}
+          align="end"
+          className="w-56"
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
+          <ActionItems groups={unpinned(actions, pinned)} kit={KIT} later={later} />
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
+}
+
+const SIDES: Record<TextAlign, { label: string; Icon: LucideIcon }> = {
+  left: { label: 'Text left', Icon: AlignLeft },
+  center: { label: 'Text centered', Icon: AlignCenter },
+  right: { label: 'Text right', Icon: AlignRight },
+}
+
+/** A size typed as a number: taken as soon as it is one the board can hold. */
+function FontInput({ value, onPick }: { value?: number; onPick: (font: number) => void }) {
+  // Null while what is typed is what the selection has.
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <Input
+      type="number"
+      min={FONT_MIN}
+      max={FONT_MAX}
+      aria-label="Text size in pixels"
+      placeholder="Mixed"
+      className="h-8 w-16 text-[13px] tabular-nums"
+      value={draft ?? value ?? ''}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        const next = Number(event.target.value)
+        if (Number.isInteger(next) && next >= FONT_MIN && next <= FONT_MAX) onPick(next)
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+    />
+  )
+}
+
+const KIT = {
+  Item: DropdownMenuItem,
+  Shortcut: DropdownMenuShortcut,
+  Separator: DropdownMenuSeparator,
 }
 
 const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large' } as const
@@ -765,7 +774,7 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
   )
 }
 
-type Menu = 'filter' | 'fill' | 'opacity' | 'outline' | 'size' | 'align' | 'react'
+type Menu = 'filter' | 'look' | 'text' | 'fill' | 'size' | 'align' | 'react'
 
 const ALIGNMENTS: { how: Alignment; label: string; Icon: LucideIcon }[] = [
   { how: 'left', label: 'Align left', Icon: AlignStartVertical },
@@ -784,19 +793,23 @@ const DISTRIBUTIONS: { how: Distribution; label: string; Icon: LucideIcon }[] = 
 // The slider moves the selection for this person only; letting go saves it as one undo step.
 function OpacitySlider({
   start,
+  mixed,
   onSlide,
   onPick,
 }: {
   start: number
+  mixed: boolean
   onSlide: (opacity: number) => void
   onPick: (opacity: number) => void
 }) {
   const [value, setValue] = useState(start)
+  const [moved, setMoved] = useState(false)
   // An undo while the popover is open moves the selection under the slider.
-  const [was, setWas] = useState(start)
-  if (start !== was) {
-    setWas(start)
+  const [was, setWas] = useState({ start, mixed })
+  if (start !== was.start || mixed !== was.mixed) {
+    setWas({ start, mixed })
     setValue(start)
+    setMoved(false)
   }
   return (
     <div className="flex items-center gap-3">
@@ -808,11 +821,14 @@ function OpacitySlider({
         value={[value]}
         onValueChange={([next]) => {
           setValue(next)
+          setMoved(true)
           onSlide(next)
         }}
         onValueCommit={([next]) => onPick(next)}
       />
-      <span className="text-muted-foreground w-9 text-right text-xs tabular-nums">{value}%</span>
+      <span className="text-muted-foreground w-9 text-right text-xs tabular-nums">
+        {mixed && !moved ? 'Mixed' : `${value}%`}
+      </span>
     </div>
   )
 }
@@ -842,7 +858,7 @@ function Choice({
       aria-pressed={pressed}
       onPointerEnter={onPreview}
       onClick={onPick}
-      className={cn(wide && 'justify-start px-2 font-normal')}
+      className={cn(wide && 'px-2 text-xs font-normal')}
     >
       {children}
     </Button>

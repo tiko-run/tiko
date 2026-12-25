@@ -26,7 +26,7 @@ from app.domain.sources import readable_key
 
 WIDTH, HEIGHT = 320, 200
 # Raised whenever the picture changes for the same board, so kept and cached pictures are redrawn.
-DRAWING = 4
+DRAWING = 5
 # Board units around the content, so nothing touches the card's edge.
 MARGIN = 40
 # The largest elements win past this: a huge board stays small and quick to draw (SC-005).
@@ -299,11 +299,21 @@ def draw(doc: BoardDoc) -> str | None:
         cap, text = (cap, False) if text else (max(1, cap // 2), False)
 
 
+def _hidden(doc: BoardDoc) -> set[str]:
+    """What sits in frames whose content is hidden."""
+    frames = {n.id for n in doc.nodes if isinstance(n, FrameNode) and n.data.hidden}
+    return {n.id for n in doc.nodes if n.parentId in frames}
+
+
 def _draw(doc: BoardDoc, boxes: dict[str, Box], cap: int, text: bool) -> str | None:
+    hidden = _hidden(doc)
     shown = [
         n
         for n in doc.nodes
-        if n.type not in ("anchor", "timer") and boxes[n.id][2] > 0 and boxes[n.id][3] > 0
+        if n.type not in ("anchor", "timer")
+        and n.id not in hidden
+        and boxes[n.id][2] > 0
+        and boxes[n.id][3] > 0
     ]
     if len(shown) > cap:
         by_area = sorted(shown, key=lambda n: boxes[n.id][2] * boxes[n.id][3], reverse=True)
@@ -311,7 +321,9 @@ def _draw(doc: BoardDoc, boxes: dict[str, Box], cap: int, text: bool) -> str | N
         shown = [n for n in shown if n.id in keep]
     if not shown:
         return None
-    drawn = {n.id for n in shown} | {n.id for n in doc.nodes if n.type == "anchor"}
+    drawn = {n.id for n in shown} | {
+        n.id for n in doc.nodes if n.type == "anchor" and n.id not in hidden
+    }
     lines: list[Box] = []
     for edge in doc.edges:
         if len(lines) < cap and edge.source in drawn and edge.target in drawn:

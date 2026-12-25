@@ -2433,6 +2433,29 @@
             ],
             "title": "Size"
           },
+          "font_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 144.0,
+                "minimum": 8.0
+              }
+            ],
+            "title": "Font Size"
+          },
+          "align": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              }
+            ],
+            "title": "Align"
+          },
           "opacity": {
             "anyOf": [
               {
@@ -2473,6 +2496,22 @@
               }
             ],
             "title": "Dash"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Stack"
           },
           "note": {
             "anyOf": [
@@ -2928,6 +2967,28 @@
             ],
             "title": "Size"
           },
+          "font_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Size"
+          },
+          "align": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Align"
+          },
           "opacity": {
             "anyOf": [
               {
@@ -2971,6 +3032,28 @@
               }
             ],
             "title": "Dash"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
           },
           "shape": {
             "anyOf": [
@@ -4117,6 +4200,35 @@
             ],
             "title": "Size"
           },
+          "font_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 144.0,
+                "minimum": 8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Size"
+          },
+          "align": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Align"
+          },
           "opacity": {
             "anyOf": [
               {
@@ -4169,6 +4281,28 @@
               }
             ],
             "title": "Dash"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
           },
           "id": {
             "anyOf": [

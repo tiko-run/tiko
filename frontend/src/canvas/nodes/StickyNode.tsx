@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { MIN_SIZE } from '@/canvas/min-size'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { Ban } from 'lucide-react'
@@ -9,6 +10,7 @@ import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
 import type { StickyNode as StickyNodeType } from '@/canvas/types'
+import { Pile, STACK } from '@/canvas/stack'
 import { cn } from '@/lib/utils'
 import { ReadOnlyContext, useReadOnly } from '@/canvas/readonly'
 import { useInVote } from '@/voting/useVoting'
@@ -22,7 +24,8 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
   const inVote = useInVote(id)
   const readOnly = useReadOnly() || inVote
   const box = useRef<HTMLDivElement>(null)
-  const [fontSize, setFontSize] = useState(STICKY_FONT)
+  const largest = data.font ?? STICKY_FONT
+  const [fontSize, setFontSize] = useState(largest)
   // Bumped on every blocked edit so the sign's animation restarts.
   const [blocked, setBlocked] = useState(0)
 
@@ -34,10 +37,10 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
     const size = fitFontSize((candidate) => {
       root.style.fontSize = `${candidate}px`
       return text.scrollHeight <= text.clientHeight + 1
-    })
+    }, largest)
     root.style.fontSize = `${size}px`
     setFontSize(size)
-  }, [])
+  }, [largest])
 
   // Bold text is wider, so it takes another fit.
   useLayoutEffect(fit, [fit, data.text, data.markdown, data.bold, width, height])
@@ -48,15 +51,21 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
 
   return (
     <ReadOnlyContext.Provider value={boardReadOnly || inVote}>
-      <div className="relative h-full w-full" style={turned(data.rotation)}>
+      <div
+        className={cn('relative h-full w-full', data.stack && STACK)}
+        style={turned(data.rotation)}
+      >
         <Resizer
           isVisible={selected && !readOnly}
           rotation={data.rotation}
-          minWidth={80}
-          minHeight={60}
+          minWidth={MIN_SIZE.sticky.width}
+          minHeight={MIN_SIZE.sticky.height}
         />
+        {data.stack && <Pile color={data.color} opacity={data.opacity} />}
         <div
           ref={box}
+          data-align={data.align}
+          title={data.stack && !boardReadOnly ? 'Drag to take a note' : undefined}
           className={cn(
             'relative h-full w-full rounded-md p-3 leading-[1.35]',
             selected && 'ring-primary ring-2',

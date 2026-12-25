@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { MIN_SIZE } from '@/canvas/min-size'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { memo } from 'react'
@@ -17,16 +18,17 @@ function TextNodeView({ id, data, selected }: NodeProps<TextNodeType>) {
       <Resizer
         isVisible={selected && !readOnly}
         rotation={data.rotation}
-        minWidth={40}
-        minHeight={24}
+        minWidth={MIN_SIZE.text.width}
+        minHeight={MIN_SIZE.text.height}
       />
       <div
         className={cn(
           'h-full w-full rounded-sm px-1 leading-[1.35]',
           selected && 'outline-primary outline-1',
         )}
+        data-align={data.align}
         style={{
-          fontSize: textPx('text', data.size),
+          fontSize: textPx('text', data.size, data.font),
           fontWeight: data.bold ? 600 : undefined,
           color: data.opacity === undefined ? undefined : faded('var(--foreground)', data.opacity),
           ['--link' as string]:

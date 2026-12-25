@@ -80,4 +80,23 @@ describe('matchSize', () => {
     const result = matchSize(box(0, 400, 97, 97), [box(0, 0)], 6, 8, { width: true, height: false })
     expect(result).toMatchObject({ width: 100, height: 97 })
   })
+
+  it('keeps the proportions: the closer side snaps and the other follows', () => {
+    const others = [box(0, 0, 200, 300), box(300, 0, 500, 103)]
+    const result = matchSize(box(0, 400, 198, 99), others, 6, 8, both, true)
+    expect(result).toMatchObject({ width: 200, height: 100 })
+    expect(result.guides.every((g) => g.y1 === g.y2)).toBe(true)
+  })
+})
+
+it('a match does not take an element under its smallest size', () => {
+  const box = { x: 0, y: 0, width: 120, height: 60 }
+  const near = [{ x: 300, y: 0, width: 116, height: 200 }]
+  const all = { width: true, height: true }
+  expect(matchSize(box, near, 6, 8, all, true)).toMatchObject({ width: 116, height: 58 })
+  expect(matchSize(box, near, 6, 8, all, true, { width: 80, height: 60 })).toEqual({
+    width: 120,
+    height: 60,
+    guides: [],
+  })
 })

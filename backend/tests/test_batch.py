@@ -18,6 +18,7 @@ def node(kind: str, x: float, y: float, parent: str | None = None, **data) -> di
     defaults = {
         "frame": {"title": "F"},
         "sticky": {"text": "", "color": "yellow"},
+        "text": {"text": ""},
         "timer": {"note": "", "done": False},
     }
     return {"type": kind, "place": place, "size": size, "order": 1, "data": defaults[kind] | data}
@@ -157,3 +158,55 @@ def test_a_locked_frame_takes_elements_that_fit_and_does_not_grow():
     adds = [NewElement(id=f"n{i}", kind="note", frame="f") for i in range(6)]
     with pytest.raises(ElementLocked):
         plan(nodes, {}, Batch(adds=adds))
+
+
+def test_a_size_word_and_a_number_replace_each_other():
+    nodes = {"t": node("text", 0, 0, size="large"), "n": node("sticky", 0, 0)}
+    planned, _, _ = plan(nodes, {}, change(id="t", font_size=33, align="center"))
+    assert planned["t"]["data"]["font"] == 33 and planned["t"]["data"]["align"] == "center"
+    planned, _, _ = plan({"t": planned["t"]}, {}, change(id="t", size="small"))
+    assert planned["t"]["data"]["size"] == "small" and "font" not in planned["t"]["data"]
+    with pytest.raises(ValidationFailed):
+        plan(nodes, {}, change(id="n", size="small"))
+    for size in (7, 145):
+        with pytest.raises(ValueError):
+            Change(id="n", font_size=size)
+
+
+def test_a_locked_frame_is_hidden_and_shown_but_not_recoloured():
+    nodes = {"f": node("frame", 0, 0, lock="bob"), "n": node("sticky", 10, 20, "f")}
+    planned, _, _ = plan(nodes, {}, change(id="f", hidden=True))
+    assert planned["f"]["data"]["hidden"] is True
+    again, _, _ = plan(planned, {}, change(id="f", hidden=False))
+    assert "hidden" not in again["f"]["data"]
+    with pytest.raises(ElementLocked):
+        plan(nodes, {}, change(id="f", hidden=True, color="pink"))
+    with pytest.raises(ValidationFailed):
+        plan(nodes, {}, change(id="n", hidden=True))
+
+
+def test_a_frame_of_a_running_vote_is_not_hidden():
+    nodes = {"f": node("frame", 0, 0), "n": node("sticky", 10, 20, "f")}
+    with pytest.raises(VoteRunning):
+        plan(nodes, {}, change(id="f", hidden=True), frozenset({"n"}))
+
+
+def test_an_element_of_a_running_vote_does_not_go_into_a_hidden_frame():
+    nodes = {"f": node("frame", 0, 0), "n": node("sticky", 900, 20)}
+    hide, into = Change(id="f", hidden=True), Change(id="n", frame="f")
+    batches = [[hide, into], [into, hide]]
+    for changes in batches:
+        with pytest.raises(VoteRunning):
+            plan(nodes, {}, Batch(changes=changes), frozenset({"n"}))
+    hidden, _, _ = plan(nodes, {}, Batch(changes=[hide]))
+    with pytest.raises(VoteRunning):
+        plan(hidden, {}, Batch(changes=[into]), frozenset({"n"}))
+    assert plan(hidden, {}, Batch(changes=[into]))[0]["n"]["place"]["parentId"] == "f"
+
+
+def test_only_a_note_becomes_a_stack():
+    nodes = {"n": node("sticky", 0, 0), "t": node("text", 0, 0)}
+    planned, _, _ = plan(nodes, {}, change(id="n", stack=True))
+    assert planned["n"]["data"]["stack"] is True
+    with pytest.raises(ValidationFailed):
+        plan(nodes, {}, change(id="t", stack=True))

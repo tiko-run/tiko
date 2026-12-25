@@ -1,9 +1,11 @@
+import { STICKY_FONT } from '@/canvas/fit'
 import {
   FRAME_COLORS,
   SHAPE_COLORS,
   STICKY_COLORS,
   type AppNode,
   type Stroke,
+  type TextAlign,
   type TextSize,
 } from '@/canvas/types'
 
@@ -52,7 +54,11 @@ export type Style = {
   stroke?: Stroke
   dash?: boolean
   bold?: boolean
+  /** The word sizes; on a sticky, which stores none, their numbers. */
   size?: TextSize
+  font?: number
+  align?: TextAlign
+  stack?: boolean
 }
 export type StyleProp = Exclude<keyof Style, 'color'>
 
@@ -62,22 +68,27 @@ const TAKES: Record<StyleProp, readonly string[]> = {
   stroke: ['shape'],
   dash: ['shape'],
   bold: ['sticky', 'shape', 'text'],
-  size: ['shape', 'text'],
+  size: ['sticky', 'shape', 'text'],
+  font: ['sticky', 'shape', 'text'],
+  align: ['sticky', 'shape', 'text'],
+  stack: ['sticky'],
 }
 
 // What a field left out means: the look elements had before they took the property.
-const STYLE_DEFAULTS: Required<Pick<Style, StyleProp>> = {
+const STYLE_DEFAULTS: Required<Pick<Style, Exclude<StyleProp, 'font' | 'align'>>> = {
   opacity: 100,
   stroke: 1.5,
   dash: false,
   bold: false,
   size: 'medium',
+  stack: false,
 }
 
 // Medium is each type's own size from before, so text saved without a size keeps it.
 const TEXT_PX: Record<string, Record<TextSize, number>> = {
   shape: { small: 12, medium: 14, large: 20 },
   text: { small: 12, medium: 16, large: 24 },
+  sticky: { small: 12, medium: STICKY_FONT, large: 20 },
 }
 /** A color at the element's opacity; fading colors, not the node, keeps its selection ring and handles solid. */
 export const faded = (color: string, opacity: number | undefined) =>
@@ -85,19 +96,44 @@ export const faded = (color: string, opacity: number | undefined) =>
     ? color
     : `color-mix(in oklch, ${color} ${opacity}%, transparent)`
 
-export const textPx = (kind: 'shape' | 'text', size: TextSize | undefined) =>
-  TEXT_PX[kind][size ?? 'medium']
+export const textPx = (kind: 'shape' | 'text', size: TextSize | undefined, font?: number) =>
+  font ?? TEXT_PX[kind][size ?? 'medium']
+
+const fontOf = (kind: string, { size, font }: Style) => font ?? TEXT_PX[kind]?.[size ?? 'medium']
+
+// A sticky's word is the one its number stands for; a number set by hand is no word.
+function sizeOf(kind: string, data: Style): TextSize | undefined {
+  if (kind !== 'sticky') return data.font === undefined ? (data.size ?? 'medium') : undefined
+  const px = fontOf(kind, data)
+  return (Object.keys(TEXT_PX.sticky) as TextSize[]).find((size) => TEXT_PX.sticky[size] === px)
+}
+
+function withSize(kind: string, data: Record<string, unknown>, size: TextSize) {
+  if (kind === 'sticky') return { ...data, font: TEXT_PX.sticky[size] }
+  const { font: _number, ...rest } = data
+  return { ...rest, size }
+}
 
 /** Whether every one of the nodes takes the property. */
 export const shares = (nodes: AppNode[], prop: StyleProp) =>
   nodes.length > 0 && nodes.every((n) => TAKES[prop].includes(n.type ?? ''))
 
 export function styleOf<P extends StyleProp>(node: AppNode, prop: P): Required<Style>[P] {
-  const value = (node.data as Style)[prop]
-  return (value ?? STYLE_DEFAULTS[prop]) as Required<Style>[P]
+  const data = node.data as Style
+  const kind = node.type ?? ''
+  const value =
+    prop === 'font'
+      ? fontOf(kind, data)
+      : prop === 'size'
+        ? sizeOf(kind, data)
+        : prop === 'align'
+          ? (data.align ?? (kind === 'shape' ? 'center' : 'left'))
+          : (data[prop] ?? STYLE_DEFAULTS[prop as keyof typeof STYLE_DEFAULTS])
+  return value as Required<Style>[P]
 }
 
-/** The different values of the property among the nodes, in the order they first appear. */
+/** The different values of the property among the nodes, in the order they first appear; a size
+ * set by hand is no word and reads as undefined. */
 export const stylesOf = <P extends StyleProp>(nodes: AppNode[], prop: P) => [
   ...new Set(nodes.map((n) => styleOf(n, prop))),
 ]
@@ -111,7 +147,12 @@ export function withStyle(node: AppNode, style: Style): AppNode {
     const takes =
       prop === 'color' ? FILLS[kind]?.includes(value as Fill) : TAKES[prop].includes(kind)
     const now = prop === 'color' ? fillOf(node) : styleOf(node, prop)
-    if (takes && now !== value) data = { ...data, [prop]: value }
+    if (!takes || now === value) continue
+    if (prop === 'size') data = withSize(kind, data, value as TextSize)
+    else if (prop === 'stack' && !value) {
+      const { stack: _off, ...note } = data
+      data = note
+    } else data = { ...data, [prop]: value }
   }
   return data === node.data ? node : ({ ...node, data } as AppNode)
 }
