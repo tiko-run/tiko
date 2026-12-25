@@ -2624,6 +2624,18 @@
             ],
             "title": "Frame"
           },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
           "text": {
             "anyOf": [
               {
@@ -2900,6 +2912,17 @@
             "type": "boolean",
             "title": "Locked",
             "default": false
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
           },
           "text": {
             "anyOf": [
@@ -4393,6 +4416,18 @@
               }
             ],
             "title": "Frame"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
           },
           "text": {
             "anyOf": [

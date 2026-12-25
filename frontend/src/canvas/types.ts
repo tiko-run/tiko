@@ -5,8 +5,12 @@ import type { CodeLanguage } from '@/canvas/code/languages'
 /** The id of the person who locked the element in place; absent when it moves freely. */
 export type Lockable = { lock?: string }
 
+/** Elements with the same `group` are selected and moved together. */
+export type Grouped = { group?: string }
+
 // `source` is the tracker of `key`; cards saved before trackers could be mixed have none.
-export type TaskCardData = { key: string; source?: string; collapsed?: boolean } & Lockable
+export type TaskCardData = { key: string; source?: string; collapsed?: boolean } & Lockable &
+  Grouped
 export type TaskCardNode = Node<TaskCardData, 'task_card'>
 
 export const STICKY_COLORS = ['yellow', 'orange', 'pink', 'violet', 'blue', 'green'] as const
@@ -52,7 +56,8 @@ export type StickyData = {
 } & Lettered &
   Faded &
   Turned &
-  Lockable
+  Lockable &
+  Grouped
 export type StickyNode = Node<StickyData, 'sticky'>
 
 // `none` leaves a shape see-through, `surface` fills it with the card surface.
@@ -69,7 +74,8 @@ export type ShapeData = {
 } & Lettered &
   Faded &
   Turned &
-  Lockable
+  Lockable &
+  Grouped
 export type ShapeNode = Node<ShapeData, 'shape'>
 
 export type TextData = {
@@ -80,7 +86,8 @@ export type TextData = {
 } & Lettered &
   Faded &
   Turned &
-  Lockable
+  Lockable &
+  Grouped
 export type TextNode = Node<TextData, 'text'>
 
 /** `collapsed` shows only the header with the title, or the first line without one. */
@@ -93,7 +100,8 @@ export type CodeData = {
   numbered?: boolean
   /** Marked lines, counted from 1, in order. */
   marked?: number[]
-} & Lockable
+} & Lockable &
+  Grouped
 export type CodeNode = Node<CodeData, 'code'>
 
 /** `file` is absent while the picture uploads; `w`, `h` and `color` are the picture's own. */
@@ -109,7 +117,8 @@ export type ImageData = {
   /** The built-in sticker it is, by emoji code. */
   sticker?: string
 } & Turned &
-  Lockable
+  Lockable &
+  Grouped
 export type ImageNode = Node<ImageData, 'image'>
 
 export type ModuleData = { kind: string; title?: string; content: unknown } & Lockable

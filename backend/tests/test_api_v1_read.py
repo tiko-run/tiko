@@ -265,6 +265,7 @@ def test_a_code_block_reads_as_code(app, admin):
         "frame": None,
         "editable": False,
         "locked": False,
+        "group": None,
         "title": "Hello",
         "text": "print(1)",
         "language": "python",

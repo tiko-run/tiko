@@ -69,12 +69,20 @@ _X = Field(default=None, description="Left edge on the board, also inside a fram
 _Y = Field(default=None, description="Top edge on the board, also inside a frame; with x.")
 
 
+_GROUP = Field(
+    default=None,
+    description="A name you make up, up to 64 letters, digits and dashes: elements with the same "
+    "one are selected and moved together by people.",
+)
+
+
 class CardIn(BaseModel):
     ref: str = Field(
         description="A task key such as PROJ-12, a link to the task, linear:<workspace>/ENG-12"
         " or caldav:<uid>. A bare key whose prefix two trackers know needs jira: or linear:."
     )
     id: str | None = Field(default=None, description="Your own id for the card.")
+    group: str | None = _GROUP
     x: float | None = _X
     y: float | None = _Y
 
@@ -110,6 +118,7 @@ class NoteIn(BaseModel):
     opacity: int | None = Field(default=None, description="Percent, 10 to 100 in steps of 5.")
     rotation: float | None = Field(default=None, description="Degrees clockwise.")
     id: str | None = Field(default=None, description="Your own id for it.")
+    group: str | None = _GROUP
     x: float | None = _X
     y: float | None = _Y
     w: float | None = Field(default=None, description="Width; a note 200 when left out.")
@@ -445,7 +454,8 @@ def create(app: FastAPI) -> TikoMCP:
         there or in a frame. Each card shows its task as the tracker does and takes about
         320 x 50; it grows taller when opened."""
         items = [
-            NewElement(kind="card", ref=c.ref, id=c.id, frame=frame, x=c.x, y=c.y) for c in cards
+            NewElement(kind="card", ref=c.ref, id=c.id, group=c.group, frame=frame, x=c.x, y=c.y)
+            for c in cards
         ]
         return write(ctx, board, lambda request: adds(board, items, request))
 
@@ -615,9 +625,12 @@ def create(app: FastAPI) -> TikoMCP:
         note, text or shape **bold**, *italic*, ~~struck~~, [words](address) and lists; `text`
         alone takes the marks off. `locked: true` keeps an element in place for everyone, as
         it is; a locked one takes no other change until `locked: false`, alone or in the same
-        change, so unlock only when asked to. Changes the text of what you added, and the label
-        of an arrow you drew (empty removes it). Text people wrote changes only with a key that
-        has full access, after tiko saves a copy of the board (see list_copies)."""
+        change, so unlock only when asked to. The same `group` on cards, notes, shapes, texts,
+        code and pictures makes people select and move them together, `group: null` takes one
+        out; a change here moves only the elements it names. Changes the text of what you
+        added, and the label of an arrow you drew (empty removes it). Text people wrote changes
+        only with a key that has full access, after tiko saves a copy of the board (see
+        list_copies)."""
         body = elements.ChangeIn(changes=changes, dry_run=dry_run)
         return write(
             ctx,

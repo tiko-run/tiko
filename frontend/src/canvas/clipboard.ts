@@ -1,6 +1,7 @@
 import type { XYPosition } from '@xyflow/react'
 import type { Task } from '@/api/tasks'
 import { absolute } from '@/canvas/frames'
+import { regrouped } from '@/canvas/groups'
 import { nodeTasks } from '@/canvas/node-tasks'
 import { withoutReactions } from '@/canvas/reactions'
 import { taskRef } from '@/canvas/tasks-context'
@@ -86,7 +87,7 @@ export function snippetOrigin(snippet: Snippet): XYPosition {
 export function cloneSnippet(snippet: Snippet, delta: XYPosition): Snippet {
   const ids = new Map(snippet.nodes.map((n) => [n.id, newId()]))
   return {
-    nodes: snippet.nodes.map((node) => ({
+    nodes: regrouped(snippet.nodes, newId).map((node) => ({
       ...persistent(node),
       id: ids.get(node.id)!,
       selected: true,

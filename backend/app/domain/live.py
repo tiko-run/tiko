@@ -16,6 +16,7 @@ from pydantic import TypeAdapter, ValidationError
 from app.domain import gantt_shape
 from app.domain.boards import (
     CARD,
+    GROUP_KEY,
     LEGACY_CARD,
     LOCK_KEY,
     MAX_NODES,
@@ -362,7 +363,7 @@ def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any
     """A locked node as it may be: moved and reacted to, otherwise as it was."""
     if now is None:
         return before
-    # Locking in place changes neither, so a vote does not stand in its way.
+    # Locking in place and grouping change neither, so a vote does not stand in their way.
     reactions = {k: v for k, v in now["data"].items() if _aside(k)}
     data = {k: v for k, v in before["data"].items() if not _aside(k)}
     allowed = {
@@ -375,7 +376,7 @@ def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any
 
 
 def _aside(key: str) -> bool:
-    return key == LOCK_KEY or key.startswith(REACTION_KEY)
+    return key in (LOCK_KEY, GROUP_KEY) or key.startswith(REACTION_KEY)
 
 
 def _stays_put(

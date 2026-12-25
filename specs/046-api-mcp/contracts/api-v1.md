@@ -120,7 +120,7 @@ Without parameters, an outline:
 
 ```json
 {"id": "n7", "kind": "note", "x": 120, "y": 80, "w": 200, "h": 200, "frame": "f1",
- "text": "Ask legal about the export", "color": "yellow", "editable": true, "locked": false}
+ "text": "Ask legal about the export", "color": "yellow", "editable": true, "locked": false, "group": null}
 ```
 
 | Kind | Fields besides `id`, `kind`, `x`, `y`, `w`, `h`, `frame`, `editable`, `locked` |
@@ -136,6 +136,8 @@ Without parameters, an outline:
 | `image`, `module` | `title` where there is one; read-only |
 
 `editable` is true for an element the key's person added through the API, with any of their keys: only those take changes of text and removal. Elements other people added through the API are false. For a key with full access (spec 055) every element is true.
+
+`card`, `note`, `text`, `code`, `shape` and `image` also have `group` (spec 070): the same id on every element of a group, `null` outside one.
 
 `w` and `h` are present when the board stores a size. A card answers 320 and 50: the room a layout keeps for one; the browser measures it, and an opened card is taller (spec 054).
 
@@ -172,6 +174,7 @@ Without parameters, an outline:
 
 - On any element: `x`, `y` (together), `w`, `h` (as for adding), `frame`. A timer on an element takes none of them: it moves with its element (spec 054).
 - On any element but an arrow or a timer: `locked` (spec 066). The lock carries the key's person. A change of a locked element, `arrange` included, answers `409 element_locked` unless it sends `locked: false` itself; `locked: true` with other fields applies them, then locks. A batch removes first, so an unlock and a removal take two calls.
+- On a card, a note, a text, a code block, a shape or an image, and when adding the first five: `group` (spec 070), `[A-Za-z0-9-]{1,64}`, any id the caller makes up. Elements with the same one are selected and moved together in the web app; one alone is not a group. `null` in a change takes the element out. On other kinds it answers `422`, on a locked element `409 element_locked`. Allowed during a vote. A call moves only the elements it names.
 - Looks of spec 069, in adds and changes: `font_size` (whole pixels, 8 to 144) and `align` (`left`, `center`, `right`) on a note, a text or a shape; `hidden` on a frame; `stack` on a note. `font_size` wins over `size`; a `size` without it takes it off. Reads answer `font_size: null` when only a word is set, and `hidden` and `stack` as booleans. A locked frame takes `hidden` alone without an unlock; hiding a frame with elements of a running vote answers `409 vote_running`.
 - On a timer: `on`, an element id it moves to sit on, beside its top-left corner; `null` frees it where it stands. A status timer stays on a card of its task. `on` with `x`, `y` or `frame` answers `422`.
 - On any code block: `language`, `collapsed`, `numbered`, `marked`.

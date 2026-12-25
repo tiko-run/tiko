@@ -43,22 +43,22 @@ const marks = (node: AppNode) => node.className?.split(' ') ?? []
 
 /**
  * A node as the canvas gets it: a locked one takes no drag, and neither it nor a frame that
- * `keeps` one is deleted. xyflow hands drawn nodes back on a
+ * `keeps` one is deleted. One `held` by a locked element of its group takes no drag either. xyflow hands drawn nodes back on a
  * drop or an edit, so marks from an earlier lock are taken off here too.
  */
-export function asLocked(node: AppNode, keeps = false): AppNode {
-  const locked = Boolean(lockOf(node))
-  const stays = locked || keeps
-  if (!stays && node.deletable !== false && !marks(node).includes(MARK)) return node
+export function asLocked(node: AppNode, keeps = false, held = false): AppNode {
+  const still = Boolean(lockOf(node)) || held
+  const stays = Boolean(lockOf(node)) || keeps
+  if (!stays && !still && node.deletable !== false && !marks(node).includes(MARK)) return node
   let next = drawn.get(node)
-  if (!next || (next.deletable === false) !== stays) {
+  if (!next || (next.deletable === false) !== stays || (next.draggable === false) !== still) {
     const { draggable: _drag, deletable: _delete, ...rest } = node
     const others = marks(node).filter((name) => name !== MARK)
-    const className = (locked ? [...others, MARK] : others).join(' ') || undefined
+    const className = (still ? [...others, MARK] : others).join(' ') || undefined
     next = {
       ...rest,
       className,
-      ...(locked && { draggable: false }),
+      ...(still && { draggable: false }),
       ...(stays && { deletable: false }),
     } as AppNode
     drawn.set(node, next)

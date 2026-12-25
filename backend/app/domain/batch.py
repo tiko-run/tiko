@@ -14,11 +14,13 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from app.domain import gantt_steps, layout
 from app.domain.boards import (
+    GROUP_KEY,
     LABEL_MAX,
     LOCK_KEY,
     MARKDOWN_MAX,
     CodeLanguage,
     FontSize,
+    GroupId,
     Opacity,
     ShapeKind,
     TextAlign,
@@ -71,6 +73,8 @@ MAX_TIMERS = 50
 _HOLDERS = {"task_card", "sticky", "shape", "text", "code", "image", "module"}
 _BESIDE = {"x": -46.0, "y": 0.0}
 Repeat = Literal["daily", "weekdays", "weekly"]
+# What takes `group`, by its stored type: what can live in a frame.
+_GROUPED = {"task_card", "sticky", "shape", "text", "code", "image"}
 # The data key that holds each stored type's text.
 _TEXT = {"sticky": "text", "text": "text", "shape": "text", "frame": "title"}
 # What takes marks inside its text, by its stored type.
@@ -195,6 +199,8 @@ class NewElement(_Styled):
     w: float | None = _SIZE
     h: float | None = _SIZE
     frame: str | None = Field(default=None, max_length=100)
+    # Elements with the same id are selected and moved together in the web app.
+    group: GroupId | None = None
     text: str | None = Field(default=None, max_length=CODE_MAX)
     # In place of `text`: the same words with `**bold**`, `*italic*`, `~~struck~~`,
     # `[words](address)` and lines that start with `- ` or `1. `.
@@ -243,6 +249,8 @@ class NewElement(_Styled):
             raise ValueError("give x and y together, or neither")
         if self.kind != "arrow" and self.label is not None:
             raise ValueError("only an arrow takes label")
+        if self.group is not None and _TYPES.get(self.kind) not in _GROUPED:
+            raise ValueError(f"{self.kind} elements take no group")
         if self.kind == "arrow":
             if not (self.from_ and self.to):
                 raise ValueError("an arrow joins two elements: give from and to")
@@ -308,6 +316,8 @@ class Change(_Styled):
     h: float | None = _SIZE
     # Null takes the element out of its frame; left out, the frame stays as it is.
     frame: str | None = Field(default=None, max_length=100)
+    # Null takes the element out of its group; left out, the group stays as it is.
+    group: GroupId | None = None
     text: str | None = Field(default=None, max_length=CODE_MAX)
     # In place of `text`: the same words with `**bold**`, `*italic*`, `~~struck~~`,
     # `[words](address)` and lines that start with `- ` or `1. `.
@@ -572,7 +582,8 @@ class _Plan:
             if _style_key(kind, name) is None:
                 raise ValidationFailed(f"{element.id}: a {element.kind} has no {name}")
         given = {_style_key(kind, k): v for k, v in styles.items() if v is not None}
-        return _styled(self._content(element), given)
+        together = {GROUP_KEY: element.group} if element.group else {}
+        return _styled(self._content(element), given) | together
 
     def _content(self, element: NewElement) -> dict[str, Any]:
         if element.kind == "timer":
@@ -669,6 +680,7 @@ class _Plan:
             if "label" in given:
                 raise ValidationFailed(f"{change.id}: only an arrow takes label")
             node = self._lock(change, node, given)
+            node = self._regroup(change, node, given)
             node = self._restyle(change, node, given)
             was_done = node["type"] == "timer" and bool(node["data"].get("done"))
             node = self._retime(change, node, given)
@@ -693,6 +705,14 @@ class _Plan:
         elif LOCK_KEY not in data:
             data[LOCK_KEY] = self.batch.by or "api"
         return {**node, "data": data}
+
+    def _regroup(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
+        if "group" not in given:
+            return node
+        if node["type"] not in _GROUPED:
+            raise ValidationFailed(f"{change.id}: a {node['type']} takes no group")
+        data = {k: v for k, v in node["data"].items() if k != GROUP_KEY}
+        return {**node, "data": data | ({GROUP_KEY: change.group} if change.group else {})}
 
     def _relabel(self, change: Change, given: set[str]) -> None:
         if given != {"id", "label"}:

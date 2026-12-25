@@ -344,6 +344,26 @@ def test_a_write_key_places_and_fits_what_it_adds(served):
     assert (card["id"], card["status"], "task" in card) == ("k3", "Done", False)
 
 
+def test_a_write_key_groups_what_it_adds(served):
+    app, url, admin = served
+    board_id = board(admin)
+    token = make_key(admin, scope="write")["token"]
+
+    async def steps(client):
+        cards = [{"ref": "DEMO-2", "id": "g-c", "group": "pair"}]
+        notes = [{"text": "Check", "id": "g-n", "group": "pair"}]
+        await client.call_tool("add_cards", {"board": board_id, "cards": cards})
+        await client.call_tool("add_notes", {"board": board_id, "notes": notes})
+        together = await client.call_tool("read_board", {"board": board_id, "all": True})
+        out = {"board": board_id, "changes": [{"id": "g-n", "group": None}]}
+        return together, await client.call_tool("update_elements", out)
+
+    together, apart = call(url, token, steps)
+    found = {e["id"]: e.get("group") for e in together.structured_content["elements"]}
+    assert (found["g-c"], found["g-n"]) == ("pair", "pair")
+    assert apart.structured_content["elements"][0]["group"] is None
+
+
 def test_a_read_key_cannot_call_a_write_tool(served):
     app, url, admin = served
     board_id = board(admin)

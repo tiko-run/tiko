@@ -41,11 +41,11 @@ Rejected: an invisible parent element. An element has one parent, and that is it
 
 ## Done when
 
-- [ ] Domain tests: `group` is accepted on the kinds of Decision 1 only; a locked element keeps it; an element in a vote may change it; an old board reads unchanged.
-- [ ] Frontend tests: click, second click, Shift, right-click and box; a drop on the edge of a frame takes all or none; a locked element inside; copies; a group left with one element; align with a group in the selection.
-- [ ] API tests: `group` in reads, set and cleared through API and MCP, refusals.
-- [ ] By hand in a browser: two windows and a guest; group, move, copy, ungroup and Undo; a group dragged in and out of a frame; a touch screen.
-- [ ] `make check` and `make smoke` green; guide, API contract, `DESIGN.md` and `CHANGELOG.md` updated.
+- [x] Domain tests: `group` is accepted on the kinds of Decision 1 only; a locked element keeps it; an element in a vote may change it; an old board reads unchanged.
+- [x] Frontend tests: click, second click, Shift, right-click and box; a drop on the edge of a frame takes all or none; a locked element inside; copies; a group left with one element; align with a group in the selection.
+- [x] API tests: `group` in reads, set and cleared through API and MCP, refusals.
+- [x] By hand in a browser: two windows and a guest; group, move, copy, ungroup and Undo; a group dragged in and out of a frame; a touch screen.
+- [x] `make check` and `make smoke` green; guide, API contract, `DESIGN.md` and `CHANGELOG.md` updated.
 
 ## Slices
 

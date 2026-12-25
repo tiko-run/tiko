@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Duplicate a Gantt row with everything under it from its menu.
 - Point a teammate at the exact note: right-click any element and pick **Copy link**, and the link opens the board right there for everyone it is shared with. Or paste it into search (`⌘K`) and press Enter. See [Link to an element](https://docs.tiko.run/on-the-board/#link-to-an-element).
 - Web addresses in notes, texts and shapes are links you can click, shown short so a long one does not fill the note.
+- Things that belong together move together: select a heading with its notes, or a picture with its caption, and press `⌘G`. One click takes the whole group, a second click picks one element out of it, and `⌘⇧G` takes it apart. AI agents group elements too. See [Group elements](https://docs.tiko.run/on-the-board/#group-elements).
 - Keep the layout your team agreed on: lock a frame, a heading, a card or a whole Gantt, and a stray drag no longer moves it for everyone. Anyone who can edit the board unlocks it, and AI agents lock and unlock too. See [Lock an element in place](https://docs.tiko.run/on-the-board/#lock-an-element-in-place).
 - Lead a retro one topic at a time: hide what a frame holds, and everyone sees only its title until an editor shows it. See [Run a retro](https://docs.tiko.run/on-the-board/#run-a-retro).
 - Hand out notes: turn any sticky note into a stack, and each drag from it takes a new empty note of the same color. See [Run a retro](https://docs.tiko.run/on-the-board/#run-a-retro).
