@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft, waits for the owner at G2.
+**Status**: Approved by the owner at G2 on 2026-12-25.
 
 **Input**: The last of ten points from an early user who ran a retro in tiko: put elements together so they move as one. `Mod+G` groups, `Mod+Shift+G` ungroups.
 
