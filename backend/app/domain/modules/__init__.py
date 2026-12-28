@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from app.domain.modules import gantt
+from app.domain.modules import calendar, gantt
 
 MAX_CONTENT_BYTES = 256 * 1024
 # A whole plan still fits one live message under its 1 MB limit when it is pasted or brought
@@ -24,6 +24,7 @@ class ModuleKind:
 
 MODULES: dict[str, ModuleKind] = {
     "gantt": ModuleKind(gantt.GanttContent, gantt.task_keys, GANTT_BYTES),
+    "calendar": ModuleKind(calendar.CalendarContent, calendar.task_keys),
 }
 
 

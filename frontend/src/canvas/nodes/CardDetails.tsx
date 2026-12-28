@@ -11,8 +11,9 @@ import { formatDate, parseDay } from '@/modules/gantt/timeline'
 
 type Props = {
   task: Task
-  collapsed: boolean
-  onToggleCollapsed: () => void
+  collapsed?: boolean
+  /** Left out where the task is not a card, as in the calendar. */
+  onToggleCollapsed?: () => void
 }
 
 /** White on the label's own color while it reads (WCAG AA, 4.5:1), black otherwise. */
@@ -103,10 +104,12 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
         </ul>
       )}
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={onToggleCollapsed}>
-          {collapsed ? <Maximize2 strokeWidth={1.75} /> : <Minimize2 strokeWidth={1.75} />}
-          {collapsed ? 'Expand card' : 'Collapse card'}
-        </Button>
+        {onToggleCollapsed && (
+          <Button variant="ghost" size="sm" onClick={onToggleCollapsed}>
+            {collapsed ? <Maximize2 strokeWidth={1.75} /> : <Minimize2 strokeWidth={1.75} />}
+            {collapsed ? 'Expand card' : 'Collapse card'}
+          </Button>
+        )}
         {/* Some trackers give no page for a task, as most CalDAV servers do. */}
         {task.url && (
           // "Open" alone: "Open in the demo tracker" did not fit next to Collapse card.

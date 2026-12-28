@@ -55,6 +55,10 @@ export type ModuleDef<C> = {
   minHeight?: (content: C, planning: PlanningState) => number
   /** Can open over the dimmed board to be worked on at full size. */
   expandable?: boolean
+  /** A viewer may use its controls: what they change stays with them and is not saved. */
+  viewerUse?: boolean
+  /** Draws the tasks the board already holds, from `BoardTasksContext`. */
+  boardTasks?: boolean
   /** Expanded: width of the columns that stay put; the sideways scroll bar starts after them. */
   expandedInset?: (content: C, planning: PlanningState, width: number) => number
   defaults: () => C

@@ -1,0 +1,103 @@
+import { expect, test } from 'vitest'
+import type { Task } from '@/api/tasks'
+import { dayGroups, itemsOf, placeWeek, step, titleOf, weeksOfMonth } from '@/calendar/grid'
+import { formatDay, parseDay } from '@/modules/gantt/timeline'
+
+const task = (key: string, start?: string, due?: string, status = 'new') =>
+  ({ source: 'jira', key, start, due, status_category: status }) as Task
+
+// A Monday.
+const NOW = parseDay('2026-12-28')
+const place = (tasks: Task[], lanes: number, first = NOW) =>
+  placeWeek(itemsOf(tasks, false, NOW).items, first, lanes)
+
+test('a month has every week it touches, over a year end too', () => {
+  expect(weeksOfMonth(NOW).map(formatDay)).toEqual([
+    '2026-11-30',
+    '2026-12-07',
+    '2026-12-14',
+    '2026-12-21',
+    '2026-12-28',
+  ])
+  expect(formatDay(step('month', parseDay('2026-12-31'), 1))).toBe('2027-01-01')
+  expect(formatDay(step('month', parseDay('2027-01-31'), -1))).toBe('2026-12-01')
+})
+
+test('titles name the open period', () => {
+  expect(titleOf('month', NOW)).toBe('December 2026')
+  expect(titleOf('week', NOW)).toBe('Dec 28 – Jan 3, 2027')
+  expect(titleOf('week', parseDay('2026-12-09'))).toBe('Dec 7 – 13, 2026')
+  expect(titleOf('day', NOW)).toBe('Monday, December 28')
+})
+
+test('a task sits on its days, on its one date, or nowhere', () => {
+  const tasks = [
+    task('A-1', '2026-12-28', '2026-12-30'),
+    task('A-2', undefined, '2026-12-29'),
+    task('A-3', '2026-12-31'),
+    task('A-4'),
+  ]
+  const span = ({ items }: ReturnType<typeof itemsOf>) =>
+    items.map((i) => [i.task.key, i.from - NOW, i.to - NOW])
+  const all = itemsOf(tasks, false, NOW)
+  expect(span(all)).toEqual([
+    ['A-1', 0, 2],
+    ['A-2', 1, 1],
+    ['A-3', 3, 3],
+  ])
+  expect(all.undated.map((t) => t.key)).toEqual(['A-4'])
+  // A start alone is not a due day, and it is not "no dates" either.
+  const due = itemsOf(tasks, true, NOW)
+  expect(span(due)).toEqual([
+    ['A-1', 2, 2],
+    ['A-2', 1, 1],
+  ])
+  expect(due.undated.map((t) => t.key)).toEqual(['A-4'])
+})
+
+test('a bar over a week end goes on in the next week and ends once', () => {
+  const tasks = [task('A-1', '2026-12-31', '2027-01-05')]
+  const [here] = place(tasks, 3).bars
+  const [next] = place(tasks, 3, NOW + 7).bars
+  expect([here.left, here.right, here.cutStart, here.cutEnd]).toEqual([3, 6, false, true])
+  expect([next.left, next.right, next.cutStart, next.cutEnd]).toEqual([0, 1, true, false])
+})
+
+test('an overdue task takes the place of long ones, and the rest are counted', () => {
+  const tasks = [
+    task('LONG-1', '2026-12-01', '2027-02-01'),
+    task('LONG-2', '2026-12-01', '2027-02-01'),
+    task('LATE', undefined, '2026-12-23'),
+    task('DONE', undefined, '2026-12-23', 'done'),
+  ]
+  const { bars, more } = place(tasks, 1, NOW - 7)
+  expect(bars.map((b) => b.task.key)).toEqual(['LATE'])
+  expect(more).toEqual([2, 2, 3, 2, 2, 2, 2])
+})
+
+test('a task due today is not overdue', () => {
+  const { items } = itemsOf([task('A-1', undefined, '2026-12-28')], false, NOW)
+  expect(items[0].late).toBe(false)
+})
+
+test('a day lists each task once; overdue ones only today', () => {
+  const { items } = itemsOf(
+    [
+      task('DUE', '2026-12-28', '2026-12-28'),
+      task('LATE', undefined, '2026-12-20'),
+      task('STARTS', '2026-12-28', '2026-12-30'),
+      task('BETWEEN', '2026-12-20', '2026-12-30'),
+    ],
+    false,
+    NOW,
+  )
+  const names = (day: number) =>
+    dayGroups(items, day, NOW).map((g) => [g.name, ...g.items.map((i) => i.task.key)])
+  expect(names(NOW)).toEqual([
+    ['Due this day', 'DUE'],
+    ['Overdue', 'LATE'],
+    ['Starts this day', 'STARTS'],
+    ['In between', 'BETWEEN'],
+  ])
+  expect(names(NOW + 1)).toEqual([['In between', 'STARTS', 'BETWEEN']])
+})

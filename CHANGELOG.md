@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, by day, week or month. Overdue tasks are never hidden behind longer ones, and you can switch off the projects you don't need. See [Calendar](https://docs.tiko.run/calendar/).
+
 ## [2026.12.3] - 2026-12-25
 
 ### Added

@@ -32,6 +32,25 @@ def test_known_kind_is_normalized():
     assert content == GANTT | {"labelWidth": 160, "rows": [], "milestones": [], "links": []}
 
 
+def test_a_calendar_keeps_only_how_it_shows_tasks():
+    assert validate_module("calendar", {}) == {
+        "view": "month",
+        "dueOnly": False,
+        "hideDone": False,
+        "off": [],
+    }
+    assert validate_module("calendar", {"off": ["jira:DEV"], "tasks": ["DEV-1"]})["off"] == [
+        "jira:DEV"
+    ]
+    assert task_refs(doc([module("c", "calendar", {})]), "jira") == []
+
+
+@pytest.mark.parametrize("content", [{"view": "decade"}, {"off": [""]}, {"off": ["jira"] * 201}])
+def test_a_calendar_refuses_what_it_cannot_show(content):
+    with pytest.raises(ValueError, match="calendar: "):
+        validate_module("calendar", content)
+
+
 def test_unknown_kind_passes_through():
     content = {"anything": [1, 2, {"deep": True}]}
     assert validate_module("future_thing", content) == content
