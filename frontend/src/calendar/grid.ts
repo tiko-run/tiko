@@ -1,7 +1,7 @@
 import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
-import type { Plan } from '@/calendar/settings'
-import { parseDay, type Day } from '@/modules/gantt/timeline'
+import type { Plan, View } from '@/calendar/settings'
+import { parseDay, type Day, type Span } from '@/modules/gantt/timeline'
 
 /** A task on the days it takes, both ends included. */
 export type Item = {
@@ -47,21 +47,55 @@ export const sameMonth = (a: Day, b: Day) => {
   return x.year === y.year && x.index === y.index
 }
 
-/** The Mondays of the weeks a month touches. */
-export function weeksOfMonth(day: Day): Day[] {
+/** The first day of the month `by` months away. */
+export function monthStart(day: Day, by = 0): Day {
   const { year, index } = month(day)
-  const last = dayOf(year, index + 1, 0)
+  return dayOf(year, index + by, 1)
+}
+
+/** The days a calendar shows, whole weeks around them not counted. */
+export type Period = { first: Day; last: Day }
+
+const MONTHS: Partial<Record<View, number>> = { month: 1, quarter: 3, half: 6, year: 12 }
+
+/** Mirrors MAX_RANGE_DAYS in backend/app/domain/modules/calendar.py. */
+export const MAX_DAYS = 366
+
+export const fitsRange = (start: Day, end: Day) => end >= start && end - start <= MAX_DAYS
+
+/** The period of a view that holds a day. A custom one repeats end to end from its own days. */
+export function periodOf(view: View, day: Day, range?: Span): Period {
+  if (view === 'custom' && range) {
+    const length = range.end - range.start + 1
+    const first = range.start + Math.floor((day - range.start) / length) * length
+    return { first, last: first + length - 1 }
+  }
+  const months = MONTHS[view]
+  if (months) {
+    const { year, index } = month(day)
+    const start = Math.floor(index / months) * months
+    return { first: dayOf(year, start, 1), last: dayOf(year, start + months, 0) }
+  }
+  if (view === 'day') return { first: day, last: day }
+  return { first: monday(day), last: monday(day) + 6 }
+}
+
+/** The Mondays of the weeks a period touches. */
+export function weeksOf({ first, last }: Period): Day[] {
   const weeks = []
-  for (let week = monday(dayOf(year, index, 1)); week <= last; week += 7) weeks.push(week)
+  for (let week = monday(first); week <= last; week += 7) weeks.push(week)
   return weeks
 }
 
-/** The open day one view further or back; a month lands on its first day. */
-export function step(view: 'day' | 'week' | 'month', day: Day, by: 1 | -1): Day {
-  if (view === 'day') return day + by
-  if (view === 'week') return day + 7 * by
-  const { year, index } = month(day)
-  return dayOf(year, index + by, 1)
+/** A period cut at the ends of months. */
+export function monthsOf({ first, last }: Period): Period[] {
+  const months = []
+  for (let from = first; from <= last;) {
+    const next = monthStart(from, 1)
+    months.push({ first: from, last: Math.min(next - 1, last) })
+    from = next
+  }
+  return months
 }
 
 function name(day: Day, options: Intl.DateTimeFormatOptions) {
@@ -71,14 +105,25 @@ function name(day: Day, options: Intl.DateTimeFormatOptions) {
 export const dayName = (day: Day) =>
   name(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
-export function titleOf(view: 'day' | 'week' | 'month', day: Day) {
-  if (view === 'day') return name(day, { weekday: 'long', month: 'long', day: 'numeric' })
-  if (view === 'month') return name(day, { month: 'long', year: 'numeric' })
-  const [from, to] = [monday(day), monday(day) + 6]
-  const end = sameMonth(from, to)
-    ? String(dateOf(to))
-    : name(to, { month: 'short', day: 'numeric' })
-  return `${name(from, { month: 'short', day: 'numeric' })} – ${end}, ${month(to).year}`
+const shortDay = (day: Day) => name(day, { month: 'short', day: 'numeric' })
+export const monthName = (day: Day) => name(day, { month: 'long' })
+
+/** "Dec 7 – 13, 2026"; the first year only when it is another one. */
+function spanTitle({ first, last }: Period) {
+  const [from, to] = [month(first), month(last)]
+  const start = shortDay(first) + (from.year === to.year ? '' : `, ${from.year}`)
+  if (first === last) return `${shortDay(first)}, ${from.year}`
+  return `${start} – ${sameMonth(first, last) ? to.date : shortDay(last)}, ${to.year}`
+}
+
+export function titleOf(view: View, period: Period) {
+  const { year, index } = month(period.first)
+  if (view === 'day') return name(period.first, { weekday: 'long', month: 'long', day: 'numeric' })
+  if (view === 'month') return name(period.first, { month: 'long', year: 'numeric' })
+  if (view === 'quarter') return `Q${index / 3 + 1} ${year}`
+  if (view === 'half') return `${index === 0 ? 'Jan – Jun' : 'Jul – Dec'} ${year}`
+  if (view === 'year') return String(year)
+  return spanTitle(period)
 }
 
 /** Where the tasks sit; `undated` have no day at all and cannot be placed. */
@@ -119,8 +164,10 @@ export function itemsOf(tasks: Task[], dueOnly: boolean, now: Day, plan: Plan = 
  * Overdue tasks take their places first, then those that end soonest, so a long task never
  * hides one that is due.
  */
-export function placeWeek(items: Item[], first: Day, lanes: number) {
-  const last = first + 6
+export function placeWeek(items: Item[], week: Day, lanes: number, within?: Period) {
+  // Part of a week, where a month begins or ends in it.
+  const first = Math.max(week, within?.first ?? week)
+  const last = Math.min(week + 6, within?.last ?? week + 6)
   const taken: [number, number][][] = []
   const bars: Bar[] = []
   const more = Array<number>(7).fill(0)
@@ -132,8 +179,8 @@ export function placeWeek(items: Item[], first: Day, lanes: number) {
         (a.late ? a.from - b.from : a.to - b.to || a.from - b.from),
     )
   for (const item of inWeek) {
-    const left = Math.max(item.from, first) - first
-    const right = Math.min(item.to, last) - first
+    const left = Math.max(item.from, first) - week
+    const right = Math.min(item.to, last) - week
     let lane = taken.findIndex((spans) => spans.every(([l, r]) => r < left || l > right))
     if (lane < 0) lane = taken.length
     if (lane >= lanes) {
@@ -162,4 +209,11 @@ export function dayGroups(items: Item[], day: Day, now: Day) {
     else if (item.from < day && item.to > day) groups[3].items.push(item)
   }
   return groups.filter((group) => group.items.length > 0)
+}
+
+/** How many tasks are due each day, for a view too small to draw them. */
+export function dueCounts(items: Item[]) {
+  const counts = new Map<Day, number>()
+  for (const { due } of items) if (due !== undefined) counts.set(due, (counts.get(due) ?? 0) + 1)
+  return counts
 }

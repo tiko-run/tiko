@@ -15,11 +15,11 @@ description: "Task list for Calendar and My day"
 - [x] T005 DESIGN.md, guide page, CHANGELOG, brief
 - [x] T006 Browser check on the stand: light and dark, expanded, narrow, viewer; controls keep their place
 
-## Phase 2: Slice `feat/calendar-long-views`
+## Phase 2: Long views, in the same branch
 
-- [ ] T007 Quarter, half-year and year in the schema and the grid, unit tests
-- [ ] T008 The three views, drill-down to a month and a day; 500 tasks under 200 ms
-- [ ] T009 Guide, DESIGN.md, CHANGELOG
+- [x] T007 Quarter, half-year, year and own dates in the schema and the grid, unit tests
+- [x] T008 The three views, drill-down to a month and a day; 500 tasks under 200 ms
+- [x] T009 Guide, DESIGN.md, CHANGELOG
 
 ## Phase 3: Slice `feat/my-day`
 

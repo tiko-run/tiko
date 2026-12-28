@@ -43,6 +43,8 @@ def test_a_calendar_keeps_how_it_shows_tasks_and_its_own():
     }
     days = {"jira:DEV-1": {"start": "2026-12-28", "end": "2027-01-05"}}
     assert validate_module("calendar", {"plan": days})["plan"] == days
+    sprint = {"view": "custom", "range": {"start": "2026-12-28", "end": "2027-01-10"}}
+    assert validate_module("calendar", sprint)["range"] == sprint["range"]
     own = {"tasks": [{"key": "DEV-1", "source": "jira"}]}
     assert task_refs(doc([module("c", "calendar", own)]), "demo") == ["jira:DEV-1"]
 
@@ -51,6 +53,8 @@ def test_a_calendar_keeps_how_it_shows_tasks_and_its_own():
     "content",
     [
         {"view": "decade"},
+        {"view": "custom"},
+        {"view": "custom", "range": {"start": "2026-01-01", "end": "2027-01-03"}},
         {"off": [""]},
         {"off": ["jira"] * 201},
         {"tasks": [{"key": "DEV-1"}]},

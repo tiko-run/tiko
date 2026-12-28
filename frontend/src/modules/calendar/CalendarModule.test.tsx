@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -10,6 +10,7 @@ import { ReadOnlyContext } from '@/canvas/readonly'
 import { BoardTasksContext, indexTasks } from '@/canvas/tasks-context'
 import type { AppNode } from '@/canvas/types'
 import { addOn, planned, unplanned } from '@/modules/calendar/add'
+import { CalendarControls } from '@/modules/calendar/CalendarControls'
 import { CalendarModule } from '@/modules/calendar/CalendarModule'
 import { parseDay } from '@/modules/gantt/timeline'
 import type { CalendarContent } from '@/modules/calendar/schema'
@@ -75,7 +76,6 @@ function Module({ readOnly }: { readOnly: boolean }) {
 }
 const show = (readOnly = false) => render(<Module readOnly={readOnly} />)
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
-const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }))
 
 test('opens on this month with the dated tasks, and never a title the person may not read', () => {
   show()
@@ -83,25 +83,58 @@ test('opens on this month with the dated tasks, and never a title the person may
   expect(screen.getByRole('button', { name: /DEV-1 Load test, due/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /DEV-2 Fix rounding, overdue since/ })).toBeTruthy()
   expect(screen.queryByText('Secret')).toBeNull()
-  press('No dates 1')
-  const undated = screen.getByRole('complementary', { name: 'Tasks without dates' })
-  expect(within(undated).getByText('No plan yet')).toBeTruthy()
+  press('Projects 2/2')
+  expect(screen.getByText('1 task has no dates and is not shown.')).toBeTruthy()
 })
 
 test('the view is saved for everyone, the open day and a day looked into are not', () => {
+  saved = { ...DEFAULTS, view: 'week' }
   show()
-  pick('Week')
-  expect(saved.view).toBe('week')
   const before = saved
-  press('Next week')
+  press('Later')
   expect(screen.getByRole('heading', { name: 'Jan 4 – 10, 2027' })).toBeTruthy()
   press('Today')
   press('Wednesday, December 30, 2026')
   expect(screen.getByRole('heading', { name: 'Wednesday, December 30' })).toBeTruthy()
+  press('Back')
+  expect(screen.getByRole('heading', { name: 'Dec 28, 2026 – Jan 3, 2027' })).toBeTruthy()
   expect(saved).toBe(before)
-  pick('Week')
-  expect(screen.getByRole('heading', { name: 'Dec 28 – Jan 3, 2027' })).toBeTruthy()
-  expect(saved).toBe(before)
+})
+
+test('the view and own dates are picked in the selection bar', () => {
+  const onChange = vi.fn()
+  render(<CalendarControls content={DEFAULTS} onChange={onChange} side="top" />)
+  fireEvent.keyDown(screen.getByRole('button', { name: 'View: Month' }), { key: 'Enter' })
+  // Own dates are not offered before there are any.
+  expect(screen.queryByRole('menuitemradio', { name: 'Own dates' })).toBeNull()
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Year' }))
+  expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULTS, view: 'year' })
+
+  press('Dates')
+  fireEvent.change(screen.getByLabelText('start'), { target: { value: '2027-01-11' } })
+  fireEvent.change(screen.getByLabelText('end'), { target: { value: '2027-01-02' } })
+  expect(screen.getByRole('alert')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('end'), { target: { value: '2027-01-29' } })
+  press('Apply')
+  const range = { start: '2027-01-11', end: '2027-01-29' }
+  expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULTS, view: 'custom', range })
+  press('Dates')
+  press('2 weeks')
+  const weeks = { start: '2026-12-28', end: '2027-01-10' }
+  expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULTS, view: 'custom', range: weeks })
+})
+
+test('long views open a month and a day, and Back returns', () => {
+  saved = { ...DEFAULTS, view: 'year' }
+  show()
+  press('Thursday, December 31, 2026, 1 due')
+  expect(screen.getByRole('region', { name: 'Due this day' })).toBeTruthy()
+  press('Back')
+  press('December')
+  expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
+  press('Back')
+  expect(screen.getByRole('heading', { name: '2026' })).toBeTruthy()
+  expect(saved.view).toBe('year')
 })
 
 test('a project switched off leaves the calendar', () => {
@@ -115,8 +148,9 @@ test('a project switched off leaves the calendar', () => {
 
 test('a viewer changes the view for themselves and saves nothing', () => {
   show(true)
-  pick('Week')
-  expect(screen.getByRole('heading', { name: 'Dec 28 – Jan 3, 2027' })).toBeTruthy()
+  fireEvent.keyDown(screen.getByRole('button', { name: 'View: Month' }), { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Week' }))
+  expect(screen.getByRole('heading', { name: 'Dec 28, 2026 – Jan 3, 2027' })).toBeTruthy()
   expect(saved).toBe(DEFAULTS)
 })
 
@@ -134,11 +168,13 @@ test('a click on a day adds there; a viewer cannot', () => {
   const { container, unmount } = show()
   fireEvent.click(container.querySelector(`[data-day="${parseDay('2026-12-30')}"]`)!)
   expect(screen.getByText('Starts Wed Dec 30')).toBeTruthy()
+  // A task the board has without dates takes the day in one click.
+  press('DEV-4 No plan yet')
+  expect(saved.plan).toEqual({ 'jira:DEV-4': { start: '2026-12-30', end: '2026-12-30' } })
   unmount()
   const viewer = show(true).container
   fireEvent.click(viewer.querySelector(`[data-day="${parseDay('2026-12-30')}"]`)!)
   expect(screen.queryByText(/^Starts/)).toBeNull()
-  expect(screen.queryByRole('button', { name: /^Add a task/ })).toBeNull()
 })
 
 test('a task added on a day starts there and keeps its due date when that is later', () => {

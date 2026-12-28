@@ -1,6 +1,6 @@
 # Feature Specification: Calendar and My day
 
-**Feature Branch**: `feat/calendar-module`, `feat/calendar-long-views`, `feat/my-day`
+**Feature Branch**: `feat/calendar-module` (slices 1 and 2), `feat/my-day`
 
 **Created**: 2026-12-28
 
@@ -26,17 +26,18 @@
 1. **One calendar, two places.** The module and My day draw the same component. They differ in which tasks they get and where their settings are kept.
 2. **The module shows the tasks of its board**: its task cards and the task rows of its Gantts, each task once. A card put on the board appears in the calendar by itself if its task is dated. A click on a day (owner, 2026-12-28) adds tasks by key, link or query without a card, up to 500: they start on that day and last until their due date in the tracker, or that one day when it is earlier or missing. They are kept with the calendar and removed from their mini-card. Everyone on the board gets the same set of tasks, each read with the person's own tracker access, as on cards.
 3. **My day shows the person's own open tasks** from every tracker they connected, on any board or none. Nobody else sees it.
-4. **Dates come from the tracker until somebody moves the task here** (owner, 2026-12-28). A task is dragged to other days, stretched by either end, or dropped onto a day from "No dates". Those days are a plan kept with this calendar, the same for everyone on the board, and are never written to the tracker, as in a Gantt. A task whose plan differs from its tracker's dates has a dashed amber outline, its mini-card shows both, and "Tracker dates" takes the plan off. Overdue is judged by the tracker's due date, so a plan never hides a missed one. Esc cancels a drag; undo takes a drop back. Plan dates of a Gantt stay in the Gantt. A task with both dates is a bar from start to due. With a due date only it sits on that day; with a start only it sits on the start day with an open right edge.
-5. **Six views**: day, week, month, quarter, half-year, year. Weeks start on Monday.
+4. **Dates come from the tracker until somebody moves the task here** (owner, 2026-12-28). A task is dragged to other days, or stretched by either end. Those days are a plan kept with this calendar, the same for everyone on the board, and are never written to the tracker, as in a Gantt. A task whose plan differs from its tracker's dates has a dashed amber outline, its mini-card shows both, and "Tracker dates" takes the plan off. Overdue is judged by the tracker's due date, so a plan never hides a missed one. Esc cancels a drag; undo takes a drop back. Plan dates of a Gantt stay in the Gantt. A task with both dates is a bar from start to due. With a due date only it sits on that day; with a start only it sits on the start day with an open right edge.
+5. **Six views and own dates**: day, week, month, quarter, half-year, year, or any span of up to a year (owner, 2026-12-28), typed or picked as 2, 4 or 6 weeks from this one. Weeks start on Monday. Up to nine weeks of own dates are drawn as weeks, longer ones as months side by side; the arrows move by the same length. A click on a month's name opens the month, one on a date the day, and Back returns.
    - Day: a list in groups: due this day, overdue (today only), starts this day, in between.
    - Week, month, quarter: bars with titles.
    - Half-year: thin bars without titles, the title on hover.
    - Year: no bars. Each day is tinted by how many tasks are due, and a click opens the day.
-6. **"Start to due" or "Due only".** Long tasks fill every week they cross; "Due only" leaves each task on its due day.
+   - The view and the dates are picked in the selection bar, as in a Gantt (owner, 2026-12-28). A viewer has no selection bar and gets the view menu inside the calendar.
+6. **From start to due, or the due day alone.** Long tasks fill every week they cross; "Only on the due day", under "Projects", leaves each task on its due day.
 7. **Overdue is never hidden.** When a day has more tasks than fit, overdue ones take the first places, then those that end soonest, and the rest are behind "+N", which opens the day.
 8. **Trackers and projects can be switched off.** A list under "Projects" shows each tracker with its projects and how many tasks each has. A project is what the key already says: a Jira project, a GitHub repository, a Linear team. CalDAV is one line without its lists: what is switched off is saved on a shared board, and the name of a personal list must not end up there. Done tasks have a switch of their own.
-9. **"No dates" is a drawer** over the right edge of the calendar (owner, 2026-12-28), so opening it moves nothing. It lists the tasks the calendar cannot place, with their count on the button, so they are not silently missing.
-10. **Settings and position.** The view, "Due only" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day opened by a click on its date or on "+N": it covers the kept view until another view is picked. On a view-only board a person can change all of it for themselves. My day keeps its settings in the browser.
+9. **Tasks without dates are offered where a day is picked** (owner, 2026-12-28). The form that opens on a day lists them under the field, and one click puts a task on that day. There is no separate list. "Projects" says how many tasks are not shown for want of dates.
+10. **Settings and position.** The view, own dates, "Only on the due day" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day or a month opened by a click: it covers the kept view until Back or another view. On a view-only board a person can change all of it for themselves. My day keeps its settings in the browser.
 11. **Controls stand still.** Changing the view, the date or a filter never moves or resizes a control. One that does nothing in a view is dimmed in place.
 12. **My day is a sheet from the bottom**, 74% of the window high, over the dimmed board. `D`, a button or a command opens it; `D`, Esc or a click outside closes it. The owner picked it over a full screen and a side panel in the prototype on 2026-12-28.
 13. **My day has three parts.**
@@ -53,7 +54,7 @@
 
 A lead has cards from Jira and Linear on a board. They add a Calendar from the `+` menu and see this month with every dated task on it, the overdue one in red. They switch Linear off, step to next month and expand the calendar to the whole window.
 
-**Independent Test**: on the demo tracker, add six cards with both dates, a due date only and none. The calendar places the dated ones and counts the rest under "No dates". Change a due date at the source: the bar moves within the refresh interval. Reload: the view and filters stay.
+**Independent Test**: on the demo tracker, add six cards with both dates, a due date only and none. The calendar places the dated ones and says under "Projects" how many have none. Change a due date at the source: the bar moves within the refresh interval. Reload: the view and filters stay.
 
 **Acceptance Scenarios**:
 
@@ -105,7 +106,6 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 - Cards in a frame that hides its content (spec 069) are not on the calendar until the frame shows them.
 - A period with no tasks shows an empty grid, not a message over it.
 - Today changes at midnight in the browser's time zone while the board stays open.
-- A module narrower than its controls: the views become a menu of a fixed width.
 - A project switched off whose tasks have left the board: the setting stays and does nothing.
 - A tracker without a way to ask for "my tasks" is named in My day as not covered.
 
@@ -113,7 +113,7 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 
 - **FR-001**: The module kind `calendar` MUST be registered through the module host (spec 002) with content for the view, the date mode, the done switch and what is switched off. Its content also holds the tasks added to the calendar itself and the days set on it, by task.
 - **FR-002**: The module MUST draw the dated tasks of its board's cards, Gantt rows and its own, each once; its own tasks refresh in the same batched request as cards.
-- **FR-003**: The six views, "Start to due" and "Due only", "Projects" and "No dates" MUST work as Decisions 4 to 9 describe.
+- **FR-003**: The views, own dates, "Projects" and the offer of tasks without dates MUST work as Decisions 4 to 9 describe.
 - **FR-004**: Settings and position MUST be kept as Decision 10 describes.
 - **FR-005**: Controls MUST keep their position and size through every change of view, date and filter; a browser test compares them.
 - **FR-006**: The server MUST answer the person's own open tasks per tracker, read with their own access, with a status per tracker and a mark when more exist than were returned. The contract goes to `contracts/` before the code.
@@ -129,8 +129,8 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 
 ## Slices
 
-1. **calendar-module**: User Story 1 with day, week and month views, projects, "No dates", expanded view.
-2. **calendar-long-views**: User Story 2, the quarter, half-year and year.
+1. **calendar-module**: User Story 1 with day, week and month views, projects, tasks added on a day, moving and stretching, expanded view.
+2. **calendar-long-views**: User Story 2, the quarter, half-year, year and own dates.
 3. **my-day**: User Story 3. "My tasks" for each tracker, the sheet, the attention list. Jira and Linear can be asked for tasks of the current person today; GitHub needs a new request, and CalDAV reads every shown list.
 
 ## Later, each a spec of its own

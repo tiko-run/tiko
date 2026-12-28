@@ -26,7 +26,7 @@ type Props = {
   id: string
   task: Task
   label: string
-  onPointerDown: (event: PointerEvent) => void
+  onPointerDown?: (event: PointerEvent) => void
   className: string
   style?: CSSProperties
   children: ReactNode

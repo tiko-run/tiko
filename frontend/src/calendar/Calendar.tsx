@@ -1,21 +1,22 @@
 import { useOnViewportChange } from '@xyflow/react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/tasks'
-import { DayList, TaskRow } from '@/calendar/DayList'
-import { itemsOf, monday, step, titleOf, weeksOfMonth } from '@/calendar/grid'
-import { isOff, trackersOf } from '@/calendar/groups'
-import { ProjectFilter } from '@/calendar/ProjectFilter'
+import { AddTask, type Adding } from '@/calendar/AddTask'
+import { DayList } from '@/calendar/DayList'
 import type { CalendarEdit } from '@/calendar/edit'
+import { itemsOf, periodOf, titleOf, weeksOf } from '@/calendar/grid'
+import { isOff, trackersOf } from '@/calendar/groups'
+import { Months } from '@/calendar/Months'
+import { ProjectFilter } from '@/calendar/ProjectFilter'
 import type { CalendarSettings, Place, Plan, View } from '@/calendar/settings'
 import type { Chips } from '@/calendar/TaskChip'
 import { useTaskDrag } from '@/calendar/useTaskDrag'
 import { useToday } from '@/calendar/useToday'
-import { Week, type Density } from '@/calendar/Week'
-import { taskRef } from '@/canvas/tasks-context'
+import { ViewMenu } from '@/calendar/ViewMenu'
+import { Week } from '@/calendar/Week'
 import { Button } from '@/components/ui/button'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type { Day } from '@/modules/gantt/timeline'
+import { parseDay, type Day } from '@/modules/gantt/timeline'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -29,33 +30,26 @@ type Props = {
   plan: Plan
   /** Absent for a person who only looks. */
   edit?: CalendarEdit
+  /** Whether the view is picked here and not in a toolbar outside. */
+  ownViews?: boolean
 }
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: 'day', label: 'Day' },
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-]
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-// Below this the controls take two rows; which it is depends on the width alone.
-const ONE_ROW = 860
 const BAR = 44
-const TWO_BARS = 80
 const HEAD = 25
-const UNDATED = 280
+// Own dates up to this long are drawn as weeks, longer ones as months side by side.
+const MAX_WEEKS = 9
+const LONG: View[] = ['quarter', 'half', 'year']
 
 /** Tasks on days. The board's module and My day draw this one component. */
 export function Calendar(props: Props) {
   const { tasks, settings, onSettings, place, onPlace, width, height, plan, edit } = props
   const now = useToday()
-  const day = place.day ?? now
-  const view: View = place.peek ? 'day' : settings.view
   const { off, hideDone, dueOnly } = settings
   // One mini-card at a time, by where it was opened; it would drift from a panned board.
   const [open, setOpen] = useState<string | null>(null)
-  // The day a task is being added on.
-  const [adding, setAdding] = useState<Day | null>(null)
+  const [adding, setAdding] = useState<Adding | null>(null)
   useOnViewportChange({
     onStart: () => {
       setOpen(null)
@@ -77,21 +71,35 @@ export function Calendar(props: Props) {
     return itemsOf(shown, dueOnly, now, plan)
   }, [readable, off, hideDone, dueOnly, now, plan])
 
-  const goTo = (next: Day | undefined) => onPlace({ day: next })
-  const openDay = (next: Day) => onPlace({ day: next, peek: true })
-  const setView = (next: View) => {
-    onPlace({ peek: false })
-    if (next !== settings.view) onSettings({ ...settings, view: next })
+  const range = settings.range && {
+    start: parseDay(settings.range.start),
+    end: parseDay(settings.range.end),
   }
+  const within = settings.view === 'custom' && range ? `${range.start}:${range.end}` : undefined
+  const peek = place.peek?.over === settings.view ? place.peek : undefined
+  // Another view picked since: coming back to the first one must not bring the day back.
+  const stale = place.peek !== undefined && !peek
+  useEffect(() => {
+    if (stale) onPlace({ peek: undefined })
+  }, [stale, onPlace])
+  const view: View = peek?.view ?? settings.view
+  const day =
+    (within === undefined || place.within === within ? place.day : undefined) ??
+    (within === undefined ? now : range!.start)
+  const period = periodOf(view, day, range)
 
-  const wide = width >= ONE_ROW
-  const bar = wide ? BAR : TWO_BARS
-  const weeks = view === 'month' ? weeksOfMonth(day) : [monday(day)]
-  const density: Density = view === 'month' || width < 640 ? 'compact' : 'roomy'
+  const goTo = (next: Day | undefined) => onPlace({ day: next, within })
+  const look = (to: 'day' | 'month') => (next: Day) =>
+    onPlace({ day: next, within, peek: { view: to, over: settings.view } })
+
+  const weeks = weeksOf(period)
+  const months = LONG.includes(view) || weeks.length > MAX_WEEKS
+  const body = height - BAR
   const chips: Chips = { open, onOpen: setOpen, plan, edit, press, wasDrag }
-  const onAdding = (next: Day | null) => {
-    if (next === null || !closes.current) setAdding(next)
+  const onAdd = (next: Adding) => {
+    if (!closes.current) setAdding(next)
   }
+  const shared = { items, chips, drag, dueOnly, now, onAdd, onDay: look('day') }
 
   return (
     <div
@@ -102,66 +110,53 @@ export function Calendar(props: Props) {
         closes.current = document.querySelector('[data-slot="popover-content"]') !== null
       }}
     >
-      <div
-        className={cn('flex shrink-0 gap-2 border-b px-2', wide ? 'items-center' : 'flex-col py-2')}
-        style={{ height: bar }}
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Previous ${view}`}
-            onClick={() => goTo(step(view, day, -1))}
-          >
-            <ChevronLeft strokeWidth={1.75} />
+      <div className="flex shrink-0 items-center gap-1 border-b px-2" style={{ height: BAR }}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Earlier"
+          onClick={() => goTo(period.first - 1)}
+        >
+          <ChevronLeft strokeWidth={1.75} />
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => goTo(within ? now : undefined)}>
+          Today
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Later"
+          onClick={() => goTo(period.last + 1)}
+        >
+          <ChevronRight strokeWidth={1.75} />
+        </Button>
+        <h3 aria-live="polite" className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
+          {titleOf(view, period)}
+        </h3>
+        {peek && (
+          <Button variant="ghost" size="sm" onClick={() => onPlace({ peek: undefined })}>
+            <Undo2 strokeWidth={1.75} />
+            Back
           </Button>
-          <Button variant="outline" size="sm" onClick={() => goTo(undefined)}>
-            Today
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Next ${view}`}
-            onClick={() => goTo(step(view, day, 1))}
-          >
-            <ChevronRight strokeWidth={1.75} />
-          </Button>
-          <h3 aria-live="polite" className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
-            {titleOf(view, day)}
-          </h3>
-          {!wide && <Views view={view} onView={setView} />}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {wide && <Views view={view} onView={setView} />}
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label="Days a task takes"
-            value={dueOnly ? 'due' : 'span'}
-            onValueChange={(value) =>
-              value && onSettings({ ...settings, dueOnly: value === 'due' })
-            }
-          >
-            <ToggleGroupItem value="span">Start to due</ToggleGroupItem>
-            <ToggleGroupItem value="due">Due only</ToggleGroupItem>
-          </ToggleGroup>
-          <ProjectFilter trackers={trackers} settings={settings} onSettings={onSettings} />
-          <Button
-            variant="outline"
-            size="sm"
-            aria-pressed={Boolean(place.undated)}
-            className={cn('w-28 tabular-nums', place.undated && 'bg-muted')}
-            onClick={() => onPlace({ undated: !place.undated })}
-          >
-            No dates {undated.length}
-          </Button>
-        </div>
+        )}
+        {props.ownViews && (
+          <ViewMenu
+            settings={settings}
+            onView={(next) => onSettings({ ...settings, view: next })}
+          />
+        )}
+        <ProjectFilter
+          trackers={trackers}
+          undated={undated.length}
+          settings={settings}
+          onSettings={onSettings}
+        />
       </div>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {view === 'day' ? (
-          <DayList {...{ items, day, now, chips, adding, onAdding }} />
+          <DayList {...{ items, day, now, chips, onAdd }} />
+        ) : months ? (
+          <Months {...shared} {...{ period, width }} height={body} onMonth={look('month')} />
         ) : (
           <div className="flex min-w-0 flex-1 flex-col">
             <div
@@ -177,15 +172,11 @@ export function Calendar(props: Props) {
             {weeks.map((first) => (
               <Week
                 key={first}
+                {...shared}
                 first={first}
-                items={items}
-                height={(height - bar - HEAD) / weeks.length}
-                density={density}
-                month={view === 'month' ? day : undefined}
-                now={now}
-                onDay={openDay}
-                dueOnly={dueOnly}
-                {...{ chips, drag, adding, onAdding }}
+                within={period}
+                height={(body - HEAD) / weeks.length}
+                density={weeks.length <= 2 && width >= 640 ? 'roomy' : 'compact'}
               />
             ))}
           </div>
@@ -199,57 +190,8 @@ export function Calendar(props: Props) {
             </p>
           </div>
         )}
-        {place.undated && (
-          <aside
-            aria-label="Tasks without dates"
-            // Over the days, so opening it moves nothing.
-            className="nowheel bg-card animate-in slide-in-from-right absolute inset-y-0 right-0 z-20 max-w-full overflow-y-auto border-l p-2 shadow-lg duration-200 motion-reduce:animate-none"
-            style={{ width: UNDATED }}
-          >
-            <div className="flex h-7 items-center justify-between pl-2">
-              <h4 className="font-medium">No dates</h4>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Close"
-                onClick={() => onPlace({ undated: false })}
-              >
-                <X strokeWidth={1.75} />
-              </Button>
-            </div>
-            <p className="text-muted-foreground px-2 pb-1 text-xs">
-              {undated.length
-                ? edit
-                  ? 'Drag a task onto a day to plan it.'
-                  : 'These tasks have no dates.'
-                : 'Every task here has a date.'}
-            </p>
-            {undated.map((task) => (
-              <TaskRow key={taskRef(task)} task={task} place="undated" undated chips={chips} />
-            ))}
-          </aside>
-        )}
       </div>
+      {adding && edit && <AddTask {...{ adding, edit, undated }} onClose={() => setAdding(null)} />}
     </div>
-  )
-}
-
-function Views({ view, onView }: { view: View; onView: (view: View) => void }) {
-  return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      spacing={0}
-      aria-label="View"
-      value={view}
-      onValueChange={(value) => value && onView(value as View)}
-    >
-      {VIEWS.map(({ value, label }) => (
-        <ToggleGroupItem key={value} value={value}>
-          {label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   )
 }

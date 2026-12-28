@@ -72,6 +72,7 @@ export function CalendarModule({
       height={height}
       plan={plan}
       edit={readOnly ? undefined : edit}
+      ownViews={readOnly}
     />
   )
 }

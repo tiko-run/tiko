@@ -37,13 +37,8 @@ export function useTaskDrag(
       dragged.current = true
       const day = dayAt(root.current, e.clientX, e.clientY)
       if (day === undefined) return
-      const days = span
-        ? dragSpan(
-            span,
-            grip,
-            day - (grip === 'move' ? (held ?? day) : grip === 'start' ? span.start : span.end),
-          )
-        : { start: day, end: day }
+      const from = grip === 'move' ? (held ?? day) : grip === 'start' ? span.start : span.end
+      const days = dragSpan(span, grip, day - from)
       latest = { task, lane, ...days }
       setDrag(latest)
     }
@@ -51,7 +46,7 @@ export function useTaskDrag(
       stop.current?.()
       // After the click of this release.
       setTimeout(() => (dragged.current = false))
-      if (latest && (latest.start !== span?.start || latest.end !== span?.end))
+      if (latest && (latest.start !== span.start || latest.end !== span.end))
         onPlan(task, { start: latest.start, end: latest.end })
     }
     // Before the expanded view's own Esc, which would close it.

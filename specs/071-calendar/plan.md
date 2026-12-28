@@ -19,8 +19,9 @@
 
 ## Slice 2 `calendar-long-views`
 
-- `view` gains `quarter`, `half`, `year` on both sides. An older tab shows the module as unreadable until it reloads, as with any new value.
-- Months side by side reuse `placeWeek`, clipped to their month. Year counts due days and draws no bars.
+- `view` gains `quarter`, `half`, `year` and `custom` with `range`, on both sides. `periodOf` turns any view and day into the days shown; the arrows open the day before or after them.
+- `Months.tsx`: months side by side, each week cut at its month by `placeWeek`. Up to four months have titled bars, up to six stripes, more a tint per day.
+- `CalendarControls.tsx`: view and dates in the selection bar and the expanded header.
 
 ## Slice 3 `my-day`
 

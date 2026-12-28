@@ -1,5 +1,6 @@
 import { CalendarDays } from 'lucide-react'
 import { DEFAULT_SETTINGS } from '@/calendar/settings'
+import { CalendarControls } from '@/modules/calendar/CalendarControls'
 import { CalendarModule } from '@/modules/calendar/CalendarModule'
 import { calendarSchema } from '@/modules/calendar/schema'
 import { defineModule } from '@/modules/types'
@@ -9,7 +10,7 @@ export const calendar = defineModule({
   name: 'Calendar',
   description: 'Plan tasks by day, week or month.',
   Icon: CalendarDays,
-  size: { width: 1040, height: 680 },
+  size: { width: 960, height: 680 },
   minSize: { width: 480, height: 400 },
   expandable: true,
   viewerUse: true,
@@ -18,4 +19,5 @@ export const calendar = defineModule({
   schema: calendarSchema,
   keys: (content) => content.tasks,
   View: CalendarModule,
+  Controls: CalendarControls,
 })

@@ -1,7 +1,17 @@
 import { expect, test } from 'vitest'
 import type { Task } from '@/api/tasks'
-import { dayGroups, itemsOf, placeWeek, step, titleOf, weeksOfMonth } from '@/calendar/grid'
-import { formatDay, parseDay } from '@/modules/gantt/timeline'
+import {
+  dayGroups,
+  dueCounts,
+  itemsOf,
+  monthsOf,
+  periodOf,
+  placeWeek,
+  titleOf,
+  weeksOf,
+} from '@/calendar/grid'
+import type { View } from '@/calendar/settings'
+import { formatDay, parseDay, type Day } from '@/modules/gantt/timeline'
 
 const task = (key: string, start?: string, due?: string, status = 'new') =>
   ({ source: 'jira', key, start, due, status_category: status }) as Task
@@ -11,23 +21,59 @@ const NOW = parseDay('2026-12-28')
 const place = (tasks: Task[], lanes: number, first = NOW) =>
   placeWeek(itemsOf(tasks, false, NOW).items, first, lanes)
 
-test('a month has every week it touches, over a year end too', () => {
-  expect(weeksOfMonth(NOW).map(formatDay)).toEqual([
+const range = (view: View, day: Day, own?: { start: Day; end: Day }) => {
+  const { first, last } = periodOf(view, day, own)
+  return `${formatDay(first)} ${formatDay(last)}`
+}
+
+test('a period holds its day, and the days around it lead to its neighbours', () => {
+  expect(range('week', NOW + 3)).toBe('2026-12-28 2027-01-03')
+  expect(range('month', NOW)).toBe('2026-12-01 2026-12-31')
+  expect(range('quarter', NOW)).toBe('2026-10-01 2026-12-31')
+  expect(range('half', NOW)).toBe('2026-07-01 2026-12-31')
+  expect(range('year', NOW)).toBe('2026-01-01 2026-12-31')
+  expect(range('quarter', periodOf('quarter', NOW).last + 1)).toBe('2027-01-01 2027-03-31')
+  expect(weeksOf(periodOf('month', NOW)).map(formatDay)).toEqual([
     '2026-11-30',
     '2026-12-07',
     '2026-12-14',
     '2026-12-21',
     '2026-12-28',
   ])
-  expect(formatDay(step('month', parseDay('2026-12-31'), 1))).toBe('2027-01-01')
-  expect(formatDay(step('month', parseDay('2027-01-31'), -1))).toBe('2026-12-01')
+})
+
+test('own dates repeat end to end both ways', () => {
+  const sprint = { start: NOW, end: NOW + 13 }
+  expect(range('custom', NOW, sprint)).toBe('2026-12-28 2027-01-10')
+  expect(range('custom', NOW + 14, sprint)).toBe('2027-01-11 2027-01-24')
+  expect(range('custom', NOW - 1, sprint)).toBe('2026-12-14 2026-12-27')
+  expect(monthsOf({ first: NOW, last: parseDay('2027-02-10') }).map((m) => m.last)).toEqual(
+    ['2026-12-31', '2027-01-31', '2027-02-10'].map(parseDay),
+  )
 })
 
 test('titles name the open period', () => {
-  expect(titleOf('month', NOW)).toBe('December 2026')
-  expect(titleOf('week', NOW)).toBe('Dec 28 – Jan 3, 2027')
-  expect(titleOf('week', parseDay('2026-12-09'))).toBe('Dec 7 – 13, 2026')
-  expect(titleOf('day', NOW)).toBe('Monday, December 28')
+  const title = (view: View, day: Day, own?: { start: Day; end: Day }) =>
+    titleOf(view, periodOf(view, day, own))
+  expect(title('month', NOW)).toBe('December 2026')
+  expect(title('week', NOW)).toBe('Dec 28, 2026 – Jan 3, 2027')
+  expect(title('week', parseDay('2026-12-09'))).toBe('Dec 7 – 13, 2026')
+  expect(title('day', NOW)).toBe('Monday, December 28')
+  expect(title('quarter', NOW)).toBe('Q4 2026')
+  expect(title('half', NOW)).toBe('Jul – Dec 2026')
+  expect(title('year', NOW)).toBe('2026')
+  expect(title('custom', NOW, { start: NOW - 20, end: NOW - 1 })).toBe(
+    'Dec 28, 2026 – Jan 16, 2027',
+  )
+})
+
+test('a week cut by a month end keeps to its month', () => {
+  const { items } = itemsOf([task('A-1', '2026-12-30', '2027-01-05')], false, NOW)
+  const december = periodOf('month', NOW)
+  const { bars, more } = placeWeek(items, NOW, 1, december)
+  expect([bars[0].left, bars[0].right, bars[0].cutEnd]).toEqual([2, 3, true])
+  expect(more).toEqual([0, 0, 0, 0, 0, 0, 0])
+  expect(dueCounts(items).get(parseDay('2027-01-05'))).toBe(1)
 })
 
 test('a task sits on its days, on its one date, or nowhere', () => {

@@ -13,6 +13,7 @@ Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the boar
 
 - **What is on the board is already there.** The calendar takes the board's task cards and the tracker tasks in its [Gantts](../gantt/).
 - **Click a day** to add a task that starts there, without putting a card on the board: by key, link or query, as in the [card tool](../what-you-can-add/). It lasts until its due date in your tracker, or that one day.
+- **Tasks without dates** are listed under the field when you click a day: click one to give it that day. **Projects** says how many tasks have no dates.
 - To take such a task off, click it and press **Remove**. A task that comes from a card or a Gantt leaves with that card or row.
 
 ## Read the calendar
@@ -22,12 +23,10 @@ Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the boar
 - The color is the task's status. A red outline means the task is overdue.
 - Click a task for its details and a link to your tracker.
 - When a day has more tasks than fit, **+3** opens the day with all of them. Overdue tasks are shown first, so a long task never hides them.
-- **No dates** lists the tasks your tracker has no dates for.
 
 ## Move and stretch tasks
 
 - **Drag a task** to other days, or **drag either end** to make it longer or shorter, over a week's end too.
-- **Drag from No dates** onto a day to give a task its place.
 - Press `Esc` while you drag to put it back, or undo it later.
 
 Until you move a task, it follows the dates in your tracker. Which fields they come from is on each tracker's page, such as [Jira](../jira-data-center/#start-and-due-dates). Days you set here are a plan, the same for everyone on the board. A dashed amber outline means the plan and the tracker disagree: click the task to see both, and press **Tracker dates** to go back. A task late in your tracker stays red wherever you move it.
@@ -38,13 +37,14 @@ Days you set on the calendar stay on this board. Dates you plan in a Gantt stay 
 
 ## Choose what you see
 
-- **Day, Week, Month** change the view. Click a date to open that day.
-- **Start to due** or **Due only:** long tasks fill every week they cross. **Due only** leaves each one on its due day.
-- **Projects** switches trackers and projects off, and hides done tasks. CalDAV is one line, without the names of your lists.
+- **The view** is in the bar that opens when you select the calendar: day, week, month, quarter, half-year or year. A half-year shows tasks as stripes, and a year tints each day by how many tasks are due.
+- **Dates**, next to it, shows any days you like, up to a year: a sprint, a release, the next 6 weeks. The arrows then move by the same length.
+- **Look closer:** click a date to open that day, or the name of a month in a long view to open the month. **Back** returns.
+- **Projects** switches trackers and projects off, hides done tasks, and can leave each task **only on the due day**, so long ones do not fill every week they cross. CalDAV is one line, without the names of your lists.
 - **Expand**, at the top right of the calendar, opens it over the whole window.
 
 ## On a shared board
 
-The tasks, their days, the view and the projects you switch off are the same for everyone on the board. The month, week or day you have open is only yours. Someone who can only view the board changes all of it for themselves, and nothing is saved.
+The tasks, their days, the view and the projects you switch off are the same for everyone on the board. What you have open, such as next month or a single day, is only yours. Someone who can only view the board changes all of it for themselves, and nothing is saved.
 
 Each person sees the tasks their own tracker access lets them read, as with cards. Cards in a frame that [hides its content](../on-the-board/#run-a-retro) stay off the calendar until the frame shows them.

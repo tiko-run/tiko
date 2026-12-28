@@ -2,12 +2,12 @@ import {
   dateOf,
   dayName,
   placeWeek,
-  sameMonth,
   weekday,
   type Bar,
   type Item,
+  type Period,
 } from '@/calendar/grid'
-import { AddTask } from '@/calendar/AddTask'
+import type { Adding } from '@/calendar/AddTask'
 import type { Drag } from '@/calendar/edit'
 import { TaskChip, type Chips } from '@/calendar/TaskChip'
 import { taskRef } from '@/canvas/tasks-context'
@@ -16,30 +16,30 @@ import { cn } from '@/lib/utils'
 import { shortKey } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 
-/** A bar of one line, or of two with the key and who has the task. */
-export type Density = 'compact' | 'roomy'
+/** Two lines with the key and who has the task, one, a smaller one, or a bare stripe. */
+export type Density = 'roomy' | 'compact' | 'small' | 'slim'
 
 type Props = {
   chips: Chips
   drag: Drag | null
-  adding: Day | null
-  onAdding: (day: Day | null) => void
+  onAdd: (adding: Adding) => void
   dueOnly: boolean
   first: Day
   items: Item[]
   height: number
   density: Density
-  /** Any day of the open month: the others are muted. */
-  month?: Day
+  /** The days shown; the others of the week are muted, or left empty with `cut`. */
+  within: Period
+  cut?: boolean
   now: Day
   onDay: (day: Day) => void
 }
 
-const LANE = { compact: 20, roomy: 42 }
-const GAP = { compact: 2, roomy: 4 }
-const TOP = 26
-// The line under the bars for "+3".
-const MORE = 18
+const LANE = { roomy: 42, compact: 20, small: 16, slim: 5 }
+const GAP = { roomy: 4, compact: 2, small: 2, slim: 2 }
+const TOP = { roomy: 26, compact: 26, small: 20, slim: 18 }
+// The line under the bars for "+3"; stripes have no room for it.
+const MORE = { roomy: 18, compact: 18, small: 16, slim: 0 }
 
 const FILL = {
   new: 'bg-status-new text-status-new-foreground',
@@ -47,41 +47,41 @@ const FILL = {
   done: 'bg-status-done text-status-done-foreground',
 }
 
+// A stripe takes the ink of its status: the fill alone is too pale at this height.
+const STRIPE = {
+  new: 'bg-status-new-foreground/50 dark:bg-status-new/70',
+  indeterminate: 'bg-status-progress-foreground/60 dark:bg-status-progress',
+  done: 'bg-status-done-foreground/60 dark:bg-status-done',
+}
+
 /** Seven days with the tasks that cross them. */
 export function Week(props: Props) {
-  const {
-    first,
-    items,
-    height,
-    density,
-    month,
-    now,
-    onDay,
-    chips,
-    drag,
-    adding,
-    onAdding,
-    dueOnly,
-  } = props
+  const { first, items, height, density, within, cut, now, onDay, chips, drag, onAdd, dueOnly } =
+    props
   const { edit, press } = chips
   const lane = LANE[density] + GAP[density]
-  const lanes = Math.max(1, Math.floor((height - TOP - MORE) / lane))
-  const { bars, more } = placeWeek(items, first, lanes)
+  const top = TOP[density]
+  const tiny = density === 'small' || density === 'slim'
+  const lanes = Math.max(1, Math.floor((height - top - MORE[density]) / lane))
+  const { bars, more } = placeWeek(items, first, lanes, cut ? within : undefined)
   return (
-    <div className="relative border-b last:border-b-0" style={{ height }}>
+    <div className={cn('relative', !cut && 'border-b last:border-b-0')} style={{ height }}>
       <div className="grid h-full grid-cols-7">
         {more.map((hidden, column) => {
           const day = first + column
-          const out = month !== undefined && !sameMonth(day, month)
+          const out = day < within.first || day > within.last
+          if (out && cut) return <div key={day} />
           return (
             <div
               key={day}
               data-day={day}
               onClick={(event) => {
-                if (edit && event.target === event.currentTarget) onAdding(day)
+                if (edit && event.target === event.currentTarget)
+                  onAdd({ day, at: event.currentTarget })
               }}
               className={cn(
-                'group/day relative min-w-0 border-l p-1 first:border-l-0',
+                'relative min-w-0',
+                cut ? 'px-0.5' : 'border-l p-1 first:border-l-0',
                 edit && 'cursor-cell',
                 weekday(day) >= 5 && 'bg-muted/50',
               )}
@@ -92,7 +92,8 @@ export function Week(props: Props) {
                 aria-current={day === now ? 'date' : undefined}
                 onClick={() => onDay(day)}
                 className={cn(
-                  'hover:bg-accent h-5 min-w-5 rounded-full px-1 text-xs tabular-nums',
+                  'hover:bg-accent rounded-full px-1 tabular-nums',
+                  tiny ? 'h-4 min-w-4 text-[11px] leading-4' : 'h-5 min-w-5 text-xs',
                   out && 'text-muted-foreground',
                   day === now &&
                     'bg-primary text-primary-foreground hover:bg-primary font-semibold',
@@ -100,16 +101,7 @@ export function Week(props: Props) {
               >
                 {dateOf(day)}
               </button>
-              {edit && (
-                <AddTask
-                  day={day}
-                  open={adding === day}
-                  onOpen={(open) => onAdding(open ? day : null)}
-                  edit={edit}
-                  className="absolute top-0.5 right-0.5 opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
-                />
-              )}
-              {hidden > 0 && (
+              {hidden > 0 && density !== 'slim' && (
                 <button
                   type="button"
                   aria-label={`${hidden} more on ${dayName(day)}`}
@@ -143,26 +135,36 @@ export function Week(props: Props) {
               })
             }}
             className={cn(
-              'absolute truncate px-1.5 text-left text-xs hover:brightness-95 focus-visible:z-10',
-              FILL[bar.task.status_category],
+              'absolute truncate text-left hover:brightness-95 focus-visible:z-10',
+              density === 'slim'
+                ? STRIPE[bar.task.status_category]
+                : FILL[bar.task.status_category],
+              density === 'small' ? 'px-1 text-[11px] leading-4' : 'px-1.5 text-xs',
               !bar.cutStart && 'rounded-l-[4px]',
-              !bar.cutEnd && 'rounded-r-[4px] border-r-[3px] border-current',
-              !bar.cutEnd && bar.due === undefined && 'border-r-2 border-dashed',
+              !bar.cutEnd && 'rounded-r-[4px]',
+              !bar.cutEnd && density !== 'slim' && 'border-r-[3px] border-current',
+              !bar.cutEnd &&
+                density !== 'slim' &&
+                bar.due === undefined &&
+                'border-r-2 border-dashed',
               bar.moved &&
                 !bar.late &&
                 'outline-warning outline-1 -outline-offset-1 outline-dashed',
               edit && 'cursor-grab touch-none',
               drag?.task === bar.task && 'opacity-40',
-              bar.late && 'ring-destructive ring-[1.5px] ring-inset',
+              bar.late &&
+                (density === 'slim'
+                  ? 'bg-destructive'
+                  : 'ring-destructive ring-[1.5px] ring-inset'),
             )}
             style={{
               left: `calc(${(bar.left / 7) * 100}% + ${bar.cutStart ? 0 : 3}px)`,
               width: `calc(${((bar.right - bar.left + 1) / 7) * 100}% - ${(bar.cutStart ? 0 : 3) + (bar.cutEnd ? 0 : 3)}px)`,
-              top: TOP + bar.lane * lane,
+              top: top + bar.lane * lane,
               height: LANE[density],
             }}
           >
-            <BarText bar={bar} density={density} />
+            {density !== 'slim' && <BarText bar={bar} density={density} />}
             {edit && !dueOnly && !bar.cutStart && (
               <span data-grip="start" className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
             )}
@@ -176,7 +178,7 @@ export function Week(props: Props) {
         <Landing
           drag={drag}
           first={first}
-          top={TOP + Math.min(drag.lane, lanes - 1) * lane}
+          top={top + Math.min(drag.lane, lanes - 1) * lane}
           height={LANE[density]}
         />
       )}
@@ -200,7 +202,7 @@ function Landing(props: { drag: Drag; first: Day; top: number; height: number })
         height,
       }}
     >
-      {formatSpan(drag)}
+      {height > 10 && formatSpan(drag)}
     </div>
   )
 }
@@ -208,7 +210,7 @@ function Landing(props: { drag: Drag; first: Day; top: number; height: number })
 function BarText({ bar: { task }, density }: { bar: Bar; density: Density }) {
   const mark = <BoardSourceMark source={task.source} className="mr-1 align-[-2px]" />
   const done = task.status_category === 'done'
-  if (density === 'compact')
+  if (density !== 'roomy')
     return (
       <>
         {mark}

@@ -11,13 +11,15 @@ import { SourceMark } from '@/sources/SourceMark'
 
 type Props = {
   trackers: Tracker[]
+  /** Tasks with no day to be shown on. */
+  undated: number
   settings: CalendarSettings
   onSettings: (next: CalendarSettings) => void
 }
 
 /** Which trackers and projects the calendar shows. */
-export function ProjectFilter({ trackers, settings, onSettings }: Props) {
-  const { off, hideDone } = settings
+export function ProjectFilter({ trackers, undated, settings, onSettings }: Props) {
+  const { off, hideDone, dueOnly } = settings
   const { shown, all } = shownCount(trackers, off)
   const id = useId()
   const setOff = (next: string[]) => onSettings({ ...settings, off: next })
@@ -27,7 +29,10 @@ export function ProjectFilter({ trackers, settings, onSettings }: Props) {
         <Button
           variant="outline"
           size="sm"
-          className={cn('w-28 tabular-nums', (shown < all || hideDone) && 'text-primary')}
+          className={cn(
+            'w-28 tabular-nums',
+            (shown < all || hideDone || dueOnly) && 'text-primary',
+          )}
         >
           Projects {shown}/{all}
         </Button>
@@ -76,6 +81,19 @@ export function ProjectFilter({ trackers, settings, onSettings }: Props) {
         >
           Done tasks
         </Row>
+        <Row
+          id={`${id}-due`}
+          checked={dueOnly}
+          onChange={(on) => onSettings({ ...settings, dueOnly: on })}
+        >
+          Only on the due day
+        </Row>
+        {undated > 0 && (
+          <p className="text-muted-foreground pt-1 text-xs">
+            {undated === 1 ? '1 task has' : `${undated} tasks have`} no dates and{' '}
+            {undated === 1 ? 'is' : 'are'} not shown.
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   )

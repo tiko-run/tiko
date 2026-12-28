@@ -16,5 +16,5 @@ export type CalendarEdit = {
 /** A task on its way to other days; the calendar shows where it would land. */
 export type Drag = Span & { task: Task; lane: number }
 
-/** What a press on a task starts: its days, or none for one from the "No dates" list. */
-export type Press = { task: Task; grip: Grip; span?: Span; lane: number }
+/** What a press on a task takes hold of. */
+export type Press = { task: Task; grip: Grip; span: Span; lane: number }
