@@ -1,8 +1,21 @@
 import type { Task } from '@/api/tasks'
+import { taskRef } from '@/canvas/tasks-context'
+import type { Plan } from '@/calendar/settings'
 import { parseDay, type Day } from '@/modules/gantt/timeline'
 
 /** A task on the days it takes, both ends included. */
-export type Item = { task: Task; from: Day; to: Day; late: boolean }
+export type Item = {
+  task: Task
+  from: Day
+  to: Day
+  /** Its first day, also when only its due day is shown. */
+  start: Day
+  /** The day it should be done by; absent for a task with only a start. */
+  due?: Day
+  late: boolean
+  /** Its days were set here and are not the tracker's. */
+  moved: boolean
+}
 
 export type Bar = Item & {
   lane: number
@@ -68,22 +81,35 @@ export function titleOf(view: 'day' | 'week' | 'month', day: Day) {
   return `${name(from, { month: 'short', day: 'numeric' })} – ${end}, ${month(to).year}`
 }
 
-/** Open with its due day behind; a task due today is not late yet. */
-export const isLate = (task: Task, now: Day) =>
-  task.status_category !== 'done' && Boolean(task.due) && parseDay(task.due!) < now
-
-/** Where the tasks sit; `undated` have neither date and cannot be placed. */
-export function itemsOf(tasks: Task[], dueOnly: boolean, now: Day) {
+/** Where the tasks sit; `undated` have no day at all and cannot be placed. */
+export function itemsOf(tasks: Task[], dueOnly: boolean, now: Day, plan: Plan = {}) {
   const items: Item[] = []
   const undated: Task[] = []
   for (const task of tasks) {
-    const start = task.start ? parseDay(task.start) : undefined
-    const due = task.due ? parseDay(task.due) : undefined
+    const tracked = {
+      start: task.start ? parseDay(task.start) : undefined,
+      due: task.due ? parseDay(task.due) : undefined,
+    }
+    const own = plan[taskRef(task)]
+    const start = own ? own.start : tracked.start
+    const due = own ? own.end : tracked.due
     const from = dueOnly ? due : (start ?? due)
     const to = due ?? start
     if (start === undefined && due === undefined) undated.push(task)
     else if (from !== undefined && to !== undefined)
-      items.push({ task, from: Math.min(from, to), to, late: isLate(task, now) })
+      items.push({
+        task,
+        from: Math.min(from, to),
+        to,
+        start: Math.min(start ?? to, to),
+        due,
+        // Late is what the tracker says: planning a task further does not make it on time.
+        late: task.status_category !== 'done' && (tracked.due ?? due ?? now) < now,
+        moved:
+          own !== undefined &&
+          ((tracked.start !== undefined && tracked.start !== own.start) ||
+            (tracked.due !== undefined && tracked.due !== own.end)),
+      })
   }
   return { items, undated }
 }
@@ -130,8 +156,7 @@ export function dayGroups(items: Item[], day: Day, now: Day) {
     { name: 'In between', items: [] as Item[] },
   ]
   for (const item of items) {
-    const due = item.task.due ? parseDay(item.task.due) : undefined
-    if (due === day) groups[0].items.push(item)
+    if (item.due === day) groups[0].items.push(item)
     else if (day === now && item.late) groups[1].items.push(item)
     else if (item.from === day) groups[2].items.push(item)
     else if (item.from < day && item.to > day) groups[3].items.push(item)

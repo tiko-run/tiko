@@ -9,7 +9,7 @@ import { boardRefs, tasksOf } from '@/canvas/node-tasks'
 import { ReadOnlyContext } from '@/canvas/readonly'
 import { BoardTasksContext, indexTasks } from '@/canvas/tasks-context'
 import type { AppNode } from '@/canvas/types'
-import { addTo, placeOf } from '@/modules/calendar/add'
+import { addOn, planned, unplanned } from '@/modules/calendar/add'
 import { CalendarModule } from '@/modules/calendar/CalendarModule'
 import { parseDay } from '@/modules/gantt/timeline'
 import type { CalendarContent } from '@/modules/calendar/schema'
@@ -130,23 +130,51 @@ test('a task of its own can be removed; one from a card cannot', () => {
   expect(saved.tasks).toEqual([])
 })
 
-test('a viewer has no Add', () => {
-  const { unmount } = show()
-  expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
+test('a click on a day adds there; a viewer cannot', () => {
+  const { container, unmount } = show()
+  fireEvent.click(container.querySelector(`[data-day="${parseDay('2026-12-30')}"]`)!)
+  expect(screen.getByText('Starts Wed Dec 30')).toBeTruthy()
   unmount()
-  show(true)
-  expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+  const viewer = show(true).container
+  fireEvent.click(viewer.querySelector(`[data-day="${parseDay('2026-12-30')}"]`)!)
+  expect(screen.queryByText(/^Starts/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Add a task/ })).toBeNull()
 })
 
-test('added tasks are kept once, and the calendar goes to the first date', () => {
-  const later = task('DEV-9', 'Later', null, '2027-03-05')
-  const plain = task('DEV-10', 'Someday', null, null)
-  expect(addTo(DEFAULTS, tasks, [tasks[0], later, plain, later])).toEqual({
-    content: { ...DEFAULTS, tasks: [later, plain].map(({ key, source }) => ({ key, source })) },
-    added: [later, plain],
+test('a task added on a day starts there and keeps its due date when that is later', () => {
+  const day = parseDay('2027-01-04')
+  const late = task('DEV-9', 'Later', '2026-12-01', '2027-01-08')
+  const past = task('DEV-10', 'Past', null, '2026-12-01')
+  const next = addOn(DEFAULTS, tasks, [late, past, tasks[0]], day)!
+  expect(next.plan).toEqual({
+    'jira:DEV-9': { start: '2027-01-04', end: '2027-01-08' },
+    'jira:DEV-10': { start: '2027-01-04', end: '2027-01-04' },
+    // Already on the board: only moved.
+    'jira:DEV-1': { start: '2027-01-04', end: '2027-01-04' },
   })
-  expect(placeOf([plain, later])).toEqual({ day: parseDay('2027-03-05'), peek: false })
-  expect(placeOf([plain])).toEqual({ undated: true })
+  expect(next.tasks.map((t) => t.key)).toEqual(['DEV-9', 'DEV-10'])
+  expect(addOn(next, tasks, [late], day)!.tasks).toHaveLength(2)
+  expect(unplanned(next, late).plan).not.toHaveProperty('jira:DEV-9')
+})
+
+test('a calendar has room for 500 moved tasks', () => {
+  const days = { start: 1, end: 2 }
+  const full = Array.from({ length: 500 }, (_, i) => i).reduce(
+    (c, i) => planned(c, task(`DEV-${i + 100}`, '', null, null), days)!,
+    DEFAULTS,
+  )
+  expect(planned(full, tasks[0], days)).toBeNull()
+  expect(planned(full, task('DEV-100', '', null, null), days)).not.toBeNull()
+})
+
+test('days set here win, say so, and give way to the tracker again', () => {
+  saved = { ...DEFAULTS, plan: { 'jira:DEV-1': { start: '2026-12-08', end: '2026-12-09' } } }
+  show()
+  press(/DEV-1 Load test, planned Tue Dec 8 – Wed Dec 9/)
+  expect(screen.getByText('Thu Dec 31')).toBeTruthy()
+  press('Tracker dates')
+  expect(saved.plan).toEqual({})
+  expect(screen.getByRole('button', { name: /DEV-1 Load test, due Thu Dec 31/ })).toBeTruthy()
 })
 
 test('the board gives each task once and nothing a frame hides', () => {

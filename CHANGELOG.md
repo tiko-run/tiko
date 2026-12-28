@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, by day, week or month. Bring in more by key, link or query without filling the board with cards. Overdue tasks are never hidden behind longer ones, and you can switch off the projects you don't need. See [Calendar](https://docs.tiko.run/calendar/).
+- See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, by day, week or month. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
 
 ## [2026.12.3] - 2026-12-25
 

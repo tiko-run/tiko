@@ -4,7 +4,7 @@
 
 ### Backend
 
-- `domain/modules/calendar.py`: `CalendarContent` with `view`, `dueOnly`, `hideDone`, `off`; registered in `modules/__init__.py`. `tasks` are those added to the calendar itself and join the board's poll through `task_keys`. No API change.
+- `domain/modules/calendar.py`: `CalendarContent` with `view`, `dueOnly`, `hideDone`, `off`; registered in `modules/__init__.py`. `tasks` are those added to the calendar itself and join the board's poll through `task_keys`; `plan` holds the days set here by task ref. No API change.
 
 ### Web
 
@@ -31,4 +31,4 @@
 ## Risks
 
 - A month row on a 680px block has two or three lines; most busy days show "+N". The expanded view has room.
-- Two people changing the view at once: the last one wins, as with any module setting.
+- Two people changing one calendar in the same moment: the last one wins, plan included, as with any module but the Gantt. Split it by task if people hit it.

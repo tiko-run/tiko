@@ -101,3 +101,26 @@ test('a day lists each task once; overdue ones only today', () => {
   ])
   expect(names(NOW + 1)).toEqual([['In between', 'STARTS', 'BETWEEN']])
 })
+
+test('days set here place a task, and the tracker still says whether it is late', () => {
+  const plan = {
+    'jira:LATE': { start: NOW, end: NOW + 2 },
+    'jira:NONE': { start: NOW, end: NOW },
+    'jira:SAME': { start: NOW, end: NOW + 1 },
+  }
+  const tasks = [
+    task('LATE', undefined, '2026-12-20'),
+    task('NONE'),
+    task('SAME', '2026-12-28', '2026-12-29'),
+  ]
+  const { items, undated } = itemsOf(tasks, false, NOW, plan)
+  expect(undated).toEqual([])
+  expect(items.map((i) => [i.task.key, i.from - NOW, i.to - NOW, i.late, i.moved])).toEqual([
+    ['LATE', 0, 2, true, true],
+    ['NONE', 0, 0, false, false],
+    ['SAME', 0, 1, false, false],
+  ])
+  // Shown on its last day alone, it still knows the days it moves with.
+  const [due] = itemsOf(tasks, true, NOW, plan).items
+  expect([due.start - NOW, due.from - NOW, due.to - NOW]).toEqual([0, 2, 2])
+})

@@ -24,9 +24,9 @@
 ## Decisions
 
 1. **One calendar, two places.** The module and My day draw the same component. They differ in which tasks they get and where their settings are kept.
-2. **The module shows the tasks of its board**: its task cards and the task rows of its Gantts, each task once. A card put on the board appears in the calendar by itself if its task is dated. **Add** in the calendar (owner, 2026-12-28) brings tasks by key, link or query without a card, up to 500; they are kept with the calendar and can be removed from their mini-card. After Add the calendar goes to the first date added, or opens "No dates" when none has one. Everyone on the board gets the same set of tasks, each read with the person's own tracker access, as on cards.
+2. **The module shows the tasks of its board**: its task cards and the task rows of its Gantts, each task once. A card put on the board appears in the calendar by itself if its task is dated. A click on a day (owner, 2026-12-28) adds tasks by key, link or query without a card, up to 500: they start on that day and last until their due date in the tracker, or that one day when it is earlier or missing. They are kept with the calendar and removed from their mini-card. Everyone on the board gets the same set of tasks, each read with the person's own tracker access, as on cards.
 3. **My day shows the person's own open tasks** from every tracker they connected, on any board or none. Nobody else sees it.
-4. **Dates come from the tracker and are read-only.** Plan dates typed in a Gantt stay in the Gantt. A task with both dates is a bar from start to due. With a due date only it sits on that day; with a start only it sits on the start day with an open right edge.
+4. **Dates come from the tracker until somebody moves the task here** (owner, 2026-12-28). A task is dragged to other days, stretched by either end, or dropped onto a day from "No dates". Those days are a plan kept with this calendar, the same for everyone on the board, and are never written to the tracker, as in a Gantt. A task whose plan differs from its tracker's dates has a dashed amber outline, its mini-card shows both, and "Tracker dates" takes the plan off. Overdue is judged by the tracker's due date, so a plan never hides a missed one. Esc cancels a drag; undo takes a drop back. Plan dates of a Gantt stay in the Gantt. A task with both dates is a bar from start to due. With a due date only it sits on that day; with a start only it sits on the start day with an open right edge.
 5. **Six views**: day, week, month, quarter, half-year, year. Weeks start on Monday.
    - Day: a list in groups: due this day, overdue (today only), starts this day, in between.
    - Week, month, quarter: bars with titles.
@@ -67,6 +67,9 @@ A lead has cards from Jira and Linear on a board. They add a Calendar from the `
 8. **Given** a view-only board, **Then** the viewer steps through dates and changes views for themselves, and nothing is saved.
 9. **Given** a task the person cannot read, **Then** it is not on their calendar and its title is not shown.
 10. **Given** a board opened in an older tiko, **Then** the module is a placeholder and survives a save.
+11. **Given** an empty spot of a day, **When** it is clicked and a key is entered, **Then** the task starts on that day; a click that only closes an open popover adds nothing.
+12. **Given** a task, **When** its end is dragged into another week, **Then** dashed bars show the new days and their count, and on release it covers them for everyone.
+13. **Given** a task moved off its tracker's dates, **When** "Tracker dates" is pressed, **Then** it is back on them and follows them again.
 
 ### User Story 2 - See further ahead (Priority: P2)
 
@@ -108,7 +111,7 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 
 ## Requirements *(mandatory)*
 
-- **FR-001**: The module kind `calendar` MUST be registered through the module host (spec 002) with content for the view, the date mode, the done switch and what is switched off. Its content holds only the tasks added to the calendar itself.
+- **FR-001**: The module kind `calendar` MUST be registered through the module host (spec 002) with content for the view, the date mode, the done switch and what is switched off. Its content also holds the tasks added to the calendar itself and the days set on it, by task.
 - **FR-002**: The module MUST draw the dated tasks of its board's cards, Gantt rows and its own, each once; its own tasks refresh in the same batched request as cards.
 - **FR-003**: The six views, "Start to due" and "Due only", "Projects" and "No dates" MUST work as Decisions 4 to 9 describe.
 - **FR-004**: Settings and position MUST be kept as Decision 10 describes.
@@ -132,7 +135,7 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 
 ## Later, each a spec of its own
 
-- **Writing dates back**: dropping a task on a day, stretching a bar, giving a date to a task from "No dates". It needs write access to the tracker. A GitHub due date belongs to the milestone and is shared by its issues, so it cannot be moved for one issue.
+- **Writing dates back**: the days set on the calendar go to the tracker. It needs write access to the tracker. A GitHub due date belongs to the milestone and is shared by its issues, so it cannot be moved for one issue.
 - **Meetings** from calendars, seen only by their owner, also on a shared board.
 - Gantt stages and milestones on the calendar.
 - Blocked tasks and changes since yesterday in "Needs attention": tasks carry neither today.

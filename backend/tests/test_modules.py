@@ -39,7 +39,10 @@ def test_a_calendar_keeps_how_it_shows_tasks_and_its_own():
         "hideDone": False,
         "off": [],
         "tasks": [],
+        "plan": {},
     }
+    days = {"jira:DEV-1": {"start": "2026-12-28", "end": "2027-01-05"}}
+    assert validate_module("calendar", {"plan": days})["plan"] == days
     own = {"tasks": [{"key": "DEV-1", "source": "jira"}]}
     assert task_refs(doc([module("c", "calendar", own)]), "demo") == ["jira:DEV-1"]
 
@@ -51,6 +54,7 @@ def test_a_calendar_keeps_how_it_shows_tasks_and_its_own():
         {"off": [""]},
         {"off": ["jira"] * 201},
         {"tasks": [{"key": "DEV-1"}]},
+        {"plan": {"jira:DEV-1": {"start": "2026-12-28", "end": "2026-12-27"}}},
         {"tasks": [{"key": "no key", "source": "jira"}]},
         {"tasks": [{"key": "DEV-1", "source": "jira"}] * 501},
     ],

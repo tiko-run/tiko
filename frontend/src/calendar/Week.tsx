@@ -7,10 +7,11 @@ import {
   type Bar,
   type Item,
 } from '@/calendar/grid'
-import type { Chips } from '@/calendar/DayList'
-import { TaskChip } from '@/calendar/TaskChip'
+import { AddTask } from '@/calendar/AddTask'
+import type { Drag } from '@/calendar/edit'
+import { TaskChip, type Chips } from '@/calendar/TaskChip'
 import { taskRef } from '@/canvas/tasks-context'
-import { formatDate, parseDay, type Day } from '@/modules/gantt/timeline'
+import { formatDate, formatSpan, parseDay, type Day, type Grip } from '@/modules/gantt/timeline'
 import { cn } from '@/lib/utils'
 import { shortKey } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
@@ -18,7 +19,12 @@ import { BoardSourceMark } from '@/sources/SourceMark'
 /** A bar of one line, or of two with the key and who has the task. */
 export type Density = 'compact' | 'roomy'
 
-type Props = Chips & {
+type Props = {
+  chips: Chips
+  drag: Drag | null
+  adding: Day | null
+  onAdding: (day: Day | null) => void
+  dueOnly: boolean
   first: Day
   items: Item[]
   height: number
@@ -43,7 +49,21 @@ const FILL = {
 
 /** Seven days with the tasks that cross them. */
 export function Week(props: Props) {
-  const { first, items, height, density, month, now, onDay, open, onOpen, removeOf } = props
+  const {
+    first,
+    items,
+    height,
+    density,
+    month,
+    now,
+    onDay,
+    chips,
+    drag,
+    adding,
+    onAdding,
+    dueOnly,
+  } = props
+  const { edit, press } = chips
   const lane = LANE[density] + GAP[density]
   const lanes = Math.max(1, Math.floor((height - TOP - MORE) / lane))
   const { bars, more } = placeWeek(items, first, lanes)
@@ -57,8 +77,12 @@ export function Week(props: Props) {
             <div
               key={day}
               data-day={day}
+              onClick={(event) => {
+                if (edit && event.target === event.currentTarget) onAdding(day)
+              }}
               className={cn(
-                'relative min-w-0 border-l p-1 first:border-l-0',
+                'group/day relative min-w-0 border-l p-1 first:border-l-0',
+                edit && 'cursor-cell',
                 weekday(day) >= 5 && 'bg-muted/50',
               )}
             >
@@ -76,6 +100,15 @@ export function Week(props: Props) {
               >
                 {dateOf(day)}
               </button>
+              {edit && (
+                <AddTask
+                  day={day}
+                  open={adding === day}
+                  onOpen={(open) => onAdding(open ? day : null)}
+                  edit={edit}
+                  className="absolute top-0.5 right-0.5 opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+                />
+              )}
               {hidden > 0 && (
                 <button
                   type="button"
@@ -95,17 +128,31 @@ export function Week(props: Props) {
         return (
           <TaskChip
             key={chip}
+            chips={chips}
+            id={chip}
             task={bar.task}
             label={labelOf(bar)}
-            open={open === chip}
-            onOpen={(next) => onOpen(next ? chip : null)}
-            onRemove={removeOf?.(bar.task)}
+            onPointerDown={(event) => {
+              const grip = (event.target as HTMLElement).dataset.grip as Grip | undefined
+              press(event, {
+                task: bar.task,
+                grip: grip ?? 'move',
+                // On its due day alone it still moves with all its days.
+                span: { start: bar.start, end: bar.to },
+                lane: bar.lane,
+              })
+            }}
             className={cn(
               'absolute truncate px-1.5 text-left text-xs hover:brightness-95 focus-visible:z-10',
               FILL[bar.task.status_category],
               !bar.cutStart && 'rounded-l-[4px]',
               !bar.cutEnd && 'rounded-r-[4px] border-r-[3px] border-current',
-              !bar.cutEnd && !bar.task.due && 'border-r-2 border-dashed',
+              !bar.cutEnd && bar.due === undefined && 'border-r-2 border-dashed',
+              bar.moved &&
+                !bar.late &&
+                'outline-warning outline-1 -outline-offset-1 outline-dashed',
+              edit && 'cursor-grab touch-none',
+              drag?.task === bar.task && 'opacity-40',
               bar.late && 'ring-destructive ring-[1.5px] ring-inset',
             )}
             style={{
@@ -116,9 +163,44 @@ export function Week(props: Props) {
             }}
           >
             <BarText bar={bar} density={density} />
+            {edit && !dueOnly && !bar.cutStart && (
+              <span data-grip="start" className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
+            )}
+            {edit && !dueOnly && !bar.cutEnd && (
+              <span data-grip="end" className="absolute inset-y-0 right-0 w-2 cursor-ew-resize" />
+            )}
           </TaskChip>
         )
       })}
+      {drag && (
+        <Landing
+          drag={drag}
+          first={first}
+          top={TOP + Math.min(drag.lane, lanes - 1) * lane}
+          height={LANE[density]}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Where a dragged task would land in this week, over what is there. */
+function Landing(props: { drag: Drag; first: Day; top: number; height: number }) {
+  const { drag, first, top, height } = props
+  const from = Math.max(drag.start, first)
+  const to = Math.min(drag.end, first + 6)
+  if (from > to) return null
+  return (
+    <div
+      className="border-primary bg-accent text-primary pointer-events-none absolute z-10 truncate rounded-[4px] border border-dashed px-1.5 text-xs leading-[18px] font-medium"
+      style={{
+        left: `${((from - first) / 7) * 100}%`,
+        width: `${((to - from + 1) / 7) * 100}%`,
+        top,
+        height,
+      }}
+    >
+      {formatSpan(drag)}
     </div>
   )
 }
@@ -147,10 +229,13 @@ function BarText({ bar: { task }, density }: { bar: Bar; density: Density }) {
   )
 }
 
-function labelOf({ task, late }: Bar) {
+function labelOf({ task, late, moved, start, to }: Bar) {
   const key = shortKey(task.source, task.key, task.type_name)
-  const when = task.due
-    ? `${late ? 'overdue since' : 'due'} ${formatDate(parseDay(task.due))}`
-    : `starts ${formatDate(parseDay(task.start!))}`
+  const when =
+    moved || !(task.due || task.start)
+      ? `planned ${formatSpan({ start, end: to })}`
+      : task.due
+        ? `${late ? 'overdue since' : 'due'} ${formatDate(parseDay(task.due))}`
+        : `starts ${formatDate(parseDay(task.start!))}`
   return `${key} ${task.summary}, ${when}`
 }

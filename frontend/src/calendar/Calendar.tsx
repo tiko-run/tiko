@@ -1,12 +1,15 @@
 import { useOnViewportChange } from '@xyflow/react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/tasks'
-import { DayList, TaskRow, type Chips } from '@/calendar/DayList'
+import { DayList, TaskRow } from '@/calendar/DayList'
 import { itemsOf, monday, step, titleOf, weeksOfMonth } from '@/calendar/grid'
 import { isOff, trackersOf } from '@/calendar/groups'
 import { ProjectFilter } from '@/calendar/ProjectFilter'
-import type { CalendarSettings, Place, View } from '@/calendar/settings'
+import type { CalendarEdit } from '@/calendar/edit'
+import type { CalendarSettings, Place, Plan, View } from '@/calendar/settings'
+import type { Chips } from '@/calendar/TaskChip'
+import { useTaskDrag } from '@/calendar/useTaskDrag'
 import { useToday } from '@/calendar/useToday'
 import { Week, type Density } from '@/calendar/Week'
 import { taskRef } from '@/canvas/tasks-context'
@@ -23,9 +26,9 @@ type Props = {
   onPlace: (next: Place) => void
   width: number
   height: number
-  /** The control that adds tasks, where tasks can be added. */
-  add?: ReactNode
-  removeOf?: Chips['removeOf']
+  plan: Plan
+  /** Absent for a person who only looks. */
+  edit?: CalendarEdit
 }
 
 const VIEWS: { value: View; label: string }[] = [
@@ -36,7 +39,7 @@ const VIEWS: { value: View; label: string }[] = [
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // Below this the controls take two rows; which it is depends on the width alone.
-const ONE_ROW = 940
+const ONE_ROW = 860
 const BAR = 44
 const TWO_BARS = 80
 const HEAD = 25
@@ -44,14 +47,25 @@ const UNDATED = 280
 
 /** Tasks on days. The board's module and My day draw this one component. */
 export function Calendar(props: Props) {
-  const { tasks, settings, onSettings, place, onPlace, width, height, add, removeOf } = props
+  const { tasks, settings, onSettings, place, onPlace, width, height, plan, edit } = props
   const now = useToday()
   const day = place.day ?? now
   const view: View = place.peek ? 'day' : settings.view
   const { off, hideDone, dueOnly } = settings
   // One mini-card at a time, by where it was opened; it would drift from a panned board.
   const [open, setOpen] = useState<string | null>(null)
-  useOnViewportChange({ onStart: () => setOpen(null) })
+  // The day a task is being added on.
+  const [adding, setAdding] = useState<Day | null>(null)
+  useOnViewportChange({
+    onStart: () => {
+      setOpen(null)
+      setAdding(null)
+    },
+  })
+  const root = useRef<HTMLDivElement>(null)
+  const { drag, press, wasDrag } = useTaskDrag(root, edit?.onPlan)
+  // A press that closes a popover only closes it, and does not start adding on the day under it.
+  const closes = useRef(false)
 
   // Without its details a task has no dates and no title to show.
   const readable = useMemo(() => tasks.filter((task) => task.state === 'ok'), [tasks])
@@ -60,8 +74,8 @@ export function Calendar(props: Props) {
     const shown = readable.filter(
       (task) => !isOff(task, off) && !(hideDone && task.status_category === 'done'),
     )
-    return itemsOf(shown, dueOnly, now)
-  }, [readable, off, hideDone, dueOnly, now])
+    return itemsOf(shown, dueOnly, now, plan)
+  }, [readable, off, hideDone, dueOnly, now, plan])
 
   const goTo = (next: Day | undefined) => onPlace({ day: next })
   const openDay = (next: Day) => onPlace({ day: next, peek: true })
@@ -74,10 +88,20 @@ export function Calendar(props: Props) {
   const bar = wide ? BAR : TWO_BARS
   const weeks = view === 'month' ? weeksOfMonth(day) : [monday(day)]
   const density: Density = view === 'month' || width < 640 ? 'compact' : 'roomy'
-  const chips = { open, onOpen: setOpen, removeOf }
+  const chips: Chips = { open, onOpen: setOpen, plan, edit, press, wasDrag }
+  const onAdding = (next: Day | null) => {
+    if (next === null || !closes.current) setAdding(next)
+  }
 
   return (
-    <div className="bg-card flex flex-col text-[13px]" style={{ width, height }}>
+    <div
+      ref={root}
+      className={cn('bg-card flex flex-col text-[13px]', drag && 'cursor-grabbing select-none')}
+      style={{ width, height }}
+      onPointerDownCapture={() => {
+        closes.current = document.querySelector('[data-slot="popover-content"]') !== null
+      }}
+    >
       <div
         className={cn('flex shrink-0 gap-2 border-b px-2', wide ? 'items-center' : 'flex-col py-2')}
         style={{ height: bar }}
@@ -133,12 +157,11 @@ export function Calendar(props: Props) {
           >
             No dates {undated.length}
           </Button>
-          {add}
         </div>
       </div>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {view === 'day' ? (
-          <DayList items={items} day={day} now={now} {...chips} />
+          <DayList {...{ items, day, now, chips, adding, onAdding }} />
         ) : (
           <div className="flex min-w-0 flex-1 flex-col">
             <div
@@ -161,7 +184,8 @@ export function Calendar(props: Props) {
                 month={view === 'month' ? day : undefined}
                 now={now}
                 onDay={openDay}
-                {...chips}
+                dueOnly={dueOnly}
+                {...{ chips, drag, adding, onAdding }}
               />
             ))}
           </div>
@@ -169,8 +193,8 @@ export function Calendar(props: Props) {
         {readable.length === 0 && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
             <p className="bg-card text-muted-foreground max-w-80 rounded-md border p-4 text-center">
-              {add
-                ? 'No tasks yet. Press Add to bring some from your tracker. Cards you put on the board show up here by themselves.'
+              {edit
+                ? 'Click a day to add a task that starts there. Tasks of the cards you put on the board show up here by themselves.'
                 : 'No tasks to show yet.'}
             </p>
           </div>
@@ -195,11 +219,13 @@ export function Calendar(props: Props) {
             </div>
             <p className="text-muted-foreground px-2 pb-1 text-xs">
               {undated.length
-                ? 'These tasks have no dates in their tracker.'
+                ? edit
+                  ? 'Drag a task onto a day to plan it.'
+                  : 'These tasks have no dates.'
                 : 'Every task here has a date.'}
             </p>
             {undated.map((task) => (
-              <TaskRow key={taskRef(task)} task={task} place="undated" plain {...chips} />
+              <TaskRow key={taskRef(task)} task={task} place="undated" undated chips={chips} />
             ))}
           </aside>
         )}

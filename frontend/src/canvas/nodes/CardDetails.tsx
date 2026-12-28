@@ -1,4 +1,5 @@
-import { ExternalLink, Maximize2, Minimize2, X } from 'lucide-react'
+import { ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Task } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
@@ -14,8 +15,10 @@ type Props = {
   collapsed?: boolean
   /** Left out where the task is not a card, as in the calendar. */
   onToggleCollapsed?: () => void
-  /** Takes the task out of what shows it, where that is not a card. */
-  onRemove?: () => void
+  /** Days it has on the calendar, when they were set there. */
+  planned?: string
+  /** What can be done with it where it is not a card. */
+  actions?: ReactNode
 }
 
 /** White on the label's own color while it reads (WCAG AA, 4.5:1), black otherwise. */
@@ -52,7 +55,7 @@ function trackerDate(iso: string) {
 }
 
 /** Mini-card: who has the task, when it last moved, what its tracker adds, and a way there. */
-export function CardDetails({ task, collapsed, onToggleCollapsed, onRemove }: Props) {
+export function CardDetails({ task, collapsed, onToggleCollapsed, planned, actions }: Props) {
   const linkProps = useTaskLinkProps()
   const done = task.status_category === 'done'
   const updated = relativeTime(task.updated)
@@ -64,6 +67,7 @@ export function CardDetails({ task, collapsed, onToggleCollapsed, onRemove }: Pr
       : [['Assignee', task.assignee_name ?? 'Unassigned'] as [string, string]]),
     // A tracker without priorities gets no empty row.
     ...(task.priority_name ? [['Priority', task.priority_name] as [string, string]] : []),
+    ...(planned ? [['Planned', planned] as [string, string]] : []),
     ...(task.start ? [['Start', trackerDate(task.start)] as [string, string]] : []),
     ...(task.due ? [['Due', trackerDate(task.due)] as [string, string]] : []),
     ['Updated', updated],
@@ -112,12 +116,7 @@ export function CardDetails({ task, collapsed, onToggleCollapsed, onRemove }: Pr
             {collapsed ? 'Expand card' : 'Collapse card'}
           </Button>
         )}
-        {onRemove && (
-          <Button variant="ghost" size="sm" onClick={onRemove}>
-            <X strokeWidth={1.75} />
-            Remove
-          </Button>
-        )}
+        {actions}
         {/* Some trackers give no page for a task, as most CalDAV servers do. */}
         {task.url && (
           // "Open" alone: "Open in the demo tracker" did not fit next to Collapse card.

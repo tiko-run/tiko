@@ -1,24 +1,41 @@
 import type { Task } from '@/api/tasks'
-import type { Place } from '@/calendar/settings'
 import { taskRef } from '@/canvas/tasks-context'
 import { MAX_TASKS, type CalendarContent } from '@/modules/calendar/schema'
-import { parseDay } from '@/modules/gantt/timeline'
+import { formatDay, parseDay, type Day, type Span } from '@/modules/gantt/timeline'
 
-/** The calendar with the tasks it does not show yet, as far as they fit. */
-export function addTo(content: CalendarContent, shown: Task[], list: Task[]) {
-  const seen = new Set([...shown, ...content.tasks].map(taskRef))
-  const added = list
-    .filter((task) => !seen.has(taskRef(task)) && seen.add(taskRef(task)))
-    .slice(0, MAX_TASKS - content.tasks.length)
-  const own = added.map(({ key, source }) => ({ key, source }))
-  return { content: { ...content, tasks: [...content.tasks, ...own] }, added }
+/** The task on other days; null when the calendar holds no more of them. */
+export function planned(content: CalendarContent, task: Task, days: Span): CalendarContent | null {
+  const ref = taskRef(task)
+  if (!(ref in content.plan) && Object.keys(content.plan).length >= MAX_TASKS) return null
+  const span = { start: formatDay(days.start), end: formatDay(days.end) }
+  return { ...content, plan: { ...content.plan, [ref]: span } }
 }
 
-/** Where to look after adding: the first date, or the list of tasks without any. */
-export function placeOf(added: Task[]): Place {
-  const days = added.flatMap((task) => {
-    const date = task.due ?? task.start
-    return date ? [parseDay(date)] : []
-  })
-  return days.length ? { day: Math.min(...days), peek: false } : { undated: true }
+/** On its tracker's dates again. */
+export function unplanned(content: CalendarContent, task: Task): CalendarContent {
+  const { [taskRef(task)]: _was, ...plan } = content.plan
+  return { ...content, plan }
+}
+
+/**
+ * Tasks added on a day start there and last until their due date in the tracker, or that one day
+ * when it is earlier or missing. One the board already shows is only moved.
+ */
+export function addOn(
+  content: CalendarContent,
+  shown: Task[],
+  list: Task[],
+  day: Day,
+): CalendarContent | null {
+  const seen = new Set([...shown, ...content.tasks].map(taskRef))
+  let next: CalendarContent | null = content
+  for (const task of list) {
+    const end = task.due ? Math.max(parseDay(task.due), day) : day
+    next = planned(next, task, { start: day, end })
+    if (!next) return null
+    if (seen.has(taskRef(task))) continue
+    seen.add(taskRef(task))
+    next = { ...next, tasks: [...next.tasks, { key: task.key, source: task.source }] }
+  }
+  return next.tasks.length > MAX_TASKS ? null : next
 }

@@ -1,4 +1,4 @@
-import type { Day } from '@/modules/gantt/timeline'
+import type { Day, Span } from '@/modules/gantt/timeline'
 
 export type View = 'day' | 'week' | 'month'
 
@@ -9,6 +9,9 @@ export type CalendarSettings = {
   hideDone: boolean
   off: string[]
 }
+
+/** Days set on the calendar, by task ref; a task without them sits on its tracker's dates. */
+export type Plan = Record<string, Span>
 
 /** Where the person is in it now; never saved. */
 export type Place = {
