@@ -8,13 +8,23 @@ type Props = {
   label: string
   open: boolean
   onOpen: (open: boolean) => void
+  onRemove?: () => void
   className: string
   style?: CSSProperties
   children: ReactNode
 }
 
 /** A task in the calendar; a click opens the mini-card its card on the board has. */
-export function TaskChip({ task, label, open, onOpen, className, style, children }: Props) {
+export function TaskChip({
+  task,
+  label,
+  open,
+  onOpen,
+  onRemove,
+  className,
+  style,
+  children,
+}: Props) {
   return (
     <Popover open={open} onOpenChange={onOpen}>
       <PopoverTrigger asChild>
@@ -23,7 +33,7 @@ export function TaskChip({ task, label, open, onOpen, className, style, children
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-3">
-        <CardDetails task={task} />
+        <CardDetails task={task} onRemove={onRemove} />
       </PopoverContent>
     </Popover>
   )

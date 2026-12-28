@@ -42,7 +42,8 @@ const FILL = {
 }
 
 /** Seven days with the tasks that cross them. */
-export function Week({ first, items, height, density, month, now, onDay, open, onOpen }: Props) {
+export function Week(props: Props) {
+  const { first, items, height, density, month, now, onDay, open, onOpen, removeOf } = props
   const lane = LANE[density] + GAP[density]
   const lanes = Math.max(1, Math.floor((height - TOP - MORE) / lane))
   const { bars, more } = placeWeek(items, first, lanes)
@@ -98,6 +99,7 @@ export function Week({ first, items, height, density, month, now, onDay, open, o
             label={labelOf(bar)}
             open={open === chip}
             onOpen={(next) => onOpen(next ? chip : null)}
+            onRemove={removeOf?.(bar.task)}
             className={cn(
               'absolute truncate px-1.5 text-left text-xs hover:brightness-95 focus-visible:z-10',
               FILL[bar.task.status_category],

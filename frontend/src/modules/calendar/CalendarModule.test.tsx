@@ -1,14 +1,18 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Task } from '@/api/tasks'
-import { DEFAULT_SETTINGS, type CalendarSettings } from '@/calendar/settings'
+import { findModule } from '@/modules/registry'
 import { boardRefs, tasksOf } from '@/canvas/node-tasks'
 import { ReadOnlyContext } from '@/canvas/readonly'
 import { BoardTasksContext, indexTasks } from '@/canvas/tasks-context'
 import type { AppNode } from '@/canvas/types'
+import { addTo, placeOf } from '@/modules/calendar/add'
 import { CalendarModule } from '@/modules/calendar/CalendarModule'
+import { parseDay } from '@/modules/gantt/timeline'
+import type { CalendarContent } from '@/modules/calendar/schema'
 import type { ModuleHost } from '@/modules/types'
 
 const task = (key: string, summary: string, start: string | null, due: string | null): Task => ({
@@ -35,12 +39,13 @@ const tasks = [
   { ...task('DEV-5', 'Secret', null, '2026-12-30'), state: 'private' as const },
 ]
 
-let saved: CalendarSettings
+const DEFAULTS = findModule('calendar')!.defaults() as CalendarContent
+let saved: CalendarContent
 let id = 0
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 28, 12), toFake: ['Date'] })
-  saved = DEFAULT_SETTINGS
+  saved = DEFAULTS
   id++
 })
 afterEach(() => vi.useRealTimers())
@@ -48,22 +53,24 @@ afterEach(() => vi.useRealTimers())
 function Module({ readOnly }: { readOnly: boolean }) {
   const [content, setContent] = useState(saved)
   return (
-    <ReactFlowProvider>
-      <ReadOnlyContext.Provider value={readOnly}>
-        <BoardTasksContext.Provider value={tasks}>
-          <CalendarModule
-            id={`calendar-${id}`}
-            content={content}
-            width={960}
-            height={640}
-            selected={false}
-            expanded={false}
-            onChange={(next) => setContent((saved = next))}
-            host={{} as ModuleHost}
-          />
-        </BoardTasksContext.Provider>
-      </ReadOnlyContext.Provider>
-    </ReactFlowProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ReactFlowProvider>
+        <ReadOnlyContext.Provider value={readOnly}>
+          <BoardTasksContext.Provider value={tasks}>
+            <CalendarModule
+              id={`calendar-${id}`}
+              content={content}
+              width={960}
+              height={640}
+              selected={false}
+              expanded={false}
+              onChange={(next) => setContent((saved = next))}
+              host={{ addTasks: () => {} } as unknown as ModuleHost}
+            />
+          </BoardTasksContext.Provider>
+        </ReadOnlyContext.Provider>
+      </ReactFlowProvider>
+    </QueryClientProvider>
   )
 }
 const show = (readOnly = false) => render(<Module readOnly={readOnly} />)
@@ -110,7 +117,36 @@ test('a viewer changes the view for themselves and saves nothing', () => {
   show(true)
   pick('Week')
   expect(screen.getByRole('heading', { name: 'Dec 28 – Jan 3, 2027' })).toBeTruthy()
-  expect(saved).toBe(DEFAULT_SETTINGS)
+  expect(saved).toBe(DEFAULTS)
+})
+
+test('a task of its own can be removed; one from a card cannot', () => {
+  saved = { ...DEFAULTS, tasks: [{ key: 'DEV-2', source: 'jira' }] }
+  show()
+  press(/DEV-1 Load test/)
+  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  press(/DEV-2 Fix rounding/)
+  press('Remove')
+  expect(saved.tasks).toEqual([])
+})
+
+test('a viewer has no Add', () => {
+  const { unmount } = show()
+  expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
+  unmount()
+  show(true)
+  expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+})
+
+test('added tasks are kept once, and the calendar goes to the first date', () => {
+  const later = task('DEV-9', 'Later', null, '2027-03-05')
+  const plain = task('DEV-10', 'Someday', null, null)
+  expect(addTo(DEFAULTS, tasks, [tasks[0], later, plain, later])).toEqual({
+    content: { ...DEFAULTS, tasks: [later, plain].map(({ key, source }) => ({ key, source })) },
+    added: [later, plain],
+  })
+  expect(placeOf([plain, later])).toEqual({ day: parseDay('2027-03-05'), peek: false })
+  expect(placeOf([plain])).toEqual({ undated: true })
 })
 
 test('the board gives each task once and nothing a frame hides', () => {

@@ -12,6 +12,8 @@ export type Chips = {
   /** The chip whose mini-card is open. */
   open: string | null
   onOpen: (chip: string | null) => void
+  /** Takes a task off the calendar; undefined for one that comes from elsewhere on the board. */
+  removeOf?: (task: Task) => (() => void) | undefined
 }
 
 type Props = Chips & { items: Item[]; day: Day; now: Day }
@@ -46,7 +48,7 @@ type RowProps = Chips & {
   plain?: boolean
 }
 
-export function TaskRow({ task, place, plain, open, onOpen }: RowProps) {
+export function TaskRow({ task, place, plain, open, onOpen, removeOf }: RowProps) {
   const chip = `${place}:${taskRef(task)}`
   const key = shortKey(task.source, task.key, task.type_name)
   const done = task.status_category === 'done'
@@ -56,6 +58,7 @@ export function TaskRow({ task, place, plain, open, onOpen }: RowProps) {
       label={`${key} ${task.summary}`}
       open={open === chip}
       onOpen={(next) => onOpen(next ? chip : null)}
+      onRemove={removeOf?.(task)}
       className="hover:bg-accent flex h-8 w-full items-center gap-2 rounded-md px-2 text-left"
     >
       <BoardSourceMark source={task.source} />

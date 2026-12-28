@@ -4,7 +4,7 @@
 
 ### Backend
 
-- `domain/modules/calendar.py`: `CalendarContent` with `view`, `dueOnly`, `hideDone`, `off`; registered in `modules/__init__.py`. It names no tasks, so polling and the board's task list do not change. No API change.
+- `domain/modules/calendar.py`: `CalendarContent` with `view`, `dueOnly`, `hideDone`, `off`; registered in `modules/__init__.py`. `tasks` are those added to the calendar itself and join the board's poll through `task_keys`. No API change.
 
 ### Web
 

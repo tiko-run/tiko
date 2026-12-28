@@ -1,8 +1,8 @@
 import { useOnViewportChange } from '@xyflow/react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Task } from '@/api/tasks'
-import { DayList, TaskRow } from '@/calendar/DayList'
+import { DayList, TaskRow, type Chips } from '@/calendar/DayList'
 import { itemsOf, monday, step, titleOf, weeksOfMonth } from '@/calendar/grid'
 import { isOff, trackersOf } from '@/calendar/groups'
 import { ProjectFilter } from '@/calendar/ProjectFilter'
@@ -23,6 +23,9 @@ type Props = {
   onPlace: (next: Place) => void
   width: number
   height: number
+  /** The control that adds tasks, where tasks can be added. */
+  add?: ReactNode
+  removeOf?: Chips['removeOf']
 }
 
 const VIEWS: { value: View; label: string }[] = [
@@ -33,15 +36,15 @@ const VIEWS: { value: View; label: string }[] = [
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // Below this the controls take two rows; which it is depends on the width alone.
-const ONE_ROW = 860
+const ONE_ROW = 940
 const BAR = 44
 const TWO_BARS = 80
 const HEAD = 25
-const UNDATED = 220
+const UNDATED = 280
 
 /** Tasks on days. The board's module and My day draw this one component. */
 export function Calendar(props: Props) {
-  const { tasks, settings, onSettings, place, onPlace, width, height } = props
+  const { tasks, settings, onSettings, place, onPlace, width, height, add, removeOf } = props
   const now = useToday()
   const day = place.day ?? now
   const view: View = place.peek ? 'day' : settings.view
@@ -71,7 +74,7 @@ export function Calendar(props: Props) {
   const bar = wide ? BAR : TWO_BARS
   const weeks = view === 'month' ? weeksOfMonth(day) : [monday(day)]
   const density: Density = view === 'month' || width < 640 ? 'compact' : 'roomy'
-  const chips = { open, onOpen: setOpen }
+  const chips = { open, onOpen: setOpen, removeOf }
 
   return (
     <div className="bg-card flex flex-col text-[13px]" style={{ width, height }}>
@@ -130,9 +133,10 @@ export function Calendar(props: Props) {
           >
             No dates {undated.length}
           </Button>
+          {add}
         </div>
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {view === 'day' ? (
           <DayList items={items} day={day} now={now} {...chips} />
         ) : (
@@ -162,12 +166,33 @@ export function Calendar(props: Props) {
             ))}
           </div>
         )}
+        {readable.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+            <p className="bg-card text-muted-foreground max-w-80 rounded-md border p-4 text-center">
+              {add
+                ? 'No tasks yet. Press Add to bring some from your tracker. Cards you put on the board show up here by themselves.'
+                : 'No tasks to show yet.'}
+            </p>
+          </div>
+        )}
         {place.undated && (
           <aside
             aria-label="Tasks without dates"
-            className="nowheel shrink-0 overflow-y-auto border-l p-2"
+            // Over the days, so opening it moves nothing.
+            className="nowheel bg-card animate-in slide-in-from-right absolute inset-y-0 right-0 z-20 max-w-full overflow-y-auto border-l p-2 shadow-lg duration-200 motion-reduce:animate-none"
             style={{ width: UNDATED }}
           >
+            <div className="flex h-7 items-center justify-between pl-2">
+              <h4 className="font-medium">No dates</h4>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close"
+                onClick={() => onPlace({ undated: false })}
+              >
+                <X strokeWidth={1.75} />
+              </Button>
+            </div>
             <p className="text-muted-foreground px-2 pb-1 text-xs">
               {undated.length
                 ? 'These tasks have no dates in their tracker.'

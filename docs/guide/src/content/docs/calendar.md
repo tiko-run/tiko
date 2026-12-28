@@ -7,7 +7,13 @@ description: See when the tasks of a board are due, whatever tracker they come f
 The calendar is not in a released version yet.
 :::
 
-Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the board are due. It takes the board's task cards and the tracker tasks in its [Gantts](../gantt/), from every tracker, so there is nothing to fill in: put a card on the board, and if the task has a date, it is on the calendar.
+Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the board are due. It shows tasks from every tracker.
+
+## Add tasks
+
+- **What is on the board is already there.** The calendar takes the board's task cards and the tracker tasks in its [Gantts](../gantt/).
+- **Add** brings tasks without putting cards on the board: by key, link or query, as in the [card tool](../what-you-can-add/). The calendar goes to the first date added.
+- To take such a task off, click it and press **Remove**. A task that comes from a card or a Gantt leaves with that card or row.
 
 ## Read the calendar
 
