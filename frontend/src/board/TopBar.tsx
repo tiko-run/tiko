@@ -70,6 +70,7 @@ import { useCommands } from '@/search/commands'
 import { COMMANDS_PREFIX, setSearchOpen } from '@/search/palette'
 import { setTimerPanelOpen } from '@/timers/panel'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
+import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
 import { openSettings } from '@/settings/store'
 import { useNewBoard } from '@/home/actions'
@@ -270,7 +271,12 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   return (
     <div
       ref={topOverlay}
-      className="surface-chrome absolute top-4 left-4 z-10 flex items-center gap-1 p-1"
+      className={cn(
+        'surface-chrome absolute top-4 left-4 z-10 flex items-center gap-1 p-1',
+        // On Home it lies on the side column, without a surface of its own.
+        !current &&
+          'md:bg-tray md:top-0 md:left-0 md:w-[216px] md:flex-wrap md:rounded-none md:border-0 md:p-2 md:shadow-none',
+      )}
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -379,6 +385,11 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         </DialogContent>
       </Dialog>
 
+      {!current && (
+        <span className="hidden pr-2 text-title font-semibold tracking-[-0.03em] md:inline">
+          tiko
+        </span>
+      )}
       {current && (
         <Button
           variant="ghost"

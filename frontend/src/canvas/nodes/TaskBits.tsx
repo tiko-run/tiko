@@ -1,3 +1,5 @@
+import { useToday } from '@/calendar/useToday'
+import { parseDay } from '@/modules/gantt/timeline'
 import { createContext, useContext } from 'react'
 import {
   Bookmark,
@@ -107,6 +109,22 @@ export function StatusLozenge({ task }: { task: Task }) {
         )}
       />
       {task.status_name}
+    </span>
+  )
+}
+
+/** How late an open task is; nothing until its due day has passed. */
+export function Overdue({ task }: { task: Task }) {
+  return task.due && task.status_category !== 'done' ? <DaysLate due={task.due} /> : null
+}
+
+// Apart, so only cards with a due day keep an eye on the date.
+function DaysLate({ due }: { due: string }) {
+  const days = useToday() - parseDay(due)
+  if (days < 1) return null
+  return (
+    <span className="text-destructive ml-1.5 text-caption font-medium whitespace-nowrap tabular-nums">
+      {days === 1 ? '1 day late' : `${days} days late`}
     </span>
   )
 }

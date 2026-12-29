@@ -15,6 +15,7 @@ import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
 import { UpdatedNotice } from '@/board/UpdateProgress'
 import { FocusCapsule } from '@/focus/FocusCapsule'
+import { cn } from '@/lib/utils'
 import { useFocusVisible } from '@/focus/store'
 import { NoAccess } from '@/board/NoAccess'
 import { TopBar } from '@/board/TopBar'
@@ -264,8 +265,13 @@ export default function App() {
       )}
       {signedIn && focusVisible && <FocusCapsule />}
       {signedIn && (
-        <div className="absolute bottom-4 left-4 z-10 max-sm:bottom-20">
-          <HelpButton admin={serverAdmin} demo={!!auth.data?.me?.demo_expires_at} />
+        <div
+          className={cn(
+            'absolute bottom-4 left-4 z-10',
+            boardId ? 'max-sm:bottom-20' : 'md:bottom-0 md:left-0',
+          )}
+        >
+          <HelpButton flat={!boardId} admin={serverAdmin} demo={!!auth.data?.me?.demo_expires_at} />
         </div>
       )}
       {signedIn && <UpdatedNotice />}

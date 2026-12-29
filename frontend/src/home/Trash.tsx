@@ -56,10 +56,12 @@ export function Trash({ me, admin }: Props) {
         </Alert>
       )}
       {trash.isSuccess && boards.length === 0 && (
-        <div className="rounded-lg border border-dashed p-8 text-body">The trash is empty.</div>
+        <div className="text-muted-foreground rounded-surface border border-dashed p-8 text-body">
+          The trash is empty.
+        </div>
       )}
       {boards.length > 0 && (
-        <ul className="divide-y rounded-lg border" aria-label="Boards in the trash">
+        <ul className="surface-chrome divide-y" aria-label="Boards in the trash">
           {boards.map((board) => {
             const own = board.owner?.id === me
             const by = board.deleted_by && board.deleted_by.id !== me ? board.deleted_by.name : ''

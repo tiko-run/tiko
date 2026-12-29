@@ -87,6 +87,14 @@ function renderHome(others: BoardSummary[] = []) {
   )
 }
 
+const place = (name: string) =>
+  within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', {
+    name: new RegExp(`^${name}`),
+  })
+const pickView = async (name: string) => {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'View' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitemradio', { name }))
+}
 const names = () => screen.getAllByRole('link').map((link) => link.textContent)
 const address = () => new URL(window.location.href).searchParams
 
@@ -101,21 +109,31 @@ test('lists boards by last change and splits mine from shared with me', async ()
   renderHome()
   await waitFor(() => expect(screen.getAllByText('You')).toHaveLength(2))
   expect(names()).toEqual(['Sprint 12', 'Roadmap Q4', 'Archive'])
-  expect(screen.getByRole('radio', { name: /^All\s?3$/ })).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: /^Mine\s?2$/ })).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: /^Shared with me\s?1$/ })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: /^Mine/ }))
+  expect(place('All boards')).toHaveTextContent(/3$/)
+  expect(place('Mine')).toHaveTextContent(/2$/)
+  expect(place('Shared with me')).toHaveTextContent(/1$/)
+  fireEvent.click(place('Mine'))
   expect(names()).toEqual(['Roadmap Q4', 'Archive'])
-  fireEvent.click(screen.getByRole('radio', { name: /^Shared with me/ }))
+  fireEvent.click(place('Shared with me'))
   expect(names()).toEqual(['Sprint 12'])
   expect(screen.getByText('Bob')).toBeInTheDocument()
+})
+
+test('without boards of others there is nothing to tell mine from', () => {
+  mockFetch()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Home boards={[board('b1', 'Roadmap Q4')]} others={[]} />
+    </QueryClientProvider>,
+  )
+  const places = screen.getByRole('navigation', { name: 'Places' })
+  expect(within(places).queryByRole('button', { name: /^Mine/ })).toBeNull()
 })
 
 test('sorts by name and remembers it', async () => {
   mockFetch()
   renderHome()
-  fireEvent.keyDown(screen.getByRole('button', { name: /Last change/ }), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Name' }))
+  await pickView('Name')
   expect(names()).toEqual(['Archive', 'Roadmap Q4', 'Sprint 12'])
   expect(JSON.parse(localStorage.getItem('tiko.home') ?? '{}')).toEqual({
     sort: 'name',
@@ -123,7 +141,7 @@ test('sorts by name and remembers it', async () => {
   })
 })
 
-test('the grid shows previews, a placeholder for an empty board, and the list loads none', () => {
+test('the grid shows previews, a placeholder for an empty board, and the list loads none', async () => {
   mockFetch()
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -150,7 +168,7 @@ test('the grid shows previews, a placeholder for an empty board, and the list lo
   expect(document.querySelector('img')).toBeNull()
   expect(screen.getByText('R')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('radio', { name: 'List' }))
+  await pickView('List')
   expect(screen.queryByText('E')).toBeNull()
   expect(JSON.parse(localStorage.getItem('tiko.home') ?? '{}')).toEqual({
     sort: 'updated',
@@ -158,7 +176,7 @@ test('the grid shows previews, a placeholder for an empty board, and the list lo
   })
 })
 
-test('the list view is remembered and draws no previews', () => {
+test('the list view is remembered and draws no previews', async () => {
   mockFetch()
   localStorage.setItem('tiko.home', JSON.stringify({ layout: 'list' }))
   render(
@@ -167,7 +185,8 @@ test('the list view is remembered and draws no previews', () => {
     </QueryClientProvider>,
   )
   expect(document.querySelector('img')).toBeNull()
-  expect(screen.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.keyDown(screen.getByRole('button', { name: 'View' }), { key: 'Enter' })
+  expect(await screen.findByRole('menuitemradio', { name: 'List' })).toBeChecked()
 })
 
 test('finds a board from the keyboard: slash, typing, arrows and Enter', async () => {
@@ -254,7 +273,7 @@ test("an admin sees other people's boards apart, only under All", async () => {
   renderHome([board('b9', 'Ops plan', { owner: { id: 'u9', name: 'Dana' } })])
   const section = await screen.findByRole('region', { name: 'Other boards' })
   expect(within(section).getByText('Ops plan')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: /^Mine/ }))
+  fireEvent.click(place('Mine'))
   expect(screen.queryByText('Ops plan')).toBeNull()
 })
 

@@ -9,7 +9,7 @@ import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
 import { useInVote } from '@/voting/useVoting'
 import { VoteControl } from '@/voting/VoteControl'
-import { StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
+import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
 import { openSettings } from '@/settings/store'
 import { credentialName, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
@@ -143,6 +143,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                   </span>
                 )}
                 <StatusLozenge task={task} />
+                <Overdue task={task} />
               </>
             )}
             <Handles />

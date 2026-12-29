@@ -67,8 +67,15 @@ function AboutLink({
   )
 }
 
+type HelpProps = {
+  admin?: boolean
+  demo?: boolean
+  /** On Home it lies on the side column, without a surface of its own. */
+  flat?: boolean
+}
+
 /** Bottom left: what to try first, updates, and what tiko is. */
-export function HelpButton({ admin = false, demo = false }: { admin?: boolean; demo?: boolean }) {
+export function HelpButton({ admin = false, demo = false, flat = false }: HelpProps) {
   const queryClient = useQueryClient()
   const open = useChecklistOpen()
   const setOpen = setChecklistOpen
@@ -95,7 +102,13 @@ export function HelpButton({ admin = false, demo = false }: { admin?: boolean; d
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
-        <div data-tour="help" className="surface-chrome p-1">
+        <div
+          data-tour="help"
+          className={cn(
+            'surface-chrome p-1',
+            flat && 'md:bg-tray md:w-[216px] md:rounded-none md:border-0 md:p-2 md:shadow-none',
+          )}
+        >
           <PopoverTrigger asChild>
             <Button
               variant="ghost"

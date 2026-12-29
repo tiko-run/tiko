@@ -3,8 +3,11 @@ import {
   LayoutDashboard,
   MoreHorizontal,
   Plus,
+  Settings,
   Star,
   Trash2,
+  User,
+  Users,
 } from 'lucide-react'
 import { useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { Folder } from '@/api/folders'
@@ -17,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { openSettings } from '@/settings/store'
 import { samePlace, type Place } from './list'
 import { useCreateFolder, useDeleteFolder, useRenameFolder } from './organize'
 
@@ -25,12 +29,17 @@ export const BOARD_DRAG = 'application/x-tiko-board'
 
 export type Counts = {
   all: number
+  mine: number
+  shared: number
   starred: number
   trash: number
   folders: Record<string, number>
 }
 
 type Props = {
+  demo: boolean
+  /** Somebody else's boards are here too, so whose a board is tells them apart. */
+  others: boolean
   place: Place
   onPlace: (place: Place) => void
   folders: Folder[]
@@ -38,8 +47,9 @@ type Props = {
   onDropBoard: (place: Place, boardId: string) => void
 }
 
-/** Home's side: every board, the starred ones, the person's folders and the trash. */
-export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
+/** Home's one navigation: whose boards, the starred ones, the person's folders, the trash and
+ * Settings. The main menu lies over its top and Help over its bottom, from 768px. */
+export function Side({ demo, others, place, onPlace, folders, counts, onDropBoard }: Props) {
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const create = useCreateFolder()
@@ -50,7 +60,12 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
     <Entry
       chosen={samePlace(place, target)}
       onChoose={() => onPlace(target)}
-      onDropBoard={(boardId) => onDropBoard(target, boardId)}
+      // Whose a board is does not change by dragging it.
+      onDropBoard={
+        target === 'mine' || target === 'shared'
+          ? undefined
+          : (boardId) => onDropBoard(target, boardId)
+      }
       icon={icon}
       label={label}
       count={count}
@@ -71,9 +86,15 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
   return (
     <nav
       aria-label="Places"
-      className="-mx-4 flex shrink-0 items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:sticky md:top-32 md:mx-0 md:w-[200px] md:flex-col md:items-stretch md:self-start md:overflow-visible md:px-0"
+      className={cn(
+        'md:bg-tray -mx-4 flex shrink-0 items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:sticky md:top-0 md:mx-0 md:h-dvh md:w-[216px] md:flex-col md:items-stretch md:gap-0.5 md:px-2 md:pb-14',
+        // The demo's mark and Sign up take a second row under the main menu.
+        demo ? 'md:pt-28' : 'md:pt-16',
+      )}
     >
       {entry('all', 'All boards', <LayoutDashboard strokeWidth={1.75} />, counts.all)}
+      {others && entry('mine', 'Mine', <User strokeWidth={1.75} />, counts.mine)}
+      {others && entry('shared', 'Shared with me', <Users strokeWidth={1.75} />, counts.shared)}
       {entry('starred', 'Starred', <Star strokeWidth={1.75} />, counts.starred)}
       <div className="hidden items-center justify-between pt-4 pb-1 pl-2 md:flex">
         <span className="text-muted-foreground text-caption font-medium">Folders</span>
@@ -131,8 +152,16 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
         />
       )}
       {!adding && plus('size-8 border md:hidden')}
-      <div className="hidden pt-3 md:block" />
+      <div className="hidden flex-1 md:block" />
       {entry('trash', 'Trash', <Trash2 strokeWidth={1.75} />, counts.trash)}
+      <button
+        type="button"
+        onClick={() => openSettings()}
+        className="hover:bg-foreground/5 hidden h-8 shrink-0 border border-transparent items-center gap-2 rounded-md px-2 text-left text-ui outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
+      >
+        <Settings className="text-muted-foreground size-4" strokeWidth={1.75} />
+        Settings
+      </button>
     </nav>
   )
 }
@@ -140,7 +169,7 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
 type EntryProps = {
   chosen: boolean
   onChoose: () => void
-  onDropBoard: (boardId: string) => void
+  onDropBoard?: (boardId: string) => void
   icon: ReactNode
   label: string
   count: number
@@ -154,11 +183,11 @@ function Entry({ chosen, onChoose, onDropBoard, icon, label, count, menu }: Entr
     <div
       className={cn(
         'group relative flex h-8 shrink-0 items-center rounded-md border text-ui md:border-transparent',
-        chosen ? 'bg-accent font-medium' : 'hover:bg-accent/60',
+        chosen ? 'bg-accent md:bg-card md:shadow-chrome font-medium' : 'hover:bg-foreground/5',
         over && 'bg-accent ring-primary ring-1 ring-dashed',
       )}
       onDragOver={(event) => {
-        if (!carries(event)) return
+        if (!onDropBoard || !carries(event)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
         setOver(true)
@@ -167,7 +196,7 @@ function Entry({ chosen, onChoose, onDropBoard, icon, label, count, menu }: Entr
       onDrop={(event) => {
         setOver(false)
         const boardId = event.dataTransfer.getData(BOARD_DRAG)
-        if (!boardId) return
+        if (!boardId || !onDropBoard) return
         event.preventDefault()
         onDropBoard(boardId)
       }}

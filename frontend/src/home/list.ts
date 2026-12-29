@@ -1,18 +1,24 @@
 import type { BoardSummary } from '@/api/boards'
 
 export type Filter = 'all' | 'mine' | 'shared'
-/** Where on the side Home is: every board, the starred ones, one folder or the trash. */
-export type Place = 'all' | 'starred' | 'trash' | { folder: string }
+/** Where on the side Home is: every board, one's own, the ones others shared, the starred ones,
+ * one folder or the trash. */
+export type Place = 'all' | 'mine' | 'shared' | 'starred' | 'trash' | { folder: string }
 
 export const samePlace = (a: Place, b: Place) =>
   typeof a === 'object' && typeof b === 'object' ? a.folder === b.folder : a === b
 
 export function inPlace(board: BoardSummary, place: Place) {
-  if (place === 'all') return true
+  // Whose a board is, `visibleBoards` tells: it knows the person.
+  if (place === 'all' || place === 'mine' || place === 'shared') return true
   if (place === 'starred') return !!board.starred
   if (place === 'trash') return false
   return board.folder_id === place.folder
 }
+
+export const filterOf = (place: Place): Filter =>
+  place === 'mine' || place === 'shared' ? place : 'all'
+
 export type Sort = 'updated' | 'name'
 
 export type Layout = 'grid' | 'list'

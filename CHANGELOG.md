@@ -7,12 +7,14 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, from a single day to a year, or on dates of your own, such as a sprint. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
+- See what is late without opening a card: an open task past its due day says how many days late it is.
 
 ### Changed
 
 - tiko has a new, quieter look: warm greys, softer shadows instead of outlines, a dot for the status on a card, and color left to your statuses and notes. In the dark theme sticky notes are deep instead of bright. Menus open out of the button you pressed, and the tool in hand is easy to see.
 - More room for the board: five blocks around it instead of nine. Reminders and sync share one, **Help** holds what to try first, updates and the links that were in About, and the zoom shows its value in one row.
 - The minimap steps aside while the whole board is on screen.
+- Find your way on Home in one place: your boards, the ones shared with you, stars, folders, the trash and Settings are in one column at the left. Boards fill a wide screen, the view and sorting are under **View**, and **Import** is under the arrow next to **New board**.
 - Read whole task titles in an expanded Gantt: the task column opens twice as wide until you set your own width.
 - The top of the screen is free for your board: the focus timer is off until you turn on **Focus timer** in the main menu. If you have used it before, it stays where it was.
 - Get to your real tasks sooner: **Connect your tracker** is the first thing in **Getting started**, and on demo tasks **My tracker** leads an admin to where Jira is chosen.

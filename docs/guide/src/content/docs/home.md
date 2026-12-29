@@ -11,11 +11,10 @@ Home lists every board you can open, the one changed last first. Each board show
 
 The grid shows a small picture of each board: sticky notes with their text, frames with their titles, task cards with their key, shapes, arrows and Gantts as bars, each in its place. Task titles are never in it, since they come from each person's own tracker access. The picture follows the board's changes within a minute, and only people who can open the board can see it. A board with nothing on it shows its first letter instead.
 
-The two buttons next to the sort menu switch between the grid and a compact list without pictures. Your browser remembers the choice.
+The **View** menu at the right switches between the grid and a compact list without pictures, and sorts by last change or by name. Your browser remembers both.
 
-- **All**, **Mine** and **Shared with me** above the list split your own boards from the ones others shared with you. Each shows how many boards it holds.
-- The sort menu at the right orders the list by last change or by name. Your browser remembers the choice.
-- An admin also sees "Other boards in this workspace": boards nobody shared with them, which they can still open and manage. They show under All only.
+- **All boards**, **Mine** and **Shared with me** at the left split your own boards from the ones others shared with you. Each shows how many boards it holds. While all boards are yours, only **All boards** is there.
+- An admin also sees "Other boards in this workspace": boards nobody shared with them, which they can still open and manage. They show under **All boards** only.
 
 ## Stars and folders
 
@@ -25,7 +24,7 @@ Folders group boards your own way:
 
 - **Make one** with the plus next to **Folders** at the left, type its name and press `Enter`. You can keep up to 100 folders.
 - **Move a board in** from its menu, **Move to folder**, or drag the board onto the folder. Drag it onto **All boards** to take it out again.
-- **One folder per board** at most. A board stays under All and in search wherever it is.
+- **One folder per board** at most. A board stays under **All boards** wherever it is.
 - **Rename or delete** a folder from its `⋯`. Deleting a folder keeps its boards on Home.
 
 Stars and folders are yours alone: nobody else sees them, and they change nothing about who can open a board. When a board stops being shared with you, it leaves your stars and folders too, and comes back without them if it is shared again. On a narrow screen the places sit in one row above the list.
@@ -69,6 +68,6 @@ The `⋯` button of a board, or a right click on it, opens the board's menu:
 
 Duplicate makes a board of your own named "Copy of …" with the same content. Nobody else is on the copy and it has no public link, whoever the first board was shared with. A copy counts toward the boards you may own, where the server sets a limit.
 
-Export saves the board as a `.tiko` file for another tiko; **Import** next to New board, or a `.tiko` file dropped on Home, makes a board from one. See [Move a board to another tiko](/moving-boards/).
+Export saves the board as a `.tiko` file for another tiko; **Import a .tiko file…** under the arrow next to New board, or a `.tiko` file dropped on Home, makes a board from one. See [Move a board to another tiko](/moving-boards/).
 
 `⌘`-click or a middle click on a board's name opens it in a new tab.

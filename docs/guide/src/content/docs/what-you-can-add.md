@@ -28,6 +28,8 @@ The field suggests fields, operators and values as you type a query, and shows h
 
 A link must point at the Jira tiko is connected to. Setup: [Jira Data Center](../jira-data-center/), [Jira Cloud](../jira-cloud/).
 
+A card shows the task's type, key, title and status. An open task past its due day also says how late it is, like "3 days late".
+
 ## GitHub
 
 | What | Example |

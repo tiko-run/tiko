@@ -17,7 +17,7 @@ The file holds what the board shows, task titles included. Treat it like the boa
 
 ## Import a board
 
-On Home, press **Import** next to **New board** and pick the file, or drop a `.tiko` file anywhere on Home. tiko makes a new board of yours from it, in the folder that is open, and opens it.
+On Home, open the arrow next to **New board**, choose **Import a .tiko file…** and pick the file, or drop a `.tiko` file anywhere on Home. tiko makes a new board of yours from it, in the folder that is open, and opens it.
 
 - **Nothing is overwritten:** an import never changes a board that is already there, and importing one file twice gives two boards.
 - **The report:** a short report sits at the top right of the new board. It says what moved and what still needs a hand, each with a button to the place that fixes it. Close it when you are done; it does not come back.

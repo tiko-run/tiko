@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowDownWideNarrow,
   Check,
+  ChevronDown,
   Copy,
   Download,
   FolderInput,
@@ -65,7 +65,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useFocusVisible } from '@/focus/store'
 import { boardHref, goTo } from '@/lib/navigation'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
 import { relativeTime } from '@/lib/time'
@@ -73,11 +73,11 @@ import { useFlip } from '@/lib/useFlip'
 import { cn } from '@/lib/utils'
 import { BOARD_FILE, useDuplicateBoard, useImportBoard, useNewBoard } from './actions'
 import {
+  filterOf,
   inPlace,
   readView,
   saveView,
   visibleBoards,
-  type Filter,
   type Layout,
   type Place,
   type Sort,
@@ -87,16 +87,18 @@ import { BOARD_DRAG, Side, type Counts } from './Side'
 import { Trash } from './Trash'
 import { Scroller } from '@/components/Scroller'
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'mine', label: 'Mine' },
-  { value: 'shared', label: 'Shared with me' },
-]
-
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'updated', label: 'Last change' },
   { value: 'name', label: 'Name' },
 ]
+
+const TITLES = {
+  all: 'Boards',
+  mine: 'Mine',
+  shared: 'Shared with me',
+  starred: 'Starred',
+  trash: 'Trash',
+}
 
 type Props = {
   boards: BoardSummary[]
@@ -109,7 +111,7 @@ export function Home({ boards, others }: Props) {
   const me = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me
   const demo = !!me?.demo_expires_at
   const [place, setPlace] = useState<Place>('all')
-  const [filter, setFilter] = useState<Filter>('all')
+  const filter = filterOf(place)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>(() => readView().sort)
   // Back on Home, a board made earlier is no longer new: the tour may start on it.
@@ -129,6 +131,7 @@ export function Home({ boards, others }: Props) {
   const list = useRef<HTMLDivElement>(null)
   // A rename picked in a menu waits for the menu to close: its focus trap would take the field's focus.
   const renameNext = useRef<string | null>(null)
+  const focusVisible = useFocusVisible()
   const newBoard = useNewBoard()
   const importing = useImportBoard(typeof place === 'object' ? place.folder : null)
   const picker = useRef<HTMLInputElement>(null)
@@ -220,6 +223,7 @@ export function Home({ boards, others }: Props) {
   )
 
   const all = [...boards, ...others]
+  const any = all.length > 0
   const dropBoard = (target: Place, id: string) => {
     const board = all.find((item) => item.id === id)
     if (!board) return
@@ -227,13 +231,16 @@ export function Home({ boards, others }: Props) {
       if (!board.starred) menu.star(board, true)
     } else if (target === 'trash') {
       if (board.my_role === 'owner') menu.remove(board)
-    } else {
+    } else if (target !== 'mine' && target !== 'shared') {
       const folderId = target === 'all' ? null : target.folder
       if ((board.folder_id ?? null) !== folderId) menu.move(board, folderId)
     }
   }
+  const mineCount = boards.filter((board) => board.owner?.id === me?.id).length
   const sideCounts: Counts = {
     all: all.length,
+    mine: mineCount,
+    shared: boards.length - mineCount,
     starred: all.filter((board) => board.starred).length,
     trash: trashed,
     folders: Object.fromEntries(
@@ -244,16 +251,15 @@ export function Home({ boards, others }: Props) {
     setPlace(value)
     setSelected(0)
   }
-  const title =
-    place === 'starred' ? 'Starred' : place === 'trash' ? 'Trash' : (folder?.name ?? 'Boards')
+  const title = typeof place === 'object' ? (folder?.name ?? 'Boards') : TITLES[place]
 
   const Item = layout === 'grid' ? BoardCard : BoardRow
   const rows = (items: BoardSummary[], offset: number) => (
     <ul
       className={
         layout === 'grid'
-          ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3'
-          : 'divide-y rounded-lg border'
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-4'
+          : 'surface-chrome divide-y'
       }
     >
       {items.map((board, index) => (
@@ -271,16 +277,18 @@ export function Home({ boards, others }: Props) {
     </ul>
   )
 
-  const mineCount = here.filter((board) => board.owner?.id === me?.id).length
-  const counts: Record<Filter, number> = {
-    all: here.length + othersHere.length,
-    mine: mineCount,
-    shared: here.length - mineCount,
-  }
+  // Of the chosen place, before the search.
+  const placeCount =
+    visibleBoards(here, { ...options, query: '' }).length +
+    (filter === 'all' ? othersHere.length : 0)
   const nothingHere =
-    place === 'starred'
-      ? 'Star a board to keep it here.'
-      : 'Move boards here from their menu or by dragging them onto the folder.'
+    typeof place === 'object'
+      ? 'Move boards here from their menu or by dragging them onto the folder.'
+      : place === 'starred'
+        ? 'Star a board to keep it here.'
+        : place === 'mine'
+          ? 'You own no boards yet.'
+          : 'Nobody has shared a board with you yet.'
 
   return (
     <Scroller
@@ -314,141 +322,86 @@ export function Home({ boards, others }: Props) {
         }}
       />
       {fileOver && <DropHint />}
-      <div className="mx-auto flex max-w-[1192px] flex-col gap-4 px-4 pt-32 pb-24 sm:px-8 md:flex-row md:gap-8">
-        {(boards.length > 0 || others.length > 0 || trashed > 0) && (
-          <Side
-            place={place}
-            onPlace={changePlace}
-            folders={folders}
-            counts={sideCounts}
-            onDropBoard={dropBoard}
-          />
-        )}
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="truncate text-display font-semibold tracking-[-0.01em]">{title}</h2>
+      <div className="flex min-h-dvh flex-col gap-4 px-4 pt-20 pb-24 md:flex-row md:gap-0 md:p-0">
+        <Side
+          demo={demo}
+          others={(!!me && sideCounts.shared > 0) || others.length > 0 || filter !== 'all'}
+          place={place}
+          onPlace={changePlace}
+          folders={folders}
+          counts={sideCounts}
+          onDropBoard={dropBoard}
+        />
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col gap-4 md:px-8 md:pt-5 md:pb-16',
+            focusVisible && 'max-md:pt-12 md:pt-32',
+          )}
+        >
+          <div className="flex min-h-8 flex-wrap items-center gap-2">
+            <h2 className="mr-2 truncate text-heading font-semibold tracking-[-0.01em]">{title}</h2>
             {place !== 'trash' && (
-              <div className="flex items-center gap-2">
-                <ImportButton
-                  picking={importing.isPending}
-                  onPick={() => picker.current?.click()}
-                />
-                <Button size="sm" onClick={() => newBoard.mutate()} disabled={newBoard.isPending}>
-                  <Plus strokeWidth={1.75} />
-                  New board
-                </Button>
-              </div>
+              <>
+                {any && (
+                  <div className="relative min-w-40 flex-1 sm:max-w-72">
+                    <Search
+                      className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                      strokeWidth={1.75}
+                    />
+                    <label htmlFor="home-search" className="sr-only">
+                      Find a board
+                    </label>
+                    <Input
+                      id="home-search"
+                      ref={search}
+                      value={query}
+                      onChange={(event) => {
+                        setQuery(event.target.value)
+                        setSelected(0)
+                      }}
+                      onKeyDown={onSearchKey}
+                      onFocus={() => setSearching(true)}
+                      onBlur={() => {
+                        setSearching(false)
+                        setSteering(false)
+                      }}
+                      placeholder="Find a board"
+                      className="h-8 pr-10 pl-8"
+                      autoComplete="off"
+                    />
+                    <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">
+                      {formatShortcut('findBoard')[0].join('')}
+                    </Kbd>
+                  </div>
+                )}
+                <div className="ml-auto flex items-center gap-2">
+                  {any && (
+                    <ViewMenu
+                      sort={sort}
+                      onSort={changeSort}
+                      layout={layout}
+                      onLayout={changeLayout}
+                    />
+                  )}
+                  <NewBoard
+                    making={newBoard.isPending}
+                    onNew={() => newBoard.mutate()}
+                    importing={importing.isPending}
+                    onImport={() => picker.current?.click()}
+                  />
+                </div>
+              </>
             )}
           </div>
 
           {place === 'trash' ? (
             <Trash me={me?.id} admin={me?.role === 'admin'} />
-          ) : boards.length === 0 && others.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-8">
-              <p className="text-body">No boards yet. Make one to start placing tasks on it.</p>
-              <div className="flex items-center gap-2">
-                <Button size="sm" onClick={() => newBoard.mutate()} disabled={newBoard.isPending}>
-                  <Plus strokeWidth={1.75} />
-                  New board
-                </Button>
-                <ImportButton
-                  picking={importing.isPending}
-                  onPick={() => picker.current?.click()}
-                />
-              </div>
-            </div>
+          ) : !any ? (
+            <p className="text-muted-foreground rounded-surface border border-dashed p-8 text-body">
+              No boards yet. Make one to start placing tasks on it.
+            </p>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  size="sm"
-                  value={filter}
-                  onValueChange={(value) => value && setFilter(value as Filter)}
-                  aria-label="Show boards"
-                >
-                  {FILTERS.map(({ value, label }) => (
-                    <ToggleGroupItem key={value} value={value} className="px-3 text-ui">
-                      {label}
-                      <span className="text-muted-foreground font-normal tabular-nums">
-                        {counts[value]}
-                      </span>
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-                <div className="relative min-w-48 flex-1">
-                  <Search
-                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-                    strokeWidth={1.75}
-                  />
-                  <label htmlFor="home-search" className="sr-only">
-                    Find a board
-                  </label>
-                  <Input
-                    id="home-search"
-                    ref={search}
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value)
-                      setSelected(0)
-                    }}
-                    onKeyDown={onSearchKey}
-                    onFocus={() => setSearching(true)}
-                    onBlur={() => {
-                      setSearching(false)
-                      setSteering(false)
-                    }}
-                    placeholder="Find a board"
-                    className="h-8 pr-10 pl-8"
-                    autoComplete="off"
-                  />
-                  <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">
-                    {formatShortcut('findBoard')[0].join('')}
-                  </Kbd>
-                </div>
-                <div className="ml-auto flex items-center gap-2">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="text-ui font-normal">
-                        <ArrowDownWideNarrow strokeWidth={1.75} />
-                        {SORTS.find((item) => item.value === sort)?.label}
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
-                        Sort by
-                      </DropdownMenuLabel>
-                      <DropdownMenuRadioGroup
-                        value={sort}
-                        onValueChange={(value) => changeSort(value as Sort)}
-                      >
-                        {SORTS.map(({ value, label }) => (
-                          <DropdownMenuRadioItem key={value} value={value}>
-                            {label}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    value={layout}
-                    onValueChange={(value) => value && changeLayout(value as Layout)}
-                    aria-label="Layout"
-                  >
-                    <ToggleGroupItem value="grid" aria-label="Grid" className="px-2">
-                      <LayoutGrid strokeWidth={1.75} />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="list" aria-label="List" className="px-2">
-                      <List strokeWidth={1.75} />
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
-              </div>
-
               <ContextMenu>
                 <ContextMenuTrigger asChild>
                   <div
@@ -467,13 +420,7 @@ export function Home({ boards, others }: Props) {
                     )}
                     {flat.length === 0 && (
                       <p className="text-muted-foreground py-8 text-center text-body">
-                        {query.trim()
-                          ? `No boards match "${query.trim()}".`
-                          : place !== 'all' && counts.all === 0
-                            ? nothingHere
-                            : filter === 'mine'
-                              ? 'You own no boards yet.'
-                              : 'Nobody has shared a board with you yet.'}
+                        {query.trim() ? `No boards match "${query.trim()}".` : nothingHere}
                       </p>
                     )}
                   </div>
@@ -486,7 +433,7 @@ export function Home({ boards, others }: Props) {
               </ContextMenu>
               {query.trim() !== '' && flat.length > 0 && (
                 <p className="text-muted-foreground text-caption">
-                  {flat.length} of {counts[filter]} boards
+                  {flat.length} of {placeCount} boards
                 </p>
               )}
             </>
@@ -703,17 +650,17 @@ const BoardCard = memo(function BoardCard({
       onDragStart={(event) => dragBoard(event, board)}
       onContextMenu={() => menu.point(board)}
       className={cn(
-        'group bg-card hover:border-foreground/20 relative flex min-w-0 flex-col rounded-lg border transition-colors',
+        'group surface-chrome hover:shadow-float relative flex min-w-0 flex-col transition-shadow',
         selected && 'ring-primary ring-2',
       )}
     >
-      <div aria-hidden className="bg-muted/40 aspect-[8/5] overflow-hidden rounded-t-lg border-b">
+      <div aria-hidden className="bg-background m-1.5 mb-0 aspect-[8/5] overflow-hidden rounded-lg">
         <Preview key={board.preview} board={board} />
       </div>
       <StarButton
         board={board}
         menu={menu}
-        className="bg-background/80 hover:bg-background absolute top-2 right-2 z-10 size-7 border shadow-raised backdrop-blur-sm"
+        className="bg-card hover:bg-accent absolute top-3 right-3 z-10 size-7 shadow-raised"
       />
       <div className="flex items-center gap-1 py-2 pr-1.5 pl-3">
         <div className="flex min-w-0 flex-1 flex-col">
@@ -830,18 +777,83 @@ function MenuItems({ kind, actions }: { kind: 'dropdown' | 'context'; actions: A
   ))
 }
 
-function ImportButton({ picking, onPick }: { picking: boolean; onPick: () => void }) {
+type ViewProps = {
+  sort: Sort
+  onSort: (sort: Sort) => void
+  layout: Layout
+  onLayout: (layout: Layout) => void
+}
+
+/** How the list looks: set once in a while, so it is one button and not a row of them. */
+function ViewMenu({ sort, onSort, layout, onLayout }: ViewProps) {
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      onClick={onPick}
-      disabled={picking}
-      title="Make a board from a .tiko file exported on any tiko"
-    >
-      <Upload strokeWidth={1.75} />
-      {picking ? 'Importing…' : 'Import'}
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="text-ui">
+          {layout === 'grid' ? <LayoutGrid strokeWidth={1.75} /> : <List strokeWidth={1.75} />}
+          View
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
+          Show as
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={layout} onValueChange={(value) => onLayout(value as Layout)}>
+          <DropdownMenuRadioItem value="grid">Grid</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="list">List</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
+          Sort by
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onSort(value as Sort)}>
+          {SORTS.map(({ value, label }) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+type NewProps = {
+  making: boolean
+  onNew: () => void
+  importing: boolean
+  onImport: () => void
+}
+
+/** New board, with the rarer way to get one under the arrow beside it. */
+function NewBoard({ making, onNew, importing, onImport }: NewProps) {
+  return (
+    <div className="flex">
+      <Button className="rounded-r-none text-ui" onClick={onNew} disabled={making}>
+        <Plus strokeWidth={1.75} />
+        New board
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            className="border-l-action-foreground/25 w-7 rounded-l-none px-0"
+            aria-label="More ways to make a board"
+            disabled={importing}
+          >
+            <ChevronDown strokeWidth={1.75} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem
+            onSelect={onImport}
+            title="Make a board from a .tiko file exported on any tiko"
+          >
+            <Upload strokeWidth={1.75} />
+            Import a .tiko file…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
 
