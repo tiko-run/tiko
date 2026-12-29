@@ -45,10 +45,11 @@ function unfold(view: HTMLElement, id: string, back: boolean): Animation | null 
     { opacity: 1, offset: 0.3 },
     { clipPath: 'inset(0px 0px 0px 0px round 14px)', opacity: 1 },
   ]
-  if (!back) return view.animate(frames, { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+  if (!back)
+    return view.animate(frames, { duration: 420, easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)' })
   return view.animate([frames[2], frames[0]], {
-    duration: 140,
-    easing: 'cubic-bezier(0.7, 0, 0.84, 0)',
+    duration: 260,
+    easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)',
     fill: 'forwards',
   })
 }
@@ -101,7 +102,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
         data-module-expanded
         showCloseButton={false}
         aria-describedby={undefined}
-        overlayClassName="bg-black/50"
+        overlayClassName="bg-black/40 supports-backdrop-filter:backdrop-blur-none"
         // The body takes focus so arrow keys scroll it and no button opens with a ring.
         onOpenAutoFocus={(event) => {
           event.preventDefault()

@@ -183,7 +183,7 @@ function Nav({
                 onClick={() => onPick(id)}
                 className={cn(
                   'flex h-8 items-center gap-2 rounded-md px-2 text-left text-body outline-none',
-                  'hover:bg-accent focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+                  'hover:bg-accent focus-visible:ring-ring/35 focus-visible:ring-2',
                   active && 'bg-accent font-medium',
                   narrow && 'h-11',
                 )}

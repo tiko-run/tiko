@@ -70,6 +70,7 @@ import { useCommands } from '@/search/commands'
 import { COMMANDS_PREFIX, setSearchOpen } from '@/search/palette'
 import { setTimerPanelOpen } from '@/timers/panel'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
+import { foldIntoPicture } from '@/lib/board-transition'
 import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
 import { openSettings } from '@/settings/store'
@@ -241,7 +242,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             group: 'Commands' as const,
             Icon: House,
             keywords: 'all boards list',
-            run: () => goTo(null),
+            run: () => foldIntoPicture(current.id),
           },
         ]
       : []),
@@ -396,7 +397,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           size="icon"
           aria-label="Home"
           title="Home"
-          onClick={() => goTo(null)}
+          onClick={() => foldIntoPicture(current.id)}
         >
           <House className="size-[18px]" strokeWidth={1.75} />
         </Button>
@@ -433,7 +434,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
                 </DropdownMenuRadioGroup>
               </Scroller>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => goTo(null)}>
+              <DropdownMenuItem onSelect={() => foldIntoPicture(current.id)}>
                 <LayoutGrid strokeWidth={1.75} />
                 All boards
               </DropdownMenuItem>

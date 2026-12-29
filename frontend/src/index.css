@@ -26,6 +26,7 @@
   --radius-dialog: 14px;
 
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-open: cubic-bezier(0.3, 0.9, 0.25, 1);
   --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
   --default-transition-duration: var(--motion-fast);
@@ -107,7 +108,7 @@
   --card-foreground: oklch(0.23 0.008 70);
   --popover: oklch(0.998 0.001 80);
   --popover-foreground: oklch(0.23 0.008 70);
-  --primary: oklch(0.5 0.15 255);
+  --primary: oklch(0.53 0.17 255);
   --primary-foreground: oklch(0.985 0 0);
   /* Ink: the tool in hand and the main button. Blue stays for links and the selection. */
   --action: oklch(0.23 0.008 70);
@@ -121,7 +122,7 @@
   --destructive: oklch(0.58 0.2 27);
   --border: oklch(0.905 0.004 80);
   --input: oklch(0.895 0.004 80);
-  --ring: oklch(0.5 0.15 255);
+  --ring: oklch(0.53 0.17 255);
   --grid: oklch(0.89 0.004 80);
   /* What a frame without a color is: a shallow tray under its cards. */
   --tray: oklch(0.945 0.004 80);
@@ -194,7 +195,8 @@
   --motion-instant: 80ms;
   --motion-fast: 140ms;
   --motion-base: 200ms;
-  --motion-slow: 280ms;
+  --motion-slow: 300ms;
+  --motion-open: 420ms;
   --sidebar: oklch(0.985 0.002 250);
   --sidebar-foreground: oklch(0.24 0.01 260);
   --sidebar-primary: oklch(0.53 0.17 255);
@@ -225,7 +227,7 @@
   --card-foreground: oklch(0.92 0.005 80);
   --popover: oklch(0.305 0.006 70);
   --popover-foreground: oklch(0.92 0.005 80);
-  --primary: oklch(0.75 0.11 255);
+  --primary: oklch(0.72 0.135 255);
   --primary-foreground: oklch(0.2 0.02 255);
   --action: oklch(0.92 0.005 80);
   --action-foreground: oklch(0.2 0.005 70);
@@ -238,7 +240,7 @@
   --destructive: oklch(0.702 0.164 26);
   --border: oklch(0.36 0.006 70);
   --input: oklch(0.38 0.006 70);
-  --ring: oklch(0.75 0.11 255);
+  --ring: oklch(0.72 0.135 255);
   --grid: oklch(0.3 0.005 70);
   --tray: oklch(0.24 0.004 70);
   --sync-ok: oklch(0.72 0.17 150);
@@ -315,7 +317,7 @@
      takes the animation off the compositor. */
   .motion-overlay {
     &[data-state='open'] {
-      animation: overlay-in var(--motion-fast) var(--ease-enter);
+      animation: overlay-in var(--motion-base) var(--ease-open);
     }
     &[data-state='open'][data-side='bottom'] {
       animation-name: overlay-in-down;
@@ -324,7 +326,7 @@
       animation-name: overlay-in-up;
     }
     &[data-state='closed'] {
-      animation: overlay-out var(--motion-instant) var(--ease-exit) forwards;
+      animation: overlay-out 110ms var(--ease-move) forwards;
     }
     @media (prefers-reduced-motion: reduce) {
       animation: none !important;
@@ -366,19 +368,19 @@
 @keyframes overlay-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.94);
   }
 }
 @keyframes overlay-in-down {
   from {
     opacity: 0;
-    transform: translate3d(0, -4px, 0) scale(0.96);
+    transform: translate3d(0, -6px, 0) scale(0.94);
   }
 }
 @keyframes overlay-in-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 4px, 0) scale(0.96);
+    transform: translate3d(0, 6px, 0) scale(0.94);
   }
 }
 @keyframes overlay-out {
@@ -434,6 +436,27 @@
       background-color: color-mix(in oklch, var(--muted-foreground) 60%, transparent);
     }
   }
+}
+
+/* A board opens out of its picture on Home and folds back into it (lib/board-transition.ts):
+   the two pages lie on each other and only the clip of the board moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.leaving-board::view-transition-old(root) {
+  z-index: 1;
+}
+
+/* The browser's own steppers never match the fields they sit in. */
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 /* Legal pages: markdown rendered by scripts/prerender.js, served without JS. */
@@ -547,6 +570,10 @@
   transition:
     scale var(--motion-fast) var(--ease-move),
     box-shadow var(--motion-base) var(--ease-move);
+}
+/* Two percent of a plan is a lot of pixels: big blocks take the shadow and a hint of the growth. */
+.react-flow:not(.several-selected) .react-flow__node.dragging .lifts-large.lifts {
+  scale: 1.004;
 }
 .react-flow:not(.several-selected) .react-flow__node.dragging .lifts {
   scale: 1.02;

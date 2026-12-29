@@ -17,7 +17,7 @@ Light theme (default; Light, Dark or System from the main menu, stored in the br
 - `--background` canvas `oklch(0.968 0.003 80)`, dot grid `oklch(0.89 0.004 80)`, `--tray` (a frame without a color) `oklch(0.945 0.004 80)`
 - `--card` card `oklch(0.998 0.001 80)`, `--border` `oklch(0.905 0.004 80)`
 - `--foreground` `oklch(0.23 0.008 70)`, `--muted-foreground` `oklch(0.5 0.01 70)`
-- `--action` (the tool in hand, the main button) is ink, `oklch(0.23 0.008 70)`; `--primary` (task key, selection, links) `oklch(0.5 0.15 255)`
+- `--action` (the tool in hand, the main button) is ink, `oklch(0.23 0.008 70)`; `--primary` (task key, selection, links) is the brand blue, `oklch(0.53 0.17 255)`
 - `--accent` (hover, the open row) `oklch(0.945 0.005 80)`
 - `--destructive` `oklch(0.58 0.2 27)`
 - Status on a card and in lists: an 8px dot in the color of its Jira category (`--status-new-dot`, `-progress-dot`, `-done-dot`) and the name as the tracker writes it, 12px medium. Fills are for bars of a plan:
@@ -25,7 +25,7 @@ Light theme (default; Light, Dark or System from the main menu, stored in the br
 - Sticky note and frame colors: 6 muted hues with the same lightness `L 0.94`, `C 0.05`
 - Paste: copied tiko elements first, then task keys and links (cards in the add-several grid), then plain text (text element by default, sticky note by the Settings choice). Keys that fail show one error toast "Not added" with a line per key.
 - Text selection: one opaque fill, `--primary` at 25% over the background, so two selected lines never overlap into a darker band.
-- Scrollbars: drawn over the content with no room kept for them (`Scroller` around `OverlayScrollbars`): 6px round thumbs in `--muted-foreground` at 35%, 60% on hover, 2px from the edges, shown while the area scrolls or a thumb is held and faded 1s after. Text fields and anything outside a `Scroller` keep thin native bars in the same colors; never the browser's default bars.
+- Scrollbars: drawn over the content with no room kept for them (`Scroller` around `OverlayScrollbars`): a 3px hair in `--foreground` at 20%, 6px and darker under the pointer, 3px from the edge and 10px clear of the corners, shown while the area scrolls or a thumb is held and faded slowly 0.7s after. Text fields and anything outside a `Scroller` keep thin native bars in the same colors; never the browser's default bars.
 - Sticky text: 14px, shrinking with no lower bound so the whole text always fits the note, never scrolled or cut, like Miro. At 2000 characters input stops and a lucide `Ban` sign at 60% of the note, in `--sticky-foreground`, fades out over 0.9 s.
 - Timers: `--timer` `oklch(0.82 0.16 75)` with `--timer-foreground` `oklch(0.3 0.07 60)`, the only saturated fill on the canvas, so waiting spots stand out; `--timer-fired` `oklch(0.66 0.19 30)` with near-white text; the same in both themes
 
@@ -33,7 +33,7 @@ Dark theme (a warm graphite, never near-black; surfaces step up in lightness: ca
 - `--background` `oklch(0.215 0.004 70)`, grid `oklch(0.3 0.005 70)`, `--tray` `oklch(0.24 0.004 70)`
 - `--card` `oklch(0.27 0.005 70)`, `--popover` `oklch(0.305 0.006 70)`, `--muted` `oklch(0.32 0.006 70)`, `--border` `oklch(0.36 0.006 70)`
 - `--foreground` `oklch(0.92 0.005 80)`, `--muted-foreground` `oklch(0.71 0.008 80)`
-- `--action` `oklch(0.92 0.005 80)`, `--primary` `oklch(0.75 0.11 255)`, `--accent` `oklch(0.34 0.007 70)`, `--destructive` `oklch(0.702 0.164 26)`
+- `--action` `oklch(0.92 0.005 80)`, `--primary` `oklch(0.72 0.135 255)`, `--accent` `oklch(0.34 0.007 70)`, `--destructive` `oklch(0.702 0.164 26)`
 - Sticky notes: a deep set of the same hues, `L 0.4`, with light text, so a note does not glare at night. Status fills of plan bars stay light in both themes
 
 ## Typography
@@ -114,10 +114,11 @@ Dark theme (a warm graphite, never near-black; surfaces step up in lightness: ca
 
 ## Motion
 - Tokens: `--motion-instant` 80ms (leaving), `--motion-fast` 140ms (menus, hover), `--motion-base` 200ms, `--motion-slow` 280ms (panels); `ease-enter`, `ease-exit`, `ease-move`. Only `opacity` and `transform` move: no filters, no sizes.
-- Menus, popovers and dialogs (`motion-overlay`) grow out of the control that opened them from 96% and leave faster than they came. What opens from the keyboard all day, the search palette, shows at once.
-- In the hand: a dragged card or note grows to 102% and takes `shadow-lifted` (140ms up, the same down). One at a time: several dragged together stay flat, as a heap of shadows is slow. Only the drawing inside the node grows (`.lifts`), never the node.
+- Menus, popovers and dialogs (`motion-overlay`) grow out of the control that opened them from 94% (200ms, `ease-open`) and leave faster than they came. What opens from the keyboard all day, the search palette, shows at once.
+- In the hand: a dragged card, note, module or code block comes off the board: a card or a note grows to 102%, a big block barely grows, and all take `shadow-lifted` (140ms up, the same down). One at a time: several dragged together stay flat, as a heap of shadows is slow. Only the drawing inside the node grows (`.lifts`), never the node.
 - Arriving: a card added from the toolbar flies from its button to its place (320ms), a new note or a card added on a spot rises 8px into it (200ms), several cards follow one another by 25ms. What is pasted, duplicated or made by someone else just appears.
-- An expanded module opens out of its block on the board (280ms) and folds back into it (140ms): the view has its final size at once and only its clip moves.
+- A board opens out of its picture on Home (420ms) and folds back into it (300ms) as a view transition; the picture stands in while the board loads. Without view transitions or with reduced motion it just opens.
+- An expanded module opens out of its block on the board (420ms) and folds back into it (260ms): the view has its final size at once and only its clip moves.
 - Card expand and collapse 120ms ease-out.
 - Status change: the lozenge softly highlights once (400ms).
 - Timer: a gone-off cube pulses a coral ring until it is done or snoozed; a cube the board moved to scales up and back three times (400ms).

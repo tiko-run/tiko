@@ -11,6 +11,7 @@ import { NewPassword } from '@/auth/NewPassword'
 import { SignIn } from '@/auth/SignIn'
 import { SettingsDialog } from '@/settings/SettingsDialog'
 import { PrefixDialog } from '@/canvas/PrefixDialog'
+import { Opening } from '@/board/Opening'
 import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
 import { UpdatedNotice } from '@/board/UpdateProgress'
@@ -51,8 +52,9 @@ function reloadOnce(error: unknown): Promise<never> {
 }
 
 // xyflow needs the DOM, so the canvas is loaded only in the browser, never in prerender.
+const loadCanvas = () => import('@/canvas/Canvas')
 const Canvas = lazy(() =>
-  import('@/canvas/Canvas').then((module) => {
+  loadCanvas().then((module) => {
     try {
       sessionStorage.removeItem(RELOADED)
     } catch {
@@ -129,6 +131,11 @@ export default function App() {
   useEffect(() => {
     if (current) opened.current.add(current.id)
   }, [current])
+  // Home gets the canvas ready, so a board opens at once.
+  const atHome = !boardId && !!mine
+  useEffect(() => {
+    if (atHome) void loadCanvas().catch(() => {})
+  }, [atHome])
   const missing = !!boardId && !!boards.data && !current && !boards.isFetching
 
   useEffect(() => {
@@ -254,7 +261,7 @@ export default function App() {
         </Alert>
       )}
       {current && (
-        <Suspense fallback={<Skeleton className="absolute inset-0 rounded-none" />}>
+        <Suspense fallback={<Opening board={current.id} />}>
           <Canvas key={current.id} boardId={current.id} />
         </Suspense>
       )}

@@ -58,7 +58,7 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
   return (
     <div
       className={cn(
-        'surface-resting flex h-full w-full flex-col rounded-md',
+        'lifts lifts-large surface-resting flex h-full w-full flex-col rounded-md',
         selected && 'border-primary ring-primary ring-1',
         !view && 'border-dashed',
       )}

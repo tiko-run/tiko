@@ -34,7 +34,6 @@ import { canEdit, getBoard, listBoardPeople, type Board, type BoardList } from '
 import { parseBoardLink } from '@/lib/board-links'
 import type { Task } from '@/api/tasks'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Skeleton } from '@/components/ui/skeleton'
 import { anchorAt, orphanAnchors, raiseAnchors } from '@/canvas/anchors'
 import { CanvasContextMenu, type MenuTarget, type PlaceTool } from '@/canvas/CanvasContextMenu'
 import {
@@ -120,6 +119,7 @@ import { BoardTasksContext, indexTasks, taskRef, TasksContext } from '@/canvas/t
 import { BoardSourcesContext } from '@/sources/board-sources'
 import { Toolbar, type Tool } from '@/canvas/Toolbar'
 import { ZoomBar } from '@/canvas/ZoomBar'
+import { Opening } from '@/board/Opening'
 import { RefreshIndicator } from '@/board/RefreshIndicator'
 import { lastFetched, lastSynced, newest } from '@/board/refresh-timing'
 import { useRefresh, type Guest } from '@/board/useRefresh'
@@ -2070,7 +2070,7 @@ export default function Canvas({ boardId }: { boardId: string }) {
       toast('You no longer have access to this board.', { id: 'board-lost', duration: ERROR_MS })
   }, [lost])
 
-  if (board.isPending) return <Skeleton className="absolute inset-0" />
+  if (board.isPending) return <Opening board={boardId} />
   if (board.isError) {
     return (
       <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">

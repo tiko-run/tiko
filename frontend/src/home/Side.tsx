@@ -18,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { openSettings } from '@/settings/store'
 import { samePlace, type Place } from './list'
@@ -242,19 +241,24 @@ function FolderField({ initial, label, onSave, onDone }: FieldProps) {
     onDone()
   }
   return (
-    <Input
-      autoFocus
-      aria-label={label}
-      value={name}
-      maxLength={60}
-      onChange={(event) => setName(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') finish(true)
-        else if (event.key === 'Escape') finish(false)
-      }}
-      onBlur={() => finish(true)}
-      onFocus={(event) => event.target.select()}
-      className="h-7 w-40 shrink-0 text-ui md:w-auto"
-    />
+    // The row itself is the field, in the place and the shape the folder will have.
+    <div className="bg-card border-ring flex h-8 shrink-0 items-center gap-2 rounded-md border px-2 max-md:w-44">
+      <FolderIcon className="text-muted-foreground size-4 shrink-0" strokeWidth={1.75} />
+      <input
+        autoFocus
+        aria-label={label}
+        value={name}
+        maxLength={60}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') finish(true)
+          else if (event.key === 'Escape') finish(false)
+        }}
+        onBlur={() => finish(true)}
+        onFocus={(event) => event.target.select()}
+        placeholder="Folder name"
+        className="placeholder:text-muted-foreground w-full min-w-0 bg-transparent text-ui outline-none"
+      />
+    </div>
   )
 }

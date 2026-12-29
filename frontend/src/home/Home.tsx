@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Copy,
   Download,
+  Folder as FolderIcon,
   FolderInput,
   Globe,
   LayoutDashboard,
@@ -66,7 +67,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { useFocusVisible } from '@/focus/store'
-import { boardHref, goTo } from '@/lib/navigation'
+import { openFromPicture } from '@/lib/board-transition'
+import { boardHref } from '@/lib/navigation'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
 import { relativeTime } from '@/lib/time'
 import { useFlip } from '@/lib/useFlip'
@@ -187,7 +189,7 @@ export function Home({ boards, others }: Props) {
       setSelected(picking ? Math.max(0, Math.min(flat.length - 1, current + step)) : 0)
       setSteering(true)
     } else if (event.key === 'Enter' && picking && flat[current]) {
-      goTo(flat[current].id)
+      openFromPicture(flat[current].id)
     } else if (event.key === 'Escape' && query) {
       event.preventDefault()
       setQuery('')
@@ -491,7 +493,7 @@ function actionsFor(board: BoardSummary, demo: boolean, menu: Menu, folders: Fol
     })
   }
   return [
-    { label: 'Open', Icon: SquareArrowOutUpRight, run: () => goTo(board.id) },
+    { label: 'Open', Icon: SquareArrowOutUpRight, run: () => openFromPicture(board.id) },
     board.starred
       ? { label: 'Unstar', Icon: StarOff, run: () => menu.star(board, false) }
       : { label: 'Star', Icon: Star, run: () => menu.star(board, true) },
@@ -529,7 +531,7 @@ function openHere(event: MouseEvent<HTMLAnchorElement>, id: string) {
   // A new tab or window keeps the browser's own way.
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
   event.preventDefault()
-  goTo(id)
+  openFromPicture(id)
 }
 
 type MenuProps = { board: BoardSummary; demo: boolean; menu: Menu; folders: Folder[] }
@@ -654,7 +656,11 @@ const BoardCard = memo(function BoardCard({
         selected && 'ring-primary ring-2',
       )}
     >
-      <div aria-hidden className="bg-background m-1.5 mb-0 aspect-[8/5] overflow-hidden rounded-lg">
+      <div
+        aria-hidden
+        data-board-picture={board.id}
+        className="bg-background m-1.5 mb-0 aspect-[8/5] overflow-hidden rounded-lg"
+      >
         <Preview key={board.preview} board={board} />
       </div>
       <StarButton
@@ -754,12 +760,15 @@ function MenuItems({ kind, actions }: { kind: 'dropdown' | 'context'; actions: A
             <Icon strokeWidth={1.75} className="text-muted-foreground size-4" />
             {label}
           </SubTrigger>
-          <SubContent className="max-h-72 w-48">
+          <SubContent className="max-h-72 max-w-64 min-w-40">
             {choices.length === 0 && <Item disabled>{empty}</Item>}
             {choices.map((choice) => (
               <Fragment key={choice.key}>
                 {choice.separated && <Separator />}
                 <Item onSelect={choice.run}>
+                  {choice.key !== 'none' && (
+                    <FolderIcon strokeWidth={1.75} className="text-muted-foreground" />
+                  )}
                   <span className="truncate">{choice.label}</span>
                   {choice.checked && <Check strokeWidth={1.75} className="ml-auto" />}
                 </Item>

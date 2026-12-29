@@ -259,7 +259,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
       {selected && !readOnly && <WidthGrips />}
       <div
         className={cn(
-          'surface-resting overflow-hidden rounded-md',
+          'lifts lifts-large surface-resting overflow-hidden rounded-md',
           selected && 'ring-primary ring-2',
         )}
       >
