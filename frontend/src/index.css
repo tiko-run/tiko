@@ -486,7 +486,7 @@
 }
 /* A phone has no room for it beside the toolbar. */
 @media (width < 40rem) {
-  .react-flow .canvas-corner {
+  .react-flow .canvas-corner.react-flow__panel {
     bottom: 64px;
   }
 }
