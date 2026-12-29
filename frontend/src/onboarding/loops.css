@@ -37,16 +37,11 @@
   flex: none;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-}
-.tl-ty.story {
-  background: var(--status-done-foreground);
-}
-.tl-ty.task {
-  background: var(--status-progress-foreground);
-}
-.tl-ty.bug {
-  background: var(--destructive);
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .tl-k {
   font-family: var(--font-mono);
@@ -54,22 +49,23 @@
   color: var(--primary);
 }
 .tl-lz {
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--status-new);
-  color: var(--status-new-foreground);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
 }
-.tl-lz.progress {
-  background: var(--status-progress);
-  color: var(--status-progress-foreground);
+.tl-lz::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-new-dot);
+  content: '';
 }
-.tl-lz.done {
-  background: var(--status-done);
-  color: var(--status-done-foreground);
+.tl-lz.progress::before {
+  background: var(--status-progress-dot);
+}
+.tl-lz.done::before {
+  background: var(--status-done-dot);
 }
 
 /* Welcome: one status turns from In review to Done and back. */
@@ -95,11 +91,12 @@
   grid-area: 1 / 1;
   justify-self: start;
 }
+/* Two bare words would show through each other in a fade, so they change at once. */
 .tl-swap .done {
-  animation: tl-appear 7s infinite;
+  animation: tl-after 7s step-end infinite;
 }
 .tl-swap .progress {
-  animation: tl-appear 7s infinite reverse;
+  animation: tl-before 7s step-end infinite;
 }
 .tl-turning {
   animation: tl-glow 7s infinite;
@@ -381,6 +378,24 @@
   }
   100% {
     opacity: 0;
+  }
+}
+@keyframes tl-before {
+  0%,
+  97% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0;
+  }
+}
+@keyframes tl-after {
+  0%,
+  97% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
   }
 }
 @keyframes tl-glow {
