@@ -29,8 +29,8 @@ export type Bar = Item & {
 
 const MS_PER_DAY = 86_400_000
 
-/** Monday is 0. */
-export const weekday = (day: Day) => (day + 3) % 7
+/** Monday is 0, also before 1970, where days are negative. */
+export const weekday = (day: Day) => (((day + 3) % 7) + 7) % 7
 export const monday = (day: Day) => day - weekday(day)
 
 const month = (day: Day) => {
@@ -126,6 +126,12 @@ export function titleOf(view: View, period: Period) {
   return spanTitle(period)
 }
 
+/** The days a task takes by its tracker alone; one date stands for both ends. */
+export function trackerDays({ start, due }: Task): Span | undefined {
+  const [first, last] = [start ?? due, due ?? start]
+  return first && last ? { start: parseDay(first), end: parseDay(last) } : undefined
+}
+
 /** Where the tasks sit; `undated` have no day at all and cannot be placed. */
 export function itemsOf(tasks: Task[], dueOnly: boolean, now: Day, plan: Plan = {}) {
   const items: Item[] = []
@@ -135,6 +141,7 @@ export function itemsOf(tasks: Task[], dueOnly: boolean, now: Day, plan: Plan = 
       start: task.start ? parseDay(task.start) : undefined,
       due: task.due ? parseDay(task.due) : undefined,
     }
+    const home = trackerDays(task)
     const own = plan[taskRef(task)]
     const start = own ? own.start : tracked.start
     const due = own ? own.end : tracked.due
@@ -149,11 +156,11 @@ export function itemsOf(tasks: Task[], dueOnly: boolean, now: Day, plan: Plan = 
         start: Math.min(start ?? to, to),
         due,
         // Late is what the tracker says: planning a task further does not make it on time.
-        late: task.status_category !== 'done' && (tracked.due ?? due ?? now) < now,
+        late: task.status_category !== 'done' && tracked.due !== undefined && tracked.due < now,
         moved:
           own !== undefined &&
-          ((tracked.start !== undefined && tracked.start !== own.start) ||
-            (tracked.due !== undefined && tracked.due !== own.end)),
+          home !== undefined &&
+          (home.start !== own.start || home.end !== own.end),
       })
   }
   return { items, undated }

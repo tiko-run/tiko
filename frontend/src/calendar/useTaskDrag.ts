@@ -24,15 +24,27 @@ export function useTaskDrag(
   const dragged = useRef(false)
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
+  // What a drop writes is built on the content of that moment: others edit during a drag.
+  const plan = useRef(onPlan)
+  useEffect(() => {
+    plan.current = onPlan
+  }, [onPlan])
+  // The pointer that holds the task; another finger neither moves it nor takes a second one.
+  const holder = useRef<number | null>(null)
 
   const press = (event: PointerEvent, { task, grip, span, lane }: Press) => {
+    if (stop.current && holder.current !== event.pointerId) return
+    stop.current?.()
     dragged.current = false
     if (!onPlan || event.button !== 0) return
-    const { clientX, clientY } = event
+    const { clientX, clientY, pointerId } = event
+    holder.current = pointerId
     const held = dayAt(root.current, clientX, clientY)
     let latest: Drag | null = null
+    let cancelled = false
 
     const move = (e: globalThis.PointerEvent) => {
+      if (e.pointerId !== pointerId || cancelled) return
       if (!dragged.current && Math.hypot(e.clientX - clientX, e.clientY - clientY) < SLOP) return
       dragged.current = true
       const day = dayAt(root.current, e.clientX, e.clientY)
@@ -42,20 +54,28 @@ export function useTaskDrag(
       latest = { task, lane, ...days }
       setDrag(latest)
     }
-    const finish = () => {
+    const finish = (e: globalThis.PointerEvent) => {
+      if (e.pointerId !== pointerId) return
       stop.current?.()
       // After the click of this release.
       setTimeout(() => (dragged.current = false))
       if (latest && (latest.start !== span.start || latest.end !== span.end))
-        onPlan(task, { start: latest.start, end: latest.end })
+        plan.current?.(task, { start: latest.start, end: latest.end })
     }
-    // Before the expanded view's own Esc, which would close it.
+    // Before the expanded view's own Esc, which would close it. The press lasts until its
+    // release, whose click must not open the task either.
     const cancel = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || cancelled) return
       e.stopPropagation()
-      stop.current?.()
+      cancelled = true
+      latest = null
+      setDrag(null)
     }
-    const abort = () => stop.current?.()
+    const abort = (e: globalThis.PointerEvent) => {
+      if (e.pointerId !== pointerId) return
+      stop.current?.()
+      dragged.current = false
+    }
     stop.current = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', finish)

@@ -37,12 +37,17 @@ export function hasMixedSources(nodes: AppNode[], defaultSource: string) {
 /**
  * Refs of the tasks a module that draws the whole board shows, as one string that stays equal
  * while elements only move. Empty when no such module is on the board. What a frame hides is
- * left out: the calendar must not give it away.
+ * left out: the calendar must not give it away. So are the tasks such a module holds itself:
+ * they belong to it alone, and another one must not lose them when they leave the first.
  */
 export function boardRefs(nodes: AppNode[]) {
-  if (!nodes.some((n) => n.type === 'module' && findModule(n.data.kind)?.boardTasks)) return ''
+  const drawsAll = (n: AppNode) =>
+    n.type === 'module' && Boolean(findModule(n.data.kind)?.boardTasks)
+  if (!nodes.some(drawsAll)) return ''
   const hidden = hiddenIds(nodes)
-  const refs = nodes.filter((n) => !hidden.has(n.id)).flatMap((n) => nodeTasks(n).map(taskRef))
+  const refs = nodes
+    .filter((n) => !hidden.has(n.id) && !drawsAll(n))
+    .flatMap((n) => nodeTasks(n).map(taskRef))
   return [...new Set(refs)].join('\n')
 }
 

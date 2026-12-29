@@ -1,6 +1,7 @@
 import { dateOf, dayName, dueCounts, monthName, monthsOf, weekday, weeksOf } from '@/calendar/grid'
 import type { Period } from '@/calendar/grid'
-import { Week, type Density } from '@/calendar/Week'
+import { minWeek, type Density } from '@/calendar/density'
+import { Week } from '@/calendar/Week'
 import type { Day } from '@/modules/gantt/timeline'
 import { cn } from '@/lib/utils'
 
@@ -17,6 +18,7 @@ type Props = Omit<
 const TITLE = 28
 // Every month has room for six weeks, so their rows line up side by side.
 const WEEKS = 6
+const MIN_HEAT = 16
 
 /** How many months stand side by side, and how much of a task each day can show. */
 function layout(count: number, width: number): { columns: number; density: Density | 'heat' } {
@@ -31,11 +33,15 @@ export function Months({ period, width, height, onMonth, ...week }: Props) {
   const { columns, density } = layout(months.length, width)
   const rows = Math.ceil(months.length / columns)
   // Hairlines between the months take a pixel each.
-  const row = Math.floor(((height - (rows - 1)) / rows - TITLE) / WEEKS)
+  const fits = Math.floor(((height - (rows - 1)) / rows - TITLE) / WEEKS)
+  const row = Math.max(fits, density === 'heat' ? MIN_HEAT : minWeek(density))
   const counts = density === 'heat' ? dueCounts(week.items) : undefined
   return (
     <div
-      className="bg-border grid min-w-0 flex-1 gap-px"
+      className={cn(
+        'bg-border grid min-w-0 flex-1 gap-px',
+        row > fits && 'nowheel overflow-y-auto',
+      )}
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
       {months.map((month) => (

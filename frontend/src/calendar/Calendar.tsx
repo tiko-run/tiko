@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/tasks'
 import { AddTask, type Adding } from '@/calendar/AddTask'
+import { DatesPopover } from '@/calendar/DatesPopover'
 import { DayList } from '@/calendar/DayList'
+import { minWeek } from '@/calendar/density'
 import type { CalendarEdit } from '@/calendar/edit'
 import { itemsOf, periodOf, titleOf, weeksOf } from '@/calendar/grid'
 import { isOff, trackersOf } from '@/calendar/groups'
@@ -76,8 +78,9 @@ export function Calendar(props: Props) {
     end: parseDay(settings.range.end),
   }
   const within = settings.view === 'custom' && range ? `${range.start}:${range.end}` : undefined
-  const peek = place.peek?.over === settings.view ? place.peek : undefined
-  // Another view picked since: coming back to the first one must not bring the day back.
+  const peek =
+    place.peek?.over === settings.view && place.within === within ? place.peek : undefined
+  // Another view or other dates picked since: coming back to the first one must not bring the day back.
   const stale = place.peek !== undefined && !peek
   useEffect(() => {
     if (stale) onPlace({ peek: undefined })
@@ -95,6 +98,11 @@ export function Calendar(props: Props) {
   const weeks = weeksOf(period)
   const months = LONG.includes(view) || weeks.length > MAX_WEEKS
   const body = height - BAR
+  // Many weeks in a low calendar: smaller bars first, then it scrolls.
+  const fits = (body - HEAD) / weeks.length
+  const density =
+    weeks.length <= 2 && width >= 640 ? 'roomy' : fits < minWeek('compact') ? 'small' : 'compact'
+  const week = Math.max(fits, minWeek(density))
   const chips: Chips = { open, onOpen: setOpen, plan, edit, press, wasDrag }
   const onAdd = (next: Adding) => {
     if (!closes.current) setAdding(next)
@@ -104,10 +112,17 @@ export function Calendar(props: Props) {
   return (
     <div
       ref={root}
-      className={cn('bg-card flex flex-col text-[13px]', drag && 'cursor-grabbing select-none')}
+      className={cn(
+        'bg-card flex max-h-full max-w-full flex-col text-[13px]',
+        drag && 'cursor-grabbing select-none',
+      )}
       style={{ width, height }}
       onPointerDownCapture={() => {
         closes.current = document.querySelector('[data-slot="popover-content"]') !== null
+      }}
+      // A key press closes nothing under the pointer, so it always adds.
+      onKeyDownCapture={() => {
+        closes.current = false
       }}
     >
       <div className="flex shrink-0 items-center gap-1 border-b px-2" style={{ height: BAR }}>
@@ -140,10 +155,17 @@ export function Calendar(props: Props) {
           </Button>
         )}
         {props.ownViews && (
-          <ViewMenu
-            settings={settings}
-            onView={(next) => onSettings({ ...settings, view: next })}
-          />
+          <>
+            <ViewMenu
+              settings={settings}
+              onView={(next) => onSettings({ ...settings, view: next })}
+            />
+            <DatesPopover
+              settings={settings}
+              onRange={(next) => onSettings({ ...settings, view: 'custom', range: next })}
+              iconOnly
+            />
+          </>
         )}
         <ProjectFilter
           trackers={trackers}
@@ -158,9 +180,11 @@ export function Calendar(props: Props) {
         ) : months ? (
           <Months {...shared} {...{ period, width }} height={body} onMonth={look('month')} />
         ) : (
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            className={cn('flex min-w-0 flex-1 flex-col', week > fits && 'nowheel overflow-y-auto')}
+          >
             <div
-              className="text-muted-foreground grid shrink-0 grid-cols-7 border-b text-xs font-medium"
+              className="text-muted-foreground bg-card sticky top-0 z-20 grid shrink-0 grid-cols-7 border-b text-xs font-medium"
               style={{ height: HEAD }}
             >
               {WEEKDAYS.map((weekday) => (
@@ -175,8 +199,8 @@ export function Calendar(props: Props) {
                 {...shared}
                 first={first}
                 within={period}
-                height={(body - HEAD) / weeks.length}
-                density={weeks.length <= 2 && width >= 640 ? 'roomy' : 'compact'}
+                height={week}
+                density={density}
               />
             ))}
           </div>

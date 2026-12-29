@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import type { CalendarSettings, Place } from '@/calendar/settings'
+import { useAddressBoard } from '@/lib/navigation'
 
 /** Where a person is in a calendar; `settings` are a viewer's own, who cannot save them. */
 type Kept = Place & { settings?: CalendarSettings }
@@ -9,8 +10,8 @@ const places = new Map<string, Kept>()
 const listeners = new Set<() => void>()
 const START: Kept = {}
 
-export function setPlace(id: string, next: Kept) {
-  places.set(id, { ...places.get(id), ...next })
+function setPlace(key: string, next: Kept) {
+  places.set(key, { ...places.get(key), ...next })
   for (const listener of listeners) listener()
 }
 
@@ -19,6 +20,9 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener)
 }
 
-export function usePlace(id: string): Kept {
-  return useSyncExternalStore(subscribe, () => places.get(id) ?? START)
+export function usePlace(id: string): [Kept, (next: Kept) => void] {
+  // A copy of a board keeps the ids of its elements.
+  const key = `${useAddressBoard() ?? ''}:${id}`
+  const place = useSyncExternalStore(subscribe, () => places.get(key) ?? START)
+  return [place, useCallback((next) => setPlace(key, next), [key])]
 }

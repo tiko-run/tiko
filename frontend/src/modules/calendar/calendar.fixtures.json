@@ -1,0 +1,61 @@
+{
+  "valid": [
+    { "name": "empty", "content": {} },
+    {
+      "name": "one planned day",
+      "content": { "plan": { "jira:DEV-1": { "start": "2026-12-28", "end": "2026-12-28" } } }
+    },
+    {
+      "name": "own dates",
+      "content": { "view": "custom", "range": { "start": "2026-12-28", "end": "2027-01-10" } }
+    },
+    {
+      "name": "own dates kept under another view",
+      "content": { "view": "week", "range": { "start": "2026-01-01", "end": "2027-01-02" } }
+    },
+    {
+      "name": "everything set",
+      "content": {
+        "view": "half",
+        "dueOnly": true,
+        "hideDone": true,
+        "off": ["linear", "jira:DEV"],
+        "tasks": [{ "key": "DEV-1", "source": "jira" }]
+      }
+    },
+    { "name": "as much as fits", "content": {}, "off": 200, "tasks": 500, "plan": 500 }
+  ],
+  "invalid": [
+    { "name": "unknown view", "content": { "view": "decade" } },
+    { "name": "custom view without dates", "content": { "view": "custom" } },
+    {
+      "name": "dates over a year apart",
+      "content": { "view": "custom", "range": { "start": "2026-01-01", "end": "2027-01-03" } }
+    },
+    {
+      "name": "dates backwards",
+      "content": { "range": { "start": "2026-12-28", "end": "2026-12-27" } }
+    },
+    {
+      "name": "plan backwards",
+      "content": { "plan": { "jira:DEV-1": { "start": "2026-12-28", "end": "2026-12-27" } } }
+    },
+    {
+      "name": "no such day",
+      "content": { "plan": { "jira:DEV-1": { "start": "2026-02-30", "end": "2026-03-01" } } }
+    },
+    {
+      "name": "plan for no task",
+      "content": { "plan": { "": { "start": "2026-12-28", "end": "2026-12-28" } } }
+    },
+    { "name": "empty name switched off", "content": { "off": [""] } },
+    { "name": "task without a tracker", "content": { "tasks": [{ "key": "DEV-1" }] } },
+    {
+      "name": "tracker with a bad name",
+      "content": { "tasks": [{ "key": "DEV-1", "source": "Jira!" }] }
+    },
+    { "name": "too many switched off", "content": {}, "off": 201 },
+    { "name": "too many tasks", "content": {}, "tasks": 501 },
+    { "name": "too many planned", "content": {}, "plan": 501 }
+  ]
+}

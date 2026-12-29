@@ -40,6 +40,8 @@ test('a period holds its day, and the days around it lead to its neighbours', ()
     '2026-12-21',
     '2026-12-28',
   ])
+  // Days before 1970 are negative.
+  expect(range('week', parseDay('1969-12-24'))).toBe('1969-12-22 1969-12-28')
 })
 
 test('own dates repeat end to end both ways', () => {
@@ -165,6 +167,14 @@ test('days set here place a task, and the tracker still says whether it is late'
     ['LATE', 0, 2, true, true],
     ['NONE', 0, 0, false, false],
     ['SAME', 0, 1, false, false],
+  ])
+  // A start added here differs from a tracker that has only the due date, and a plan that has
+  // passed is not a missed deadline.
+  const added = { 'jira:DUE': { start: NOW, end: NOW + 1 }, 'jira:PAST': { start: 1, end: 2 } }
+  const more = itemsOf([task('DUE', undefined, '2026-12-29'), task('PAST')], false, NOW, added)
+  expect(more.items.map((i) => [i.task.key, i.late, i.moved])).toEqual([
+    ['DUE', false, true],
+    ['PAST', false, false],
   ])
   // Shown on its last day alone, it still knows the days it moves with.
   const [due] = itemsOf(tasks, true, NOW, plan).items

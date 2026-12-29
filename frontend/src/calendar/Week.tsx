@@ -8,6 +8,7 @@ import {
   type Period,
 } from '@/calendar/grid'
 import type { Adding } from '@/calendar/AddTask'
+import { GAP, LANE, MORE, TOP, type Density } from '@/calendar/density'
 import type { Drag } from '@/calendar/edit'
 import { TaskChip, type Chips } from '@/calendar/TaskChip'
 import { taskRef } from '@/canvas/tasks-context'
@@ -15,9 +16,6 @@ import { formatDate, formatSpan, parseDay, type Day, type Grip } from '@/modules
 import { cn } from '@/lib/utils'
 import { shortKey } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
-
-/** Two lines with the key and who has the task, one, a smaller one, or a bare stripe. */
-export type Density = 'roomy' | 'compact' | 'small' | 'slim'
 
 type Props = {
   chips: Chips
@@ -34,12 +32,6 @@ type Props = {
   now: Day
   onDay: (day: Day) => void
 }
-
-const LANE = { roomy: 42, compact: 20, small: 16, slim: 5 }
-const GAP = { roomy: 4, compact: 2, small: 2, slim: 2 }
-const TOP = { roomy: 26, compact: 26, small: 20, slim: 18 }
-// The line under the bars for "+3"; stripes have no room for it.
-const MORE = { roomy: 18, compact: 18, small: 16, slim: 0 }
 
 const FILL = {
   new: 'bg-status-new text-status-new-foreground',
@@ -65,7 +57,7 @@ export function Week(props: Props) {
   const lanes = Math.max(1, Math.floor((height - top - MORE[density]) / lane))
   const { bars, more } = placeWeek(items, first, lanes, cut ? within : undefined)
   return (
-    <div className={cn('relative', !cut && 'border-b last:border-b-0')} style={{ height }}>
+    <div className={cn('relative shrink-0', !cut && 'border-b last:border-b-0')} style={{ height }}>
       <div className="grid h-full grid-cols-7">
         {more.map((hidden, column) => {
           const day = first + column
@@ -116,7 +108,8 @@ export function Week(props: Props) {
         })}
       </div>
       {bars.map((bar) => {
-        const chip = `${first}:${taskRef(bar.task)}`
+        // Two months side by side can both hold a part of this week.
+        const chip = `${within.first}:${first}:${taskRef(bar.task)}`
         return (
           <TaskChip
             key={chip}

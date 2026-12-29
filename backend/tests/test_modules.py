@@ -49,23 +49,39 @@ def test_a_calendar_keeps_how_it_shows_tasks_and_its_own():
     assert task_refs(doc([module("c", "calendar", own)]), "demo") == ["jira:DEV-1"]
 
 
-@pytest.mark.parametrize(
-    "content",
-    [
-        {"view": "decade"},
-        {"view": "custom"},
-        {"view": "custom", "range": {"start": "2026-01-01", "end": "2027-01-03"}},
-        {"off": [""]},
-        {"off": ["jira"] * 201},
-        {"tasks": [{"key": "DEV-1"}]},
-        {"plan": {"jira:DEV-1": {"start": "2026-12-28", "end": "2026-12-27"}}},
-        {"tasks": [{"key": "no key", "source": "jira"}]},
-        {"tasks": [{"key": "DEV-1", "source": "jira"}] * 501},
-    ],
+CALENDARS = json.loads(
+    (Path(__file__).parents[2] / "frontend/src/modules/calendar/calendar.fixtures.json").read_text()
 )
-def test_a_calendar_refuses_what_it_cannot_show(content):
+
+
+def filled(case: dict) -> dict:
+    """`off`, `tasks` and `plan` say how many entries to fill in, as schema.test.ts does."""
+    day = {"start": "2026-12-28", "end": "2026-12-28"}
+    content = dict(case["content"])
+    if count := case.get("off"):
+        content["off"] = [f"jira:P{i}" for i in range(count)]
+    if count := case.get("tasks"):
+        content["tasks"] = [{"key": f"DEV-{i + 1}", "source": "jira"} for i in range(count)]
+    if count := case.get("plan"):
+        content["plan"] = {f"jira:DEV-{i + 1}": day for i in range(count)}
+    return content
+
+
+# The web app reads the same examples (frontend/src/modules/calendar/schema.test.ts).
+@pytest.mark.parametrize("case", CALENDARS["valid"], ids=lambda case: case["name"])
+def test_a_calendar_takes_what_it_can_show(case):
+    assert validate_module("calendar", filled(case))
+
+
+@pytest.mark.parametrize("case", CALENDARS["invalid"], ids=lambda case: case["name"])
+def test_a_calendar_refuses_what_it_cannot_show(case):
     with pytest.raises(ValueError, match="calendar: "):
-        validate_module("calendar", content)
+        validate_module("calendar", filled(case))
+
+
+def test_a_calendar_refuses_a_key_its_tracker_cannot_have():
+    with pytest.raises(ValueError, match="calendar: "):
+        validate_module("calendar", {"tasks": [{"key": "no key", "source": "jira"}]})
 
 
 def test_unknown_kind_passes_through():

@@ -2,6 +2,8 @@ import { Undo2, X } from 'lucide-react'
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import type { Task } from '@/api/tasks'
 import type { CalendarEdit, Press } from '@/calendar/edit'
+import { trackerDays } from '@/calendar/grid'
+import { PlanDays } from '@/calendar/PlanDays'
 import type { Plan } from '@/calendar/settings'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
 import { taskRef } from '@/canvas/tasks-context'
@@ -36,6 +38,7 @@ type Props = {
 export function TaskChip({ chips, id, task, label, children, ...button }: Props) {
   const { open, onOpen, plan, edit, wasDrag } = chips
   const days = plan[taskRef(task)]
+  const shown = days ?? trackerDays(task)
   const unplan = edit?.unplanOf(task)
   const remove = edit?.removeOf(task)
   return (
@@ -76,6 +79,13 @@ export function TaskChip({ chips, id, task, label, children, ...button }: Props)
             </div>
           }
         />
+        {edit && shown && (
+          <PlanDays
+            key={`${shown.start}:${shown.end}`}
+            days={shown}
+            onPlan={(next) => edit.onPlan(task, next)}
+          />
+        )}
       </PopoverContent>
     </Popover>
   )

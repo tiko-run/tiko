@@ -57,7 +57,7 @@ export type ModuleDef<C> = {
   expandable?: boolean
   /** A viewer may use its controls: what they change stays with them and is not saved. */
   viewerUse?: boolean
-  /** Draws the tasks the board already holds, from `BoardTasksContext`. */
+  /** Draws the tasks of the board's cards and other modules, from `BoardTasksContext`. */
   boardTasks?: boolean
   /** Expanded: width of the columns that stay put; the sideways scroll bar starts after them. */
   expandedInset?: (content: C, planning: PlanningState, width: number) => number

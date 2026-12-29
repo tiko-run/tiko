@@ -7,7 +7,7 @@ import type { Task } from '@/api/tasks'
 import { findModule } from '@/modules/registry'
 import { boardRefs, tasksOf } from '@/canvas/node-tasks'
 import { ReadOnlyContext } from '@/canvas/readonly'
-import { BoardTasksContext, indexTasks } from '@/canvas/tasks-context'
+import { BoardTasksContext, indexTasks, TasksContext } from '@/canvas/tasks-context'
 import type { AppNode } from '@/canvas/types'
 import { addOn, planned, unplanned } from '@/modules/calendar/add'
 import { CalendarControls } from '@/modules/calendar/CalendarControls'
@@ -40,6 +40,7 @@ const tasks = [
   { ...task('DEV-5', 'Secret', null, '2026-12-30'), state: 'private' as const },
 ]
 
+const ALL = indexTasks(Object.fromEntries(tasks.map((t) => [t.key, t])), 'jira')
 const DEFAULTS = findModule('calendar')!.defaults() as CalendarContent
 let saved: CalendarContent
 let id = 0
@@ -51,24 +52,26 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-function Module({ readOnly }: { readOnly: boolean }) {
+function Module({ readOnly, board = tasks }: { readOnly: boolean; board?: Task[] }) {
   const [content, setContent] = useState(saved)
   return (
     <QueryClientProvider client={new QueryClient()}>
       <ReactFlowProvider>
         <ReadOnlyContext.Provider value={readOnly}>
-          <BoardTasksContext.Provider value={tasks}>
-            <CalendarModule
-              id={`calendar-${id}`}
-              content={content}
-              width={960}
-              height={640}
-              selected={false}
-              expanded={false}
-              onChange={(next) => setContent((saved = next))}
-              host={{ addTasks: () => {} } as unknown as ModuleHost}
-            />
-          </BoardTasksContext.Provider>
+          <TasksContext.Provider value={ALL}>
+            <BoardTasksContext.Provider value={board}>
+              <CalendarModule
+                id={`calendar-${id}`}
+                content={content}
+                width={960}
+                height={640}
+                selected={false}
+                expanded={false}
+                onChange={(next) => setContent((saved = next))}
+                host={{ addTasks: () => {} } as unknown as ModuleHost}
+              />
+            </BoardTasksContext.Provider>
+          </TasksContext.Provider>
         </ReadOnlyContext.Provider>
       </ReactFlowProvider>
     </QueryClientProvider>
@@ -151,7 +154,46 @@ test('a viewer changes the view for themselves and saves nothing', () => {
   fireEvent.keyDown(screen.getByRole('button', { name: 'View: Month' }), { key: 'Enter' })
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'Week' }))
   expect(screen.getByRole('heading', { name: 'Dec 28, 2026 – Jan 3, 2027' })).toBeTruthy()
+  press('Dates')
+  press('2 weeks')
+  expect(screen.getByRole('heading', { name: 'Dec 28, 2026 – Jan 10, 2027' })).toBeTruthy()
+  press(/DEV-1 Load test/)
+  expect(screen.queryByRole('form', { name: 'Days' })).toBeNull()
   expect(saved).toBe(DEFAULTS)
+})
+
+test('a task takes other days from its mini-card, without a pointer', () => {
+  show()
+  press(/DEV-1 Load test/)
+  expect(screen.getByRole('button', { name: 'Set days' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.change(screen.getByLabelText('end'), { target: { value: '2026-12-28' } })
+  expect(screen.getByRole('alert')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('end'), { target: { value: '2027-01-06' } })
+  press('Set days')
+  expect(saved.plan).toEqual({ 'jira:DEV-1': { start: '2026-12-29', end: '2027-01-06' } })
+})
+
+test('a copy of the board opens its calendar on its own days', () => {
+  window.history.replaceState(null, '', '/?board=one')
+  const first = show()
+  press('Later')
+  expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy()
+  first.unmount()
+  window.history.replaceState(null, '', '/?board=copy')
+  const copy = show()
+  expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
+  copy.unmount()
+  window.history.replaceState(null, '', '/?board=one')
+  show()
+  expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy()
+  window.history.replaceState(null, '', '/')
+})
+
+test('a calendar draws its own tasks, which the board does not hand to another one', () => {
+  saved = { ...DEFAULTS, tasks: [{ key: 'DEV-1', source: 'jira' }] }
+  render(<Module readOnly={false} board={[]} />)
+  expect(screen.getByRole('button', { name: /DEV-1 Load test/ })).toBeTruthy()
+  expect(screen.queryByText('Fix rounding')).toBeNull()
 })
 
 test('a task of its own can be removed; one from a card cannot', () => {
@@ -230,8 +272,9 @@ test('the board gives each task once and nothing a frame hides', () => {
     { id: 'g', type: 'module', ...at, data: { kind: 'gantt', content: gantt } },
   ] as AppNode[]
   expect(boardRefs(nodes)).toBe('')
-  const calendar = { id: 'c', type: 'module', ...at, data: { kind: 'calendar', content: {} } }
+  // What a calendar holds itself stays with it.
+  const content = { tasks: [{ key: 'DEV-4', source: 'jira' }] }
+  const calendar = { id: 'c', type: 'module', ...at, data: { kind: 'calendar', content } }
   const refs = boardRefs([...nodes, calendar as AppNode])
-  const index = indexTasks(Object.fromEntries(tasks.map((t) => [t.key, t])), 'jira')
-  expect(tasksOf(refs, index).map((t) => t.key)).toEqual(['DEV-1'])
+  expect(tasksOf(refs, ALL).map((t) => t.key)).toEqual(['DEV-1'])
 })

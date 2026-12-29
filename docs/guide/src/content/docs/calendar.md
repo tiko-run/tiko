@@ -28,6 +28,7 @@ Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the boar
 
 - **Drag a task** to other days, or **drag either end** to make it longer or shorter, over a week's end too.
 - Press `Esc` while you drag to put it back, or undo it later.
+- **Without a mouse**, open the task with `Enter`, type its start and end, and press **Set days**.
 
 Until you move a task, it follows the dates in your tracker. Which fields they come from is on each tracker's page, such as [Jira](../jira-data-center/#start-and-due-dates). Days you set here are a plan, the same for everyone on the board. A dashed amber outline means the plan and the tracker disagree: click the task to see both, and press **Tracker dates** to go back. A task late in your tracker stays red wherever you move it.
 
@@ -45,6 +46,6 @@ Days you set on the calendar stay on this board. Dates you plan in a Gantt stay 
 
 ## On a shared board
 
-The tasks, their days, the view and the projects you switch off are the same for everyone on the board. What you have open, such as next month or a single day, is only yours. Someone who can only view the board changes all of it for themselves, and nothing is saved.
+The tasks, their days, the view and the projects you switch off are the same for everyone on the board. What you have open, such as next month or a single day, is only yours. Someone who can only view the board can still move through it, pick another view or dates and switch projects off for themselves; nothing of that is saved. Adding tasks and changing their days needs edit access.
 
 Each person sees the tasks their own tracker access lets them read, as with cards. Cards in a frame that [hides its content](../on-the-board/#run-a-retro) stay off the calendar until the frame shows them.

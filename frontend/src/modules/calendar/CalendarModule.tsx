@@ -4,11 +4,12 @@ import { Calendar } from '@/calendar/Calendar'
 import type { CalendarEdit } from '@/calendar/edit'
 import type { Plan } from '@/calendar/settings'
 import { ReadOnlyContext } from '@/canvas/readonly'
-import { BoardTasksContext, taskRef } from '@/canvas/tasks-context'
+import { BoardTasksContext, TasksContext, taskRef } from '@/canvas/tasks-context'
 import { CardSources } from '@/canvas/Toolbar'
 import { addOn, planned, unplanned } from '@/modules/calendar/add'
-import { setPlace, usePlace } from '@/modules/calendar/place'
-import { MAX_TASKS, type CalendarContent } from '@/modules/calendar/schema'
+import { refusal } from '@/modules/calendar/limits'
+import { usePlace } from '@/modules/calendar/place'
+import type { CalendarContent } from '@/modules/calendar/schema'
 import { parseDay } from '@/modules/gantt/timeline'
 import type { ModuleViewProps } from '@/modules/types'
 
@@ -29,26 +30,37 @@ export function CalendarModule({
   onChange,
   host,
 }: ModuleViewProps<CalendarContent>) {
-  const tasks = useContext(BoardTasksContext)
+  const board = useContext(BoardTasksContext)
+  const known = useContext(TasksContext)
+  const tasks = useMemo(
+    () => [...new Set([...board, ...content.tasks.flatMap((own) => known[taskRef(own)] ?? [])])],
+    [board, known, content.tasks],
+  )
   const readOnly = useContext(ReadOnlyContext)
-  const { settings, ...place } = usePlace(id)
+  const [{ settings, ...place }, setPlace] = usePlace(id)
   const plan = useMemo(() => planOf(content), [content])
 
   const save = (next: CalendarContent | null) => {
-    if (next) onChange(next)
-    else toast.error(`A calendar holds up to ${MAX_TASKS} tasks`)
-    return next !== null
+    const reason = refusal(content, next)
+    if (reason) toast.error(reason)
+    else if (next) onChange(next)
+    return !reason
   }
   const edit: CalendarEdit = {
-    addForm: (day, done) => (
-      <CardSources
-        onAdd={(list) => {
-          if (save(addOn(content, tasks, list, day))) host.addTasks(list)
-        }}
-        onDone={done}
-        listBelow
-      />
-    ),
+    addForm: (day, done) => {
+      let added = true
+      return (
+        <CardSources
+          onAdd={(list) => {
+            added = save(addOn(content, board, list, day))
+            if (added) host.addTasks(list)
+          }}
+          // What did not fit stays in the field.
+          onDone={() => added && done()}
+          listBelow
+        />
+      )
+    },
     onPlan: (task, days) => save(planned(content, task, days)),
     unplanOf: (task) =>
       taskRef(task) in content.plan ? () => onChange(unplanned(content, task)) : undefined,
@@ -64,10 +76,10 @@ export function CalendarModule({
       tasks={tasks}
       settings={(readOnly && settings) || content}
       onSettings={(next) =>
-        readOnly ? setPlace(id, { settings: next }) : onChange({ ...content, ...next })
+        readOnly ? setPlace({ settings: next }) : save({ ...content, ...next })
       }
       place={place}
-      onPlace={(next) => setPlace(id, next)}
+      onPlace={setPlace}
       width={width}
       height={height}
       plan={plan}
