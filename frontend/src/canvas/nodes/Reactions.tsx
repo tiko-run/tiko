@@ -137,7 +137,7 @@ function Chip({
       onClick={onToggle}
       className={cn(
         TAB,
-        'gap-1 text-[11px] tabular-nums',
+        'gap-1 text-label tabular-nums',
         onToggle ? 'hover:text-primary' : 'cursor-default',
         // Tinted but solid: the board's dots must not show through.
         own &&
@@ -222,7 +222,7 @@ function WhoReacted({
                     name: names.get(person.id) ?? person.name,
                     color: colorOf(person.id),
                   }}
-                  className="size-5 text-[9px]"
+                  className="size-5 text-mark"
                 />
               ) : (
                 <span className="bg-muted text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded-full">

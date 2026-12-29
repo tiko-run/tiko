@@ -138,7 +138,7 @@ export function Placeholder() {
       aria-hidden
       data-depth={place.depth}
       className={cn(
-        'pointer-events-none absolute right-1 z-10 rounded-sm border border-dashed px-1 text-[12px]',
+        'pointer-events-none absolute right-1 z-10 rounded-sm border border-dashed px-1 text-caption',
         place.fits
           ? 'bg-accent border-primary/40'
           : 'border-destructive text-destructive bg-destructive/5',
@@ -182,10 +182,10 @@ export const DragGhost = forwardRef<
         </div>
       ))}
       {extra > 0 && (
-        <div className="text-muted-foreground px-2 py-1 text-[12px]">+ {extra} more</div>
+        <div className="text-muted-foreground px-2 py-1 text-caption">+ {extra} more</div>
       )}
       {ghost.outside && (
-        <div className="text-muted-foreground px-2 py-1 text-[12px]">
+        <div className="text-muted-foreground px-2 py-1 text-caption">
           {ghost.count > 1 ? `${ghost.count} rows to the board` : 'Drop on the board'}
         </div>
       )}

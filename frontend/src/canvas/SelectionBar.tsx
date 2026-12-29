@@ -610,7 +610,7 @@ function FontInput({ value, onPick }: { value?: number; onPick: (font: number) =
       max={FONT_MAX}
       aria-label="Text size in pixels"
       placeholder="Mixed"
-      className="h-8 w-16 text-[13px] tabular-nums"
+      className="h-8 w-16 text-ui tabular-nums"
       value={draft ?? value ?? ''}
       onChange={(event) => {
         setDraft(event.target.value)

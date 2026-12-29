@@ -28,10 +28,10 @@ function PresenceRing({ users }: { users: PresenceUser[] }) {
         style={{ scale: 1 / zoom }}
       >
         {users.slice(0, SHOWN).map((user) => (
-          <Avatar key={user.id} user={user} className="ring-card -ml-1 size-4 text-[8px] ring-1" />
+          <Avatar key={user.id} user={user} className="ring-card -ml-1 size-4 text-mark ring-1" />
         ))}
         {rest > 0 && (
-          <span className="bg-muted text-muted-foreground ring-card -ml-1 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[8px] font-semibold ring-1">
+          <span className="bg-muted text-muted-foreground ring-card -ml-1 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-mark font-semibold ring-1">
             +{rest}
           </span>
         )}

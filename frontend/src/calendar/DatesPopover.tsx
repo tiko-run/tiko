@@ -74,7 +74,7 @@ export function DatesPopover({ settings: { range }, onRange, side, iconOnly }: P
           </div>
           <DayFields value={draft} onChange={setDraft} />
           {!valid && (
-            <p role="alert" className="text-destructive text-[13px]">
+            <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most a year apart.
             </p>
           )}

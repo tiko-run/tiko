@@ -182,7 +182,7 @@ function LinkForm({
           }}
         />
         {wrong && (
-          <p id="link-wrong" className="text-destructive text-[12px]">
+          <p id="link-wrong" className="text-destructive text-caption">
             Enter a web or mail address.
           </p>
         )}
@@ -206,7 +206,7 @@ function LinkForm({
                 size="sm"
                 variant={words === text ? 'secondary' : 'ghost'}
                 aria-pressed={words === text}
-                className="h-6 px-2 text-[12px]"
+                className="h-6 px-2 text-caption"
                 onClick={() => {
                   setWords(text)
                   // Ready to be typed over, and Enter saves.

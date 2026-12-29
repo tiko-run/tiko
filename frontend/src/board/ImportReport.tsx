@@ -84,9 +84,7 @@ export function ImportReport({
         <CircleCheck className="text-primary mt-0.5 size-4 shrink-0" strokeWidth={2} />
         <div className="flex-1">
           <p className="text-sm font-medium">Board imported</p>
-          {moved.length > 0 && (
-            <p className="text-muted-foreground text-[13px]">{moved.join(' · ')}</p>
-          )}
+          {moved.length > 0 && <p className="text-muted-foreground text-ui">{moved.join(' · ')}</p>}
         </div>
         <Button size="icon-xs" variant="ghost" aria-label="Close" onClick={onClose}>
           <X />
@@ -95,7 +93,7 @@ export function ImportReport({
       {items.length > 0 && (
         <ul className="flex flex-col gap-2 border-t pt-3">
           {items.map((item) => (
-            <li key={item.key} className="flex flex-col items-start gap-1 text-[13px]">
+            <li key={item.key} className="flex flex-col items-start gap-1 text-ui">
               <span>{item.text}</span>
               {item.action && (
                 <Button

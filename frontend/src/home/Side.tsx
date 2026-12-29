@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { cn } from 'cn'
+import { cn } from '@/lib/utils'
 import { samePlace, type Place } from './list'
 import { useCreateFolder, useDeleteFolder, useRenameFolder } from './organize'
 
@@ -76,7 +76,7 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
       {entry('all', 'All boards', <LayoutDashboard strokeWidth={1.75} />, counts.all)}
       {entry('starred', 'Starred', <Star strokeWidth={1.75} />, counts.starred)}
       <div className="hidden items-center justify-between pt-4 pb-1 pl-2 md:flex">
-        <span className="text-muted-foreground text-[12px] font-medium">Folders</span>
+        <span className="text-muted-foreground text-caption font-medium">Folders</span>
         {plus('')}
       </div>
       {folders.map((folder) =>
@@ -153,7 +153,7 @@ function Entry({ chosen, onChoose, onDropBoard, icon, label, count, menu }: Entr
   return (
     <div
       className={cn(
-        'group relative flex h-8 shrink-0 items-center rounded-md border text-[13px] md:border-transparent',
+        'group relative flex h-8 shrink-0 items-center rounded-md border text-ui md:border-transparent',
         chosen ? 'bg-accent font-medium' : 'hover:bg-accent/60',
         over && 'bg-accent ring-primary ring-1 ring-dashed',
       )}
@@ -182,7 +182,7 @@ function Entry({ chosen, onChoose, onDropBoard, icon, label, count, menu }: Entr
         <span className="truncate">{label}</span>
         <span
           className={cn(
-            'text-muted-foreground ml-auto pl-2 text-[12px] font-normal tabular-nums',
+            'text-muted-foreground ml-auto pl-2 text-caption font-normal tabular-nums',
             menu && 'md:group-focus-within:hidden md:group-hover:hidden',
           )}
         >
@@ -225,7 +225,7 @@ function FolderField({ initial, label, onSave, onDone }: FieldProps) {
       }}
       onBlur={() => finish(true)}
       onFocus={(event) => event.target.select()}
-      className="h-7 w-40 shrink-0 text-[13px] md:w-auto"
+      className="h-7 w-40 shrink-0 text-ui md:w-auto"
     />
   )
 }

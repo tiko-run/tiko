@@ -206,7 +206,7 @@ function Ghost({ span, axis }: { span: Span; axis: Axis }) {
   return (
     <div
       aria-hidden
-      className="border-primary bg-accent pointer-events-none absolute top-1.5 h-[22px] rounded-[4px] border border-dashed"
+      className="border-primary bg-accent pointer-events-none absolute top-1.5 h-[22px] rounded-control border border-dashed"
       style={{ left: box.left, width: Math.max(box.width, 4) }}
     />
   )
@@ -371,7 +371,7 @@ function StageBar({
             onKeyDown={key}
             {...handlers}
             className={cn(
-              'peer focus-visible:outline-primary absolute top-1.5 flex h-[22px] cursor-grab items-center overflow-hidden rounded-[4px] px-1.5 text-[12px] leading-[22px] font-semibold whitespace-nowrap outline-offset-1 select-none focus-visible:outline-2 active:cursor-grabbing',
+              'peer focus-visible:outline-primary absolute top-1.5 flex h-[22px] cursor-grab items-center overflow-hidden rounded-control px-1.5 text-caption leading-[22px] font-semibold whitespace-nowrap outline-offset-1 select-none focus-visible:outline-2 active:cursor-grabbing',
               !type && 'bg-card text-muted-foreground border font-medium',
               guess && GUESS_EDGE[guess],
               finished && 'done-hatch',
@@ -434,7 +434,7 @@ function StageBar({
           <span
             ref={measure}
             aria-hidden
-            className="invisible absolute top-0 left-0 text-[12px] font-semibold whitespace-nowrap"
+            className="invisible absolute top-0 left-0 text-caption font-semibold whitespace-nowrap"
           >
             {below ? <Names named={named} /> : [name, <Names key="n" named={named} lead=" · " />]}
           </span>
@@ -442,7 +442,7 @@ function StageBar({
         {below && named.length > 0 && (
           <div
             data-stage-people
-            className="text-muted-foreground pointer-events-none absolute top-[30px] flex justify-center px-0.5 text-[11px] leading-4"
+            className="text-muted-foreground pointer-events-none absolute top-[30px] flex justify-center px-0.5 text-label leading-4"
             style={{ left: box.left, width }}
           >
             {crowded ? (
@@ -519,7 +519,7 @@ function AwayMark() {
   return (
     <span
       aria-label="Someone is away"
-      className="bg-destructive text-card mr-1 inline-grid size-3 shrink-0 place-items-center rounded-full text-[9px] leading-none font-bold"
+      className="bg-destructive text-card mr-1 inline-grid size-3 shrink-0 place-items-center rounded-full text-mark leading-none font-bold"
     >
       !
     </span>
@@ -551,7 +551,7 @@ function PeopleButton({
           onPointerDown={own}
           onPointerUp={own}
           className={cn(
-            'hover:bg-foreground/10 flex shrink-0 cursor-pointer items-center gap-0.5 rounded-[3px] px-0.5 font-medium',
+            'hover:bg-foreground/10 flex shrink-0 cursor-pointer items-center gap-0.5 rounded-tag px-0.5 font-medium',
             className,
           )}
         >
@@ -559,8 +559,8 @@ function PeopleButton({
           {named.length}
         </button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" className="w-48 p-2 text-[13px]">
-        <div className="text-muted-foreground px-1 pb-1 text-[12px]">People on {stage}</div>
+      <PopoverContent side="bottom" align="start" className="w-48 p-2 text-ui">
+        <div className="text-muted-foreground px-1 pb-1 text-caption">People on {stage}</div>
         <ul>
           {named.map((p) => (
             <li key={p.id} className={cn('px-1 py-0.5', p.archived && 'opacity-60')}>
@@ -676,10 +676,10 @@ function StageForm({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 text-[13px]">
+    <div className="flex flex-col gap-2.5 text-ui">
       <div className="font-semibold">
         Stage{' '}
-        <span className="text-muted-foreground text-[12px] font-normal">
+        <span className="text-muted-foreground text-caption font-normal">
           in {row.title || row.key}
         </span>
       </div>
@@ -691,7 +691,7 @@ function StageForm({
             aria-pressed={t.id === stage.type}
             onClick={() => pick(t.id)}
             className={cn(
-              'rounded-[4px] px-2 py-0.5 text-[12px] font-medium',
+              'rounded-control px-2 py-0.5 text-caption font-medium',
               t.id === stage.type && 'ring-primary ring-2',
             )}
             style={stageColors(t.hue)}
@@ -703,7 +703,7 @@ function StageForm({
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="text-muted-foreground hover:text-foreground rounded-[4px] border border-dashed px-2 py-0.5 text-[12px]"
+            className="text-muted-foreground hover:text-foreground rounded-control border border-dashed px-2 py-0.5 text-caption"
           >
             <Plus className="mr-0.5 inline size-3" />
             New type
@@ -727,9 +727,9 @@ function StageForm({
         </form>
       )}
       <div className="flex items-center gap-2">
-        <span className="text-muted-foreground flex-1 text-[12px] tabular-nums">{dates}</span>
+        <span className="text-muted-foreground flex-1 text-caption tabular-nums">{dates}</span>
         {onDone && (
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12px]">
+          <label className="flex cursor-pointer items-center gap-1.5 text-caption">
             <Checkbox
               checked={stage.done === true}
               onCheckedChange={(checked) => onDone(checked === true)}
@@ -741,7 +741,7 @@ function StageForm({
       </div>
       {onFlag && <FlagField flag={stage.flag} onFlag={onFlag} />}
       {away.map((line) => (
-        <p key={line} className="text-destructive text-[12px]">
+        <p key={line} className="text-destructive text-caption">
           {line}
         </p>
       ))}
@@ -752,7 +752,7 @@ function StageForm({
         onAdd={(id) => editPeople((ids) => (ids.includes(id) ? ids : [...ids, id]))}
         onRemove={(id) => editPeople((ids) => ids.filter((other) => other !== id))}
       />
-      <p className="text-muted-foreground text-[12px]">
+      <p className="text-muted-foreground text-caption">
         Stage types are shared by every board. The task in the tracker stays as it is.
       </p>
       {stage.id !== BARE && (
@@ -814,7 +814,7 @@ function FlagField({
   return (
     <div className="flex flex-col gap-1.5">
       <div role="group" aria-label="Stage status" className="flex items-center gap-1">
-        <span className="text-muted-foreground mr-1 text-[12px]">Status</span>
+        <span className="text-muted-foreground mr-1 text-caption">Status</span>
         {KINDS.map((option) => (
           <button
             key={option.label}
@@ -829,7 +829,7 @@ function FlagField({
             // Keeps the field's focus, so its blur does not write the old kind first.
             onPointerDown={(event) => event.preventDefault()}
             className={cn(
-              'hover:bg-accent flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[12px]',
+              'hover:bg-accent flex items-center gap-1 rounded-control border px-2 py-0.5 text-caption',
               kind === option.kind && 'border-primary bg-accent font-medium',
             )}
           >

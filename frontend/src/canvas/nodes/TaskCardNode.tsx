@@ -67,7 +67,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             onPointerDown={onPointerDown}
             onClick={onClick}
             className={cn(
-              'bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-[13px] leading-5',
+              'bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-ui leading-5',
               collapsed ? 'py-px' : 'py-1',
               selected && 'border-primary ring-primary/30 ring-2',
             )}

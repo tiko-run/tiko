@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils'
 
 // One look for the shown code and the field over it, so the caret sits on its letters.
 const CODE_TEXT =
-  'm-0 py-3 pr-3 font-mono text-[13px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]'
+  'm-0 py-3 pr-3 font-mono text-ui leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]'
 
 type Highlighter = typeof import('@/canvas/code/highlight')
 

@@ -53,7 +53,7 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
       onSubmit={submit}
       className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-3"
     >
-      <p className="flex items-center gap-2 text-[18px] font-semibold tracking-[-0.03em]">
+      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
         <Emblem className="size-6" />
         tiko
       </p>
@@ -87,8 +87,8 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
       </Button>
       {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
       {!demo && (
-        <p className="text-muted-foreground mt-2 text-center text-[13px]">
-          <Button asChild variant="link" className="h-auto p-0 text-[13px]">
+        <p className="text-muted-foreground mt-2 text-center text-ui">
+          <Button asChild variant="link" className="h-auto p-0 text-ui">
             <a href={FIRST_PASSWORD_GUIDE} target="_blank" rel="noreferrer">
               First time here?
             </a>
@@ -96,9 +96,9 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
         </p>
       )}
       {demo && (
-        <p className="text-muted-foreground mt-2 text-center text-[13px]">
+        <p className="text-muted-foreground mt-2 text-center text-ui">
           Just looking?{' '}
-          <Button asChild variant="link" className="h-auto p-0 text-[13px]">
+          <Button asChild variant="link" className="h-auto p-0 text-ui">
             <a href="/demo">Try the demo</a>
           </Button>
         </p>

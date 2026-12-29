@@ -36,7 +36,7 @@ function LabelChip({ name, color }: { name: string; color: string }) {
   return (
     <li
       className={cn(
-        'max-w-full truncate rounded-full border border-black/10 px-1.5 text-[11px] leading-4 font-medium dark:border-white/15',
+        'max-w-full truncate rounded-full border border-black/10 px-1.5 text-label leading-4 font-medium dark:border-white/15',
         !color && 'bg-muted text-muted-foreground',
       )}
       style={color ? { backgroundColor: `#${color}`, color: textOn(color) } : undefined}
@@ -76,7 +76,7 @@ export function CardDetails({ task, collapsed, onToggleCollapsed, planned, actio
   const labels = task.labels ?? []
 
   return (
-    <div className="flex flex-col gap-2.5 text-[13px] leading-5">
+    <div className="flex flex-col gap-2.5 text-ui leading-5">
       <div className="flex items-center gap-1.5">
         <span className="text-muted-foreground">
           <TypeIcon typeName={task.type_name} />

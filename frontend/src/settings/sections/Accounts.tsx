@@ -58,7 +58,7 @@ function AccountRow({
           <span className="font-medium">{account.name}</span>
           {self && <span className="text-muted-foreground"> (you)</span>}
         </span>
-        <span className="text-muted-foreground truncate text-[12px]">
+        <span className="text-muted-foreground truncate text-caption">
           {account.username} · {lastSeen(account)}
         </span>
       </div>

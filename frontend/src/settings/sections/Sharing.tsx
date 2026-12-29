@@ -27,7 +27,7 @@ export function Sharing() {
             onCheckedChange={(allowed) => save.mutate({ public_links: allowed })}
           />
         </div>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Anyone with a board's link can view it without signing in. Tasks from your tracker show
           only their key. Switching this off stops every public link at once.
         </p>
@@ -42,7 +42,7 @@ export function Sharing() {
             onCheckedChange={(allowed) => save.mutate({ api_keys: allowed })}
           />
         </div>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           A key reads the boards its owner can see, and what it reads leaves tiko through their
           script or agent. Switching this off stops every key at once; switching it on again
           restores them.
@@ -57,7 +57,7 @@ export function Sharing() {
             onCheckedChange={(allowed) => save.mutate({ full_keys: allowed })}
           />
         </div>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           A key with full access rewrites and removes what people made on boards its owner can edit.
           tiko saves a copy of the board before it does, and the board can go back to it.
         </p>

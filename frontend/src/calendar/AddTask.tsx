@@ -41,7 +41,7 @@ export function AddTask({ adding: { day, at }, edit, undated, onClose }: Props) 
                   <button
                     type="button"
                     aria-label={`${shortKey(task.source, task.key, task.type_name)} ${task.summary}`}
-                    className="hover:bg-accent flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px]"
+                    className="hover:bg-accent flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-ui"
                     onClick={() => {
                       edit.onPlan(task, { start: day, end: day })
                       onClose()

@@ -74,7 +74,7 @@ function Bars({ count, className }: { count: number; className?: string }) {
   return Array.from({ length: count }, (_, index) => (
     <span
       key={index}
-      className={cn('block h-3 shrink-0 rounded-[3px] bg-current opacity-25', className)}
+      className={cn('block h-3 shrink-0 rounded-tag bg-current opacity-25', className)}
       style={{ width: count === 1 ? '70%' : WIDTHS[index] }}
     />
   ))
@@ -176,7 +176,7 @@ export const FarFrame = memo(function FarFrame({ data, selected }: NodeProps<Fra
       />
       {data.title.trim() && (
         <span
-          className="frame-title text-muted-foreground absolute bottom-full left-0 mb-1 block h-3 max-w-full rounded-[3px] bg-current opacity-40"
+          className="frame-title text-muted-foreground absolute bottom-full left-0 mb-1 block h-3 max-w-full rounded-tag bg-current opacity-40"
           style={{ width: `${Math.min(data.title.length, 40) * 7}px` }}
         />
       )}
@@ -225,7 +225,7 @@ export const FarCard = memo(function FarCard({
     >
       {task && (
         <span
-          className={cn('block h-2 w-7 shrink-0 rounded-[3px]', STATUS_BAR[task.status_category])}
+          className={cn('block h-2 w-7 shrink-0 rounded-tag', STATUS_BAR[task.status_category])}
         />
       )}
       <Bars count={1} className="h-2 flex-1" />

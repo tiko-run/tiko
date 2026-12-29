@@ -95,7 +95,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
             <Button
               variant="ghost"
               size="sm"
-              className={cn('gap-1.5 text-[13px]', finished.current && 'getting-started-done')}
+              className={cn('gap-1.5 text-ui', finished.current && 'getting-started-done')}
               aria-label={`Getting started, ${done.length} of ${items.length} done`}
             >
               {allDone ? (
@@ -104,7 +104,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
                 <ListChecks className="size-4" strokeWidth={1.75} />
               )}
               Getting started
-              <span className="text-muted-foreground font-mono text-[12px]">
+              <span className="text-muted-foreground font-mono text-caption">
                 {done.length}/{items.length}
               </span>
             </Button>
@@ -112,8 +112,8 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
         </div>
         <PopoverContent side="top" align="start" className="w-80 gap-2 p-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[14px] font-semibold">Getting started</h2>
-            <span className="text-muted-foreground text-[12px]">
+            <h2 className="text-body font-semibold">Getting started</h2>
+            <span className="text-muted-foreground text-caption">
               {done.length} of {items.length}
             </span>
           </div>
@@ -127,7 +127,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
             {items.map((item) => {
               const isDone = !!state.done[item]
               return (
-                <li key={item} className="flex min-h-8 items-center gap-2 px-1 text-[13px]">
+                <li key={item} className="flex min-h-8 items-center gap-2 px-1 text-ui">
                   {isDone ? (
                     <Check className="text-primary size-4 shrink-0" strokeWidth={2} aria-hidden />
                   ) : (

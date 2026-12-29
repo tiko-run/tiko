@@ -82,7 +82,7 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
       {keys.map((key) => (
         <span
           key={key}
-          className="bg-accent inline-flex h-6 shrink-0 items-center rounded-[3px] pl-2"
+          className="bg-accent inline-flex h-6 shrink-0 items-center rounded-tag pl-2"
         >
           <FilterPicker
             content={content}
@@ -107,7 +107,7 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
         </span>
       ))}
       <FilterPicker content={content} planning={planning} taskOf={taskOf} onChange={onChange}>
-        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
+        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-caption">
           <Plus className="size-3.5" />
           Filter
         </Button>
@@ -142,7 +142,7 @@ function FilterPicker({
   return (
     <Popover onOpenChange={(open) => open && setKey(start ?? null)}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent side="bottom" align="start" className="w-56 p-2 text-[13px]">
+      <PopoverContent side="bottom" align="start" className="w-56 p-2 text-ui">
         {key === null ? (
           <div role="group" aria-label="Filter by" className="flex flex-col">
             <div className="px-2 py-1 font-semibold">Filter by</div>
@@ -151,7 +151,7 @@ function FilterPicker({
                 key={choice.id}
                 type="button"
                 onClick={() => setKey(choice.id)}
-                className="hover:bg-accent rounded-[4px] px-2 py-1 text-left"
+                className="hover:bg-accent rounded-control px-2 py-1 text-left"
               >
                 {choice.name}
               </button>
@@ -173,7 +173,7 @@ function FilterPicker({
               <span className="px-1 py-1">{choices.find((c) => c.id === key)?.name}</span>
             </div>
             {options.length === 0 && (
-              <p className="text-muted-foreground px-2 pb-1 text-[12px]">
+              <p className="text-muted-foreground px-2 pb-1 text-caption">
                 {key === PERSON
                   ? 'Nobody has a stage here yet.'
                   : 'No values yet. Fill this column first.'}
@@ -183,7 +183,7 @@ function FilterPicker({
               {options.map((option) => (
                 <label
                   key={option.value}
-                  className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1"
+                  className="hover:bg-accent flex items-center gap-2 rounded-control px-2 py-1"
                 >
                   <input
                     type="checkbox"
@@ -195,13 +195,13 @@ function FilterPicker({
               ))}
             </Scroller>
             {key === STATUS && (
-              <p className="text-muted-foreground px-2 text-[12px]">
+              <p className="text-muted-foreground px-2 text-caption">
                 Shows the tasks that match, with the groups above them. Overdue means a task is not
                 done and it, or one of its open stages, ended before today.
               </p>
             )}
             {key === TEAM && (
-              <p className="text-muted-foreground px-2 text-[12px]">
+              <p className="text-muted-foreground px-2 text-caption">
                 Also shows rows where a person of the team has a stage.
               </p>
             )}
@@ -235,11 +235,11 @@ function SaveView({ filters }: { filters: Record<string, string[]> }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
+        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-caption">
           Save as view
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" className="w-64 p-3 text-[13px]">
+      <PopoverContent side="bottom" align="start" className="w-64 p-3 text-ui">
         <form onSubmit={save} className="flex flex-col gap-2">
           <div className="font-semibold">Save as view</div>
           <div className="flex gap-1.5">
@@ -256,7 +256,7 @@ function SaveView({ filters }: { filters: Record<string, string[]> }) {
               Save
             </Button>
           </div>
-          <p className="text-muted-foreground text-[12px]">
+          <p className="text-muted-foreground text-caption">
             A view is a saved set of filters. Every board with a Gantt lists it.
           </p>
         </form>

@@ -70,7 +70,7 @@ export function Planning({ me }: { me: Me }) {
             onCheckedChange={(on) => toggle.mutate(on)}
           />
         </div>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           {admin
             ? 'Off by default. Switching it off keeps every stage; the Gantt shows one bar per task until it is on again.'
             : 'Only an admin can switch Planning on or off.'}
@@ -170,7 +170,7 @@ function StageTypes({ types }: { types: StageType[] }) {
       </form>
       {archived.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[12px]">Archived</span>
+          <span className="text-muted-foreground text-caption">Archived</span>
           {archived.map((t) => (
             <div key={t.id} className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{t.name}</span>
@@ -240,7 +240,7 @@ function People({
   return (
     <Group title="People">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Who stages are planned for. Most of them never sign in; accounts are a list of their own.
         </p>
         <ImportPeople admin={admin} />
@@ -257,7 +257,7 @@ function People({
                     title={`Change the name and teams where the webhook ${p.from_hook} sends them from`}
                   >
                     <span className="truncate font-medium">{p.name}</span>
-                    <span className="text-muted-foreground truncate text-[13px]">
+                    <span className="text-muted-foreground truncate text-ui">
                       {p.teams.join(', ')}
                     </span>
                   </div>
@@ -279,7 +279,7 @@ function People({
                     />
                   </>
                 )}
-                <span className="text-muted-foreground w-24 shrink-0 truncate text-[12px]">
+                <span className="text-muted-foreground w-24 shrink-0 truncate text-caption">
                   {p.from_hook ? `From ${p.from_hook}` : SOURCES[p.source]}
                 </span>
                 <Button
@@ -328,7 +328,7 @@ function People({
       </form>
       {archived.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[12px]">Archived</span>
+          <span className="text-muted-foreground text-caption">Archived</span>
           {archived.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{p.name}</span>
@@ -390,7 +390,7 @@ function Fields({ fields }: { fields: Field[] }) {
   }
   return (
     <Group title="Fields">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Columns a Gantt can show next to the task titles. A child row shows its parent's value until
         it gets its own.
       </p>
@@ -416,7 +416,7 @@ function Fields({ fields }: { fields: Field[] }) {
               />
             ) : (
               f.type === 'number' && (
-                <span className="text-muted-foreground shrink-0 px-1 text-[12px]">Number</span>
+                <span className="text-muted-foreground shrink-0 px-1 text-caption">Number</span>
               )
             )}
             <Button
@@ -445,7 +445,7 @@ function Fields({ fields }: { fields: Field[] }) {
       </form>
       {archived.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[12px]">Archived</span>
+          <span className="text-muted-foreground text-caption">Archived</span>
           {archived.map((f) => (
             <div key={f.id} className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{f.name}</span>
@@ -478,7 +478,7 @@ function Views({ views }: { views: SavedView[] }) {
   })
   return (
     <Group title="Views">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         {views.length
           ? 'Saved sets of Gantt filters. Every Gantt lists them above its rows.'
           : 'No views yet. Filter a Gantt and pick "Save as view".'}
@@ -527,11 +527,11 @@ function DaysOff({ dates }: { dates: string[] }) {
   }
   return (
     <Group title="Days off">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Holidays for everyone. A Gantt with "Working days only" shades them and leaves them out of
         every count.
       </p>
-      <div className="flex flex-wrap items-center gap-1 text-[12px]">
+      <div className="flex flex-wrap items-center gap-1 text-caption">
         {dates.map((iso) => (
           <span
             key={iso}
@@ -556,7 +556,7 @@ function DaysOff({ dates }: { dates: string[] }) {
             aria-label="New day off"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="h-7 w-36 text-[12px]"
+            className="h-7 w-36 text-caption"
           />
           <Button type="submit" size="xs" variant="outline" disabled={!draft || save.isPending}>
             Add
@@ -597,7 +597,7 @@ function TimeOffList({ person }: { person: Person }) {
     if (valid) add.mutate()
   }
   return (
-    <div className="flex flex-wrap items-center gap-1 text-[12px]">
+    <div className="flex flex-wrap items-center gap-1 text-caption">
       <span className="text-muted-foreground mr-1">Time off</span>
       {person.off.map((off) => (
         <span
@@ -624,7 +624,7 @@ function TimeOffList({ person }: { person: Person }) {
             aria-label={`${person.name} is away from`}
             value={span.start}
             onChange={(event) => setSpan({ ...span, start: event.target.value })}
-            className="h-7 w-36 text-[12px]"
+            className="h-7 w-36 text-caption"
           />
           <span className="text-muted-foreground">–</span>
           <Input
@@ -633,7 +633,7 @@ function TimeOffList({ person }: { person: Person }) {
             value={span.end}
             min={span.start || undefined}
             onChange={(event) => setSpan({ ...span, end: event.target.value })}
-            className="h-7 w-36 text-[12px]"
+            className="h-7 w-36 text-caption"
           />
           <Button type="submit" size="xs" variant="outline" disabled={!valid || add.isPending}>
             Add

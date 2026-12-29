@@ -318,5 +318,5 @@ export function StickerPicker({
 }
 
 function Note({ children }: { children: React.ReactNode }) {
-  return <p className="text-muted-foreground px-4 py-10 text-center text-[13px]">{children}</p>
+  return <p className="text-muted-foreground px-4 py-10 text-center text-ui">{children}</p>
 }

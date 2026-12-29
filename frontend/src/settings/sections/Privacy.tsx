@@ -34,7 +34,7 @@ export function Privacy() {
             onCheckedChange={(on) => save.mutate({ usage_stats: on })}
           />
         </div>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Once a day: the version, how tiko runs, the kinds of trackers and the number of people and
           boards as ranges. No names, board contents, tasks or addresses. It shows us how many
           instances run and what to support first.{' '}
@@ -48,8 +48,8 @@ export function Privacy() {
           </a>
         </p>
         {locked && (
-          <p className="text-muted-foreground text-[13px]">
-            Set by the server with <code className="font-mono text-[12px]">TIKO_USAGE_STATS</code>.
+          <p className="text-muted-foreground text-ui">
+            Set by the server with <code className="font-mono text-caption">TIKO_USAGE_STATS</code>.
           </p>
         )}
         <div>
@@ -59,7 +59,7 @@ export function Privacy() {
         </div>
         {shown && privacy.data && (
           <Scroller className="bg-muted rounded-md">
-            <pre aria-label="Next ping" className="p-3 font-mono text-[12px]">
+            <pre aria-label="Next ping" className="p-3 font-mono text-caption">
               {JSON.stringify(privacy.data.next_ping, null, 2)}
             </pre>
           </Scroller>
@@ -76,7 +76,7 @@ export function Privacy() {
               onCheckedChange={(on) => save.mutate({ error_reports: on })}
             />
           </div>
-          <p className="text-muted-foreground text-[13px]">
+          <p className="text-muted-foreground text-ui">
             When something breaks: the error type, the lines of tiko's code it came through and the
             version. No error text, addresses, people or board contents. Open pages start or stop
             sending after a reload.{' '}
@@ -90,9 +90,9 @@ export function Privacy() {
             </a>
           </p>
           {errorsLocked && (
-            <p className="text-muted-foreground text-[13px]">
+            <p className="text-muted-foreground text-ui">
               Set by the server with{' '}
-              <code className="font-mono text-[12px]">TIKO_ERROR_REPORTS</code>.
+              <code className="font-mono text-caption">TIKO_ERROR_REPORTS</code>.
             </p>
           )}
         </Group>

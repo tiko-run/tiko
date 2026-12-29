@@ -6,6 +6,24 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Roles, not values: components name what a text or a corner is, and a redesign changes it here.
+   A new text role also goes to TEXT_ROLES in lib/utils.ts. */
+@theme {
+  --text-mark: 8px;
+  --text-micro: 10px;
+  --text-label: 11px;
+  --text-caption: 12px;
+  --text-ui: 13px;
+  --text-body: 14px;
+  --text-title: 16px;
+  --text-heading: 18px;
+  --text-display: 20px;
+  --text-numeral: 28px;
+  --text-initial: 32px;
+  --radius-tag: 3px;
+  --radius-control: 4px;
+}
+
 @theme inline {
   /* The Gantt's titles and fields, set apart from the timeline. */
   --color-panel: color-mix(in oklch, var(--muted) 70%, var(--card));

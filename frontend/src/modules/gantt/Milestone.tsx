@@ -78,7 +78,7 @@ export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
             defaultValue={milestone.title}
             maxLength={200}
             aria-label="Milestone title"
-            className="bg-background w-32 rounded-sm border px-1 text-[11px] outline-none"
+            className="bg-background w-32 rounded-sm border px-1 text-label outline-none"
             onBlur={(event) => {
               setEditing(false)
               if (event.target.value !== milestone.title) onChange({ title: event.target.value })
@@ -91,7 +91,7 @@ export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
         ) : (
           <span
             className={cn(
-              'bg-background/90 max-w-40 truncate rounded-sm px-0.5 text-[12px] font-medium',
+              'bg-background/90 max-w-40 truncate rounded-sm px-0.5 text-caption font-medium',
               !milestone.title && 'text-muted-foreground',
             )}
           >
@@ -100,7 +100,7 @@ export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
         )}
         <span
           className={cn(
-            'bg-background/90 text-muted-foreground hidden rounded-sm px-0.5 text-[11px] whitespace-nowrap tabular-nums group-hover/milestone:inline',
+            'bg-background/90 text-muted-foreground hidden rounded-sm px-0.5 text-label whitespace-nowrap tabular-nums group-hover/milestone:inline',
             dragging && 'inline',
           )}
         >

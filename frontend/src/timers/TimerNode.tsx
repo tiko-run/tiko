@@ -95,14 +95,14 @@ function TimerNodeView({ id, data, parentId, selected, dragging }: NodeProps<Tim
             />
           )}
           {left && (
-            <span className="font-mono text-[11px] leading-none font-semibold tabular-nums">
+            <span className="font-mono text-label leading-none font-semibold tabular-nums">
               {left}
             </span>
           )}
           {!open && !dragging && (
             <span
               role="tooltip"
-              className="bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-30 hidden max-w-72 -translate-x-1/2 flex-col rounded-[4px] px-1.5 py-1 text-[11px] leading-4 whitespace-nowrap group-hover:flex"
+              className="bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-30 hidden max-w-72 -translate-x-1/2 flex-col rounded-control px-1.5 py-1 text-label leading-4 whitespace-nowrap group-hover:flex"
             >
               {data.note && <span className="truncate font-semibold">{data.note}</span>}
               <span className="tabular-nums opacity-80">{hint(data, state, now)}</span>

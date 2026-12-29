@@ -41,7 +41,7 @@ export function Preferences() {
           <Choice value="zoom" id="wheel-zoom" label="Always zoom" />
           <Choice value="scroll" id="wheel-scroll" label="Always scroll" />
         </RadioGroup>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           A pinch and Ctrl + wheel always zoom, Shift + wheel scrolls sideways. If your mouse
           scrolls instead of zooming, pick Always zoom.
         </p>
@@ -57,9 +57,7 @@ export function Preferences() {
           <Choice value="text" id="paste-text" label="Text" />
           <Choice value="sticky" id="paste-sticky" label="Sticky note" />
         </RadioGroup>
-        <p className="text-muted-foreground text-[13px]">
-          Task keys and links always become cards.
-        </p>
+        <p className="text-muted-foreground text-ui">Task keys and links always become cards.</p>
       </Group>
       <Group title="Open task links in">
         <RadioGroup
@@ -72,7 +70,7 @@ export function Preferences() {
           <Choice value="new" id="links-new" label="A new tab" />
           <Choice value="same" id="links-same" label="This tab" />
         </RadioGroup>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Links on cards, in the mini-card and in the Gantt. Cmd or Ctrl + click still opens a new
           tab.
         </p>

@@ -93,13 +93,13 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-muted-foreground text-[12px]">People</span>
+      <span className="text-muted-foreground text-caption">People</span>
       <div className="flex flex-wrap gap-1">
         {stagePeople(chosen, people).map((p) => (
           <span
             key={p.id}
             className={cn(
-              'bg-muted inline-flex items-center rounded-full py-0.5 pl-2 text-[12px]',
+              'bg-muted inline-flex items-center rounded-full py-0.5 pl-2 text-caption',
               p.archived && 'text-muted-foreground',
             )}
           >
@@ -115,7 +115,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
           </span>
         ))}
         {chosen.length === 0 && (
-          <span className="text-muted-foreground text-[12px]">Nobody yet</span>
+          <span className="text-muted-foreground text-caption">Nobody yet</span>
         )}
       </div>
       {!full && (
@@ -144,7 +144,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void pick(choice)}
               className={cn(
-                'hover:bg-accent flex items-center gap-2 rounded-[4px] px-1.5 py-1 text-left text-[13px]',
+                'hover:bg-accent flex items-center gap-2 rounded-control px-1.5 py-1 text-left text-ui',
                 i === 0 && 'bg-accent',
               )}
             >
@@ -155,7 +155,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
                   <span className="truncate">
                     {choice.kind === 'person' ? choice.person.name : choice.name}
                   </span>
-                  <span className="text-muted-foreground ml-auto shrink-0 text-[12px]">
+                  <span className="text-muted-foreground ml-auto shrink-0 text-caption">
                     {choice.kind === 'person' ? choice.person.teams.join(', ') : 'From tracker'}
                   </span>
                 </>

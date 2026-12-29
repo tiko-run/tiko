@@ -83,7 +83,7 @@ function Row({ entry, query }: { entry: Entry; query: string[] }) {
       <EntryIcon entry={entry} />
       <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate">
         {entry.label && (
-          <span className="text-primary shrink-0 font-mono text-[12px]">
+          <span className="text-primary shrink-0 font-mono text-caption">
             <Marked text={entry.label} ranges={highlight(entry.label, query)} />
           </span>
         )}
@@ -92,7 +92,7 @@ function Row({ entry, query }: { entry: Entry; query: string[] }) {
         </span>
       </span>
       {entry.context && (
-        <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-[12px]">
+        <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-caption">
           {entry.context}
         </span>
       )}
@@ -122,7 +122,7 @@ function Option({
       role="option"
       aria-selected={active}
       className={cn(
-        'flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[14px]',
+        'flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-body',
         active && 'bg-accent',
       )}
       // Keeps focus in the input, so typing goes on after a click elsewhere in the list.
@@ -353,7 +353,7 @@ function PaletteBody({
         {chips.map((chip, at) => (
           <span
             key={`${chip.field}:${chip.value}:${at}`}
-            className="bg-accent text-foreground flex h-6 items-center gap-1 rounded-sm pr-0.5 pl-1.5 text-[13px]"
+            className="bg-accent text-foreground flex h-6 items-center gap-1 rounded-sm pr-0.5 pl-1.5 text-ui"
           >
             <span className="text-muted-foreground">{MARKERS[chip.field]}</span>
             {chip.value}
@@ -382,14 +382,14 @@ function PaletteBody({
           placeholder={
             chips.length ? 'Add words or filters…' : 'Search notes, cards, frames, reminders…'
           }
-          className="placeholder:text-muted-foreground h-10 min-w-40 flex-1 bg-transparent text-[15px] outline-none"
+          className="placeholder:text-muted-foreground h-10 min-w-40 flex-1 bg-transparent text-title outline-none"
           value={text}
           onChange={(event) => edit(event.target.value)}
           onKeyDown={onKeyDown}
         />
       </div>
       {view.fallback && (
-        <p className="text-muted-foreground truncate px-4 pt-2 text-[12px]">
+        <p className="text-muted-foreground truncate px-4 pt-2 text-caption">
           Showing results for <span className="text-foreground">{view.fallback}</span>
         </p>
       )}
@@ -402,7 +402,7 @@ function PaletteBody({
       >
         {suggestions && suggestions.values.length > 0 && (
           <div role="group" aria-label={FIELD_TITLES[suggestions.field]}>
-            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">
+            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-caption">
               {FIELD_TITLES[suggestions.field]}
             </div>
             {suggestions.values.map(({ value, count: tasks }, at) => (
@@ -414,11 +414,11 @@ function PaletteBody({
                 onHover={hover}
                 onPick={() => pickValue(value)}
               >
-                <span className="text-muted-foreground shrink-0 text-[12px]">
+                <span className="text-muted-foreground shrink-0 text-caption">
                   {MARKERS[suggestions.field]}
                 </span>
                 <span className="flex-1 truncate">{value}</span>
-                <span className="text-muted-foreground text-[12px] tabular-nums">{tasks}</span>
+                <span className="text-muted-foreground text-caption tabular-nums">{tasks}</span>
               </Option>
             ))}
           </div>
@@ -427,7 +427,7 @@ function PaletteBody({
           view.groups.map((group) => (
             <div key={group.title ?? 'results'} role="group" aria-label={group.title}>
               {group.title && (
-                <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">
+                <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-caption">
                   {group.title}
                 </div>
               )}
@@ -450,7 +450,7 @@ function PaletteBody({
           ))}
         {commandGroups.map((group) => (
           <div key={group.title} role="group" aria-label={group.title}>
-            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">{group.title}</div>
+            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-caption">{group.title}</div>
             {group.commands.map((command) => {
               const at = i++
               return (
@@ -469,13 +469,13 @@ function PaletteBody({
           </div>
         ))}
         {!suggestions && view.more > 0 && (
-          <p className="text-muted-foreground px-2.5 py-1.5 text-[12px]">
+          <p className="text-muted-foreground px-2.5 py-1.5 text-caption">
             {view.more} more. Type more to narrow down.
           </p>
         )}
       </Scroller>
       {count === 0 && (
-        <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-[14px] [overflow-wrap:anywhere]">
+        <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-body [overflow-wrap:anywhere]">
           {suggestions
             ? `No ${FIELD_TITLES[suggestions.field].toLowerCase()} on this board matches.`
             : typed
@@ -484,13 +484,13 @@ function PaletteBody({
         </p>
       )}
       {!typed && (
-        <p className="text-muted-foreground border-t px-4 py-2 text-[12px]">
+        <p className="text-muted-foreground border-t px-4 py-2 text-caption">
           Filter with <code>@name</code>, <code>status:</code>, <code>type:</code>,{' '}
           <code>priority:</code>. Start with <code>#</code> for frames, <code>&gt;</code> for
           commands.
         </p>
       )}
-      <div className="text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-[12px]">
+      <div className="text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-caption">
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> Move

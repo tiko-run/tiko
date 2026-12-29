@@ -90,7 +90,7 @@ function PlainForm({ onAdd }: { onAdd: (title: string) => void }) {
         placeholder="Design review"
         onChange={(event) => setTitle(event.target.value)}
       />
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Lives only on this board; dragged out, it becomes a sticky note.
       </p>
     </form>

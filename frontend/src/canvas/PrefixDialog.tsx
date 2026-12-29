@@ -51,11 +51,11 @@ export function PrefixDialog() {
             </Button>
           ))}
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+        <label className="flex cursor-pointer items-center gap-2 text-ui">
           <Checkbox checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
           Remember for {prefix}
         </label>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Change a remembered choice in{' '}
           <button
             type="button"

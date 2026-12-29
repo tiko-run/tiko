@@ -78,7 +78,7 @@ function SourceTokenForm({ tracker, source }: { tracker: Tracker; source: TokenS
   const field = `${source.id}-token`
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         {source.intro}{' '}
         <a
           href={source.guide}
@@ -98,12 +98,12 @@ function SourceTokenForm({ tracker, source }: { tracker: Tracker; source: TokenS
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           {state === 'none' ? source.none : SOURCE_HINT[state]} It stays on the server and is never
           shown again.
         </p>
       </div>
-      {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
+      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={save.isPending || !token.trim()}>
           Save {source.label}
@@ -162,7 +162,7 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="tracker-url">Jira URL</Label>
         <Input id="tracker-url" value={tracker.base_url ?? ''} readOnly disabled />
-        <p className="text-muted-foreground text-[13px]">Set by an admin for everyone.</p>
+        <p className="text-muted-foreground text-ui">Set by an admin for everyone.</p>
       </div>
       {cloud && (
         <div className="flex flex-col gap-1.5">
@@ -186,7 +186,7 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           {HINT[jiraState]} It stays on the server and is never shown again.
           {cloud && (
             <>
@@ -204,8 +204,8 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
           )}
         </p>
       </div>
-      {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
-      {test.isError && <p className="text-destructive text-[13px]">{test.error.message}</p>}
+      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
+      {test.isError && <p className="text-destructive text-ui">{test.error.message}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="submit"
@@ -235,9 +235,7 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
           </Button>
         )}
         {test.isSuccess && (
-          <span className="text-status-done-foreground text-[13px]">
-            Connected as {test.data.user}
-          </span>
+          <span className="text-status-done-foreground text-ui">Connected as {test.data.user}</span>
         )}
       </div>
     </form>
@@ -261,14 +259,14 @@ function KeyPrefixes({ provider }: { provider: string }) {
   return (
     <fieldset>
       <legend className="mb-2 font-medium">Key prefixes</legend>
-      <p className="text-muted-foreground mb-3 text-[13px]">
+      <p className="text-muted-foreground mb-3 text-ui">
         A bare key like ENG-12 goes to the tracker that knows its prefix. When two of yours know it,
         tiko asks once and remembers your answer here.
       </p>
       <ul className="flex flex-col gap-2">
         {list.map(({ prefix, source }) => (
           <li key={prefix} className="flex items-center gap-2">
-            <span className="w-24 truncate font-mono text-[13px]">{prefix}</span>
+            <span className="w-24 truncate font-mono text-ui">{prefix}</span>
             <RadioGroup
               aria-label={`Tracker for ${prefix}`}
               value={source}
@@ -277,10 +275,7 @@ function KeyPrefixes({ provider }: { provider: string }) {
               className="flex gap-4"
             >
               {options(source).map((option) => (
-                <label
-                  key={option}
-                  className="flex cursor-pointer items-center gap-1.5 text-[13px]"
-                >
+                <label key={option} className="flex cursor-pointer items-center gap-1.5 text-ui">
                   <RadioGroupItem value={option} aria-label={sourceLabel(option)} />
                   <SourceMark source={option} />
                   {sourceLabel(option)}
@@ -318,7 +313,7 @@ export function MyTracker() {
         </Alert>
       )}
       {tracker.data?.provider === 'demo' && (
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           This tiko uses demo tasks, which need no token.
         </p>
       )}
@@ -328,7 +323,7 @@ export function MyTracker() {
           {tracker.data.base_url ? (
             <TokenForm tracker={tracker.data} />
           ) : (
-            <p className="text-muted-foreground text-[13px]">
+            <p className="text-muted-foreground text-ui">
               An admin sets the Jira URL in Task source first.
             </p>
           )}

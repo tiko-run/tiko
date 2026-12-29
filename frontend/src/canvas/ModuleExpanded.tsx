@@ -75,7 +75,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
       >
         <header className="flex h-11 shrink-0 items-center gap-1 border-b px-3">
           <Icon className="text-muted-foreground mr-1 size-4 shrink-0" strokeWidth={1.75} />
-          <DialogTitle className="mr-2 min-w-0 truncate text-[13px] font-medium">
+          <DialogTitle className="mr-2 min-w-0 truncate text-ui font-medium">
             {node.data.title || def.name}
           </DialogTitle>
           {!readOnly && def.Controls && (

@@ -205,7 +205,7 @@ function HeaderRow({ cells, top }: { cells: ReturnType<typeof placed>; top: bool
         <div
           key={cell.from}
           className={cn(
-            'absolute inset-y-0 truncate border-l px-1.5 text-center text-[12px] leading-6',
+            'absolute inset-y-0 truncate border-l px-1.5 text-center text-caption leading-6',
             top ? 'text-foreground font-semibold' : 'text-muted-foreground',
           )}
           style={{ left: cell.left, width: cell.width }}
@@ -1028,7 +1028,7 @@ export function GanttModule({
         onKeyDown={(event) => {
           if (!event.currentTarget.contains(event.target as Node)) event.stopPropagation()
         }}
-        className={cn('flex flex-col text-[13px]', !expanded && 'h-full')}
+        className={cn('flex flex-col text-ui', !expanded && 'h-full')}
         style={
           expanded
             ? { width: Math.max(width, left + axis.width), minHeight: viewHeight }
@@ -1557,7 +1557,7 @@ function DriftGhost({
             onPointerLeave={() => setHovered(false)}
           />
         </PopoverTrigger>
-        <PopoverContent side="top" className="flex w-auto max-w-64 flex-col gap-2 p-3 text-[13px]">
+        <PopoverContent side="top" className="flex w-auto max-w-64 flex-col gap-2 p-3 text-ui">
           <p>
             <span className="text-muted-foreground">In the tracker: </span>
             {trackerDates(tracked)}
@@ -1579,7 +1579,7 @@ function DriftGhost({
               >
                 Fit stages to tracker dates
               </Button>
-              <p className="text-muted-foreground text-[12px]">
+              <p className="text-muted-foreground text-caption">
                 {canSpread
                   ? 'Stages share the dates equally, then adjust them as you need.'
                   : 'The tracker dates have fewer days than the row has stages.'}
@@ -1587,7 +1587,7 @@ function DriftGhost({
             </>
           ) : (
             parent && (
-              <p className="text-muted-foreground text-[12px]">
+              <p className="text-muted-foreground text-caption">
                 Rows with children keep their own dates.
               </p>
             )
@@ -1742,7 +1742,7 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
           <DropdownMenuContent side={side} align="end" className="w-52">
             {planning.enabled && (
               <>
-                <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
+                <DropdownMenuLabel className="text-muted-foreground text-caption font-normal">
                   Names of people
                 </DropdownMenuLabel>
                 <DropdownMenuRadioGroup
@@ -1803,7 +1803,7 @@ function BringRules({
   return (
     <>
       {separated && <DropdownMenuSeparator />}
-      <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
+      <DropdownMenuLabel className="text-muted-foreground text-caption font-normal">
         Bring along
       </DropdownMenuLabel>
       {Object.entries(rules).map(([id, rule]) => {
@@ -1895,7 +1895,7 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
         <form onSubmit={submit} className="flex flex-col gap-2">
           {(['start', 'end'] as const).map((field) => (
             <div key={field} className="flex flex-col gap-1">
-              <Label htmlFor={`gantt-${field}`} className="text-[13px] capitalize">
+              <Label htmlFor={`gantt-${field}`} className="text-ui capitalize">
                 {field}
               </Label>
               <Input
@@ -1907,7 +1907,7 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
             </div>
           ))}
           {!valid && (
-            <p role="alert" className="text-destructive text-[13px]">
+            <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most 3 years apart.
             </p>
           )}

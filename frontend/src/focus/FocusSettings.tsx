@@ -29,7 +29,7 @@ function Stepper({ field, label, unit }: { field: Length; label: string; unit?: 
         >
           <Minus className="size-3" strokeWidth={1.75} />
         </button>
-        <span className="w-14 text-center font-mono text-[12px] tabular-nums" aria-live="polite">
+        <span className="w-14 text-center font-mono text-caption tabular-nums" aria-live="polite">
           {value}
           {unit && ` ${unit}`}
         </span>
@@ -65,7 +65,7 @@ function Toggle({
         <label htmlFor={id}>{label}</label>
         <Switch id={id} checked={checked} onCheckedChange={onChange} />
       </div>
-      {hint && <p className="text-muted-foreground text-[12px]">{hint}</p>}
+      {hint && <p className="text-muted-foreground text-caption">{hint}</p>}
     </div>
   )
 }
@@ -86,7 +86,7 @@ function TimerTab() {
   }
 
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-ui">
       <div className="flex gap-1.5">
         <Button
           variant="outline"
@@ -149,7 +149,7 @@ function MusicTab() {
     list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' })
   }, [player.index, player.tracks.length])
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-ui">
       <Scroller className="-mx-1" viewportClassName="max-h-[196px]">
         <ol ref={list} className="flex flex-col gap-px" aria-label="Tracks">
           {player.tracks.map((track, i) => (
@@ -158,7 +158,7 @@ function MusicTab() {
                 type="button"
                 aria-current={i === player.index || undefined}
                 onClick={() => music.pick(i)}
-                className="hover:bg-muted aria-current:bg-muted flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-[12px] aria-current:font-semibold"
+                className="hover:bg-muted aria-current:bg-muted flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-caption aria-current:font-semibold"
               >
                 <span className="text-muted-foreground w-4 font-mono tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">
@@ -198,12 +198,12 @@ function MusicTab() {
         Add your own tracks
       </Button>
       {player.saveError && (
-        <p role="alert" className="text-destructive text-[12px] leading-snug">
+        <p role="alert" className="text-destructive text-caption leading-snug">
           {player.saveError}
         </p>
       )}
       {player.storage && (
-        <p className="text-muted-foreground text-[12px] leading-snug">
+        <p className="text-muted-foreground text-caption leading-snug">
           Your files: {music.formatBytes(player.storage.bytes)} in this browser.{' '}
           {PROTECTION[player.storage.protection]}
         </p>
@@ -237,7 +237,7 @@ function MusicTab() {
         checked={player.pauseOnBreaks}
         onChange={music.setPauseOnBreaks}
       />
-      <p className="text-muted-foreground text-[11px]">
+      <p className="text-muted-foreground text-label">
         Tracks by HoliznaCC0 and omfgdude, CC0, via OpenGameArt. Your own files stay in this browser
         and are never uploaded.
       </p>
@@ -266,7 +266,7 @@ export function FocusSettings() {
             aria-selected={tab === t.id}
             aria-controls={`${id}-panel`}
             onClick={() => setTab(t.id)}
-            className="text-muted-foreground aria-selected:bg-card aria-selected:text-foreground flex-1 rounded px-2 py-0.5 text-[12px] aria-selected:shadow-xs"
+            className="text-muted-foreground aria-selected:bg-card aria-selected:text-foreground flex-1 rounded px-2 py-0.5 text-caption aria-selected:shadow-xs"
           >
             {t.label}
           </button>

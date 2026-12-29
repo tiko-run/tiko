@@ -54,11 +54,11 @@ export function Profile({ me }: { me: Me }) {
           maxLength={32}
           required
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           You sign in with it. Letters, digits, dot, dash and underscore.
         </p>
       </div>
-      {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
+      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
       <div>
         <Button type="submit" size="sm" disabled={save.isPending || !changed}>
           Save profile

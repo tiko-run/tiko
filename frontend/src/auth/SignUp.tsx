@@ -73,7 +73,7 @@ export function SignUpDialog({
               maxLength={32}
               required
             />
-            <p className="text-muted-foreground text-[13px]">
+            <p className="text-muted-foreground text-ui">
               Letters, digits, dot, dash and underscore.
             </p>
           </div>
@@ -89,7 +89,7 @@ export function SignUpDialog({
               maxLength={1024}
               required
             />
-            <p className="text-muted-foreground text-[13px]">
+            <p className="text-muted-foreground text-ui">
               At least 10 characters. There is no reset by mail: keep it somewhere safe.
             </p>
           </div>

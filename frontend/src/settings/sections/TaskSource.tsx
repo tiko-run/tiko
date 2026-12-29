@@ -28,8 +28,8 @@ import { openSettings } from '@/settings/store'
 
 function ServerNote({ name }: { name: string }) {
   return (
-    <p className="text-muted-foreground text-[13px]">
-      Set by the server with <code className="font-mono text-[12px]">{name}</code>.
+    <p className="text-muted-foreground text-ui">
+      Set by the server with <code className="font-mono text-caption">{name}</code>.
     </p>
   )
 }
@@ -80,7 +80,7 @@ function StartField({
             {fields.data?.map((field) => (
               <DropdownMenuRadioItem key={field.id} value={field.id} title={field.name}>
                 <span className="min-w-0 flex-1 truncate">{field.name}</span>
-                <span className="text-muted-foreground shrink-0 pl-3 font-mono text-[11px]">
+                <span className="text-muted-foreground shrink-0 pl-3 font-mono text-label">
                   {field.id}
                 </span>
               </DropdownMenuRadioItem>
@@ -88,7 +88,7 @@ function StartField({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Auto takes the first filled field named Start date or Target start, so projects that use
         either work. Due dates always come from Due date.
         {fields.isError && ' Connect your own token in My tracker to pick another field.'}
@@ -157,7 +157,7 @@ function ChildLinks({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         A task linked this way comes under its task when it is added to a Gantt, like a child issue.
         {types.isError && ' Connect your own token in My tracker to pick link types.'}
       </p>
@@ -238,7 +238,7 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
           onChange={(event) => setIntervalS(event.target.value)}
           className="w-28"
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           30 to 300. One request to Jira per open board each time.
         </p>
       </div>
@@ -267,13 +267,13 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
           />
           {urlLocked && <ServerNote name="JIRA_BASE_URL" />}
           {settings.jira.kind && baseUrl.trim() === settings.jira.base_url && (
-            <p className="text-muted-foreground text-[13px]">
+            <p className="text-muted-foreground text-ui">
               {settings.jira.kind === 'cloud' ? 'Jira Cloud' : 'Jira Data Center or Server'}, as the
               site reports.
             </p>
           )}
         </div>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Each person connects their own token in{' '}
           <button
             type="button"

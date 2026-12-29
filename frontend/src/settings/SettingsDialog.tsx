@@ -26,7 +26,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { cn } from 'cn'
+import { cn } from '@/lib/utils'
 import { Accounts } from '@/settings/sections/Accounts'
 import { ApiKeys } from '@/settings/sections/ApiKeys'
 import { MyTracker } from '@/settings/sections/MyTracker'
@@ -170,7 +170,9 @@ function Nav({
     <nav aria-label="Settings sections" className="flex flex-col gap-4">
       {groups.map((group) => (
         <div key={group.title} className="flex flex-col gap-0.5">
-          <h3 className="text-muted-foreground px-2 pb-1 text-[12px] font-medium">{group.title}</h3>
+          <h3 className="text-muted-foreground px-2 pb-1 text-caption font-medium">
+            {group.title}
+          </h3>
           {group.entries.map(({ id, label, Icon }) => {
             const active = !narrow && id === current
             return (
@@ -180,7 +182,7 @@ function Nav({
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onPick(id)}
                 className={cn(
-                  'flex h-8 items-center gap-2 rounded-md px-2 text-left text-[14px] outline-none',
+                  'flex h-8 items-center gap-2 rounded-md px-2 text-left text-body outline-none',
                   'hover:bg-accent focus-visible:ring-ring/50 focus-visible:ring-[3px]',
                   active && 'bg-accent font-medium',
                   narrow && 'h-11',
@@ -227,7 +229,7 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
   if (narrow && listShown) {
     return (
       <Scroller className="flex-1" viewportClassName="flex flex-col gap-4 p-4">
-        <DialogTitle className="flex h-8 items-center text-[16px] font-semibold">
+        <DialogTitle className="flex h-8 items-center text-title font-semibold">
           Settings
         </DialogTitle>
         <Nav groups={groups} current={entry.id} narrow onPick={pick} />
@@ -239,7 +241,7 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
     <>
       {!narrow && (
         <aside className="bg-muted/40 flex w-52 shrink-0 flex-col gap-4 border-r pt-4">
-          <DialogTitle className="flex h-8 items-center px-5 text-[16px] font-semibold">
+          <DialogTitle className="flex h-8 items-center px-5 text-title font-semibold">
             Settings
           </DialogTitle>
           {/* A short window leaves the last sections below the fold. */}
@@ -259,7 +261,7 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
           </div>
         )}
         {/* Equal side gutters wide enough for the close button, so actions end on one edge. */}
-        <div className="w-full px-14 pt-4 pb-10 text-[14px] max-[719px]:px-4">
+        <div className="w-full px-14 pt-4 pb-10 text-body max-[719px]:px-4">
           {/* Keyed so a section's unsaved fields start fresh when the person changes. */}
           <div key={`${me.id}:${entry.id}`}>{entry.render(me)}</div>
         </div>

@@ -85,7 +85,7 @@ export function TypeIcons({ settings }: { settings: Settings }) {
 
   return (
     <Group title="Task type icons">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Cards and Gantt rows show a task type with this icon, such as your own Hypothesis or
         Initiative. Type the name as your tracker shows it; case does not matter.
       </p>

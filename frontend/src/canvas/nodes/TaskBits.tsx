@@ -99,7 +99,7 @@ export function StatusLozenge({ task }: { task: Task }) {
   return (
     <span
       className={cn(
-        'inline-block rounded-[3px] px-1 align-[1px] text-[11px] leading-4 font-semibold tracking-[0.04em] whitespace-nowrap uppercase',
+        'inline-block rounded-tag px-1 align-[1px] text-label leading-4 font-semibold tracking-[0.04em] whitespace-nowrap uppercase',
         LOZENGE[task.status_category],
       )}
     >

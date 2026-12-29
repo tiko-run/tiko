@@ -232,7 +232,7 @@ export function GanttLabel({
         <span
           title={`${progress.done} of ${progress.total} done`}
           className={cn(
-            'text-muted-foreground shrink-0 pl-1 text-[12px] tabular-nums',
+            'text-muted-foreground shrink-0 pl-1 text-caption tabular-nums',
             progress.done === progress.total && 'text-status-done-foreground font-medium',
           )}
         >
@@ -294,7 +294,7 @@ function FlagMark({ flags, count }: { flags: Flags; count: boolean }) {
       title={text}
       data-flag={kind}
       className={cn(
-        'flex shrink-0 items-center gap-0.5 pl-1 text-[12px] font-medium tabular-nums',
+        'flex shrink-0 items-center gap-0.5 pl-1 text-caption font-medium tabular-nums',
         kind === 'blocker' ? 'text-destructive' : 'text-warning',
       )}
     >

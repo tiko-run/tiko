@@ -85,7 +85,7 @@ export function Week(props: Props) {
                 onClick={() => onDay(day)}
                 className={cn(
                   'hover:bg-accent rounded-full px-1 tabular-nums',
-                  tiny ? 'h-4 min-w-4 text-[11px] leading-4' : 'h-5 min-w-5 text-xs',
+                  tiny ? 'h-4 min-w-4 text-label leading-4' : 'h-5 min-w-5 text-xs',
                   out && 'text-muted-foreground',
                   day === now &&
                     'bg-primary text-primary-foreground hover:bg-primary font-semibold',
@@ -98,7 +98,7 @@ export function Week(props: Props) {
                   type="button"
                   aria-label={`${hidden} more on ${dayName(day)}`}
                   onClick={() => onDay(day)}
-                  className="text-muted-foreground hover:text-foreground absolute bottom-0 left-1 h-4 px-1 text-[11px] leading-4 tabular-nums"
+                  className="text-muted-foreground hover:text-foreground absolute bottom-0 left-1 h-4 px-1 text-label leading-4 tabular-nums"
                 >
                   +{hidden}
                 </button>
@@ -132,7 +132,7 @@ export function Week(props: Props) {
               density === 'slim'
                 ? STRIPE[bar.task.status_category]
                 : FILL[bar.task.status_category],
-              density === 'small' ? 'px-1 text-[11px] leading-4' : 'px-1.5 text-xs',
+              density === 'small' ? 'px-1 text-label leading-4' : 'px-1.5 text-xs',
               !bar.cutStart && 'rounded-l-[4px]',
               !bar.cutEnd && 'rounded-r-[4px]',
               !bar.cutEnd && density !== 'slim' && 'border-r-[3px] border-current',
@@ -187,7 +187,7 @@ function Landing(props: { drag: Drag; first: Day; top: number; height: number })
   if (from > to) return null
   return (
     <div
-      className="border-primary bg-accent text-primary pointer-events-none absolute z-10 truncate rounded-[4px] border border-dashed px-1.5 text-xs leading-[18px] font-medium"
+      className="border-primary bg-accent text-primary pointer-events-none absolute z-10 truncate rounded-control border border-dashed px-1.5 text-xs leading-[18px] font-medium"
       style={{
         left: `${((from - first) / 7) * 100}%`,
         width: `${((to - from + 1) / 7) * 100}%`,

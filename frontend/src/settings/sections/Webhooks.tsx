@@ -41,7 +41,7 @@ function Deliveries({ hook }: { hook: Webhook }) {
   if (found.isError) {
     return (
       <div className="flex items-center gap-2">
-        <p className="text-destructive text-[13px]">{found.error.message}</p>
+        <p className="text-destructive text-ui">{found.error.message}</p>
         <Button size="sm" variant="outline" onClick={() => void found.refetch()}>
           Try again
         </Button>
@@ -49,10 +49,10 @@ function Deliveries({ hook }: { hook: Webhook }) {
     )
   }
   if (!found.data.length) {
-    return <p className="text-muted-foreground text-[13px]">No deliveries yet.</p>
+    return <p className="text-muted-foreground text-ui">No deliveries yet.</p>
   }
   return (
-    <ul className="flex flex-col gap-1 text-[13px]">
+    <ul className="flex flex-col gap-1 text-ui">
       {found.data.map((d, i) => (
         <li key={`${d.at}-${i}`} className="flex gap-2">
           <span className="text-muted-foreground w-28 shrink-0 tabular-nums">
@@ -152,7 +152,7 @@ function HookRow({
         value={hookUrl(hook.id)}
         aria-label={`Address of ${hook.name}`}
         onFocus={(event) => event.target.select()}
-        className="font-mono text-[12px]"
+        className="font-mono text-caption"
       />
       {open && <Deliveries hook={hook} />}
     </li>
@@ -193,7 +193,7 @@ export function Webhooks() {
         title="Webhooks"
         description="A script or a spreadsheet sends the workspace's people and their teams here, and the list in Stages and people follows. Name and teams then change only where they are sent from."
       />
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         What to send and a ready script for a spreadsheet are in the{' '}
         <a className="underline" href={GUIDE} target="_blank" rel="noreferrer">
           guide

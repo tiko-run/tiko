@@ -12,7 +12,7 @@ export function DayFields({ value, onChange }: Props) {
   const id = useId()
   return (['start', 'end'] as const).map((field) => (
     <div key={field} className="flex min-w-0 flex-1 flex-col gap-1">
-      <Label htmlFor={`${id}-${field}`} className="text-[13px] capitalize">
+      <Label htmlFor={`${id}-${field}`} className="text-ui capitalize">
         {field}
       </Label>
       <Input

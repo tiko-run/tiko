@@ -70,7 +70,7 @@ import { boardHref, goTo } from '@/lib/navigation'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
 import { relativeTime } from '@/lib/time'
 import { useFlip } from '@/lib/useFlip'
-import { cn } from 'cn'
+import { cn } from '@/lib/utils'
 import { BOARD_FILE, useDuplicateBoard, useImportBoard, useNewBoard } from './actions'
 import {
   inPlace,
@@ -326,7 +326,7 @@ export function Home({ boards, others }: Props) {
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title}</h2>
+            <h2 className="truncate text-display font-semibold tracking-[-0.01em]">{title}</h2>
             {place !== 'trash' && (
               <div className="flex items-center gap-2">
                 <ImportButton
@@ -345,7 +345,7 @@ export function Home({ boards, others }: Props) {
             <Trash me={me?.id} admin={me?.role === 'admin'} />
           ) : boards.length === 0 && others.length === 0 ? (
             <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-8">
-              <p className="text-[14px]">No boards yet. Make one to start placing tasks on it.</p>
+              <p className="text-body">No boards yet. Make one to start placing tasks on it.</p>
               <div className="flex items-center gap-2">
                 <Button size="sm" onClick={() => newBoard.mutate()} disabled={newBoard.isPending}>
                   <Plus strokeWidth={1.75} />
@@ -369,7 +369,7 @@ export function Home({ boards, others }: Props) {
                   aria-label="Show boards"
                 >
                   {FILTERS.map(({ value, label }) => (
-                    <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
+                    <ToggleGroupItem key={value} value={value} className="px-3 text-ui">
                       {label}
                       <span className="text-muted-foreground font-normal tabular-nums">
                         {counts[value]}
@@ -410,13 +410,13 @@ export function Home({ boards, others }: Props) {
                 <div className="ml-auto flex items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="text-[13px] font-normal">
+                      <Button variant="ghost" size="sm" className="text-ui font-normal">
                         <ArrowDownWideNarrow strokeWidth={1.75} />
                         {SORTS.find((item) => item.value === sort)?.label}
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuLabel className="text-muted-foreground text-[12px] font-medium">
+                      <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
                         Sort by
                       </DropdownMenuLabel>
                       <DropdownMenuRadioGroup
@@ -459,14 +459,14 @@ export function Home({ boards, others }: Props) {
                     {shown.length > 0 && rows(shown, 0)}
                     {shownOthers.length > 0 && (
                       <section className="flex flex-col gap-2" aria-label="Other boards">
-                        <h3 className="text-muted-foreground text-[12px] font-medium">
+                        <h3 className="text-muted-foreground text-caption font-medium">
                           Other boards in this workspace
                         </h3>
                         {rows(shownOthers, shown.length)}
                       </section>
                     )}
                     {flat.length === 0 && (
-                      <p className="text-muted-foreground py-8 text-center text-[14px]">
+                      <p className="text-muted-foreground py-8 text-center text-body">
                         {query.trim()
                           ? `No boards match "${query.trim()}".`
                           : place !== 'all' && counts.all === 0
@@ -485,7 +485,7 @@ export function Home({ boards, others }: Props) {
                 )}
               </ContextMenu>
               {query.trim() !== '' && flat.length > 0 && (
-                <p className="text-muted-foreground text-[12px]">
+                <p className="text-muted-foreground text-caption">
                   {flat.length} of {counts[filter]} boards
                 </p>
               )}
@@ -656,7 +656,7 @@ function BoardName({ board }: { board: BoardSummary }) {
         />
       )}
       {board.my_role === 'viewer' && (
-        <span className="text-muted-foreground shrink-0 text-[12px]">View only</span>
+        <span className="text-muted-foreground shrink-0 text-caption">View only</span>
       )}
     </>
   )
@@ -667,7 +667,7 @@ function Preview({ board }: { board: BoardSummary }) {
   const [failed, setFailed] = useState(false)
   if (board.preview == null || failed) {
     return (
-      <span className="text-muted-foreground/50 flex size-full items-center justify-center text-[32px] font-semibold select-none">
+      <span className="text-muted-foreground/50 flex size-full items-center justify-center text-initial font-semibold select-none">
         {board.name.trim().charAt(0).toUpperCase()}
       </span>
     )
@@ -726,12 +726,12 @@ const BoardCard = memo(function BoardCard({
               href={boardHref(board.id)}
               onClick={(event) => openHere(event, board.id)}
               draggable={false}
-              className="flex min-w-0 items-center gap-2 rounded-sm text-[14px] outline-none after:absolute after:inset-x-0 after:top-0 after:aspect-[8/5] after:rounded-t-lg focus-visible:underline"
+              className="flex min-w-0 items-center gap-2 rounded-sm text-body outline-none after:absolute after:inset-x-0 after:top-0 after:aspect-[8/5] after:rounded-t-lg focus-visible:underline"
             >
               <BoardName board={board} />
             </a>
           )}
-          <span className="text-muted-foreground truncate text-[12px] tabular-nums">
+          <span className="text-muted-foreground truncate text-caption tabular-nums">
             <span>{own ? 'You' : board.owner?.name}</span>
             {edited && ` · Edited ${edited}`}
           </span>
@@ -772,7 +772,7 @@ const BoardRow = memo(function BoardRow({
             href={boardHref(board.id)}
             onClick={(event) => openHere(event, board.id)}
             draggable={false}
-            className="flex min-w-0 items-center gap-2 rounded-sm text-[14px] outline-none focus-visible:underline"
+            className="flex min-w-0 items-center gap-2 rounded-sm text-body outline-none focus-visible:underline"
           >
             <LayoutDashboard className="text-muted-foreground size-4 shrink-0" strokeWidth={1.75} />
             <BoardName board={board} />
@@ -780,10 +780,10 @@ const BoardRow = memo(function BoardRow({
           <StarButton board={board} menu={menu} className="size-7" />
         </div>
       )}
-      <span className="text-muted-foreground hidden truncate text-[13px] sm:block">
+      <span className="text-muted-foreground hidden truncate text-ui sm:block">
         {own ? 'You' : board.owner?.name}
       </span>
-      <span className="text-muted-foreground hidden truncate text-[12px] whitespace-nowrap tabular-nums sm:block">
+      <span className="text-muted-foreground hidden truncate text-caption whitespace-nowrap tabular-nums sm:block">
         {edited && `Edited ${edited}`}
       </span>
       <BoardMenu board={board} demo={demo} menu={menu} folders={folders} />
@@ -850,8 +850,8 @@ function DropHint() {
     <div className="bg-background/80 border-primary pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed backdrop-blur-[2px]">
       <div className="flex flex-col items-center gap-2 text-center">
         <Upload className="text-primary size-8" strokeWidth={1.5} />
-        <p className="text-[16px] font-medium">Drop a .tiko file to import the board</p>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-title font-medium">Drop a .tiko file to import the board</p>
+        <p className="text-muted-foreground text-ui">
           It becomes a new board of yours, next to the ones you have.
         </p>
       </div>

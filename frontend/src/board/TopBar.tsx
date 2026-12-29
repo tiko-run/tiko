@@ -88,7 +88,7 @@ function BoardItem({ board }: { board: BoardSummary }) {
         <Globe className="text-muted-foreground size-3.5 shrink-0" strokeWidth={1.75} />
       )}
       {foreign && (
-        <span className="text-muted-foreground ml-auto max-w-24 shrink-0 truncate pl-3 text-[12px]">
+        <span className="text-muted-foreground ml-auto max-w-24 shrink-0 truncate pl-3 text-caption">
           {board.owner?.name}
         </span>
       )}
@@ -284,7 +284,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
               <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
                 <span className="truncate font-medium">{me.name}</span>
                 {!demoUntil && (
-                  <span className="text-muted-foreground truncate text-[12px]">{me.username}</span>
+                  <span className="text-muted-foreground truncate text-caption">{me.username}</span>
                 )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -397,7 +397,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           // A key may save the first copy while the board is open: asked again on every open.
           <DropdownMenu onOpenChange={(open) => open && void copiesQuery.refetch()}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="max-w-64 text-[14px] font-normal">
+              <Button variant="ghost" className="max-w-64 text-body font-normal">
                 <span className="truncate">{current.name}</span>
                 <ChevronDown strokeWidth={1.75} data-icon="inline-end" />
               </Button>
@@ -411,7 +411,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
                   {others.length > 0 && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuLabel className="text-muted-foreground text-[12px] font-medium">
+                      <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
                         Other boards
                       </DropdownMenuLabel>
                       {others.map((board) => (
@@ -476,7 +476,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           <Button
             variant="ghost"
             size="sm"
-            className="text-[14px] font-normal"
+            className="text-body font-normal"
             onClick={() => setSigningUp(true)}
           >
             <UserPlus strokeWidth={1.75} />
@@ -498,7 +498,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         <Button
           variant="ghost"
           size="sm"
-          className="text-[14px] font-normal"
+          className="text-body font-normal"
           onClick={() => window.dispatchEvent(new Event(OPEN_VOTES_EVENT))}
         >
           <Vote strokeWidth={1.75} />
@@ -510,7 +510,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           <Button
             variant="ghost"
             size="sm"
-            className="text-[14px] font-normal"
+            className="text-body font-normal"
             onClick={() => setSharing(true)}
           >
             <Share2 strokeWidth={1.75} />

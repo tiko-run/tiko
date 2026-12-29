@@ -56,12 +56,12 @@ function SourceRow({
       <div className="flex items-center gap-2">
         <Dot health={health} />
         {source && <SourceMark source={source} />}
-        <span className="text-[13px] font-medium">{name}</span>
-        <span className="text-muted-foreground ml-auto text-[12px]">
+        <span className="text-ui font-medium">{name}</span>
+        <span className="text-muted-foreground ml-auto text-caption">
           {syncedAt ? `Synced ${ago(syncedAt, now)}` : 'Not synced yet'}
         </span>
       </div>
-      {detail && <p className="text-muted-foreground pl-[18px] text-[12px]">{detail}</p>}
+      {detail && <p className="text-muted-foreground pl-[18px] text-caption">{detail}</p>}
     </li>
   )
 }
@@ -84,7 +84,7 @@ export function RefreshIndicator({ sources, serverError, syncedAt, refreshing, o
   const health = syncHealth(sources, serverError)
 
   return (
-    <div className="bg-card flex items-center gap-1 rounded-lg border p-1 text-[13px] shadow-md">
+    <div className="bg-card flex items-center gap-1 rounded-lg border p-1 text-ui shadow-md">
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="sm" className="font-normal" aria-label="Sync status">
@@ -96,7 +96,7 @@ export function RefreshIndicator({ sources, serverError, syncedAt, refreshing, o
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className="w-80 gap-1 p-2">
-          <h2 className="text-muted-foreground px-1 text-[12px] font-medium">Trackers</h2>
+          <h2 className="text-muted-foreground px-1 text-caption font-medium">Trackers</h2>
           <ul className="flex flex-col">
             {serverError && (
               <SourceRow
@@ -119,7 +119,7 @@ export function RefreshIndicator({ sources, serverError, syncedAt, refreshing, o
               />
             ))}
             {!serverError && sources.length === 0 && (
-              <li className="text-muted-foreground px-1 py-1.5 text-[12px]">Checking trackers…</li>
+              <li className="text-muted-foreground px-1 py-1.5 text-caption">Checking trackers…</li>
             )}
           </ul>
         </PopoverContent>

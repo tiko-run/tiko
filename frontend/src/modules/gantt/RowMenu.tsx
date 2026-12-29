@@ -128,7 +128,7 @@ export function RowMenu({
               {targets.map((target) => (
                 <DropdownMenuItem key={target.id} onSelect={() => actions.onMove(target.id)}>
                   <span className="min-w-0 flex-1 truncate">{target.title}</span>
-                  <span className="text-muted-foreground text-[12px] tabular-nums">
+                  <span className="text-muted-foreground text-caption tabular-nums">
                     {target.rows} {target.rows === 1 ? 'row' : 'rows'}
                   </span>
                 </DropdownMenuItem>

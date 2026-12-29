@@ -113,7 +113,7 @@ export function Calendar(props: Props) {
     <div
       ref={root}
       className={cn(
-        'bg-card flex max-h-full max-w-full flex-col text-[13px]',
+        'bg-card flex max-h-full max-w-full flex-col text-ui',
         drag && 'cursor-grabbing select-none',
       )}
       style={{ width, height }}

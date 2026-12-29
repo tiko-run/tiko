@@ -59,7 +59,7 @@ export function LinkBox({ link, onDone }: { link: Link; onDone: () => void }) {
   }
   return (
     <div className="bg-accent/60 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-[13px]">
+      <p className="text-ui">
         {what} Send it in a chat. It works once, until{' '}
         {formatDue(Date.parse(link.invite.expires_at))}, and is not shown again.
       </p>
@@ -70,7 +70,7 @@ export function LinkBox({ link, onDone }: { link: Link; onDone: () => void }) {
           value={full}
           aria-label="Link"
           onFocus={(event) => event.target.select()}
-          className="font-mono text-[12px]"
+          className="font-mono text-caption"
         />
         <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
           {copied ? <Check strokeWidth={1.75} /> : <Copy strokeWidth={1.75} />}
@@ -161,7 +161,7 @@ function PersonRow({
           <span className="font-medium">{person.name}</span>
           {person.id === me.id && <span className="text-muted-foreground"> (you)</span>}
         </span>
-        <span className="text-muted-foreground truncate text-[12px]">
+        <span className="text-muted-foreground truncate text-caption">
           {person.username} · {lastSeen(person)}
         </span>
       </div>
@@ -213,7 +213,7 @@ function InviteRow({ invite }: { invite: Invite }) {
     <li className="flex items-center gap-3 py-2">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{what}</span>
-        <span className="text-muted-foreground text-[12px]">
+        <span className="text-muted-foreground text-caption">
           Expires {formatDue(Date.parse(invite.expires_at))}
         </span>
       </div>

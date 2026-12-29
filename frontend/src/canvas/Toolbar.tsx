@@ -191,18 +191,13 @@ export function AddCardForm({
         disabled={resolve.isPending}
       />
       {errors.length > 0 ? (
-        <ul role="alert" className="text-destructive text-[13px]">
+        <ul role="alert" className="text-destructive text-ui">
           {errors.map((error) => (
             <li key={error}>{error}</li>
           ))}
         </ul>
       ) : (
-        <p
-          className={cn(
-            'text-[13px]',
-            count.isError ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
+        <p className={cn('text-ui', count.isError ? 'text-destructive' : 'text-muted-foreground')}>
           {!jql ? (
             hasRange(input) ? (
               `${keys} ${keys === 1 ? 'card' : 'cards'} from the range.`
@@ -264,7 +259,7 @@ export function CardSources({
       aria-label="Add cards from"
     >
       {tabs.map(([value, label]) => (
-        <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
+        <ToggleGroupItem key={value} value={value} className="px-3 text-ui">
           {label}
         </ToggleGroupItem>
       ))}

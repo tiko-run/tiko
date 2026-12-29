@@ -33,7 +33,7 @@ function NeedsInstaller({ version }: { version: string }) {
       {INSTALLERS.map(([system, command]) => (
         <div key={system} className="flex flex-col">
           <span className="text-muted-foreground">{system}</span>
-          <code className="font-mono text-[11px] select-all">{command}</code>
+          <code className="font-mono text-label select-all">{command}</code>
         </div>
       ))}
     </div>
@@ -48,7 +48,7 @@ function Failed({ status }: { status: NonNullable<UpdateInfo['status']> }) {
         <details className="text-muted-foreground">
           <summary className="cursor-pointer">Log</summary>
           <Scroller viewportClassName="max-h-32">
-            <pre className="font-mono text-[11px] whitespace-pre-wrap">{status.log.join('\n')}</pre>
+            <pre className="font-mono text-label whitespace-pre-wrap">{status.log.join('\n')}</pre>
           </Scroller>
         </details>
       )}

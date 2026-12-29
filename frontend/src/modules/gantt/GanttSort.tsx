@@ -49,7 +49,7 @@ export function SortArrow({
       data-sort={field}
       // Viewers sort too: the board turns their module body off, not this button.
       className={cn(
-        'text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto absolute top-1/2 right-1 flex h-5 -translate-y-1/2 items-center gap-0.5 rounded-sm px-0.5 text-[10px] tabular-nums',
+        'text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto absolute top-1/2 right-1 flex h-5 -translate-y-1/2 items-center gap-0.5 rounded-sm px-0.5 text-micro tabular-nums',
         place
           ? 'text-foreground'
           : 'opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100',

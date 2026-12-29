@@ -35,7 +35,7 @@ function GitHubIcon(props: ComponentProps<'svg'>) {
 }
 
 const ROW =
-  'hover:bg-accent flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] [&_svg]:size-4 [&_svg]:shrink-0'
+  'hover:bg-accent flex items-center gap-2 rounded-md px-2 py-1.5 text-ui [&_svg]:size-4 [&_svg]:shrink-0'
 
 function AboutLink({
   href,
@@ -100,7 +100,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
       </div>
       <PopoverContent side="top" align="start" className="w-80 gap-3 p-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 self-center text-[16px] font-semibold tracking-[-0.03em]">
+          <h2 className="flex items-center gap-1.5 self-center text-title font-semibold tracking-[-0.03em]">
             <Emblem className="size-5" />
             tiko
           </h2>
@@ -109,7 +109,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
               href={`${REPO}/releases/tag/v${info.version}`}
               target="_blank"
               rel="noreferrer"
-              className="text-muted-foreground hover:text-foreground font-mono text-[12px]"
+              className="text-muted-foreground hover:text-foreground font-mono text-caption"
               title="Release notes for this version"
             >
               v{info.version}
@@ -117,7 +117,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
           )}
         </div>
         {(update || watchedUpdate()) && info && (
-          <div className="bg-accent flex items-start gap-2 rounded-md p-2 text-[13px]">
+          <div className="bg-accent flex items-start gap-2 rounded-md p-2 text-ui">
             {security ? (
               <ShieldAlert className="text-destructive mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
             ) : (
@@ -140,14 +140,14 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
                         href={release.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-primary font-mono text-[12px]"
+                        className="text-primary font-mono text-caption"
                       >
                         v{release.version}
                       </a>
                       {LEVEL_LABEL[release.level] && (
                         <span
                           className={cn(
-                            'text-[12px]',
+                            'text-caption',
                             release.level === 'security'
                               ? 'text-destructive'
                               : 'text-muted-foreground',
@@ -168,7 +168,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
           </div>
         )}
         {info?.update_check && (
-          <div className="text-muted-foreground -my-1 flex items-center justify-between text-[12px]">
+          <div className="text-muted-foreground -my-1 flex items-center justify-between text-caption">
             <span>
               {update
                 ? ''
@@ -186,7 +186,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
             </Button>
           </div>
         )}
-        <p className="text-muted-foreground text-[13px] leading-normal">
+        <p className="text-muted-foreground text-ui leading-normal">
           An infinite canvas for your tasks: live cards from your tracker, arranged the way you
           think. Open source, self-hosted, no ads or analytics trackers.
         </p>
@@ -226,7 +226,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
             Report a bug or idea
           </AboutLink>
         </nav>
-        <p className="text-muted-foreground border-t pt-2 text-[12px]">AGPL-3.0 license</p>
+        <p className="text-muted-foreground border-t pt-2 text-caption">AGPL-3.0 license</p>
       </PopoverContent>
     </Popover>
   )

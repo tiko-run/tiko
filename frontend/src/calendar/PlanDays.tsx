@@ -25,7 +25,7 @@ export function PlanDays({ days, onPlan }: Props) {
         <DayFields value={draft} onChange={setDraft} />
       </div>
       {!valid && (
-        <p role="alert" className="text-destructive text-[13px]">
+        <p role="alert" className="text-destructive text-ui">
           The end must be after the start.
         </p>
       )}

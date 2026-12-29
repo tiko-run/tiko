@@ -13,10 +13,10 @@ export function SectionHeader({
   return (
     <header className="flex flex-col gap-0.5">
       <div className="flex h-8 items-center justify-between gap-4">
-        <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h2>
+        <h2 className="text-title font-semibold tracking-[-0.01em]">{title}</h2>
         {action}
       </div>
-      <p className="text-muted-foreground text-[13px]">{description}</p>
+      <p className="text-muted-foreground text-ui">{description}</p>
     </header>
   )
 }

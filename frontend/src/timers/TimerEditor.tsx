@@ -137,7 +137,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      {holder && <p className="text-muted-foreground text-[12px]">Attached to {holder}</p>}
+      {holder && <p className="text-muted-foreground text-caption">Attached to {holder}</p>}
       <Textarea
         value={data.note}
         onChange={(event) => onChange({ ...data, note: event.target.value })}
@@ -146,7 +146,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
         maxLength={500}
         rows={2}
         autoFocus
-        className="min-h-0 resize-none text-[14px] md:text-[14px]"
+        className="min-h-0 resize-none text-body md:text-body"
       />
       {(task || watch) && (
         <Segmented
@@ -158,7 +158,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
       )}
       {!watch && (
         <form onSubmit={submit} className="flex flex-col gap-1.5">
-          <label htmlFor={id} className="text-muted-foreground text-[13px]">
+          <label htmlFor={id} className="text-muted-foreground text-ui">
             Goes off in or at
           </label>
           <Input
@@ -215,14 +215,14 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
       <p
         role="status"
         className={cn(
-          'text-[13px]',
+          'text-ui',
           typed && 'error' in typed && !unfinished ? 'text-destructive' : 'text-muted-foreground',
         )}
       >
         {line}
       </p>
       {blocked && (
-        <p className="text-muted-foreground text-[12px]">
+        <p className="text-muted-foreground text-caption">
           Notifications are off for this site, so only the board shows a reminder that goes off.
         </p>
       )}

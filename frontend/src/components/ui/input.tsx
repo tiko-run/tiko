@@ -1,5 +1,5 @@
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 const TEXT_TYPES = new Set(["text", "password", "email", "search", "url", "tel", "number"])
 

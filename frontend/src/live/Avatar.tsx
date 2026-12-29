@@ -17,7 +17,7 @@ export function Avatar({
       aria-label={user.name}
       style={{ backgroundColor: `var(--presence-${user.color})` }}
       className={cn(
-        'text-presence-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] leading-none font-semibold select-none',
+        'text-presence-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-micro leading-none font-semibold select-none',
         className,
       )}
     >
@@ -40,7 +40,7 @@ export function Faces({ people }: { people: PresenceUser[] }) {
       {rest.length > 0 && (
         <span
           title={rest.map((user) => user.name).join(', ')}
-          className="bg-muted text-muted-foreground ring-card -ml-1 flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[10px] font-semibold ring-2"
+          className="bg-muted text-muted-foreground ring-card -ml-1 flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-micro font-semibold ring-2"
         >
           +{rest.length}
         </span>

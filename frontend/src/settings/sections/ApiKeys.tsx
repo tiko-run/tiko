@@ -71,7 +71,7 @@ export function TokenBox({
   }
   return (
     <div className="bg-accent/60 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-[13px]">Copy this {what} now. It is not shown again.</p>
+      <p className="text-ui">Copy this {what} now. It is not shown again.</p>
       <div className="flex gap-2">
         <Input
           ref={field}
@@ -79,7 +79,7 @@ export function TokenBox({
           value={token}
           aria-label={what === 'key' ? 'Key' : 'Secret'}
           onFocus={(event) => event.target.select()}
-          className="font-mono text-[12px]"
+          className="font-mono text-caption"
         />
         <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
           {copied ? <Check strokeWidth={1.75} /> : <Copy strokeWidth={1.75} />}
@@ -198,7 +198,7 @@ function CreateDialog({
               ))}
             </RadioGroup>
             {scope === 'full' && (
-              <p className="text-muted-foreground text-[13px]">
+              <p className="text-muted-foreground text-ui">
                 Rewrites and removes anything on boards you can edit, as you could. tiko saves a
                 copy of a board before the key changes people's work.
               </p>
@@ -217,18 +217,18 @@ function CreateDialog({
             {reach === 'chosen' && (
               <div className="max-h-48 overflow-y-auto rounded-md border p-1">
                 {boards.isPending && (
-                  <p className="text-muted-foreground p-1 text-[13px]">Loading boards…</p>
+                  <p className="text-muted-foreground p-1 text-ui">Loading boards…</p>
                 )}
                 {boards.isError && (
-                  <p className="text-destructive p-1 text-[13px]">{boards.error.message}</p>
+                  <p className="text-destructive p-1 text-ui">{boards.error.message}</p>
                 )}
                 {boards.isSuccess && boards.data.boards.length === 0 && (
-                  <p className="text-muted-foreground p-1 text-[13px]">You have no boards yet.</p>
+                  <p className="text-muted-foreground p-1 text-ui">You have no boards yet.</p>
                 )}
                 <ul className="flex flex-col">
                   {boards.data?.boards.map((board) => (
                     <li key={board.id}>
-                      <label className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-[13px]">
+                      <label className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-ui">
                         <Checkbox
                           checked={chosen.has(board.id)}
                           onCheckedChange={() => toggle(board.id)}
@@ -269,7 +269,7 @@ function CreateDialog({
               aria-invalid={wrongPassword !== null}
               required
             />
-            {wrongPassword && <p className="text-destructive text-[13px]">{wrongPassword}</p>}
+            {wrongPassword && <p className="text-destructive text-ui">{wrongPassword}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -337,7 +337,7 @@ function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKey; onRevoke: (key: ApiKey) 
     <li className="flex items-center gap-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{apiKey.name}</span>
-        <span className="text-muted-foreground truncate text-[12px]">
+        <span className="text-muted-foreground truncate text-caption">
           <span className="font-mono">tiko_{apiKey.prefix}…</span> · {boards} · Created{' '}
           {shortDate(Date.parse(apiKey.created_at))} · {expiry(apiKey)} · {lastUsed(apiKey)}
         </span>
@@ -379,12 +379,10 @@ export function ApiKeys() {
       {keys.isSuccess && (
         <>
           {!keys.data.enabled && (
-            <p className="text-muted-foreground text-[13px]">
-              Your admin has switched API keys off.
-            </p>
+            <p className="text-muted-foreground text-ui">Your admin has switched API keys off.</p>
           )}
           {keys.data.keys.length === 0 && keys.data.enabled && (
-            <p className="text-muted-foreground text-[13px]">No keys yet.</p>
+            <p className="text-muted-foreground text-ui">No keys yet.</p>
           )}
           {keys.data.keys.length > 0 && (
             <ul className="divide-y">

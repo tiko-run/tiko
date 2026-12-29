@@ -212,7 +212,7 @@ export default function Coach({
     <div
       role="status"
       aria-live="polite"
-      className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 fixed z-50 flex items-start gap-2 rounded-lg border p-3 text-[13px] shadow-md motion-reduce:animate-none"
+      className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 fixed z-50 flex items-start gap-2 rounded-lg border p-3 text-ui shadow-md motion-reduce:animate-none"
       style={{ ...style, width: WIDTH }}
     >
       {done ? (

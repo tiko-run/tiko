@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { Scroller } from "@/components/Scroller"
 import { restoreFocusForKeyboard } from "@/lib/input-modality"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"

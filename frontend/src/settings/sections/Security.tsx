@@ -69,11 +69,11 @@ function PasswordForm({ username }: { username: string }) {
           maxLength={1024}
           required
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           At least 10 characters. Your other devices are signed out.
         </p>
       </div>
-      {change.isError && <p className="text-destructive text-[13px]">{change.error.message}</p>}
+      {change.isError && <p className="text-destructive text-ui">{change.error.message}</p>}
       <div>
         <Button type="submit" size="sm" disabled={change.isPending}>
           Change password
@@ -95,7 +95,7 @@ export function Security({ me }: { me: Me }) {
       <SectionHeader title="Security" description="Your password and where you are signed in." />
       <PasswordForm username={me.username} />
       <Group title="Sessions">
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           A sign-in lasts 30 days in each browser. Lost a device? Sign out of all of them, this one
           included. This also ends your API keys.
         </p>

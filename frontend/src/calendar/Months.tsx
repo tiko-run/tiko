@@ -105,7 +105,7 @@ function HeatWeek(props: {
             aria-current={day === now ? 'date' : undefined}
             onClick={() => onDay(day)}
             className={cn(
-              'hover:ring-primary min-h-0 min-w-0 rounded-[3px] text-[11px] tabular-nums hover:ring-1',
+              'hover:ring-primary min-h-0 min-w-0 rounded-tag text-label tabular-nums hover:ring-1',
               weekday(day) >= 5 && 'text-muted-foreground',
               HEAT[Math.min(due, 3)],
               day === now && 'ring-primary font-semibold ring-[1.5px] ring-inset',

@@ -41,7 +41,7 @@ function Field({
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} {...props} />
-      {hint && <p className="text-muted-foreground text-[13px]">{hint}</p>}
+      {hint && <p className="text-muted-foreground text-ui">{hint}</p>}
     </div>
   )
 }
@@ -61,7 +61,7 @@ function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me
   if (me.workspace) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-[14px]">You are already in a workspace.</p>
+        <p className="text-body">You are already in a workspace.</p>
         <div>
           <Button variant="outline" size="sm" onClick={leave}>
             Open tiko
@@ -72,18 +72,18 @@ function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me
   }
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-[14px]">
+      <p className="text-muted-foreground text-body">
         You are invited to a workspace{asRole(info)}. Join as {me.name}?
       </p>
       <Button disabled={join.isPending} onClick={() => join.mutate()}>
         Join
       </Button>
       {join.isError && <p className="text-destructive text-sm">{join.error.message}</p>}
-      <p className="text-muted-foreground text-center text-[13px]">
+      <p className="text-muted-foreground text-center text-ui">
         Not {me.name}?{' '}
         <Button
           variant="link"
-          className="h-auto p-0 text-[13px]"
+          className="h-auto p-0 text-ui"
           disabled={other.isPending}
           onClick={() => other.mutate()}
         >
@@ -121,7 +121,7 @@ function AcceptForm({
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-[14px]">
+      <p className="text-muted-foreground text-body">
         {isInvite
           ? `You are invited to tiko${asRole(info)}. Pick how you sign in.`
           : `Set a new password for ${info.username}.`}
@@ -174,14 +174,9 @@ function AcceptForm({
       </Button>
       {accept.isError && <p className="text-destructive text-sm">{accept.error.message}</p>}
       {isInvite && (
-        <p className="text-muted-foreground text-center text-[13px]">
+        <p className="text-muted-foreground text-center text-ui">
           Already have an account?{' '}
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto p-0 text-[13px]"
-            onClick={onSignIn}
-          >
+          <Button type="button" variant="link" className="h-auto p-0 text-ui" onClick={onSignIn}>
             Sign in
           </Button>
         </p>
@@ -222,16 +217,16 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   const invite = info.data?.kind === 'invite'
   return (
     <div className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-4">
-      <p className="flex items-center gap-2 text-[18px] font-semibold tracking-[-0.03em]">
+      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
         <Emblem className="size-6" />
         tiko
       </p>
       {(info.isPending || (invite && auth.isPending)) && (
-        <p className="text-muted-foreground text-[14px]">Checking the link…</p>
+        <p className="text-muted-foreground text-body">Checking the link…</p>
       )}
       {info.isError && !usedByMe && (
         <div className="flex flex-col gap-3">
-          <p className="text-[14px]">{info.error.message}</p>
+          <p className="text-body">{info.error.message}</p>
           <div>
             <Button variant="outline" size="sm" onClick={leave}>
               Go to sign in

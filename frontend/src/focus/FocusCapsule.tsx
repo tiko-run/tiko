@@ -80,13 +80,13 @@ export function FocusCapsule() {
               className="group relative grid size-8 place-items-center rounded-full bg-(--focus-tint) outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <Icon className="size-[18px]" strokeWidth={1.75} />
-              <span className="bg-foreground/80 text-background pointer-events-none absolute top-full left-1/2 z-20 mt-1.5 -translate-x-1/2 rounded px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100">
+              <span className="bg-foreground/80 text-background pointer-events-none absolute top-full left-1/2 z-20 mt-1.5 -translate-x-1/2 rounded px-1.5 py-1 text-label font-semibold whitespace-nowrap opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100">
                 {label}
               </span>
             </span>
             <div className="flex flex-col items-center gap-[3px]">
               <span
-                className="font-mono text-[28px] leading-none font-medium tracking-[-0.02em] tabular-nums"
+                className="font-mono text-numeral leading-none font-medium tracking-[-0.02em] tabular-nums"
                 role="timer"
                 aria-label={`${formatClock(v.remaining)} left`}
               >
@@ -132,7 +132,7 @@ export function FocusCapsule() {
               <i />
               <i />
             </span>
-            <span className="ml-1.5 min-w-0 flex-1 truncate text-[12px]">
+            <span className="ml-1.5 min-w-0 flex-1 truncate text-caption">
               {track.title} <span className="text-muted-foreground">· {track.author}</span>
             </span>
             <button

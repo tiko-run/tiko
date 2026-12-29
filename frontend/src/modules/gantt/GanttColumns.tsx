@@ -388,10 +388,10 @@ function ColumnPicker({
         collisionPadding={8}
         className="max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto p-2"
       >
-        <div className="flex flex-col gap-1 text-[13px]">
+        <div className="flex flex-col gap-1 text-ui">
           <div className="flex items-center justify-between px-2 py-1">
             <span className="font-semibold">Columns</span>
-            <span className="text-muted-foreground text-[12px] tabular-nums">
+            <span className="text-muted-foreground text-caption tabular-nums">
               {columns.length} / {MAX_COLUMNS}
             </span>
           </div>
@@ -409,12 +409,12 @@ function ColumnPicker({
                         aria-pressed={shown}
                         disabled={!shown && full}
                         onClick={() => onChange(toggleColumn(content, f.id))}
-                        className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
+                        className="hover:bg-accent flex items-center gap-2 rounded-control px-2 py-1 text-left disabled:opacity-50"
                       >
                         <Check className={cn('size-3.5 shrink-0', !shown && 'invisible')} />
                         <span className="min-w-0 flex-1 truncate">{f.name}</span>
                         {f.kind === 'tracker' && (
-                          <span className="text-muted-foreground shrink-0 text-[11px]">
+                          <span className="text-muted-foreground shrink-0 text-label">
                             {sourceName(f.source ?? '')}
                           </span>
                         )}
@@ -630,10 +630,10 @@ function FromTracker({
               type="button"
               disabled={have || full}
               onClick={() => void add(f.id)}
-              className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
+              className="hover:bg-accent flex flex-col rounded-control px-2 py-1 text-left disabled:opacity-50"
             >
               <span className="truncate">{f.name}</span>
-              <span className="text-muted-foreground truncate text-[11px]">
+              <span className="text-muted-foreground truncate text-label">
                 {have ? 'Already a field' : `${f.type} · ${f.id}`}
                 {!have && f.project ? ` · project ${f.project}` : ''}
               </span>
@@ -641,7 +641,7 @@ function FromTracker({
           )
         })}
         {found.data?.length === 0 && (
-          <p className="text-muted-foreground px-2 py-1 text-[12px]">No field matches.</p>
+          <p className="text-muted-foreground px-2 py-1 text-caption">No field matches.</p>
         )}
       </div>
       <div className="flex justify-start">
