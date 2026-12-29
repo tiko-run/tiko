@@ -85,12 +85,12 @@
   background: var(--accent);
 }
 .tour-popover .driver-popover-footer .driver-popover-next-btn {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--action-foreground);
 }
 .tour-popover .driver-popover-footer .driver-popover-next-btn:hover {
-  background: color-mix(in oklch, var(--primary) 90%, black);
+  background: color-mix(in oklch, var(--action) 88%, var(--background));
 }
 .tour-popover button:focus-visible {
   outline: 2px solid var(--ring);
