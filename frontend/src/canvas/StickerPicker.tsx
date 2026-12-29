@@ -25,6 +25,7 @@ import {
   getStickers,
   packPictureUrl,
   removeFromPack,
+  saveToPack,
   stickerUrl,
   type PackSticker,
   type Sticker,
@@ -39,7 +40,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { useReducedMotion } from '@/lib/motion'
-import { ERROR_MS } from '@/lib/toast'
+import { ERROR_MS, toastError, toastUndo } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 // How long the pointer rests on a sticker before it plays.
@@ -170,8 +171,14 @@ export function StickerPicker({
   const workspace = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me?.workspace
   const pack = useQuery({ queryKey: packKey(workspace?.id), queryFn: getPack, enabled: open })
   const remove = useMutation({
-    mutationFn: removeFromPack,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PACK_KEY }),
+    mutationFn: (sticker: PackSticker) => removeFromPack(sticker.id),
+    onSuccess: (_, sticker) => {
+      const reread = () => queryClient.invalidateQueries({ queryKey: PACK_KEY })
+      toastUndo(`${sticker.name} removed for everyone`, () => {
+        saveToPack(sticker.file.id, sticker.name).then(reread, toastError)
+      })
+      return reread()
+    },
     onError: (error) =>
       toast.error('Not removed', { description: error.message, duration: ERROR_MS }),
   })
@@ -206,7 +213,7 @@ export function StickerPicker({
       choice={{ pack: s }}
       onPick={pick}
       onDropped={remember}
-      onRemove={() => remove.mutate(s.id)}
+      onRemove={() => remove.mutate(s)}
     />
   )
   const builtInCell = (s: Sticker) => (

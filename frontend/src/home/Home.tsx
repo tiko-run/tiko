@@ -1,29 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Check,
   ChevronDown,
-  Copy,
-  Download,
-  Folder as FolderIcon,
-  FolderInput,
   Globe,
   LayoutDashboard,
   LayoutGrid,
   List,
   MoreHorizontal,
-  Pencil,
   Plus,
   Search,
-  Share2,
-  SquareArrowOutUpRight,
   Star,
-  StarOff,
-  Trash2,
   Upload,
-  type LucideIcon,
 } from 'lucide-react'
 import {
-  Fragment,
   memo,
   useEffect,
   useMemo,
@@ -34,23 +22,15 @@ import {
   type MouseEvent,
 } from 'react'
 import { getAuthStatus } from '@/api/auth'
-import { canEdit, downloadBoard, previewUrl, type BoardSummary } from '@/api/boards'
+import { previewUrl, type BoardSummary } from '@/api/boards'
 import type { Folder } from '@/api/folders'
 import { RenameBoardForm, TrashBoardDialog } from '@/board/BoardActions'
+import { BoardMenuItems, type BoardMenuActions } from '@/board/BoardMenuItems'
 import { ShareDialog } from '@/board/ShareDialog'
 import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { releaseTourHolds } from '@/onboarding/start'
 import { Button } from '@/components/ui/button'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,9 +39,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -428,8 +405,13 @@ export function Home({ boards, others }: Props) {
                   </div>
                 </ContextMenuTrigger>
                 {pointed && (
-                  <ContextMenuContent className="w-44" onCloseAutoFocus={menu.closed}>
-                    <MenuItems kind="context" actions={actionsFor(pointed, demo, menu, folders)} />
+                  <ContextMenuContent className="w-52" onCloseAutoFocus={menu.closed}>
+                    <BoardMenuItems
+                      kind="context"
+                      board={pointed}
+                      folders={folders}
+                      actions={boardActions(pointed, demo, menu)}
+                    />
                   </ContextMenuContent>
                 )}
               </ContextMenu>
@@ -450,17 +432,6 @@ export function Home({ boards, others }: Props) {
   )
 }
 
-type Choice = { key: string; label: string; checked: boolean; run: () => void; separated?: boolean }
-type Action = {
-  label: string
-  Icon: LucideIcon
-  run?: () => void
-  destructive?: boolean
-  /** A submenu instead of `run`; empty, it says `empty`. */
-  choices?: Choice[]
-  empty?: string
-}
-
 type Menu = {
   rename: (id: string) => void
   /** A board menu's onCloseAutoFocus; true when it took the focus for a rename. */
@@ -474,47 +445,17 @@ type Menu = {
   move: (board: BoardSummary, folderId: string | null) => void
 }
 
-function actionsFor(board: BoardSummary, demo: boolean, menu: Menu, folders: Folder[]): Action[] {
-  const inside = board.folder_id ?? null
-  // Folder names may repeat, so a choice is known by the folder's id.
-  const choices: Choice[] = folders.map((folder) => ({
-    key: folder.id,
-    label: folder.name,
-    checked: folder.id === inside,
-    run: () => folder.id !== inside && menu.move(board, folder.id),
-  }))
-  if (inside && choices.some((choice) => choice.checked)) {
-    choices.push({
-      key: 'none',
-      label: 'No folder',
-      checked: false,
-      run: () => menu.move(board, null),
-      separated: true,
-    })
+/** The shared list of a board's actions, as Home does them. */
+function boardActions(board: BoardSummary, demo: boolean, menu: Menu): BoardMenuActions {
+  return {
+    open: () => openFromPicture(board.id),
+    rename: () => menu.rename(board.id),
+    star: (starred) => menu.star(board, starred),
+    duplicate: () => menu.duplicate(board),
+    move: (folderId) => menu.move(board, folderId),
+    share: demo ? undefined : () => menu.share(board),
+    trash: () => menu.remove(board),
   }
-  return [
-    { label: 'Open', Icon: SquareArrowOutUpRight, run: () => openFromPicture(board.id) },
-    board.starred
-      ? { label: 'Unstar', Icon: StarOff, run: () => menu.star(board, false) }
-      : { label: 'Star', Icon: Star, run: () => menu.star(board, true) },
-    ...(canEdit(board.my_role)
-      ? [{ label: 'Rename', Icon: Pencil, run: () => menu.rename(board.id) }]
-      : []),
-    { label: 'Duplicate', Icon: Copy, run: () => menu.duplicate(board) },
-    { label: 'Export', Icon: Download, run: () => downloadBoard(board.id) },
-    ...(demo ? [] : [{ label: 'Share', Icon: Share2, run: () => menu.share(board) }]),
-    { label: 'Move to folder', Icon: FolderInput, choices, empty: 'No folders yet' },
-    ...(board.my_role === 'owner'
-      ? [
-          {
-            label: 'Move to trash…',
-            Icon: Trash2,
-            run: () => menu.remove(board),
-            destructive: true,
-          },
-        ]
-      : []),
-  ]
 }
 
 type RowProps = {
@@ -582,12 +523,17 @@ function BoardMenu({ board, demo, menu, folders }: MenuProps) {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-44"
+        className="w-52"
         onCloseAutoFocus={(event) => {
           if (!menu.closed(event)) restoreFocusForKeyboard(event)
         }}
       >
-        <MenuItems kind="dropdown" actions={actionsFor(board, demo, menu, folders)} />
+        <BoardMenuItems
+          kind="dropdown"
+          board={board}
+          folders={folders}
+          actions={boardActions(board, demo, menu)}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -743,48 +689,6 @@ const BoardRow = memo(function BoardRow({
     </li>
   )
 })
-
-function MenuItems({ kind, actions }: { kind: 'dropdown' | 'context'; actions: Action[] }) {
-  const dropdown = kind === 'dropdown'
-  const Item = dropdown ? DropdownMenuItem : ContextMenuItem
-  const Separator = dropdown ? DropdownMenuSeparator : ContextMenuSeparator
-  const Sub = dropdown ? DropdownMenuSub : ContextMenuSub
-  const SubTrigger = dropdown ? DropdownMenuSubTrigger : ContextMenuSubTrigger
-  const SubContent = dropdown ? DropdownMenuSubContent : ContextMenuSubContent
-  return actions.map(({ label, Icon, run, destructive, choices, empty }) => (
-    <Fragment key={label}>
-      {destructive && <Separator />}
-      {choices ? (
-        <Sub>
-          <SubTrigger>
-            <Icon strokeWidth={1.75} className="text-muted-foreground size-4" />
-            {label}
-          </SubTrigger>
-          <SubContent className="max-h-72 max-w-64 min-w-40">
-            {choices.length === 0 && <Item disabled>{empty}</Item>}
-            {choices.map((choice) => (
-              <Fragment key={choice.key}>
-                {choice.separated && <Separator />}
-                <Item onSelect={choice.run}>
-                  {choice.key !== 'none' && (
-                    <FolderIcon strokeWidth={1.75} className="text-muted-foreground" />
-                  )}
-                  <span className="truncate">{choice.label}</span>
-                  {choice.checked && <Check strokeWidth={1.75} className="ml-auto" />}
-                </Item>
-              </Fragment>
-            ))}
-          </SubContent>
-        </Sub>
-      ) : (
-        <Item variant={destructive ? 'destructive' : 'default'} onSelect={run}>
-          <Icon strokeWidth={1.75} />
-          {label}
-        </Item>
-      )}
-    </Fragment>
-  ))
-}
 
 type ViewProps = {
   sort: Sort

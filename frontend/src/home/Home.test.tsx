@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BoardSummary } from '@/api/boards'
 import { Home } from './Home'
@@ -351,8 +352,7 @@ test('a star and the folder menu send the change', async () => {
   fireEvent.keyDown(within(menu).getByRole('menuitem', { name: 'Move to folder' }), {
     key: 'ArrowRight',
   })
-  const folders = (await screen.findAllByRole('menu')).at(-1)!
-  fireEvent.click(within(folders).getByRole('menuitem', { name: 'Team' }))
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Team' }))
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
       '/api/boards/b3/folder',
@@ -369,8 +369,7 @@ test('without folders the move menu says so', async () => {
   fireEvent.keyDown(within(menu).getByRole('menuitem', { name: 'Move to folder' }), {
     key: 'ArrowRight',
   })
-  const sub = (await screen.findAllByRole('menu')).at(-1)!
-  expect(within(sub).getByRole('menuitem', { name: 'No folders yet' })).toHaveAttribute(
+  expect(within(menu).getByRole('menuitem', { name: 'No folders yet' })).toHaveAttribute(
     'aria-disabled',
     'true',
   )
@@ -412,7 +411,8 @@ test('a new folder is named in place, and a board dragged onto it moves there', 
   )
 })
 
-test('deleting a folder asks nothing and keeps its boards', async () => {
+test('deleting a folder asks nothing, keeps its boards and can be undone', async () => {
+  const done = vi.spyOn(toast, 'success')
   const fetch = mockFetch()
   renderHome()
   fireEvent.keyDown(await screen.findByRole('button', { name: 'Actions for Team' }), {
@@ -428,6 +428,15 @@ test('deleting a folder asks nothing and keeps its boards', async () => {
     ),
   )
   expect(fetch).not.toHaveBeenCalledWith('/api/boards/b1', expect.anything())
+  const [, options] = done.mock.calls.at(-1)!
+  ;(options!.action as unknown as { onClick: () => void }).onClick()
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/folders',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Team' }) }),
+    ),
+  )
+  done.mockRestore()
 })
 
 test('the trash lists deleted boards with the time left, restores and deletes for good', async () => {

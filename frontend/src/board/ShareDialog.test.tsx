@@ -118,6 +118,29 @@ test('the owner turns the public link on and gets the address', async () => {
   expect(address).toHaveValue(`${window.location.origin}/p/tok123`)
 })
 
+test('the public link goes off only after a question: its address never works again', async () => {
+  const fetchMock = show('owner', 'tok123')
+  fireEvent.click(await screen.findByRole('switch', { name: 'Public link' }))
+  expect(await screen.findByText(/The address stops working for good/)).toBeInTheDocument()
+  expect(calls(fetchMock).filter((call) => call.includes('/public'))).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
+  await waitFor(() =>
+    expect(calls(fetchMock).some((call) => call.endsWith('/api/boards/b1/public'))).toBe(true),
+  )
+})
+
+test('taking access away asks first', async () => {
+  const fetchMock = show('owner')
+  fireEvent.keyDown((await screen.findAllByRole('button', { name: /Can edit/ })).at(-1)!, {
+    key: 'Enter',
+  })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove access…' }))
+  expect(await screen.findByRole('heading', { name: 'Remove Bob?' })).toBeInTheDocument()
+  expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove access' }))
+  await waitFor(() => expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(true))
+})
+
 test('an editor sees that the board is public, without the link', async () => {
   show('editor', 'tok123')
   const section = await screen.findByRole('region', { name: 'Public link' })

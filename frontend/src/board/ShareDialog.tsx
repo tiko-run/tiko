@@ -16,6 +16,7 @@ import {
   type Member,
   type ShareRole,
 } from '@/api/boards'
+import { Confirm } from '@/components/Confirm'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -90,6 +91,7 @@ function MemberRow({
   manage: boolean
 }) {
   const queryClient = useQueryClient()
+  const [asking, setAsking] = useState<'owner' | 'remove' | null>(null)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['members', boardId] })
     void queryClient.invalidateQueries({ queryKey: ['boards'] })
@@ -131,12 +133,32 @@ function MemberRow({
             <DropdownMenuRadioItem value="viewer">Can view</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => transfer.mutate()}>Make owner</DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate()}>
-            Remove access
+          <DropdownMenuItem onSelect={() => setAsking('owner')}>Make owner…</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => setAsking('remove')}>
+            Remove access…
           </DropdownMenuItem>
         </RoleMenu>
       )}
+      <Confirm
+        open={asking === 'owner'}
+        onOpenChange={() => setAsking(null)}
+        title={`Make ${member.user.name} the owner?`}
+        action="Make owner"
+        onConfirm={() => transfer.mutate()}
+      >
+        Only the owner shares the board and moves it to the trash. You keep editing it, and only{' '}
+        {member.user.name} can give it back.
+      </Confirm>
+      <Confirm
+        open={asking === 'remove'}
+        onOpenChange={() => setAsking(null)}
+        title={`Remove ${member.user.name}?`}
+        action="Remove access"
+        destructive
+        onConfirm={() => remove.mutate()}
+      >
+        The board leaves their list at once, also if they have it open.
+      </Confirm>
     </li>
   )
 }
@@ -271,6 +293,7 @@ function PublicLink({
   token: string | null
 }) {
   const queryClient = useQueryClient()
+  const [closing, setClosing] = useState(false)
   const allowed = useQuery({ queryKey: ['settings'], queryFn: getSettings }).data?.public_links
   const toggle = useMutation({
     mutationFn: (next: boolean) => setPublicLink(boardId, next),
@@ -300,13 +323,24 @@ function PublicLink({
             checked={isPublic}
             // Turning a link off stays possible while new ones are forbidden.
             disabled={toggle.isPending || (allowed === false && !isPublic)}
-            onCheckedChange={(next) => toggle.mutate(next)}
+            onCheckedChange={(next) => (next ? toggle.mutate(true) : setClosing(true))}
           />
         ) : (
           <span className="text-muted-foreground text-ui">{isPublic ? 'On' : 'Off'}</span>
         )}
       </div>
       {manage && token && <CopyField url={publicUrl(token)} label="Public link address" />}
+      <Confirm
+        open={closing}
+        onOpenChange={setClosing}
+        title="Turn the public link off?"
+        action="Turn off"
+        destructive
+        onConfirm={() => toggle.mutate(false)}
+      >
+        The address stops working for good. Turning the link on again makes a new one, and you would
+        have to send it to everyone again.
+      </Confirm>
     </section>
   )
 }

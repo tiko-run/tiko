@@ -445,6 +445,32 @@
   }
 }
 
+/* The second page of a menu comes from the right and its first one back from the left. */
+.menu-page {
+  animation: menu-page var(--motion-fast) var(--ease-enter);
+}
+.menu-page-back {
+  animation: menu-page-back var(--motion-fast) var(--ease-enter);
+}
+@keyframes menu-page {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes menu-page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-page,
+  .menu-page-back {
+    animation: none;
+  }
+}
+
 /* A wait worth a word: an answer that comes at once must not blink "Loading…" first. */
 .late {
   animation: overlay-fade var(--motion-fast) 400ms backwards;

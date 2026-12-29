@@ -18,7 +18,7 @@ import {
 } from '@/modules/gantt/timeline'
 import { useZoom } from '@/modules/expanded'
 import { cn } from '@/lib/utils'
-import { toastError } from '@/lib/toast'
+import { toastError, toastUndo } from '@/lib/toast'
 
 type Props = {
   items: PlacedAway[]
@@ -147,6 +147,12 @@ function AwayBar({
     try {
       storePerson(queryClient, await removeTimeOff(person.id, off.id))
       onOpen(false)
+      toastUndo(`${person.name} is no longer away`, () => {
+        addTimeOff(person.id, { start: off.start, end: off.end }).then(
+          (saved) => storePerson(queryClient, saved),
+          toastError,
+        )
+      })
     } catch (error) {
       toastError(error as Error)
     } finally {
@@ -208,8 +214,7 @@ function AwayBar({
             <div className="font-semibold">{person.name} is away</div>
             <div className="text-muted-foreground text-caption tabular-nums">{dates}</div>
             <p className="text-muted-foreground text-caption">
-              Time off belongs to the person, so it shows on every board where they have a stage.
-              Only the dates are kept.
+              Shows on every board they have a stage on.
             </p>
             <div className="flex justify-end">
               <Button

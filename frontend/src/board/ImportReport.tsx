@@ -55,7 +55,7 @@ function itemsOf(report: ImportResult, tasks: Record<string, Task>): Item[] {
     items.push({
       key: `note-${i}`,
       text: note.text,
-      action: i === lastPlanning ? { label: 'Stages and people', section: 'planning' } : undefined,
+      action: i === lastPlanning ? { label: 'Planning', section: 'planning' } : undefined,
     })
   })
   return items

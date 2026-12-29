@@ -9,6 +9,7 @@ import {
   type Round,
   type VotesOverview,
 } from '@/api/votes'
+import { Confirm } from '@/components/Confirm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toastError } from '@/lib/toast'
@@ -49,6 +50,7 @@ export function VoteResults({
   })
   const round = lookup.data
   const [renaming, setRenaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const reread = () => client.invalidateQueries({ queryKey: votesKey(boardId) })
 
   return (
@@ -62,7 +64,7 @@ export function VoteResults({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="All votes"
+            aria-label="Past votes"
             onClick={() => onPick(null)}
           >
             <ChevronLeft />
@@ -89,7 +91,7 @@ export function VoteResults({
           </form>
         ) : (
           <span className="flex-1 truncate px-1 text-sm font-semibold">
-            {roundId === null ? 'Votes' : (round?.name ?? '…')}
+            {roundId === null ? 'Past votes' : (round?.name ?? '…')}
           </span>
         )}
         {round?.can_manage && roundId !== null && !renaming && (
@@ -106,12 +108,7 @@ export function VoteResults({
               size="icon-xs"
               variant="ghost"
               aria-label="Delete vote"
-              onClick={() =>
-                deleteRound(boardId, round.id).then(() => {
-                  onPick(null)
-                  void reread()
-                }, toastError)
-              }
+              onClick={() => setDeleting(true)}
             >
               <Trash2 />
             </Button>
@@ -135,6 +132,24 @@ export function VoteResults({
           </div>
         ) : null}
       </div>
+      {round && (
+        <Confirm
+          open={deleting}
+          onOpenChange={setDeleting}
+          title="Delete this vote?"
+          action="Delete vote"
+          destructive
+          onConfirm={() =>
+            deleteRound(boardId, round.id).then(() => {
+              onPick(null)
+              void reread()
+            }, toastError)
+          }
+        >
+          The results of "{round.name}" are gone for everyone and cannot be brought back. The
+          elements stay on the board.
+        </Confirm>
+      )}
     </div>
   )
 }
@@ -150,7 +165,7 @@ function Past({
   if (!past.length)
     return (
       <p className="text-muted-foreground p-2 text-sm">
-        No votes yet. Select notes or cards and press Vote in the bar above them.
+        No votes yet. Select notes or cards and pick Start a vote.
       </p>
     )
   return (

@@ -29,13 +29,14 @@ export function DatesPopover({ settings: { range }, onRange, side, iconOnly }: P
   const [draft, setDraft] = useState(range ?? weeksFromNow(2))
   const valid =
     Boolean(draft.start && draft.end) && fitsRange(parseDay(draft.start), parseDay(draft.end))
-  const show = (next: Range) => {
-    onRange(next)
-    setOpen(false)
+  // A range that holds together shows at once; Enter only closes.
+  const pick = (next: Range) => {
+    setDraft(next)
+    if (next.start && next.end && fitsRange(parseDay(next.start), parseDay(next.end))) onRange(next)
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (valid) show(draft)
+    if (valid) setOpen(false)
   }
   return (
     <Popover
@@ -66,21 +67,18 @@ export function DatesPopover({ settings: { range }, onRange, side, iconOnly }: P
                 size="sm"
                 variant="outline"
                 className="flex-1"
-                onClick={() => show(weeksFromNow(weeks))}
+                onClick={() => pick(weeksFromNow(weeks))}
               >
                 {weeks} weeks
               </Button>
             ))}
           </div>
-          <DayFields value={draft} onChange={setDraft} />
+          <DayFields value={draft} onChange={pick} />
           {!valid && (
             <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most a year apart.
             </p>
           )}
-          <Button type="submit" disabled={!valid}>
-            Apply
-          </Button>
         </form>
       </PopoverContent>
     </Popover>

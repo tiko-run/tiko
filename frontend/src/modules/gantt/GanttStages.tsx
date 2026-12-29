@@ -753,9 +753,7 @@ function StageForm({
         onAdd={(id) => editPeople((ids) => (ids.includes(id) ? ids : [...ids, id]))}
         onRemove={(id) => editPeople((ids) => ids.filter((other) => other !== id))}
       />
-      <p className="text-muted-foreground text-caption">
-        Stage types are shared by every board. The task in the tracker stays as it is.
-      </p>
+      <p className="text-muted-foreground text-caption">Stage types are shared by every board.</p>
       {stage.id !== BARE && (
         <div className="flex justify-end">
           <Button

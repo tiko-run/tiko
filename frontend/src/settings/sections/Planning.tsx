@@ -29,6 +29,7 @@ import {
   type Person,
   type SavedView,
   type StageType,
+  type TimeOff,
 } from '@/api/planning'
 import { DayFields } from '@/calendar/DayFields'
 import { DayGrid } from '@/components/DayGrid'
@@ -39,7 +40,7 @@ import { formatDate, formatDay, parseDay, type Day } from '@/modules/gantt/timel
 import { offDates } from '@/modules/gantt/timeoff'
 import { cn } from '@/lib/utils'
 import { splitOptions } from '@/modules/gantt/fields'
-import { toastError } from '@/lib/toast'
+import { toastError, toastUndo } from '@/lib/toast'
 import { ImportPeople } from '@/settings/sections/ImportPeople'
 import { stageColors } from '@/planning/colors'
 import { Item, Panel, PanelList, SectionHeader } from '@/settings/sections/Section'
@@ -654,8 +655,13 @@ function TimeOffList({ person }: { person: Person }) {
     onError: toastError,
   })
   const remove = useMutation({
-    mutationFn: (offId: string) => removeTimeOff(person.id, offId),
-    onSuccess: replace,
+    mutationFn: (off: TimeOff) => removeTimeOff(person.id, off.id),
+    onSuccess: (saved, off) => {
+      replace(saved)
+      toastUndo(`${person.name} is no longer away`, () => {
+        addTimeOff(person.id, { start: off.start, end: off.end }).then(replace, toastError)
+      })
+    },
     onError: toastError,
   })
   const valid = Boolean(span.start && span.end) && span.end >= span.start
@@ -676,7 +682,7 @@ function TimeOffList({ person }: { person: Person }) {
             type="button"
             aria-label={`Remove time off ${offDates(off)} of ${person.name}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(off.id)}
+            onClick={() => remove.mutate(off)}
             className="text-muted-foreground hover:text-foreground rounded-full p-0.5"
           >
             <X className="size-3" />

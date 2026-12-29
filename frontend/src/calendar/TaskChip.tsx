@@ -59,32 +59,34 @@ export function TaskChip({ chips, id, task, label, children, ...button }: Props)
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-3">
-        <CardDetails
-          task={task}
-          planned={days && formatSpan(days)}
-          actions={
-            <div className="-ml-2.5 flex">
-              {unplan && (
-                <Button variant="ghost" size="sm" onClick={unplan}>
-                  <Undo2 strokeWidth={1.75} />
-                  {task.start || task.due ? 'Tracker dates' : 'Clear days'}
-                </Button>
-              )}
-              {remove && (
-                <Button variant="ghost" size="sm" onClick={remove}>
-                  <X strokeWidth={1.75} />
-                  Remove
-                </Button>
-              )}
-            </div>
-          }
-        />
+        <CardDetails task={task} planned={days && formatSpan(days)} />
         {edit && shown && (
           <PlanDays
             key={`${shown.start}:${shown.end}`}
             days={shown}
             onPlan={(next) => edit.onPlan(task, next)}
           />
+        )}
+        {(unplan || remove) && (
+          <div className="-mx-1.5 flex justify-between">
+            {unplan && (
+              <Button variant="ghost" size="sm" onClick={unplan}>
+                <Undo2 strokeWidth={1.75} />
+                {task.start || task.due ? 'Follow tracker dates' : 'Clear days'}
+              </Button>
+            )}
+            {remove && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive ml-auto"
+                onClick={remove}
+              >
+                <X strokeWidth={1.75} />
+                Remove
+              </Button>
+            )}
+          </div>
         )}
       </PopoverContent>
     </Popover>

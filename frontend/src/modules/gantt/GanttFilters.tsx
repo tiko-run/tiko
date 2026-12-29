@@ -13,7 +13,6 @@ import {
   sameFilters,
   STATUS,
   STATUSES,
-  TEAM,
   toggleFilter,
   withFilters,
   type TaskOf,
@@ -194,17 +193,6 @@ function FilterPicker({
                 </label>
               ))}
             </Scroller>
-            {key === STATUS && (
-              <p className="text-muted-foreground px-2 text-caption">
-                Shows the tasks that match, with the groups above them. Overdue means a task is not
-                done and it, or one of its open stages, ended before today.
-              </p>
-            )}
-            {key === TEAM && (
-              <p className="text-muted-foreground px-2 text-caption">
-                Also shows rows where a person of the team has a stage.
-              </p>
-            )}
           </div>
         )}
       </PopoverContent>
@@ -256,9 +244,7 @@ function SaveView({ filters }: { filters: Record<string, string[]> }) {
               Save
             </Button>
           </div>
-          <p className="text-muted-foreground text-caption">
-            A view is a saved set of filters. Every board with a Gantt lists it.
-          </p>
+          <p className="text-muted-foreground text-caption">Every board with a Gantt lists it.</p>
         </form>
       </PopoverContent>
     </Popover>

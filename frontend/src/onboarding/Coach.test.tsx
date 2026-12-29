@@ -69,11 +69,11 @@ test('another item being done does not end it', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Click +, or press R.')
 })
 
-test('without the timer list on screen it points at the main menu', () => {
+test('without a reminder on the board it says to set one', () => {
   board()
   render(<Coach item="timer_list" onClose={() => {}} />)
-  expect(screen.getByRole('status')).toHaveTextContent('Open the main menu and pick Reminders.')
-  expect(document.querySelector('[data-tour="main-menu"]')).toHaveClass('coach-target')
+  expect(screen.getByRole('status')).toHaveTextContent('Set a reminder first.')
+  expect(document.querySelector('[data-tour="tool-more"]')).toHaveClass('coach-target')
 })
 
 test('the close button stops it', () => {

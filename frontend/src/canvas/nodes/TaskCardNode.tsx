@@ -1,4 +1,4 @@
-import { useOnViewportChange, useReactFlow, type NodeProps } from '@xyflow/react'
+import { useOnViewportChange, type NodeProps } from '@xyflow/react'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useArrival } from '@/canvas/arrive'
@@ -8,7 +8,6 @@ import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
-import { useInVote } from '@/voting/useVoting'
 import { VoteControl } from '@/voting/VoteControl'
 import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
 import { openSettings } from '@/settings/store'
@@ -28,7 +27,6 @@ function clip(text: string) {
 function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const task = useTask(data)
   const linkProps = useTaskLinkProps()
-  const { updateNodeData } = useReactFlow()
   const [open, setOpen] = useState(false)
   const pressedAt = useRef<{ x: number; y: number } | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -40,7 +38,6 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const missing = task?.state === 'not_found' || noToken || notConnected || hidden
   const done = task?.status_category === 'done'
   const collapsed = Boolean(data.collapsed)
-  const inVote = useInVote(id)
 
   // The popover is anchored in screen space and would drift away from a panned card.
   useOnViewportChange({ onStart: () => setOpen(false) })
@@ -162,15 +159,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
               if (anchor.current?.contains(event.target as Node)) event.preventDefault()
             }}
           >
-            <CardDetails
-              task={task}
-              collapsed={collapsed}
-              onToggleCollapsed={() => {
-                // A card in a running vote or locked in place keeps its look.
-                if (!inVote && !data.lock) updateNodeData(id, { collapsed: !collapsed })
-                setOpen(false)
-              }}
-            />
+            <CardDetails task={task} />
           </PopoverContent>
         )}
       </Popover>

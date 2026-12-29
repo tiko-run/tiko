@@ -104,8 +104,8 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
       {chosen && (
         <button
           type="button"
-          aria-label="Remove the dependency"
-          title="Remove the dependency"
+          aria-label="Delete the dependency"
+          title="Delete the dependency"
           onClick={() => onRemove(chosen.link.id)}
           className="bg-card text-muted-foreground hover:text-foreground absolute z-20 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-raised"
           style={{ left: Math.max(chosen.mid.x, 8), top: HEADER + chosen.mid.y }}

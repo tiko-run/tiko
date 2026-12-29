@@ -84,7 +84,6 @@ test('a click opens the mini-card with assignee, priority and a Jira link', () =
   expect(screen.getByText('Alex Doe')).toBeTruthy()
   expect(screen.getByText('High')).toBeTruthy()
   expect(screen.getByRole('link', { name: /Open in Jira/ }).getAttribute('target')).toBe('_blank')
-  expect(screen.getByRole('button', { name: /Expand card/ })).toBeTruthy()
 })
 
 test('a second click on the card closes its mini-card', async () => {

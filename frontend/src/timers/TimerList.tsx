@@ -157,13 +157,16 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
                         <Button size="xs" onClick={() => onDone(timer.id)}>
                           Done
                         </Button>
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => onSnooze(timer.id, SNOOZES[0].ms)}
-                        >
-                          {SNOOZES[0].label}
-                        </Button>
+                        {SNOOZES.map(({ label, ms }) => (
+                          <Button
+                            key={label}
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => onSnooze(timer.id, ms)}
+                          >
+                            {label}
+                          </Button>
+                        ))}
                       </div>
                     )}
                   </li>

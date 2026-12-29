@@ -60,5 +60,5 @@ test('planning notes share one button', () => {
     { kind: 'planning_added', text: 'Added to Planning: Testing.' },
   ]
   render(<ImportReport report={{ ...report, notes }} tasks={{}} onClose={() => {}} />)
-  expect(screen.getAllByRole('button', { name: 'Stages and people' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Planning' })).toHaveLength(1)
 })

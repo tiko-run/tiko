@@ -1,5 +1,4 @@
-import { ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ExternalLink } from 'lucide-react'
 import type { Task } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
@@ -12,13 +11,8 @@ import { formatDate, parseDay } from '@/modules/gantt/timeline'
 
 type Props = {
   task: Task
-  collapsed?: boolean
-  /** Left out where the task is not a card, as in the calendar. */
-  onToggleCollapsed?: () => void
   /** Days it has on the calendar, when they were set there. */
   planned?: string
-  /** What can be done with it where it is not a card. */
-  actions?: ReactNode
 }
 
 /** White on the label's own color while it reads (WCAG AA, 4.5:1), black otherwise. */
@@ -55,7 +49,7 @@ function trackerDate(iso: string) {
 }
 
 /** Mini-card: who has the task, when it last moved, what its tracker adds, and a way there. */
-export function CardDetails({ task, collapsed, onToggleCollapsed, planned, actions }: Props) {
+export function CardDetails({ task, planned }: Props) {
   const linkProps = useTaskLinkProps()
   const done = task.status_category === 'done'
   const updated = relativeTime(task.updated)
@@ -109,31 +103,21 @@ export function CardDetails({ task, collapsed, onToggleCollapsed, planned, actio
           ))}
         </ul>
       )}
-      <div className="flex items-center justify-between gap-2">
-        {onToggleCollapsed && (
-          <Button variant="ghost" size="sm" onClick={onToggleCollapsed}>
-            {collapsed ? <Maximize2 strokeWidth={1.75} /> : <Minimize2 strokeWidth={1.75} />}
-            {collapsed ? 'Expand card' : 'Collapse card'}
-          </Button>
-        )}
-        {actions}
-        {/* Some trackers give no page for a task, as most CalDAV servers do. */}
-        {task.url && (
-          // "Open" alone: "Open in the demo tracker" did not fit next to Collapse card.
-          <Button variant="outline" size="sm" asChild>
-            <a
-              href={task.url}
-              {...linkProps}
-              aria-label={`Open in ${sourceName(task.source)}`}
-              title={`Open in ${sourceName(task.source)}`}
-            >
-              <SourceMark source={task.source} />
-              Open
-              <ExternalLink strokeWidth={1.75} />
-            </a>
-          </Button>
-        )}
-      </div>
+      {/* Some trackers give no page for a task, as most CalDAV servers do. */}
+      {task.url && (
+        <Button variant="outline" size="sm" className="self-start" asChild>
+          <a
+            href={task.url}
+            {...linkProps}
+            aria-label={`Open in ${sourceName(task.source)}`}
+            title={`Open in ${sourceName(task.source)}`}
+          >
+            <SourceMark source={task.source} />
+            Open in the tracker
+            <ExternalLink strokeWidth={1.75} />
+          </a>
+        </Button>
+      )}
     </div>
   )
 }

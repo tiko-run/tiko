@@ -32,7 +32,10 @@ export function DayFields({ value, onChange, labels, floating }: Props) {
   const pick = (day: Day) => {
     const iso = formatDay(day)
     if (side === 'start') {
-      onChange({ start: iso, end: value.end && value.end < iso ? iso : value.end })
+      // Past the end, the whole range moves and keeps its length.
+      const length = start !== undefined && end !== undefined ? Math.max(end - start, 0) : 0
+      const kept = end !== undefined && end < day ? formatDay(day + length) : value.end
+      onChange({ start: iso, end: kept })
       setSide('end')
     } else if (value.start && iso < value.start) {
       // A day before the start is a new start: the end is still to come.

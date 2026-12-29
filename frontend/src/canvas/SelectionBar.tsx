@@ -547,7 +547,8 @@ export function SelectionBar({
         </>
       )}
       <Divider />
-      {onReact && (
+      {/* One element has the same button at its corner. */}
+      {onReact && nodes.length > 1 && (
         <Popover {...popover('react')}>
           <PopoverTrigger asChild>
             <Button
@@ -670,8 +671,8 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
               <Button
                 variant={open === 'fill' ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-label="Fill"
-                title="Fill"
+                aria-label="Color"
+                title="Color"
               >
                 <span className="flex">
                   {fills.slice(0, 3).map((fill) => (
@@ -713,7 +714,7 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
               <Button
                 variant={open === 'size' ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-label="Text size"
+                aria-label="Text"
                 title="Text size"
               >
                 <ALargeSmall className="size-[18px]" strokeWidth={1.75} />

@@ -21,7 +21,9 @@ import { PlanningContext, type PlanningState } from '@/planning/context'
 const nodeTypes = { module: ModuleNode }
 
 const toast = vi.hoisted(() => vi.fn())
-vi.mock('sonner', () => ({ toast }))
+vi.mock('sonner', () => ({
+  toast: Object.assign(toast, { success: toast, error: toast }),
+}))
 
 beforeAll(() => {
   // xyflow measures nodes and bars capture the pointer; jsdom has neither.
@@ -456,7 +458,7 @@ test('a link that starts too early is drawn as a warning and can be removed', ()
   const line = screen.getByTestId('gantt-link')
   expect(line.getAttribute('data-conflict')).toBe('true')
   fireEvent.pointerDown(within(line).getByRole('button'))
-  fireEvent.click(screen.getByRole('button', { name: 'Remove the dependency' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete the dependency' }))
   expect(current().links).toEqual([])
 })
 
@@ -932,7 +934,7 @@ test('a drag across the lane marks the picked person away', async () => {
   }
 })
 
-test('time off is removed from its popover', async () => {
+test('time off is removed from its popover and comes back with Undo', async () => {
   const fetchMock = vi.fn(async () => Response.json({ ...AWAY.people[0], off: [] }))
   vi.stubGlobal('fetch', fetchMock)
   try {
@@ -943,6 +945,14 @@ test('time off is removed from its popover', async () => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/planning/people/p1/off/o1',
         expect.objectContaining({ method: 'DELETE' }),
+      ),
+    )
+    await vi.waitFor(() => expect(toast.mock.lastCall![0]).toBe('Ivan is no longer away'))
+    toast.mock.lastCall![1].action.onClick()
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/api/planning/people/p1/off',
+        expect.objectContaining({ method: 'POST' }),
       ),
     )
   } finally {
@@ -2192,7 +2202,8 @@ test('a column sorts the rows on screen only, children stay under their parent',
   // Empty last both ways.
   expect(order()).toEqual(['Alpha', 'Alpha one', 'Gamma', 'Beta'])
   expect(rows()).toEqual(start.rows)
-  fireEvent.click(screen.getByRole('button', { name: 'Clear sort' }))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Sort rows' }), { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Clear sort' }))
   expect(order()).toEqual(['Alpha', 'Alpha one', 'Beta', 'Gamma'])
 })
 
@@ -2381,7 +2392,7 @@ describe('rows of one Gantt go to another', () => {
     second = null
   })
 
-  test('Move to… takes the branch along with its dates, and Undo brings it back', async () => {
+  test('Move to another Gantt takes the branch along with its dates, and Undo brings it back', async () => {
     second = plan([plain('x')])
     const here = plan([plain('a'), plain('b'), plain('b1', 'b'), plain('c')])
     here.links = [
@@ -2390,7 +2401,7 @@ describe('rows of one Gantt go to another', () => {
     ]
     renderGantt(boardHost, here)
     fireEvent.click(screen.getByRole('button', { name: 'More for Row b' }))
-    const move = screen.getByRole('menuitem', { name: 'Move to…' })
+    const move = screen.getByRole('menuitem', { name: 'Move to another Gantt' })
     fireEvent.keyDown(move, { key: 'ArrowRight' })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Next quarter/ }))
     expect(idsOf('g')).toEqual(['a', 'c'])
@@ -2437,7 +2448,9 @@ describe('rows of one Gantt go to another', () => {
     second = content
     renderGantt(boardHost)
     fireEvent.click(screen.getAllByRole('button', { name: 'More for DEMO-1' })[0])
-    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Move to…' }), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Move to another Gantt' }), {
+      key: 'ArrowRight',
+    })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Next quarter/ }))
     expect(toast.mock.calls.at(-1)![1].description).toMatch(/^DEMO-1 is already in "Next quarter"/)
     expect(idsOf('g')).toEqual(content.rows.map((r) => r.id))

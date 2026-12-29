@@ -7,7 +7,7 @@ A board you built on one tiko can move to another: from a laptop to the team's s
 
 ## Export a board
 
-Open the board's menu, by its name in the top bar or by `⋯` on Home, and pick **Export board**. The browser saves `<board name>.tiko`.
+Open the board's menu, by its name in the top bar or by `⋯` on Home, and pick **Export**. The browser saves `<board name>.tiko`.
 
 Everyone who can open the board can export it; a guest of a public link cannot.
 

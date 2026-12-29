@@ -3,7 +3,7 @@ title: Home
 description: Every board you can open on one page, with filters, search, a menu per board and a trash.
 ---
 
-tiko opens on Home whenever the address names no board, also right after you sign in. A link to a board opens the board at once. The Home button at the left of the top bar, "All boards" at the end of the board menu and the browser's Back button all lead back here.
+tiko opens on Home whenever the address names no board, also right after you sign in. A link to a board opens the board at once. The Home button at the left of the top bar and the browser's Back button both lead back here.
 
 ## Grid and list
 
@@ -25,7 +25,7 @@ Folders group boards your own way:
 - **Make one** with the plus next to **Folders** at the left, type its name and press `Enter`. You can keep up to 100 folders.
 - **Move a board in** from its menu, **Move to folder**, or drag the board onto the folder. Drag it onto **All boards** to take it out again.
 - **One folder per board** at most. A board stays under **All boards** wherever it is.
-- **Rename or delete** a folder from its `⋯`. Deleting a folder keeps its boards on Home.
+- **Rename or delete** a folder from its `⋯`. Deleting a folder keeps its boards on Home, and the toast that follows has an Undo.
 
 Stars and folders are yours alone: nobody else sees them, and they change nothing about who can open a board. When a board stops being shared with you, it leaves your stars and folders too, and comes back without them if it is shared again. On a narrow screen the places sit in one row above the list.
 

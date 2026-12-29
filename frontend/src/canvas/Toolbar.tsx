@@ -305,7 +305,7 @@ type Props = {
 
 const ICON = { width: 20, height: 14 }
 
-function ShapeIcon({ kind }: { kind: ShapeKind }) {
+export function ShapeIcon({ kind }: { kind: ShapeKind }) {
   return (
     <svg aria-hidden className="overflow-visible" {...ICON}>
       <path

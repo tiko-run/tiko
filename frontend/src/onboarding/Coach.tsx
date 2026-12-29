@@ -54,7 +54,10 @@ const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
   },
   timer_list: {
     hints: [{ anchor: 'timer-list', text: 'Click here to see every reminder on the board.' }],
-    fallback: { anchor: 'main-menu', text: 'Open the main menu and pick Reminders.' },
+    fallback: {
+      anchor: 'tool-more',
+      text: 'Set a reminder first. The list then opens from the clock at the top right.',
+    },
   },
   gantt_task: {
     hints: [

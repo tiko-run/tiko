@@ -2,6 +2,7 @@ import {
   Folder as FolderIcon,
   LayoutDashboard,
   MoreHorizontal,
+  Pencil,
   Plus,
   Settings,
   Star,
@@ -16,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
@@ -131,9 +133,12 @@ export function Side({ demo, others, place, onPlace, folders, counts, onDropBoar
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-40">
                   <DropdownMenuItem onSelect={() => setRenaming(folder.id)}>
+                    <Pencil strokeWidth={1.75} />
                     Rename
                   </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate(folder.id)}>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate(folder)}>
+                    <Trash2 strokeWidth={1.75} />
                     Delete folder
                   </DropdownMenuItem>
                 </DropdownMenuContent>

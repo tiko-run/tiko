@@ -1304,7 +1304,7 @@ export function BoardCanvas({
   const stackPull = useStackPull(tool === 'select' && !readOnly, pullNote)
   const pulledFrom = stackPull.pulled && nodes.find((n) => n.id === stackPull.pulled?.id)
   // A drag sets the size; a click places the default size centered on the point.
-  const drawShape = ({ x, y, width, height }: ScreenRect) => {
+  const drawShape = ({ x, y, width, height }: ScreenRect, shape: ShapeKind) => {
     setTool('select')
     const start = screenToFlowPosition({ x, y })
     const end = screenToFlowPosition({ x: x + width, y: y + height })
@@ -1320,12 +1320,15 @@ export function BoardCanvas({
       type: 'shape',
       position: sized ? start : { x: start.x - size.width / 2, y: start.y - size.height / 2 },
       ...size,
-      data: { shape: shapeKind, text: '', color: 'none' },
+      data: { shape, text: '', color: 'none' },
     }
     markFresh(node.id)
     setNodes((current) => reparent([...current, node], [node.id]))
   }
-  const draw = useDrawRect(drawing, tool === 'shape' ? drawShape : drawFrame)
+  const draw = useDrawRect(
+    drawing,
+    tool === 'shape' ? (rect) => drawShape(rect, shapeKind) : drawFrame,
+  )
 
   // A creation tool places its element where the user clicks, then hands back to Select.
   // Frames and shapes are drawn by dragging instead.
@@ -1965,6 +1968,10 @@ export function BoardCanvas({
                                   <CanvasContextMenu
                                     target={menuTarget}
                                     onPlace={placeAt}
+                                    onAddShape={(kind, point) =>
+                                      drawShape({ ...point, width: 0, height: 0 }, kind)
+                                    }
+                                    onAddSticker={(choice, point) => void addSticker(choice, point)}
                                     onAddCards={addCards}
                                     onAddModule={addModule}
                                     onAddImages={(files, point) => void addImages(files, point)}

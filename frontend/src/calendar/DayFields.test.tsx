@@ -19,8 +19,8 @@ const shown = () => [
 test('one calendar sets the start and then the end', () => {
   render(<Fields />)
   fireEvent.click(day('January 5, 2027'))
-  // The end was before the new start and follows it.
-  expect(shown()).toEqual(['Jan 5, 2027', 'Jan 5, 2027'])
+  // The end was before the new start: the range moved and kept its length.
+  expect(shown()).toEqual(['Jan 5, 2027', 'Jan 6, 2027'])
   fireEvent.click(day('January 8, 2027'))
   expect(shown()).toEqual(['Jan 5, 2027', 'Jan 8, 2027'])
 })

@@ -1,4 +1,4 @@
-import { AlarmClock, Code, Frame, ImagePlus, StickyNote, Type } from 'lucide-react'
+import { AlarmClock, Code, Frame, ImagePlus, Shapes, Sticker, StickyNote, Type } from 'lucide-react'
 import { TaskCardIcon } from '@/components/TaskCardIcon'
 import { useRef, useState, type ReactNode } from 'react'
 import { ActionItems, useAfterClose, type Action } from '@/canvas/actions'
@@ -17,7 +17,11 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { keepOpenWhileSuggesting } from '@/canvas/JqlInput'
 import { keepOpenWhileAsking } from '@/canvas/prefixQuestion'
 import { useImagePicker } from '@/canvas/ImagePicker'
-import { CardSources } from '@/canvas/Toolbar'
+import { SHAPES, type ShapeKind } from '@/canvas/shapes'
+import { StickerPicker } from '@/canvas/StickerPicker'
+import type { StickerChoice } from '@/canvas/stickers'
+import { CardSources, ShapeIcon } from '@/canvas/Toolbar'
+import { MenuPages } from '@/components/MenuPages'
 import { menuKeys, type ShortcutId } from '@/lib/shortcuts'
 import { MODULES } from '@/modules/registry'
 
@@ -27,6 +31,8 @@ export type PlaceTool = 'frame' | 'sticky' | 'text' | 'code' | 'timer'
 type Props = {
   target: MenuTarget | null
   onPlace: (tool: PlaceTool, point: XYPosition) => void
+  onAddShape: (kind: ShapeKind, point: XYPosition) => void
+  onAddSticker: (choice: StickerChoice, point: XYPosition) => void
   onAddCards: (tasks: Task[], point: XYPosition) => void
   onAddModule: (kind: string, point: XYPosition) => void
   onAddImages: (files: File[], point: XYPosition) => void
@@ -45,6 +51,8 @@ const EXTRAS: Placed[] = [
   { tool: 'code', label: 'Code', Icon: Code },
   { tool: 'timer', label: 'Reminder', Icon: AlarmClock },
 ]
+
+const SHAPES_PAGE = 'Shape'
 
 const KIT = {
   Item: ContextMenuItem,
@@ -79,6 +87,8 @@ function AddItem({
 export function CanvasContextMenu({
   target,
   onPlace,
+  onAddShape,
+  onAddSticker,
   onAddCards,
   onAddModule,
   onAddImages,
@@ -87,6 +97,7 @@ export function CanvasContextMenu({
 }: Props) {
   // Screen point where "Task card" opens its input; the card lands there too.
   const [cardAt, setCardAt] = useState<XYPosition | null>(null)
+  const [stickerAt, setStickerAt] = useState<XYPosition | null>(null)
   const { later, onCloseAutoFocus } = useAfterClose()
   // Pictures land where the menu was opened.
   const imagesAt = useRef<XYPosition | null>(null)
@@ -121,41 +132,79 @@ export function CanvasContextMenu({
           onCloseAutoFocus={onCloseAutoFocus}
         >
           {target?.kind === 'pane' && (
-            <>
-              <ContextMenuLabel>Add</ContextMenuLabel>
-              <AddItem
-                Icon={TaskCardIcon}
-                label="Task card"
-                shortcut="card"
-                onSelect={later(() => setCardAt(target.point))}
-              />
-              {MODULES.map(({ kind, name, Icon }) => (
-                <AddItem
-                  key={kind}
-                  Icon={Icon}
-                  label={name}
-                  onSelect={later(() => onAddModule(kind, target.point))}
-                />
-              ))}
-              <ContextMenuSeparator />
-              {LAYOUT.map((one) => place(one, target.point))}
-              <ContextMenuSeparator />
-              <AddItem
-                Icon={ImagePlus}
-                label="Image"
-                shortcut="image"
-                onSelect={() => {
-                  // Opened in the click itself: a picker needs the person's gesture.
-                  imagesAt.current = target.point
-                  images.open()
-                }}
-              />
-              {EXTRAS.map((one) => place(one, target.point))}
-            </>
+            <MenuPages
+              kit={KIT}
+              pages={{
+                [SHAPES_PAGE]: SHAPES.map(({ kind, name }) => (
+                  <ContextMenuItem
+                    key={kind}
+                    onSelect={later(() => onAddShape(kind, target.point))}
+                  >
+                    <ShapeIcon kind={kind} />
+                    {name}
+                  </ContextMenuItem>
+                )),
+              }}
+            >
+              {(more) => (
+                <>
+                  <ContextMenuLabel>Add</ContextMenuLabel>
+                  <AddItem
+                    Icon={TaskCardIcon}
+                    label="Task card"
+                    shortcut="card"
+                    onSelect={later(() => setCardAt(target.point))}
+                  />
+                  {MODULES.map(({ kind, name, Icon }) => (
+                    <AddItem
+                      key={kind}
+                      Icon={Icon}
+                      label={name}
+                      onSelect={later(() => onAddModule(kind, target.point))}
+                    />
+                  ))}
+                  <ContextMenuSeparator />
+                  {LAYOUT.map((one) => place(one, target.point))}
+                  {more(
+                    SHAPES_PAGE,
+                    <Shapes className="text-muted-foreground" strokeWidth={1.75} />,
+                  )}
+                  <ContextMenuSeparator />
+                  <AddItem
+                    Icon={ImagePlus}
+                    label="Image"
+                    shortcut="image"
+                    onSelect={() => {
+                      // Opened in the click itself: a picker needs the person's gesture.
+                      imagesAt.current = target.point
+                      images.open()
+                    }}
+                  />
+                  <AddItem
+                    Icon={Sticker}
+                    label="Sticker"
+                    shortcut="sticker"
+                    onSelect={later(() => setStickerAt(target.point))}
+                  />
+                  {EXTRAS.map((one) => place(one, target.point))}
+                </>
+              )}
+            </MenuPages>
           )}
           {target?.kind === 'selection' && <ActionItems groups={actions} kit={KIT} later={later} />}
         </ContextMenuContent>
       </ContextMenu>
+      {stickerAt && (
+        <div className="fixed size-0" style={{ left: stickerAt.x, top: stickerAt.y }}>
+          <StickerPicker
+            open
+            onOpenChange={(open) => !open && setStickerAt(null)}
+            onPick={(choice) => onAddSticker(choice, stickerAt)}
+          >
+            {null}
+          </StickerPicker>
+        </div>
+      )}
       <Popover open={cardAt !== null} onOpenChange={(open) => !open && setCardAt(null)}>
         <PopoverAnchor
           className="fixed size-0"

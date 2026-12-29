@@ -118,10 +118,8 @@ test('the view and own dates are picked in the selection bar', () => {
   fireEvent.change(screen.getByLabelText('end'), { target: { value: '2027-01-02' } })
   expect(screen.getByRole('alert')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('end'), { target: { value: '2027-01-29' } })
-  press('Apply')
   const range = { start: '2027-01-11', end: '2027-01-29' }
   expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULTS, view: 'custom', range })
-  press('Dates')
   press('2 weeks')
   const weeks = { start: '2026-12-28', end: '2027-01-10' }
   expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULTS, view: 'custom', range: weeks })
@@ -250,7 +248,7 @@ test('days set here win, say so, and give way to the tracker again', () => {
   show()
   press(/DEV-1 Load test, planned Tue Dec 8 – Wed Dec 9/)
   expect(screen.getByText('Thu Dec 31')).toBeTruthy()
-  press('Tracker dates')
+  press('Follow tracker dates')
   expect(saved.plan).toEqual({})
   expect(screen.getByRole('button', { name: /DEV-1 Load test, due Thu Dec 31/ })).toBeTruthy()
 })
