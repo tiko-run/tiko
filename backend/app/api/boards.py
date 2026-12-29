@@ -1,6 +1,6 @@
 import re
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
@@ -22,7 +22,7 @@ from app.domain.demo import board_limit
 from app.domain.errors import BoardLimit
 from app.domain.members import Member, ShareRole
 from app.domain.ports import BoardRepo, LiveBoards, SnapshotRepo, TaskProvider
-from app.domain.preview import board_preview
+from app.domain.preview import board_preview, in_dark
 from app.domain.public import PublicLinks
 from app.domain.refresh import RefreshService, SourceStatus
 from app.domain.settings import SettingsService
@@ -132,12 +132,19 @@ def _seen_tags(header: str | None) -> set[str]:
 
 
 @router.get("/{board_id}/preview")
-def get_preview(board_id: str, _: CanView, boards: Boards, request: Request) -> Response:
+def get_preview(
+    board_id: str,
+    _: CanView,
+    boards: Boards,
+    request: Request,
+    theme: Literal["light", "dark"] = "light",
+) -> Response:
     tag, svg = board_preview(board_id, boards, _seen_tags(request.headers.get("if-none-match")))
     headers = {"ETag": f'"{tag}"', **PREVIEW_HEADERS}
     if svg is None:
         return Response(status_code=304, headers=headers)
-    return Response(svg, media_type="image/svg+xml", headers=headers)
+    picture = in_dark(svg) if theme == "dark" else svg
+    return Response(picture, media_type="image/svg+xml", headers=headers)
 
 
 @router.get("/by-public/{token}")

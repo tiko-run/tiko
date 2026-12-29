@@ -1,4 +1,5 @@
 import { useOnViewportChange } from '@xyflow/react'
+import { Button } from '@/components/ui/button'
 import { SmilePlus, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { stickerUrl } from '@/api/stickers'
@@ -137,7 +138,7 @@ function Chip({
       onClick={onToggle}
       className={cn(
         TAB,
-        'gap-1 text-[11px] tabular-nums',
+        'gap-1 text-label tabular-nums',
         onToggle ? 'hover:text-primary' : 'cursor-default',
         // Tinted but solid: the board's dots must not show through.
         own &&
@@ -222,7 +223,7 @@ function WhoReacted({
                     name: names.get(person.id) ?? person.name,
                     color: colorOf(person.id),
                   }}
-                  className="size-5 text-[9px]"
+                  className="size-5 text-mark"
                 />
               ) : (
                 <span className="bg-muted text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded-full">
@@ -236,13 +237,15 @@ function WhoReacted({
           ))}
         </ul>
         {more > 0 && (
-          <button
+          <Button
+            variant="row"
+            size="row"
             type="button"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground mt-0.5 rounded-md px-1.5 py-1 text-left"
+            className="text-muted-foreground mt-0.5 px-1.5 text-xs"
             onClick={() => setAll(true)}
           >
             and {more} more
-          </button>
+          </Button>
         )}
       </PopoverContent>
     </Popover>

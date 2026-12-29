@@ -18,7 +18,7 @@ import {
 } from '@/modules/gantt/timeline'
 import { useZoom } from '@/modules/expanded'
 import { cn } from '@/lib/utils'
-import { toastError } from '@/lib/toast'
+import { toastError, toastUndo } from '@/lib/toast'
 
 type Props = {
   items: PlacedAway[]
@@ -107,7 +107,7 @@ export function TimeOffLane({ items, height, axis, people }: Props) {
           <PopoverAnchor asChild>
             <div
               aria-hidden
-              className="border-primary bg-accent pointer-events-none absolute h-5 rounded-[4px] border border-dashed"
+              className="border-primary bg-accent pointer-events-none absolute h-5 rounded-control border border-dashed"
               style={{ top: TOP, left: ghostBox.left, width: Math.max(ghostBox.width, 4) }}
             />
           </PopoverAnchor>
@@ -147,6 +147,12 @@ function AwayBar({
     try {
       storePerson(queryClient, await removeTimeOff(person.id, off.id))
       onOpen(false)
+      toastUndo(`${person.name} is no longer away`, () => {
+        addTimeOff(person.id, { start: off.start, end: off.end }).then(
+          (saved) => storePerson(queryClient, saved),
+          toastError,
+        )
+      })
     } catch (error) {
       toastError(error as Error)
     } finally {
@@ -173,7 +179,7 @@ function AwayBar({
               wasOpen.current = null
             }}
             className={cn(
-              'peer border-muted-foreground text-foreground absolute flex h-5 items-center overflow-hidden rounded-[4px] border border-dashed px-1.5 text-[11px] leading-5 font-medium whitespace-nowrap',
+              'peer border-muted-foreground text-foreground absolute flex h-5 items-center overflow-hidden rounded-control border border-dashed px-1.5 text-label leading-5 font-medium whitespace-nowrap',
               box.clippedStart && 'rounded-l-none',
               box.clippedEnd && 'rounded-r-none',
             )}
@@ -204,12 +210,11 @@ function AwayBar({
             if (bar.current?.contains(event.target as Node)) event.preventDefault()
           }}
         >
-          <div className="flex flex-col gap-2 text-[13px]">
+          <div className="flex flex-col gap-2 text-ui">
             <div className="font-semibold">{person.name} is away</div>
-            <div className="text-muted-foreground text-[12px] tabular-nums">{dates}</div>
-            <p className="text-muted-foreground text-[12px]">
-              Time off belongs to the person, so it shows on every board where they have a stage.
-              Only the dates are kept.
+            <div className="text-muted-foreground text-caption tabular-nums">{dates}</div>
+            <p className="text-muted-foreground text-caption">
+              Shows on every board they have a stage on.
             </p>
             <div className="flex justify-end">
               <Button
@@ -236,7 +241,7 @@ function Initial({ person }: { person: Person }) {
   return (
     <span
       aria-hidden
-      className="mr-1 inline-grid size-3.5 shrink-0 place-items-center rounded-full text-[8px] leading-none font-semibold text-white"
+      className="mr-1 inline-grid size-3.5 shrink-0 place-items-center rounded-full text-mark leading-none font-semibold text-white"
       style={{ background: `oklch(0.58 0.13 ${hue})` }}
     >
       {person.name.slice(0, 1).toUpperCase()}
@@ -280,9 +285,9 @@ function WhoIsAway({
   }
 
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-ui">
       <div className="font-semibold">Who is away?</div>
-      <div className="text-muted-foreground text-[12px] tabular-nums">
+      <div className="text-muted-foreground text-caption tabular-nums">
         {formatSpan(span, countDays(axis, span))}
       </div>
       <Input
@@ -298,25 +303,27 @@ function WhoIsAway({
       />
       <div role="listbox" aria-label="People" className="flex flex-col">
         {matches.map((person) => (
-          <button
+          <Button
+            variant="row"
+            size="row"
             key={person.id}
             type="button"
             role="option"
             aria-selected={false}
             disabled={saving}
             onClick={() => void pick(person)}
-            className="hover:bg-accent flex items-baseline gap-2 rounded-[4px] px-2 py-1 text-left"
+            className="items-baseline"
           >
             {person.name}
             {person.teams.length > 0 && (
-              <span className="text-muted-foreground truncate text-[12px]">
+              <span className="text-muted-foreground truncate text-caption">
                 {person.teams.join(', ')}
               </span>
             )}
-          </button>
+          </Button>
         ))}
         {matches.length === 0 && (
-          <p className="text-muted-foreground px-2 py-1 text-[12px]">
+          <p className="text-muted-foreground px-2 py-1 text-caption">
             Nobody by that name. Add people in Settings → Planning.
           </p>
         )}

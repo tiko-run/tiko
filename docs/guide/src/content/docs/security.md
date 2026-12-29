@@ -27,11 +27,11 @@ That password sat in a log, a file or a hosting variable, so the first sign-in a
 
 - **Until you set it**, the API answers every other request with 403 `password_change_required`. Signing out is the only other way off that screen.
 - **Once it is set**, tiko deletes `data/password`, and `TIKO_PASSWORD` is no longer read.
-- **Later changes:** your name and username in **Settings → Profile**, your password in **Settings → Security**.
+- **Later changes:** your name and username in **Settings → Profile**, your password in **Settings → Profile**.
 
 ## Signing in
 
-- **Sessions** last 30 days in a browser. Changing your password signs out your other devices; **Sign out everywhere** in **Settings → Security** signs out all of them.
+- **Sessions** last 30 days in a browser. Changing your password signs out your other devices; **Sign out everywhere** in **Settings → Profile** signs out all of them.
 - **Storage:** passwords are kept as salted scrypt hashes, and sessions as hashes of their tokens.
 - **Wrong passwords:** after 10 for one username in 15 minutes, sign-in for that username pauses until the window passes.
 - **HTTPS:** use it on the open internet. Railway and Render give you HTTPS.
@@ -42,14 +42,14 @@ Two roles keep the people who use tiko apart from the person who runs it:
 
 | Role | What it does | Where |
 |---|---|---|
-| **Workspace admin** | Sets the task source, sharing and Planning; invites people and makes them admin or member | **Settings → Workspace**, **Settings → People** |
+| **Workspace admin** | Sets the task source, sharing and Planning; invites people and makes them admin or member | **Settings → Workspace**, **Settings → People and access** |
 | **Server admin** | The first account. Updates tiko, sets Privacy, manages accounts; the only one who can disable an account or make a password reset link | **Settings → Server**, **Settings → Accounts** |
 
 The first account has both roles, so on a server you run alone nothing changes.
 
 ### Invite people
 
-A workspace admin opens **Settings → People** and presses **Invite**, which gives a link to send in a chat. The link works once and expires in 7 days. The person picks a username, a name and a password and is signed in. tiko sends no mail.
+A workspace admin opens **Settings → People and access** and presses **Invite**, which gives a link to send in a chat. The link works once and expires in 7 days. The person picks a username, a name and a password and is signed in. tiko sends no mail.
 
 An account is in one workspace at a time. Someone already in a workspace who opens an invite is told so.
 
@@ -93,9 +93,9 @@ A board belongs to the person who made it. The three ways to share one are side 
 
 The live connection of a shared board ([Live editing](../working-together/live-editing/)) uses the same sign-in as the pages. It checks the role on the server for every change and accepts only pages served from tiko's own address. It closes at once when a person is disabled, signs out everywhere, is removed from the workspace or loses access to the board.
 
-A board is private until its owner turns on a [public link](../working-together/#share-a-public-link). A link shows that one board view-only, without its people and without task data from a tracker, and opens no other route. An admin can switch public links off in **Settings → Sharing**.
+A board is private until its owner turns on a [public link](../working-together/#share-a-public-link). A link shows that one board view-only, without its people and without task data from a tracker, and opens no other route. An admin can switch public links off in **Settings → People and access**.
 
-Each person connects their own tracker token in **Settings → My tracker**, and task data is fetched and cached per person. A shared board never shows you a task your own tracker access does not allow.
+Each person connects their own tracker token in **Settings → Connections**, and task data is fetched and cached per person. A shared board never shows you a task your own tracker access does not allow.
 
 ## What tiko stores
 

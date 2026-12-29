@@ -3,6 +3,7 @@ import { ChevronLeft, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { addView, storeView } from '@/api/planning'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -12,7 +13,6 @@ import {
   sameFilters,
   STATUS,
   STATUSES,
-  TEAM,
   toggleFilter,
   withFilters,
   type TaskOf,
@@ -61,19 +61,21 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
           {planning.views.map((view) => {
             const on = view === current
             return (
-              <button
+              <Button
+                variant="outline"
+                size="xs"
                 key={view.id}
                 type="button"
                 aria-pressed={on}
                 title={on ? 'Show every task' : `Show ${view.name}`}
                 onClick={() => onChange(withFilters(content, on ? {} : view.filters))}
                 className={cn(
-                  'bg-card hover:bg-accent shrink-0 rounded-full border px-2.5 leading-5',
+                  'bg-card rounded-full font-normal',
                   on && 'border-primary text-primary bg-accent',
                 )}
               >
                 {view.name}
-              </button>
+              </Button>
             )
           })}
           <span className="bg-border mx-1 h-4 w-px shrink-0" />
@@ -82,7 +84,7 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
       {keys.map((key) => (
         <span
           key={key}
-          className="bg-accent inline-flex h-6 shrink-0 items-center rounded-[3px] pl-2"
+          className="bg-accent inline-flex h-6 shrink-0 items-center rounded-tag pl-2"
         >
           <FilterPicker
             content={content}
@@ -91,23 +93,24 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
             onChange={onChange}
             start={key}
           >
-            <button type="button" className="hover:underline">
+            <Button variant="link" size="inline" type="button" className="text-foreground">
               <span className="text-muted-foreground">{nameOf(key)}:</span>{' '}
               {filters[key].map((value) => labelOf(key, value)).join(', ')}
-            </button>
+            </Button>
           </FilterPicker>
-          <button
+          <Button
+            variant="quiet"
+            size="icon-2xs"
             type="button"
             aria-label={`Remove the ${nameOf(key)} filter`}
             onClick={() => onChange(withFilters(content, without(filters, key)))}
-            className="text-muted-foreground hover:text-foreground px-1"
           >
             <X className="size-3" />
-          </button>
+          </Button>
         </span>
       ))}
       <FilterPicker content={content} planning={planning} taskOf={taskOf} onChange={onChange}>
-        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
+        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-caption">
           <Plus className="size-3.5" />
           Filter
         </Button>
@@ -142,38 +145,40 @@ function FilterPicker({
   return (
     <Popover onOpenChange={(open) => open && setKey(start ?? null)}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent side="bottom" align="start" className="w-56 p-2 text-[13px]">
+      <PopoverContent side="bottom" align="start" className="w-56 p-2 text-ui">
         {key === null ? (
           <div role="group" aria-label="Filter by" className="flex flex-col">
             <div className="px-2 py-1 font-semibold">Filter by</div>
             {choices.map((choice) => (
-              <button
+              <Button
+                variant="row"
+                size="row"
                 key={choice.id}
                 type="button"
                 onClick={() => setKey(choice.id)}
-                className="hover:bg-accent rounded-[4px] px-2 py-1 text-left"
               >
                 {choice.name}
-              </button>
+              </Button>
             ))}
           </div>
         ) : (
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-1 font-semibold">
               {!start && (
-                <button
+                <Button
+                  variant="quiet"
+                  size="icon-2xs"
                   type="button"
                   aria-label="Back to fields"
                   onClick={() => setKey(null)}
-                  className="text-muted-foreground hover:text-foreground"
                 >
                   <ChevronLeft className="size-4" />
-                </button>
+                </Button>
               )}
               <span className="px-1 py-1">{choices.find((c) => c.id === key)?.name}</span>
             </div>
             {options.length === 0 && (
-              <p className="text-muted-foreground px-2 pb-1 text-[12px]">
+              <p className="text-muted-foreground px-2 pb-1 text-caption">
                 {key === PERSON
                   ? 'Nobody has a stage here yet.'
                   : 'No values yet. Fill this column first.'}
@@ -183,28 +188,16 @@ function FilterPicker({
               {options.map((option) => (
                 <label
                   key={option.value}
-                  className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1"
+                  className="hover:bg-accent flex items-center gap-2 rounded-control px-2 py-1"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={chosen.includes(option.value)}
-                    onChange={() => onChange(toggleFilter(content, key, option.value))}
+                    onCheckedChange={() => onChange(toggleFilter(content, key, option.value))}
                   />
                   <span className="truncate">{option.label}</span>
                 </label>
               ))}
             </Scroller>
-            {key === STATUS && (
-              <p className="text-muted-foreground px-2 text-[12px]">
-                Shows the tasks that match, with the groups above them. Overdue means a task is not
-                done and it, or one of its open stages, ended before today.
-              </p>
-            )}
-            {key === TEAM && (
-              <p className="text-muted-foreground px-2 text-[12px]">
-                Also shows rows where a person of the team has a stage.
-              </p>
-            )}
           </div>
         )}
       </PopoverContent>
@@ -235,11 +228,11 @@ function SaveView({ filters }: { filters: Record<string, string[]> }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
+        <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-caption">
           Save as view
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" className="w-64 p-3 text-[13px]">
+      <PopoverContent side="bottom" align="start" className="w-64 p-3 text-ui">
         <form onSubmit={save} className="flex flex-col gap-2">
           <div className="font-semibold">Save as view</div>
           <div className="flex gap-1.5">
@@ -256,9 +249,7 @@ function SaveView({ filters }: { filters: Record<string, string[]> }) {
               Save
             </Button>
           </div>
-          <p className="text-muted-foreground text-[12px]">
-            A view is a saved set of filters. Every board with a Gantt lists it.
-          </p>
+          <p className="text-muted-foreground text-caption">Every board with a Gantt lists it.</p>
         </form>
       </PopoverContent>
     </Popover>

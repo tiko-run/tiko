@@ -40,14 +40,10 @@ test('switches boards from the board menu', async () => {
   expect(addressBoard()).toBe('b')
 })
 
-test('goes back to Home from the Home button and from All boards', async () => {
+test('goes back to Home from the Home button', async () => {
   window.history.replaceState(null, '', '/?board=a')
   renderBar()
   fireEvent.click(screen.getByRole('button', { name: 'Home' }))
-  expect(addressBoard()).toBeNull()
-  window.history.replaceState(null, '', '/?board=a')
-  fireEvent.keyDown(screen.getByRole('button', { name: /Q4 goals/ }), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'All boards' }))
   expect(addressBoard()).toBeNull()
 })
 
@@ -65,7 +61,6 @@ test('a board just made opens with its name ready to type', async () => {
 test('switches to the dark theme from the main menu', async () => {
   renderBar()
   fireEvent.keyDown(screen.getByRole('button', { name: 'Main menu' }), { key: 'Enter' })
-  fireEvent.keyDown(await screen.findByRole('menuitem', { name: 'Theme' }), { key: 'ArrowRight' })
   fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Dark' }))
   expect(document.documentElement.classList.contains('dark')).toBe(true)
   expect(localStorage.getItem('tiko.theme')).toBe('dark')
@@ -85,7 +80,7 @@ test('renames the current board inline', async () => {
   vi.stubGlobal('fetch', fetch)
   renderBar()
   fireEvent.keyDown(screen.getByRole('button', { name: /Q4 goals/ }), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename board' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }))
   const field = await screen.findByLabelText('Board name')
   fireEvent.change(field, { target: { value: 'Q1 goals' } })
   fireEvent.submit(field)
@@ -199,7 +194,7 @@ test('a viewer sees View only and cannot rename or delete', async () => {
   expect(screen.getByText('View only')).toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole('button', { name: /Q4 goals/ }), { key: 'Enter' })
   await screen.findByRole('menuitem', { name: 'New board' })
-  expect(screen.queryByRole('menuitem', { name: 'Rename board' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull()
   expect(screen.queryByRole('menuitem', { name: /Delete board/ })).toBeNull()
 })
 
@@ -264,7 +259,7 @@ test('a board without copies has no Saved copies item', async () => {
   renderBar()
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/boards/a/copies', expect.anything()))
   fireEvent.keyDown(screen.getByRole('button', { name: /Q4 goals/ }), { key: 'Enter' })
-  await screen.findByRole('menuitem', { name: 'All boards' })
+  await screen.findByRole('menuitem', { name: 'Duplicate' })
   expect(screen.queryByRole('menuitem', { name: 'Saved copies…' })).toBeNull()
   vi.unstubAllGlobals()
 })

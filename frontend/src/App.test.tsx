@@ -279,7 +279,7 @@ test.each([
   renderApp()
   // The About dot comes from the same answer, so once it shows the banner has had its chance.
   expect(
-    await screen.findByRole('button', { name: 'About tiko, security update available' }),
+    await screen.findByRole('button', { name: 'Help, security update available' }),
   ).toBeInTheDocument()
   expect(screen.queryByText('Security update available') !== null).toBe(shown)
 })

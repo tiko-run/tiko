@@ -30,7 +30,7 @@ Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the boar
 - Press `Esc` while you drag to put it back, or undo it later.
 - **Without a mouse**, open the task with `Enter`, type its start and end, and press **Set days**.
 
-Until you move a task, it follows the dates in your tracker. Which fields they come from is on each tracker's page, such as [Jira](../jira-data-center/#start-and-due-dates). Days you set here are a plan, the same for everyone on the board. A dashed amber outline means the plan and the tracker disagree: click the task to see both, and press **Tracker dates** to go back. A task late in your tracker stays red wherever you move it.
+Until you move a task, it follows the dates in your tracker. Which fields they come from is on each tracker's page, such as [Jira](../jira-data-center/#start-and-due-dates). Days you set here are a plan, the same for everyone on the board. A dashed amber outline means the plan and the tracker disagree: click the task to see both, and press **Follow tracker dates** to go back. A task late in your tracker stays red wherever you move it.
 
 :::note[tiko never writes dates back]
 Days you set on the calendar stay on this board. Dates you plan in a Gantt stay in the Gantt.

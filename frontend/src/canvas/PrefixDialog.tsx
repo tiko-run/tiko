@@ -51,22 +51,23 @@ export function PrefixDialog() {
             </Button>
           ))}
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+        <label className="flex cursor-pointer items-center gap-2 text-ui">
           <Checkbox checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
           Remember for {prefix}
         </label>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           Change a remembered choice in{' '}
-          <button
+          <Button
+            variant="link"
+            size="inline"
             type="button"
-            className="hover:text-foreground underline underline-offset-3"
             onClick={() => {
               cancel()
               openSettings('tracker')
             }}
           >
-            Settings → My tracker
-          </button>
+            Settings → Connections
+          </Button>
           .
         </p>
       </DialogContent>

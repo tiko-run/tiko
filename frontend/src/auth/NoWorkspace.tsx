@@ -15,13 +15,13 @@ export function NoWorkspace() {
   })
   return (
     <div className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-4">
-      <p className="flex items-center gap-2 text-[18px] font-semibold tracking-[-0.03em]">
+      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
         <Emblem className="size-6" />
         tiko
       </p>
       <div className="flex flex-col gap-1">
-        <p className="text-[14px] font-medium">You are not in a workspace.</p>
-        <p className="text-muted-foreground text-[14px]">
+        <p className="text-body font-medium">You are not in a workspace.</p>
+        <p className="text-muted-foreground text-body">
           Ask an admin for an invite link and open it here.
         </p>
       </div>

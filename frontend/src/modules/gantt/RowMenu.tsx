@@ -14,18 +14,18 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { MenuPages } from '@/components/MenuPages'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useTaskLinkProps } from '@/lib/task-links'
+
+const MOVE = 'Move to another Gantt'
 
 /** What a row can do; an action that does not apply to it is absent. */
 export type RowActions = {
@@ -80,66 +80,67 @@ export function RowMenu({
         // The row's own button is under the pointer; the menu has no trigger to go back to.
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        {count > 1 && (
-          <>
-            <DropdownMenuLabel className="text-muted-foreground font-normal">
-              {count} rows
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        {url && (
-          <DropdownMenuItem asChild>
-            <a href={url} {...linkProps}>
-              <ExternalLink />
-              Open in the tracker
-            </a>
-          </DropdownMenuItem>
-        )}
-        <Item Icon={ListPlus} run={actions.onAddChild}>
-          Add a task under
-        </Item>
-        <Item Icon={ListTree} run={actions.onBring}>
-          Bring along…
-        </Item>
-        <Item Icon={follow?.on ? PinOff : CalendarSync} run={follow?.toggle}>
-          {follow?.on ? 'Keep own dates' : 'Follow tracker dates'}
-        </Item>
-        <Item Icon={done?.on ? Undo2 : Check} run={done?.toggle}>
-          {done?.on ? 'Mark not done' : 'Mark done'}
-        </Item>
-        <Item Icon={CopyPlus} run={actions.onDuplicate}>
-          Duplicate
-        </Item>
-        {count === 1 && <DropdownMenuSeparator />}
-        <Item Icon={ListIndentIncrease} run={actions.onIndent}>
-          Indent
-        </Item>
-        <Item Icon={ListIndentDecrease} run={actions.onOutdent}>
-          Outdent
-        </Item>
-        {targets.length > 0 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <ArrowRightLeft />
-              Move to…
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="max-h-80 max-w-72 overflow-y-auto">
-              {targets.map((target) => (
-                <DropdownMenuItem key={target.id} onSelect={() => actions.onMove(target.id)}>
-                  <span className="min-w-0 flex-1 truncate">{target.title}</span>
-                  <span className="text-muted-foreground text-[12px] tabular-nums">
-                    {target.rows} {target.rows === 1 ? 'row' : 'rows'}
-                  </span>
+        <MenuPages
+          kit={{ Item: DropdownMenuItem, Separator: DropdownMenuSeparator }}
+          pages={{
+            [MOVE]: targets.map((target) => (
+              <DropdownMenuItem key={target.id} onSelect={() => actions.onMove(target.id)}>
+                <span className="min-w-0 flex-1 truncate">{target.title}</span>
+                <span className="text-muted-foreground text-caption tabular-nums">
+                  {target.rows} {target.rows === 1 ? 'row' : 'rows'}
+                </span>
+              </DropdownMenuItem>
+            )),
+          }}
+        >
+          {(more) => (
+            <>
+              {count > 1 && (
+                <>
+                  <DropdownMenuLabel className="text-muted-foreground font-normal">
+                    {count} rows
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              {url && (
+                <DropdownMenuItem asChild>
+                  <a href={url} {...linkProps}>
+                    <ExternalLink />
+                    Open in the tracker
+                  </a>
                 </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        <DropdownMenuSeparator />
-        <Item Icon={Trash2} run={actions.onRemove} destructive>
-          Remove
-        </Item>
+              )}
+              <Item Icon={ListPlus} run={actions.onAddChild}>
+                Add a task under
+              </Item>
+              <Item Icon={ListTree} run={actions.onBring}>
+                Bring along…
+              </Item>
+              <Item Icon={follow?.on ? PinOff : CalendarSync} run={follow?.toggle}>
+                {follow?.on ? 'Keep own dates' : 'Follow tracker dates'}
+              </Item>
+              <Item Icon={done?.on ? Undo2 : Check} run={done?.toggle}>
+                {done?.on ? 'Mark not done' : 'Mark done'}
+              </Item>
+              <Item Icon={CopyPlus} run={actions.onDuplicate}>
+                Duplicate
+              </Item>
+              {count === 1 && <DropdownMenuSeparator />}
+              <Item Icon={ListIndentIncrease} run={actions.onIndent}>
+                Indent
+              </Item>
+              <Item Icon={ListIndentDecrease} run={actions.onOutdent}>
+                Outdent
+              </Item>
+              {targets.length > 0 && more(MOVE, <ArrowRightLeft />)}
+              <DropdownMenuSeparator />
+              <Item Icon={Trash2} run={actions.onRemove} destructive>
+                Remove
+              </Item>
+            </>
+          )}
+        </MenuPages>
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
 import {
   Clock,
   Flag,
@@ -25,6 +26,7 @@ import {
   getStickers,
   packPictureUrl,
   removeFromPack,
+  saveToPack,
   stickerUrl,
   type PackSticker,
   type Sticker,
@@ -39,7 +41,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { useReducedMotion } from '@/lib/motion'
-import { ERROR_MS } from '@/lib/toast'
+import { ERROR_MS, toastError, toastUndo } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 // How long the pointer rests on a sticker before it plays.
@@ -125,15 +127,17 @@ function Cell({
         />
       </button>
       {onRemove && (
-        <button
+        <Button
+          variant="outline"
+          size="icon-2xs"
           type="button"
           title="Remove from the workspace's stickers"
           aria-label={`Remove ${name} from the workspace's stickers`}
           onClick={onRemove}
-          className="bg-card absolute -top-1 -right-1 hidden rounded-full border p-0.5 shadow-sm group-focus-within:block group-hover:block"
+          className="bg-card absolute -top-1 -right-1 hidden rounded-full shadow-raised group-focus-within:flex group-hover:flex"
         >
           <X className="size-3" />
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -170,8 +174,14 @@ export function StickerPicker({
   const workspace = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me?.workspace
   const pack = useQuery({ queryKey: packKey(workspace?.id), queryFn: getPack, enabled: open })
   const remove = useMutation({
-    mutationFn: removeFromPack,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PACK_KEY }),
+    mutationFn: (sticker: PackSticker) => removeFromPack(sticker.id),
+    onSuccess: (_, sticker) => {
+      const reread = () => queryClient.invalidateQueries({ queryKey: PACK_KEY })
+      toastUndo(`${sticker.name} removed for everyone`, () => {
+        saveToPack(sticker.file.id, sticker.name).then(reread, toastError)
+      })
+      return reread()
+    },
     onError: (error) =>
       toast.error('Not removed', { description: error.message, duration: ERROR_MS }),
   })
@@ -206,7 +216,7 @@ export function StickerPicker({
       choice={{ pack: s }}
       onPick={pick}
       onDropped={remember}
-      onRemove={() => remove.mutate(s.id)}
+      onRemove={() => remove.mutate(s)}
     />
   )
   const builtInCell = (s: Sticker) => (
@@ -261,7 +271,9 @@ export function StickerPicker({
         {!text && (
           <div role="tablist" className="flex justify-between border-b px-2 py-1">
             {TABS.map(({ name, Icon }) => (
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 key={name}
                 type="button"
                 role="tab"
@@ -269,15 +281,10 @@ export function StickerPicker({
                 aria-label={name}
                 aria-selected={tab === name}
                 onClick={() => setTab(name)}
-                className={cn(
-                  'grid size-8 place-items-center rounded-md',
-                  tab === name
-                    ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:bg-accent',
-                )}
+                className={cn(tab === name ? 'bg-secondary' : 'text-muted-foreground')}
               >
                 <Icon className="size-4" strokeWidth={1.75} />
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -290,13 +297,14 @@ export function StickerPicker({
           ) : showPack && pack.isError ? (
             <Note>
               The workspace's stickers did not load.{' '}
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
-                className="text-primary underline-offset-2 hover:underline"
                 onClick={() => void pack.refetch()}
               >
                 Try again
-              </button>
+              </Button>
             </Note>
           ) : showPack && packed.length === 0 ? (
             <Note>
@@ -318,5 +326,5 @@ export function StickerPicker({
 }
 
 function Note({ children }: { children: React.ReactNode }) {
-  return <p className="text-muted-foreground px-4 py-10 text-center text-[13px]">{children}</p>
+  return <p className="text-muted-foreground px-4 py-10 text-center text-ui">{children}</p>
 }

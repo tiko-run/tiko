@@ -14,7 +14,7 @@ export function VoteControl({ id }: { id: string }) {
     <div
       className={cn(
         OWN_POINTER,
-        'absolute -top-3 -right-3 z-20 flex h-7 items-center rounded-full shadow-md',
+        'absolute -top-3 -right-3 z-20 flex h-7 items-center rounded-full shadow-chrome',
         count > 0 ? 'bg-primary text-primary-foreground' : 'bg-card border',
       )}
       onClick={(event) => event.stopPropagation()}

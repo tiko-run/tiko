@@ -51,7 +51,7 @@ export function GroupOutlines({ nodes }: { nodes: AppNode[] }) {
           {locked && (
             <span
               data-testid="group-lock"
-              className="bg-card text-muted-foreground absolute top-0 left-0 flex size-5 items-center justify-center rounded-full border shadow-sm"
+              className="bg-card text-muted-foreground absolute top-0 left-0 flex size-5 items-center justify-center rounded-full border shadow-raised"
               style={{ transform: `translate(-50%, -50%) scale(${1 / zoom})` }}
             >
               <Lock className="size-3" strokeWidth={2} />

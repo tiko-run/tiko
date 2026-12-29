@@ -21,7 +21,7 @@ export function Pile({ color, opacity }: { color: StickyColor; opacity?: number 
     <div
       key={by}
       aria-hidden
-      className="absolute inset-0 rounded-md shadow-sm"
+      className="absolute inset-0 rounded-md shadow-raised"
       style={{
         translate: `${by}px ${by}px`,
         background: faded(
@@ -54,7 +54,7 @@ export function PulledNote({
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-md shadow-lg"
+      className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-md shadow-lifted"
       style={{
         left: at.x,
         top: at.y,

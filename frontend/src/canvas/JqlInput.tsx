@@ -244,7 +244,7 @@ export function JqlInput({
       {open && (
         <Scroller
           className={cn(
-            'bg-popover text-popover-foreground absolute right-0 left-0 z-10 rounded-md border shadow-md',
+            'surface-overlay absolute right-0 left-0 z-10',
             listBelow ? 'top-full mt-1' : 'bottom-full mb-1',
           )}
           viewportClassName="max-h-64 p-1"
@@ -261,7 +261,7 @@ export function JqlInput({
                 role="option"
                 aria-selected={i === active}
                 className={cn(
-                  'flex cursor-default items-baseline justify-between gap-2 rounded-sm px-2 py-1 text-[13px]',
+                  'flex cursor-default items-baseline justify-between gap-2 rounded-sm px-2 py-1 text-ui',
                   i === active && 'bg-accent',
                 )}
                 // Keep focus in the input so typing can go on after a click.

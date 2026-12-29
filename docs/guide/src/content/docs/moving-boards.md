@@ -7,7 +7,7 @@ A board you built on one tiko can move to another: from a laptop to the team's s
 
 ## Export a board
 
-Open the board's menu, by its name in the top bar or by `⋯` on Home, and pick **Export board**. The browser saves `<board name>.tiko`.
+Open the board's menu, by its name in the top bar or by `⋯` on Home, and pick **Export**. The browser saves `<board name>.tiko`.
 
 Everyone who can open the board can export it; a guest of a public link cannot.
 
@@ -17,7 +17,7 @@ The file holds what the board shows, task titles included. Treat it like the boa
 
 ## Import a board
 
-On Home, press **Import** next to **New board** and pick the file, or drop a `.tiko` file anywhere on Home. tiko makes a new board of yours from it, in the folder that is open, and opens it.
+On Home, open the arrow next to **New board**, choose **Import a .tiko file…** and pick the file, or drop a `.tiko` file anywhere on Home. tiko makes a new board of yours from it, in the folder that is open, and opens it.
 
 - **Nothing is overwritten:** an import never changes a board that is already there, and importing one file twice gives two boards.
 - **The report:** a short report sits at the top right of the new board. It says what moved and what still needs a hand, each with a button to the place that fixes it. Close it when you are done; it does not come back.
@@ -45,8 +45,8 @@ When it does not, the card shows the task as it was at export, its title and sta
 
 | The card says | Opens |
 |---|---|
-| "Jira is not connected here" | **Settings → Task source** |
-| "Connect your GitHub token" | **Settings → My tracker** |
+| "Jira is not connected here" | **Settings → Tracker** |
+| "Connect your GitHub token" | **Settings → Connections** |
 
 Once the tracker is connected, the cards go live by themselves; nothing has to be imported again.
 

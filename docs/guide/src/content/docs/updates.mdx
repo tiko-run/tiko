@@ -5,33 +5,33 @@ description: How tiko tells you about a new release, how one-click updates work,
 
 import { Steps, Tabs, TabItem } from '@astrojs/starlight/components'
 
-tiko checks for new releases on its own. With one-click updates on, the server admin installs a release from the **About** button, and a small service next to tiko swaps the containers.
+tiko checks for new releases on its own. With one-click updates on, the server admin installs a release from the **Help** button, and a small service next to tiko swaps the containers.
 
 ## Learn about a release
 
 tiko asks GitHub for new releases every 30 minutes, unless `UPDATE_CHECK=false`. The check sends GitHub no data about you or your boards.
 
-A dot on the **About** button in the bottom left means a newer release is out; **Check now** in About asks right away. About lists every release you missed and marks how much each one matters:
+A dot on the **Help** button in the bottom left means a newer release is out; **Check now** in Help asks right away. Help lists every release you missed and marks how much each one matters:
 
 | Mark | Means | What you see |
 |---|---|---|
 | **Security** | Fixes a security issue | A red dot, and a banner for the server admin until they update. Closed, it comes back the next day. |
-| **Breaking changes** | Something works differently | About asks you to read the notes before you update |
+| **Breaking changes** | Something works differently | Help asks you to read the notes before you update |
 | **Hotfix** | Fixes a bug in the release before it | |
 | No mark | New features and fixes | |
 
-If you are several releases behind, About shows the most important mark among them.
+If you are several releases behind, Help shows the most important mark among them.
 
 ## Update with one click
 
-The server admin opens **About** and clicks **Update now**. Everyone else sees "Ask the server admin to update". Then tiko:
+The server admin opens **Help** and clicks **Update now**. Everyone else sees "Ask the server admin to update". Then tiko:
 
 <Steps>
 
-1. Downloads the new release and shows the progress in About.
+1. Downloads the new release and shows the progress in Help.
 2. Stops the `api` container and dumps the database to `data/backups/pre-update-<version>.dump`, so the dump holds every change made up to that moment. It keeps the 3 newest of these dumps and leaves other backups alone.
 3. Starts `api` on the new release, then restarts the `web` container the same way.
-4. Shows a **Reload** button in About once the new version serves the page. Other people get a notice with a **Reload** button, so nobody loses a change they have not saved yet.
+4. Shows a **Reload** button in Help once the new version serves the page. Other people get a notice with a **Reload** button, so nobody loses a change they have not saved yet.
 
 </Steps>
 
@@ -41,10 +41,10 @@ After a good update tiko removes images older than the previous release. The dis
 
 | What happens | What tiko does |
 |---|---|
-| A new container does not start within 2 minutes | Goes back on its own: starts the previous containers again and restores the database from the dump. About says the update failed and shows its log. |
-| The disk is too full for the dump | Does not start the update; About tells you how much space it needs. |
+| A new container does not start within 2 minutes | Goes back on its own: starts the previous containers again and restores the database from the dump. Help says the update failed and shows its log. |
+| The disk is too full for the dump | Does not start the update; Help tells you how much space it needs. |
 | The disk fills up during the download | The download fails before any container is touched; the running version stays as it was. |
-| Your own Postgres server in `DATABASE_URL` | Update now stops before it touches anything, because it cannot back up your server; About shows why. Back your server up yourself and run the installer; see [Your own Postgres server](../data-and-upgrades/#your-own-postgres-server). |
+| Your own Postgres server in `DATABASE_URL` | Update now stops before it touches anything, because it cannot back up your server; Help shows why. Back your server up yourself and run the installer; see [Your own Postgres server](../data-and-upgrades/#your-own-postgres-server). |
 
 :::note[One more restart after a one-click update]
 The first `docker compose up -d` you run by hand after a one-click update recreates `api` and `web` once more, so tiko is down for about 10 seconds. Compose recognizes its containers by a hash of the whole service config, and the updater cannot compute that hash for the new version. Data is not affected, and the next `up` leaves the containers alone. Restarts of the host or of Docker do not trigger it.
@@ -52,7 +52,7 @@ The first `docker compose up -d` you run by hand after a one-click update recrea
 
 ### When a release needs the installer
 
-Some releases change more than the `api` and `web` containers, for example by adding a container next to them. **Update now** cannot install those, so their notes carry the line `Requires: installer`. When any release you missed has it, About shows the installer command instead of the button, and nothing is stopped. About does the same when tiko is more than 100 releases behind, because it cannot see the marks that far back.
+Some releases change more than the `api` and `web` containers, for example by adding a container next to them. **Update now** cannot install those, so their notes carry the line `Requires: installer`. When any release you missed has it, Help shows the installer command instead of the button, and nothing is stopped. Help does the same when tiko is more than 100 releases behind, because it cannot see the marks that far back.
 
 Run the installer again on the server, with `--dir` (`-Dir` on Windows) if tiko lives in another folder:
 
@@ -119,10 +119,10 @@ The one-line installers ask "Turn on one-click updates?", no by default, and sto
 | Turn it off later | Set `COMPOSE_PROFILES=` in `.env` in the tiko folder, then run `docker compose rm -sf updater` and `docker compose up -d --remove-orphans` |
 | Turn it on later | Set `COMPOSE_PROFILES=updater` in `.env`, then run `docker compose up -d` |
 
-Without the updater, About tells you to run the installer again, and the steps in [Upgrade by hand](../data-and-upgrades/#upgrade-by-hand) still work.
+Without the updater, Help tells you to run the installer again, and the steps in [Upgrade by hand](../data-and-upgrades/#upgrade-by-hand) still work.
 
 Where there is no updater:
 
 - **Rootless Docker:** the updater cannot reach Docker, so the installer leaves it off.
-- **Railway and Render:** the platform runs the containers, so About says to redeploy the service instead. The release that moves to Postgres needs a database first: see [On Railway and Render](../data-and-upgrades/#on-railway-and-render).
+- **Railway and Render:** the platform runs the containers, so Help says to redeploy the service instead. The release that moves to Postgres needs a database first: see [On Railway and Render](../data-and-upgrades/#on-railway-and-render).
 - **A build from source** updates with `git pull`.

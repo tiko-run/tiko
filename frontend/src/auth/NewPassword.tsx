@@ -46,13 +46,13 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
       onSubmit={submit}
       className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-3"
     >
-      <p className="flex items-center gap-2 text-[18px] font-semibold tracking-[-0.03em]">
+      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
         <Emblem className="size-6" />
         tiko
       </p>
       <div className="flex flex-col gap-1">
-        <h2 className="text-[15px] font-medium">Set your own password</h2>
-        <p className="text-muted-foreground text-[13px]">
+        <h2 className="text-title font-medium">Set your own password</h2>
+        <p className="text-muted-foreground text-ui">
           The password you signed in with sits in a log, a file or a hosting variable. Pick a new
           one to open tiko.
         </p>
@@ -93,7 +93,7 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
           required
           autoFocus={!askCurrent}
         />
-        <p className="text-muted-foreground text-[13px]">At least 10 characters.</p>
+        <p className="text-muted-foreground text-ui">At least 10 characters.</p>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="first-again">Repeat the new password</Label>
@@ -110,7 +110,7 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
           required
           aria-invalid={mismatch || undefined}
         />
-        {mismatch && <p className="text-destructive text-[13px]">The passwords do not match.</p>}
+        {mismatch && <p className="text-destructive text-ui">The passwords do not match.</p>}
       </div>
       <Button type="submit" disabled={change.isPending || mismatch || !next || !again}>
         <KeyRound strokeWidth={1.75} />
@@ -120,7 +120,7 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
       <Button
         type="button"
         variant="link"
-        className="text-muted-foreground h-auto self-center p-0 text-[13px]"
+        className="text-muted-foreground h-auto self-center p-0 text-ui"
         onClick={() => leave.mutate()}
         disabled={leave.isPending}
       >

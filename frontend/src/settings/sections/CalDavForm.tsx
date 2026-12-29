@@ -47,15 +47,15 @@ function ListSwitches() {
     onSuccess: (next) => queryClient.setQueryData(['caldav', 'lists'], next),
     onError: toastError,
   })
-  if (lists.isPending) return <p className="text-muted-foreground text-[13px]">Loading lists…</p>
-  if (lists.isError) return <p className="text-destructive text-[13px]">{lists.error.message}</p>
+  if (lists.isPending) return <p className="late text-muted-foreground text-ui">Loading lists…</p>
+  if (lists.isError) return <p className="text-destructive text-ui">{lists.error.message}</p>
   const toggle = (list: TaskList, shown: boolean) => {
     const hidden = lists.data.filter((l) => (l.id === list.id ? !shown : !l.shown)).map((l) => l.id)
     hide.mutate(hidden)
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Task lists in the card tool. Lists switched off stay hidden.
       </p>
       <ul className="flex flex-col gap-1.5">
@@ -123,7 +123,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
   const needsPassword = !same && !password.trim()
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         Tasks from Nextcloud, Radicale or another CalDAV server, including the ones you add in
         Thunderbird or Apple Reminders. tiko only reads them.{' '}
         <a
@@ -165,11 +165,11 @@ function AccountForm({ account }: { account: CalDavAccount }) {
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="off"
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           {HINT[account.state]} tiko stores it encrypted and never shows it again.
         </p>
       </div>
-      {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
+      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="submit"
@@ -197,9 +197,8 @@ function AccountForm({ account }: { account: CalDavAccount }) {
 
 export function CalDavForm() {
   const account = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
-  if (account.isPending) return <p className="text-muted-foreground">Loading…</p>
-  if (account.isError)
-    return <p className="text-destructive text-[13px]">{account.error.message}</p>
+  if (account.isPending) return <p className="late text-muted-foreground text-ui">Loading…</p>
+  if (account.isError) return <p className="text-destructive text-ui">{account.error.message}</p>
   // Keyed by the stored account, so the fields follow a removal or a new connection.
   return (
     <AccountForm

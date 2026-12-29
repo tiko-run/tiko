@@ -56,15 +56,18 @@ function SourceRow({
       <div className="flex items-center gap-2">
         <Dot health={health} />
         {source && <SourceMark source={source} />}
-        <span className="text-[13px] font-medium">{name}</span>
-        <span className="text-muted-foreground ml-auto text-[12px]">
+        <span className="text-ui font-medium">{name}</span>
+        <span className="text-muted-foreground ml-auto text-caption">
           {syncedAt ? `Synced ${ago(syncedAt, now)}` : 'Not synced yet'}
         </span>
       </div>
-      {detail && <p className="text-muted-foreground pl-[18px] text-[12px]">{detail}</p>}
+      {detail && <p className="text-muted-foreground pl-[18px] text-caption">{detail}</p>}
     </li>
   )
 }
+
+// A refresh runs by itself: its age is news only once it is late.
+const STALE_MS = 5 * 60_000
 
 type Props = {
   sources: SyncSource[]
@@ -84,53 +87,67 @@ export function RefreshIndicator({ sources, serverError, syncedAt, refreshing, o
   const health = syncHealth(sources, serverError)
 
   return (
-    <div className="bg-card flex items-center gap-1 rounded-lg border p-1 text-[13px] shadow-md">
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm" className="font-normal" aria-label="Sync status">
-            <Dot health={health} />
-            <span className="text-muted-foreground" role="status">
-              <span className="sr-only">{HEALTH_LABEL[health]}. </span>
-              {syncedAt ? `Synced ${ago(syncedAt, now)}` : 'Not synced yet'}
-            </span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="bottom" align="end" className="w-80 gap-1 p-2">
-          <h2 className="text-muted-foreground px-1 text-[12px] font-medium">Trackers</h2>
-          <ul className="flex flex-col">
-            {serverError && (
-              <SourceRow
-                name="tiko server"
-                health="down"
-                syncedAt={0}
-                detail={serverError.message}
-                now={now}
-              />
-            )}
-            {sources.map((source) => (
-              <SourceRow
-                key={source.id}
-                source={source.id}
-                name={source.name}
-                health={source.state === 'ok' ? 'ok' : 'down'}
-                syncedAt={Date.parse(source.synced_at ?? '') || 0}
-                detail={source.error ? describe(source.error) : (source.note ?? undefined)}
-                now={now}
-              />
-            ))}
-            {!serverError && sources.length === 0 && (
-              <li className="text-muted-foreground px-1 py-1.5 text-[12px]">Checking trackers…</li>
-            )}
-          </ul>
-        </PopoverContent>
-      </Popover>
-      <Button variant="ghost" size="sm" onClick={onRefresh} disabled={refreshing}>
-        <RefreshCw
-          strokeWidth={1.75}
-          className={cn(refreshing && 'animate-spin motion-reduce:animate-none')}
-        />
-        Refresh all
-      </Button>
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="font-normal"
+          aria-label="Sync status"
+          title={syncedAt ? `Synced ${ago(syncedAt, now)}` : undefined}
+        >
+          <Dot health={health} />
+          <span className="text-muted-foreground" role="status">
+            <span className="sr-only">{HEALTH_LABEL[health]}. </span>
+            {syncedAt
+              ? now - syncedAt > STALE_MS
+                ? `Synced ${ago(syncedAt, now)}`
+                : 'Synced'
+              : 'Not synced yet'}
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="end" className="w-80 gap-1 p-2">
+        <h2 className="text-muted-foreground px-1 text-caption font-medium">Trackers</h2>
+        <ul className="flex flex-col">
+          {serverError && (
+            <SourceRow
+              name="tiko server"
+              health="down"
+              syncedAt={0}
+              detail={serverError.message}
+              now={now}
+            />
+          )}
+          {sources.map((source) => (
+            <SourceRow
+              key={source.id}
+              source={source.id}
+              name={source.name}
+              health={source.state === 'ok' ? 'ok' : 'down'}
+              syncedAt={Date.parse(source.synced_at ?? '') || 0}
+              detail={source.error ? describe(source.error) : (source.note ?? undefined)}
+              now={now}
+            />
+          ))}
+          {!serverError && sources.length === 0 && (
+            <li className="text-muted-foreground px-1 py-1.5 text-caption">Checking trackers…</li>
+          )}
+        </ul>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-1 justify-start"
+          onClick={onRefresh}
+          disabled={refreshing}
+        >
+          <RefreshCw
+            strokeWidth={1.75}
+            className={cn(refreshing && 'animate-spin motion-reduce:animate-none')}
+          />
+          Refresh all
+        </Button>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -74,7 +74,7 @@ function Bars({ count, className }: { count: number; className?: string }) {
   return Array.from({ length: count }, (_, index) => (
     <span
       key={index}
-      className={cn('block h-3 shrink-0 rounded-[3px] bg-current opacity-25', className)}
+      className={cn('block h-3 shrink-0 rounded-tag bg-current opacity-25', className)}
       style={{ width: count === 1 ? '70%' : WIDTHS[index] }}
     />
   ))
@@ -85,7 +85,7 @@ export const FarSticky = memo(function FarSticky({ data, selected }: NodeProps<S
     <div
       className={cn(
         'relative flex h-full w-full flex-col gap-2.5 rounded-md p-3',
-        selected && 'ring-primary ring-2',
+        selected && 'outline-primary outline-1',
         data.stack && STACK,
       )}
       style={{
@@ -176,7 +176,7 @@ export const FarFrame = memo(function FarFrame({ data, selected }: NodeProps<Fra
       />
       {data.title.trim() && (
         <span
-          className="frame-title text-muted-foreground absolute bottom-full left-0 mb-1 block h-3 max-w-full rounded-[3px] bg-current opacity-40"
+          className="frame-title text-muted-foreground absolute bottom-full left-0 mb-1 block h-3 max-w-full rounded-tag bg-current opacity-40"
           style={{ width: `${Math.min(data.title.length, 40) * 7}px` }}
         />
       )}
@@ -188,8 +188,8 @@ export const FarModule = memo(function FarModule({ data, selected }: NodeProps<M
   return (
     <div
       className={cn(
-        'bg-card flex h-full w-full flex-col rounded-md border shadow-sm',
-        selected && 'border-primary ring-primary ring-1',
+        'surface-resting flex h-full w-full flex-col rounded-md',
+        selected && 'border-primary',
       )}
     >
       <div className="text-muted-foreground flex h-9 shrink-0 items-center border-b px-3">
@@ -219,13 +219,13 @@ export const FarCard = memo(function FarCard({
     <div
       className={cn(
         'bg-card text-muted-foreground flex items-center gap-1.5 rounded-md border px-2',
-        selected && 'border-primary ring-primary/30 ring-2',
+        selected && 'border-primary',
       )}
       style={{ width: width || 160, height: height || 24 }}
     >
       {task && (
         <span
-          className={cn('block h-2 w-7 shrink-0 rounded-[3px]', STATUS_BAR[task.status_category])}
+          className={cn('block h-2 w-7 shrink-0 rounded-tag', STATUS_BAR[task.status_category])}
         />
       )}
       <Bars count={1} className="h-2 flex-1" />
@@ -247,7 +247,7 @@ export const FarCode = memo(function FarCode({ id, data, selected }: NodeProps<C
         'bg-card flex w-full flex-col gap-2.5 rounded-md border',
         // A folded block is only its header: body padding would grow it past the full one.
         !data.collapsed && 'p-3 pt-11',
-        selected && 'ring-primary ring-2',
+        selected && 'outline-primary outline-1',
       )}
       style={{ height }}
     >

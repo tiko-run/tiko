@@ -149,7 +149,7 @@ A reminder is an element of kind `timer`. It rings in tiko for whoever has the b
 
 ### Full access and saved copies
 
-A key with full access changes the text of, and removes, anything on boards you can edit, once an admin allows it in **Settings → Sharing**. Before a call changes people's work, tiko saves a copy of the board; one tidying session makes one copy, and work someone does in between gets a copy of its own.
+A key with full access changes the text of, and removes, anything on boards you can edit, once an admin allows it in **Settings → People and access**. Before a call changes people's work, tiko saves a copy of the board; one tidying session makes one copy, and work someone does in between gets a copy of its own.
 
 - `GET /api/v1/boards/<id>/copies` lists the copies, newest first: when, by whom, and whether it came before a key's change or a restore.
 - `POST /api/v1/boards/<id>/copies/<copy>/restore` puts the board back as that copy has it, for everyone at once. It needs a key with full access. The board as it is now is saved first, so a restore can be undone the same way. During a vote it is refused.
@@ -202,7 +202,7 @@ Every error has the same body:
 ```
 
 - A board the key does not reach answers `404`, the same as a missing one.
-- When your tracker refuses your credentials, the answer is `403 tracker_unauthorized`: reconnect it in **Settings → My tracker**.
+- When your tracker refuses your credentials, the answer is `403 tracker_unauthorized`: reconnect it in **Settings → Connections**.
 
 The full list of codes per call is in the [API reference](../reference/).
 

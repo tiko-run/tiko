@@ -65,14 +65,13 @@ export function CalDavPicker({
     placeholderData: (previous) => previous,
   })
 
-  if (lists.isPending)
-    return <p className="text-muted-foreground p-1 text-[13px]">Loading lists…</p>
+  if (lists.isPending) return <p className="text-muted-foreground p-1 text-ui">Loading lists…</p>
   if (lists.isError)
-    return <p className="text-destructive p-1 text-[13px]">{errorMessage(lists.error)}</p>
+    return <p className="text-destructive p-1 text-ui">{errorMessage(lists.error)}</p>
   if (shown.length === 0)
     return (
-      <p className="text-muted-foreground p-1 text-[13px]">
-        No task lists are switched on in Settings → My tracker.
+      <p className="text-muted-foreground p-1 text-ui">
+        No task lists are switched on in Settings → Connections.
       </p>
     )
 
@@ -111,7 +110,7 @@ export function CalDavPicker({
                 add(found)
             }}
             placeholder="Search by title"
-            className="h-8 pl-7 text-[13px]"
+            className="h-8 pl-7 text-ui"
             autoFocus
             spellCheck={false}
           />
@@ -122,7 +121,7 @@ export function CalDavPicker({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 max-w-36 gap-1.5 px-2 text-[13px]"
+              className="h-8 max-w-36 gap-1.5 px-2 text-ui"
               aria-label="Task list"
             >
               {current && <Dot color={current.color} />}
@@ -145,19 +144,19 @@ export function CalDavPicker({
         </DropdownMenu>
       </div>
       <div className="max-h-64 overflow-y-auto">
-        {tasks.isPending && <p className="text-muted-foreground p-1 text-[13px]">Loading tasks…</p>}
+        {tasks.isPending && <p className="text-muted-foreground p-1 text-ui">Loading tasks…</p>}
         {tasks.isError && (
-          <p className="text-destructive p-1 text-[13px]">{errorMessage(tasks.error)}</p>
+          <p className="text-destructive p-1 text-ui">{errorMessage(tasks.error)}</p>
         )}
         {tasks.isSuccess && found.length === 0 && (
-          <p className="text-muted-foreground p-1 text-[13px]">
+          <p className="text-muted-foreground p-1 text-ui">
             {asked ? 'No tasks match.' : done ? 'No tasks here.' : 'No open tasks here.'}
           </p>
         )}
         <ul className="flex flex-col">
           {found.map((task) => (
             <li key={task.key}>
-              <label className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-[13px]">
+              <label className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-ui">
                 <Checkbox checked={ticked.has(task.key)} onCheckedChange={() => toggle(task)} />
                 <span
                   className={cn(
@@ -176,7 +175,7 @@ export function CalDavPicker({
         </ul>
       </div>
       {more > 0 && (
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           And {more} more. Type a few words of the title to find the one you need.
         </p>
       )}

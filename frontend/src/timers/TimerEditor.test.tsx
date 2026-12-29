@@ -16,7 +16,7 @@ test('a timer on a task card can wait for its status instead of the clock', () =
       onDelete={vi.fn()}
     />,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'When the status changes' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'When the status changes' }))
   expect(onChange).toHaveBeenCalledWith({
     note: 'Ping QA',
     dueAt: null,
@@ -27,8 +27,8 @@ test('a timer on a task card can wait for its status instead of the clock', () =
 test('a clock timer picks how it repeats', () => {
   const onChange = vi.fn()
   render(<TimerEditor data={data} onChange={onChange} onDelete={vi.fn()} />)
-  expect(screen.queryByRole('button', { name: 'When the status changes' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Weekdays' }))
+  expect(screen.queryByRole('radio', { name: 'When the status changes' })).toBeNull()
+  fireEvent.click(screen.getByRole('radio', { name: 'Weekdays' }))
   expect(onChange).toHaveBeenCalledWith({ ...data, repeat: 'weekdays' })
 })
 

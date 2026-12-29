@@ -16,6 +16,7 @@ import {
   type Member,
   type ShareRole,
 } from '@/api/boards'
+import { Confirm } from '@/components/Confirm'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -50,7 +51,7 @@ const EVERYONE: Record<EveryoneChoice, string> = {
 
 function Initial({ name }: { name: string }) {
   return (
-    <span className="bg-accent text-accent-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-medium">
+    <span className="bg-accent text-accent-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-ui font-medium">
       {name.slice(0, 1).toUpperCase()}
     </span>
   )
@@ -90,6 +91,7 @@ function MemberRow({
   manage: boolean
 }) {
   const queryClient = useQueryClient()
+  const [asking, setAsking] = useState<'owner' | 'remove' | null>(null)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['members', boardId] })
     void queryClient.invalidateQueries({ queryKey: ['boards'] })
@@ -117,10 +119,10 @@ function MemberRow({
       <Initial name={member.user.name} />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{member.user.name}</span>
-        <span className="text-muted-foreground truncate text-[12px]">{member.user.username}</span>
+        <span className="text-muted-foreground truncate text-caption">{member.user.username}</span>
       </div>
       {member.role === 'owner' || !manage ? (
-        <span className="text-muted-foreground text-[13px]">{LABEL[member.role]}</span>
+        <span className="text-muted-foreground text-ui">{LABEL[member.role]}</span>
       ) : (
         <RoleMenu label={LABEL[member.role]}>
           <DropdownMenuRadioGroup
@@ -131,12 +133,32 @@ function MemberRow({
             <DropdownMenuRadioItem value="viewer">Can view</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => transfer.mutate()}>Make owner</DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate()}>
-            Remove access
+          <DropdownMenuItem onSelect={() => setAsking('owner')}>Make owner…</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => setAsking('remove')}>
+            Remove access…
           </DropdownMenuItem>
         </RoleMenu>
       )}
+      <Confirm
+        open={asking === 'owner'}
+        onOpenChange={() => setAsking(null)}
+        title={`Make ${member.user.name} the owner?`}
+        action="Make owner"
+        onConfirm={() => transfer.mutate()}
+      >
+        Only the owner shares the board and moves it to the trash. You keep editing it, and only{' '}
+        {member.user.name} can give it back.
+      </Confirm>
+      <Confirm
+        open={asking === 'remove'}
+        onOpenChange={() => setAsking(null)}
+        title={`Remove ${member.user.name}?`}
+        action="Remove access"
+        destructive
+        onConfirm={() => remove.mutate()}
+      >
+        The board leaves their list at once, also if they have it open.
+      </Confirm>
     </li>
   )
 }
@@ -206,24 +228,18 @@ function AddPeople({
           </DropdownMenuRadioGroup>
         </RoleMenu>
       </div>
-      {term && found.isError && (
-        <p className="text-destructive text-[13px]">{found.error.message}</p>
-      )}
+      {term && found.isError && <p className="text-destructive text-ui">{found.error.message}</p>}
       {term && found.isSuccess && (
         <ul className="rounded-md border p-1" aria-label="Matching people">
           {matches.length === 0 && (
-            <li className="text-muted-foreground px-2 py-1.5 text-[13px]">No one to add</li>
+            <li className="text-muted-foreground px-2 py-1.5 text-ui">No one to add</li>
           )}
           {matches.map((person) => (
             <li key={person.id}>
-              <button
-                type="button"
-                onClick={() => share.mutate(person)}
-                className="hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left outline-none"
-              >
+              <Button variant="row" size="row" type="button" onClick={() => share.mutate(person)}>
                 <span className="font-medium">{person.name}</span>
-                <span className="text-muted-foreground text-[12px]">{person.username}</span>
-              </button>
+                <span className="text-muted-foreground text-caption">{person.username}</span>
+              </Button>
             </li>
           ))}
         </ul>
@@ -250,7 +266,7 @@ function CopyField({ url, label }: { url: string; label: string }) {
         readOnly
         value={url}
         aria-label={label}
-        className="font-mono text-[12px]"
+        className="font-mono text-caption"
         onFocus={(event) => event.target.select()}
       />
       <Button variant="outline" size="sm" onClick={() => void copy()}>
@@ -273,6 +289,7 @@ function PublicLink({
   token: string | null
 }) {
   const queryClient = useQueryClient()
+  const [closing, setClosing] = useState(false)
   const allowed = useQuery({ queryKey: ['settings'], queryFn: getSettings }).data?.public_links
   const toggle = useMutation({
     mutationFn: (next: boolean) => setPublicLink(boardId, next),
@@ -290,7 +307,7 @@ function PublicLink({
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-medium">Public link</span>
-          <span className="text-muted-foreground text-[12px]">
+          <span className="text-muted-foreground text-caption">
             {allowed === false
               ? 'An admin switched public links off on this tiko.'
               : 'For people without an account: anyone with the link can view, no sign-in. Tracker tasks show only their key.'}
@@ -302,13 +319,24 @@ function PublicLink({
             checked={isPublic}
             // Turning a link off stays possible while new ones are forbidden.
             disabled={toggle.isPending || (allowed === false && !isPublic)}
-            onCheckedChange={(next) => toggle.mutate(next)}
+            onCheckedChange={(next) => (next ? toggle.mutate(true) : setClosing(true))}
           />
         ) : (
-          <span className="text-muted-foreground text-[13px]">{isPublic ? 'On' : 'Off'}</span>
+          <span className="text-muted-foreground text-ui">{isPublic ? 'On' : 'Off'}</span>
         )}
       </div>
       {manage && token && <CopyField url={publicUrl(token)} label="Public link address" />}
+      <Confirm
+        open={closing}
+        onOpenChange={setClosing}
+        title="Turn the public link off?"
+        action="Turn off"
+        destructive
+        onConfirm={() => toggle.mutate(false)}
+      >
+        The address stops working for good. Turning the link on again makes a new one, and you would
+        have to send it to everyone again.
+      </Confirm>
     </section>
   )
 }
@@ -361,7 +389,7 @@ export function ShareDialog({
           </DialogDescription>
         </DialogHeader>
         <section className="flex flex-col gap-1.5" aria-label="Board link">
-          <span className="text-muted-foreground text-[12px]">
+          <span className="text-muted-foreground text-caption">
             Link to this board. It opens for the people who have access.
           </span>
           <CopyField
@@ -372,7 +400,7 @@ export function ShareDialog({
         {manage && members.data && (
           <AddPeople boardId={board.id} members={members.data.members} exact={demo} />
         )}
-        {members.isError && <p className="text-destructive text-[13px]">{members.error.message}</p>}
+        {members.isError && <p className="text-destructive text-ui">{members.error.message}</p>}
         {members.data && (
           <ul className="-my-2 flex flex-col">
             {members.data.members.map((member) => (
@@ -386,7 +414,7 @@ export function ShareDialog({
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium">Everyone in this workspace</span>
-                  <span className="text-muted-foreground text-[12px]">
+                  <span className="text-muted-foreground text-caption">
                     Everyone in this workspace finds it in their list
                   </span>
                 </div>
@@ -407,9 +435,7 @@ export function ShareDialog({
                     </DropdownMenuRadioGroup>
                   </RoleMenu>
                 ) : (
-                  <span className="text-muted-foreground text-[13px]">
-                    {EVERYONE[everyoneRole]}
-                  </span>
+                  <span className="text-muted-foreground text-ui">{EVERYONE[everyoneRole]}</span>
                 )}
               </li>
             )}

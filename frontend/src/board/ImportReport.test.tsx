@@ -43,7 +43,7 @@ test('says what moved and what still needs a hand', () => {
   render(<ImportReport report={report} tasks={tasks} onClose={() => {}} />)
   expect(screen.getByText('2 cards · 1 sticky · 3 arrows')).toBeTruthy()
   expect(screen.getByText(/2 tasks from Jira show what they were at export/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Task source' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Tracker' })).toBeTruthy()
   expect(screen.getByText(/HEIC is not supported/)).toBeTruthy()
 })
 
@@ -60,5 +60,5 @@ test('planning notes share one button', () => {
     { kind: 'planning_added', text: 'Added to Planning: Testing.' },
   ]
   render(<ImportReport report={{ ...report, notes }} tasks={{}} onClose={() => {}} />)
-  expect(screen.getAllByRole('button', { name: 'Stages and people' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Planning' })).toHaveLength(1)
 })

@@ -40,12 +40,12 @@ function itemsOf(report: ImportResult, tasks: Record<string, Task>): Item[] {
         ? {
             key,
             text: `${count(n, 'task', 'tasks')} from ${name} ${n === 1 ? 'shows what it was' : 'show what they were'} at export. ${n === 1 ? 'It goes' : 'They go'} live once this tiko is connected to ${name}.`,
-            action: { label: 'Task source', section: 'task-source' },
+            action: { label: 'Tracker', section: 'task-source' },
           }
         : {
             key,
             text: `${count(n, 'task', 'tasks')} from ${name} ${n === 1 ? 'waits' : 'wait'} for your ${name} ${credentialName(source)}.`,
-            action: { label: 'My tracker', section: 'tracker' },
+            action: { label: 'Connections', section: 'tracker' },
           },
     )
   }
@@ -55,7 +55,7 @@ function itemsOf(report: ImportResult, tasks: Record<string, Task>): Item[] {
     items.push({
       key: `note-${i}`,
       text: note.text,
-      action: i === lastPlanning ? { label: 'Stages and people', section: 'planning' } : undefined,
+      action: i === lastPlanning ? { label: 'Planning', section: 'planning' } : undefined,
     })
   })
   return items
@@ -78,15 +78,13 @@ export function ImportReport({
     <div
       role="region"
       aria-label="Import report"
-      className="bg-card absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 overflow-auto rounded-lg border p-3 shadow-md"
+      className="surface-chrome absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 overflow-auto p-3"
     >
       <div className="flex items-start gap-2">
         <CircleCheck className="text-primary mt-0.5 size-4 shrink-0" strokeWidth={2} />
         <div className="flex-1">
           <p className="text-sm font-medium">Board imported</p>
-          {moved.length > 0 && (
-            <p className="text-muted-foreground text-[13px]">{moved.join(' · ')}</p>
-          )}
+          {moved.length > 0 && <p className="text-muted-foreground text-ui">{moved.join(' · ')}</p>}
         </div>
         <Button size="icon-xs" variant="ghost" aria-label="Close" onClick={onClose}>
           <X />
@@ -95,7 +93,7 @@ export function ImportReport({
       {items.length > 0 && (
         <ul className="flex flex-col gap-2 border-t pt-3">
           {items.map((item) => (
-            <li key={item.key} className="flex flex-col items-start gap-1 text-[13px]">
+            <li key={item.key} className="flex flex-col items-start gap-1 text-ui">
               <span>{item.text}</span>
               {item.action && (
                 <Button

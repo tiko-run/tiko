@@ -24,19 +24,13 @@ function rowsOf() {
 
 test('shows the tracker dates the task has', () => {
   const next = new Date().getFullYear() + 1
-  render(
-    <CardDetails
-      task={{ ...task, start: '2026-11-02', due: `${next}-01-15` }}
-      collapsed={false}
-      onToggleCollapsed={() => {}}
-    />,
-  )
+  render(<CardDetails task={{ ...task, start: '2026-11-02', due: `${next}-01-15` }} />)
   expect(rowsOf()).toEqual(['Assignee', 'Priority', 'Start', 'Due', 'Updated'])
   // The year shows only for a date outside this one.
   expect(screen.getByText(new RegExp(`Jan 15, ${next}$`))).toBeInTheDocument()
 })
 
 test('a task without dates gets no empty rows', () => {
-  render(<CardDetails task={task} collapsed={false} onToggleCollapsed={() => {}} />)
+  render(<CardDetails task={task} />)
   expect(rowsOf()).toEqual(['Assignee', 'Priority', 'Updated'])
 })

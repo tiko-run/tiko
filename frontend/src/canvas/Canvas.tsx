@@ -4,8 +4,6 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
-  ControlButton,
-  Controls,
   Panel,
   MarkerType,
   ReactFlow,
@@ -21,7 +19,7 @@ import {
   useKeyPress,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ArrowLeft, Code, Map as MapIcon, Maximize } from 'lucide-react'
+import { Code } from 'lucide-react'
 import { useCommands } from '@/search/commands'
 import {
   useCallback,
@@ -36,7 +34,6 @@ import { canEdit, getBoard, listBoardPeople, type Board, type BoardList } from '
 import { parseBoardLink } from '@/lib/board-links'
 import type { Task } from '@/api/tasks'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Skeleton } from '@/components/ui/skeleton'
 import { anchorAt, orphanAnchors, raiseAnchors } from '@/canvas/anchors'
 import { CanvasContextMenu, type MenuTarget, type PlaceTool } from '@/canvas/CanvasContextMenu'
 import {
@@ -104,6 +101,7 @@ import { absorbCards, MODULE_HEADER } from '@/canvas/modules'
 import { useTouchSelect } from '@/canvas/touch-select'
 import { useWheel, useWheelMode } from '@/canvas/wheel'
 import { moduleControls } from '@/canvas/module-controls'
+import { announce, toolPoint } from '@/canvas/arrive'
 import { ModuleExpanded } from '@/canvas/ModuleExpanded'
 import { AnchorNode } from '@/canvas/nodes/AnchorNode'
 import { FrameNode } from '@/canvas/nodes/FrameNode'
@@ -120,6 +118,8 @@ import { useArrivedTasks } from '@/canvas/useArrivedTasks'
 import { BoardTasksContext, indexTasks, taskRef, TasksContext } from '@/canvas/tasks-context'
 import { BoardSourcesContext } from '@/sources/board-sources'
 import { Toolbar, type Tool } from '@/canvas/Toolbar'
+import { ZoomBar } from '@/canvas/ZoomBar'
+import { Opening } from '@/board/Opening'
 import { RefreshIndicator } from '@/board/RefreshIndicator'
 import { lastFetched, lastSynced, newest } from '@/board/refresh-timing'
 import { useRefresh, type Guest } from '@/board/useRefresh'
@@ -399,6 +399,7 @@ export function BoardCanvas({
   const [added, setAdded] = useState<Record<string, Task>>({})
   const [tool, setTool] = useState<Tool>('select')
   const [minimapShown, setMinimapShown] = useState(readMinimapShown)
+  const [boardFits, setBoardFits] = useState(false)
   const toggleMinimap = () => {
     saveMinimapShown(!minimapShown)
     setMinimapShown(!minimapShown)
@@ -406,6 +407,8 @@ export function BoardCanvas({
   const [connecting, setConnecting] = useState(false)
   const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  // The view of it is on its way back into the block.
+  const [folding, setFolding] = useState(false)
   const refresh = useRefresh(board.id, { background: !guest && waitsForStatus(nodes), guest })
   const tasks = useMemo(
     () => indexTasks(newest([board.tasks, added, refresh.data?.tasks ?? {}]), board.default_source),
@@ -671,6 +674,7 @@ export function BoardCanvas({
       const center = screenToFlowPosition(at ?? viewportCenter())
       // Ids and the close-up are set out here: React may run the updater twice.
       const ids = list.map(() => newId())
+      announce(ids, at ? undefined : toolPoint('tool-card'))
       const guess = columnPositions(
         list.map(() => CARD_GUESS),
         center,
@@ -1133,6 +1137,7 @@ export function BoardCanvas({
     } as AppNode
     if (kind === 'frame') return addFrame(node)
     markFresh(node.id)
+    if (kind === 'sticky') announce([node.id])
     // A new code block comes selected, so its language can be picked right away.
     const others = (current: AppNode[]) =>
       kind === 'code' ? current.map((n) => ({ ...n, selected: false })) : current
@@ -1299,7 +1304,7 @@ export function BoardCanvas({
   const stackPull = useStackPull(tool === 'select' && !readOnly, pullNote)
   const pulledFrom = stackPull.pulled && nodes.find((n) => n.id === stackPull.pulled?.id)
   // A drag sets the size; a click places the default size centered on the point.
-  const drawShape = ({ x, y, width, height }: ScreenRect) => {
+  const drawShape = ({ x, y, width, height }: ScreenRect, shape: ShapeKind) => {
     setTool('select')
     const start = screenToFlowPosition({ x, y })
     const end = screenToFlowPosition({ x: x + width, y: y + height })
@@ -1315,12 +1320,15 @@ export function BoardCanvas({
       type: 'shape',
       position: sized ? start : { x: start.x - size.width / 2, y: start.y - size.height / 2 },
       ...size,
-      data: { shape: shapeKind, text: '', color: 'none' },
+      data: { shape, text: '', color: 'none' },
     }
     markFresh(node.id)
     setNodes((current) => reparent([...current, node], [node.id]))
   }
-  const draw = useDrawRect(drawing, tool === 'shape' ? drawShape : drawFrame)
+  const draw = useDrawRect(
+    drawing,
+    tool === 'shape' ? (rect) => drawShape(rect, shapeKind) : drawFrame,
+  )
 
   // A creation tool places its element where the user clicks, then hands back to Select.
   // Frames and shapes are drawn by dragging instead.
@@ -1820,36 +1828,14 @@ export function BoardCanvas({
           <Background variant={BackgroundVariant.Dots} gap={16} color="var(--grid)" />
           {/* One column, so the minimap stays above the zoom buttons however many there are. */}
           <Panel position="bottom-right" className="canvas-corner">
-            {minimapShown && <Minimap />}
-            <Controls showInteractive={false} showFitView={false}>
-              <ControlButton
-                className="react-flow__controls-fitview"
-                onClick={() => fit(FIT_BOARD)}
-                title="Fit view"
-                aria-label="Fit view"
-              >
-                <Maximize style={{ fill: 'none' }} />
-              </ControlButton>
-              {canGoBack && (
-                <ControlButton
-                  onClick={goBack}
-                  title="Back to where you were (B)"
-                  aria-label="Back to where you were"
-                >
-                  <ArrowLeft />
-                </ControlButton>
-              )}
-              <ControlButton
-                className="max-sm:hidden"
-                onClick={toggleMinimap}
-                title={minimapShown ? 'Hide minimap' : 'Show minimap'}
-                aria-label={minimapShown ? 'Hide minimap' : 'Show minimap'}
-                aria-pressed={minimapShown}
-              >
-                {/* xyflow fills control icons; a closed outline must stay an outline. */}
-                <MapIcon style={{ fill: 'none' }} />
-              </ControlButton>
-            </Controls>
+            {minimapShown && <Minimap onFits={setBoardFits} />}
+            <ZoomBar
+              onFit={() => fit(FIT_BOARD)}
+              onBack={canGoBack ? goBack : undefined}
+              minimapShown={minimapShown}
+              boardFits={minimapShown && boardFits}
+              onMinimap={toggleMinimap}
+            />
           </Panel>
           <Guides guides={guides.guides} />
           <GroupOutlines nodes={shown.nodes} />
@@ -1975,13 +1961,17 @@ export function BoardCanvas({
                         <SelectedByContext.Provider value={live.selections}>
                           <ModuleHostContext.Provider value={moduleHost}>
                             <ExpandModuleContext.Provider value={setExpandedId}>
-                              <ExpandedIdContext.Provider value={expandedId}>
+                              <ExpandedIdContext.Provider value={folding ? null : expandedId}>
                                 {readOnly ? (
                                   surface
                                 ) : (
                                   <CanvasContextMenu
                                     target={menuTarget}
                                     onPlace={placeAt}
+                                    onAddShape={(kind, point) =>
+                                      drawShape({ ...point, width: 0, height: 0 }, kind)
+                                    }
+                                    onAddSticker={(choice, point) => void addSticker(choice, point)}
                                     onAddCards={addCards}
                                     onAddModule={addModule}
                                     onAddImages={(files, point) => void addImages(files, point)}
@@ -1997,7 +1987,11 @@ export function BoardCanvas({
                                     onChange={(content) =>
                                       flow.updateNodeData(expandedNode.id, { content })
                                     }
-                                    onClose={() => setExpandedId(null)}
+                                    onFold={() => setFolding(true)}
+                                    onClose={() => {
+                                      setFolding(false)
+                                      setExpandedId(null)
+                                    }}
                                   />
                                 )}
                               </ExpandedIdContext.Provider>
@@ -2089,7 +2083,7 @@ export default function Canvas({ boardId }: { boardId: string }) {
       toast('You no longer have access to this board.', { id: 'board-lost', duration: ERROR_MS })
   }, [lost])
 
-  if (board.isPending) return <Skeleton className="absolute inset-0" />
+  if (board.isPending) return <Opening board={boardId} />
   if (board.isError) {
     return (
       <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">

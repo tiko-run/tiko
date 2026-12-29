@@ -4,7 +4,7 @@ import { taskRef, type TaskLink } from '@/canvas/tasks-context'
 import { columnsMinWidth, columnsWidth, MIN_TIMELINE } from '@/modules/gantt/fields'
 import { FILTER_BAR, shownRows } from '@/modules/gantt/filters'
 import { followTracker } from '@/modules/gantt/follow'
-import type { GanttContent } from '@/modules/gantt/schema'
+import { DEFAULT_LABEL, type GanttContent } from '@/modules/gantt/schema'
 import {
   dayAt,
   fitsRange,
@@ -24,6 +24,8 @@ import { newId } from '@/lib/id'
 export type Row = GanttContent['rows'][number]
 
 export const LABEL_WIDTH = { min: 120, max: 480 }
+const ROOMY_LABEL = 320
+const ROOMY_FROM = 960
 export const HEADER_ROW = 24
 export const HEADER = HEADER_ROW * 2
 export const ROW_HEIGHT = 34
@@ -48,6 +50,13 @@ export function fitLabel(content: GanttContent, planning: boolean, width?: numbe
   return labelWidth === content.labelWidth ? content : { ...content, labelWidth }
 }
 
+/** The plan as drawn in the expanded view: there is room for whole titles, so a column nobody
+ * has resized opens wide. A width someone chose stays, and the stored one never changes here. */
+export function roomyLabel(content: GanttContent, width: number): GanttContent {
+  if (content.labelWidth !== DEFAULT_LABEL || width < ROOMY_FROM) return content
+  return { ...content, labelWidth: ROOMY_LABEL }
+}
+
 /** Where the timeline starts: after the titles and, with Planning on, the field columns;
  * given the board width, only what fits it. */
 export function timelineLeft(content: GanttContent, planning: boolean, width?: number) {
@@ -58,7 +67,7 @@ export function timelineLeft(content: GanttContent, planning: boolean, width?: n
 /** Expanded, the titles and columns stay put while the timeline scrolls, unless they would
  * leave it less than its minimum: then they scroll away with it. */
 export function panelSticks(content: GanttContent, planning: boolean, width: number) {
-  return timelineLeft(content, planning) + MIN_TIMELINE <= width
+  return timelineLeft(roomyLabel(content, width), planning) + MIN_TIMELINE <= width
 }
 
 // Expanded, a day column keeps at least this width so the header labels fit; the rest scrolls.
@@ -72,7 +81,9 @@ export function axisOf(
   expanded = false,
 ) {
   const working = planning.enabled && Boolean(content.workingDays)
-  const left = timelineLeft(content, planning.enabled, expanded ? undefined : width)
+  const left = expanded
+    ? timelineLeft(roomyLabel(content, width), planning.enabled)
+    : timelineLeft(content, planning.enabled, width)
   const timeline = Math.max(width - left, 1)
   const axis = makeAxis(range(content), timeline, working, planning.daysOff)
   const px = EXPANDED_PX[content.scale]

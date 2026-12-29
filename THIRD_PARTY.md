@@ -38,7 +38,7 @@
 | IBM Plex Sans (@fontsource-variable/ibm-plex-sans) | OFL-1.1 | UI font; outlined in the logo and covers in `brand/` |
 | JetBrains Mono (@fontsource-variable/jetbrains-mono) | OFL-1.1 | Monospace font for task keys |
 | fake-indexeddb | Apache-2.0 | IndexedDB in frontend tests (dev only) |
-| class-variance-authority, tw-animate-css | Apache-2.0 / MIT | Component variants, animations |
+| class-variance-authority | Apache-2.0 | Component variants |
 | TanStack Query | MIT | Server state |
 | zod | MIT | API response validation |
 | react-hotkeys-hook | MIT | Keyboard shortcuts |

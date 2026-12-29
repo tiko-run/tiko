@@ -1,6 +1,13 @@
 import { ChartGantt } from 'lucide-react'
 import { GanttControls, GanttModule } from '@/modules/gantt/GanttModule'
-import { acceptCard, bodyHeight, panelSticks, rowTask, timelineLeft } from '@/modules/gantt/rows'
+import {
+  acceptCard,
+  bodyHeight,
+  panelSticks,
+  roomyLabel,
+  rowTask,
+  timelineLeft,
+} from '@/modules/gantt/rows'
 import { ganttDefaults, ganttSchema } from '@/modules/gantt/schema'
 import { defineModule } from '@/modules/types'
 
@@ -14,7 +21,9 @@ export const gantt = defineModule({
   minHeight: bodyHeight,
   expandable: true,
   expandedInset: (content, planning, width) =>
-    panelSticks(content, planning.enabled, width) ? timelineLeft(content, planning.enabled) : 0,
+    panelSticks(content, planning.enabled, width)
+      ? timelineLeft(roomyLabel(content, width), planning.enabled)
+      : 0,
   defaults: ganttDefaults,
   schema: ganttSchema,
   keys: (content) => content.rows.flatMap((row) => rowTask(row) ?? []),

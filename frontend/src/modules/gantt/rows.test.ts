@@ -7,6 +7,7 @@ import {
   fitToPlan,
   HEADER,
   MAX_ROWS,
+  roomyLabel,
   ROW_HEIGHT,
   rowHeight,
   rowsTop,
@@ -70,6 +71,13 @@ describe('expanded axis', () => {
     const axis = axisOf(base, WIDTH, OFF, true)
     expect(axis.px).toBe(14)
     expect(axis.width).toBe(434)
+  })
+
+  it('opens the titles wide on a wide screen, unless someone has set their width', () => {
+    expect(roomyLabel(base, 1376).labelWidth).toBe(320)
+    expect(roomyLabel(base, 700)).toBe(base)
+    const own = { ...base, labelWidth: 200 }
+    expect(roomyLabel(own, 1376)).toBe(own)
   })
 
   it('fills the screen when the range fits on it', () => {

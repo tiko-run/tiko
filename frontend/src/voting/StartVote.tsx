@@ -11,11 +11,9 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NumberField } from '@/components/ui/number-field'
 import { Switch } from '@/components/ui/switch'
 import { toastError } from '@/lib/toast'
-
-const clamp = (value: number, low: number, high: number) =>
-  Math.min(Math.max(Number.isFinite(value) ? Math.round(value) : low, low), high)
 
 function Row({
   id,
@@ -70,9 +68,9 @@ export function StartVote({
       boardId,
       {
         name: name.trim() || `Vote ${number}`,
-        votes: clamp(votes, 1, 99),
+        votes,
         stack,
-        minutes: timed ? clamp(minutes, 1, 60) : null,
+        minutes: timed ? minutes : null,
         anonymous,
       },
       elements,
@@ -112,14 +110,13 @@ export function StartVote({
             />
           </div>
           <Row id="vote-count" label="Votes per person">
-            <Input
+            <NumberField
               id="vote-count"
-              type="number"
+              name="votes"
               min={1}
               max={99}
-              className="w-20"
               value={votes}
-              onChange={(event) => setVotes(event.target.valueAsNumber)}
+              onChange={setVotes}
             />
           </Row>
           <Row
@@ -132,18 +129,15 @@ export function StartVote({
           <Row id="vote-timed" label="Timer">
             <div className="flex items-center gap-2">
               {timed && (
-                <>
-                  <Input
-                    aria-label="Minutes"
-                    type="number"
-                    min={1}
-                    max={60}
-                    className="w-16"
-                    value={minutes}
-                    onChange={(event) => setMinutes(event.target.valueAsNumber)}
-                  />
-                  <span className="text-muted-foreground text-sm">min</span>
-                </>
+                <NumberField
+                  aria-label="Minutes"
+                  name="minutes"
+                  unit="min"
+                  min={1}
+                  max={60}
+                  value={minutes}
+                  onChange={setMinutes}
+                />
               )}
               <Switch id="vote-timed" checked={timed} onCheckedChange={setTimed} />
             </div>

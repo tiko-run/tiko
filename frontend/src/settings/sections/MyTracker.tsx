@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarCheck, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import {
@@ -8,15 +9,18 @@ import {
   testJira,
   type Tracker,
 } from '@/api/settings'
+import { getCalDav } from '@/api/caldav'
 import { choosePrefix, forgetPrefix, getPrefixChoices } from '@/api/tasks'
+import type { Me } from '@/api/auth'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Segmented } from '@/components/ui/segmented'
 import { toastError } from '@/lib/toast'
 import { CalDavForm } from '@/settings/sections/CalDavForm'
-import { SectionHeader } from '@/settings/sections/Section'
+import { Fold, Group, Item, Panel, SectionHeader } from '@/settings/sections/Section'
+import { openSettings } from '@/settings/store'
 import { didOnboarding } from '@/onboarding/done'
 import { SourceMark } from '@/sources/SourceMark'
 import { TOKEN_SOURCES, sourceLabel } from '@/sources/registry'
@@ -78,7 +82,7 @@ function SourceTokenForm({ tracker, source }: { tracker: Tracker; source: TokenS
   const field = `${source.id}-token`
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         {source.intro}{' '}
         <a
           href={source.guide}
@@ -98,12 +102,12 @@ function SourceTokenForm({ tracker, source }: { tracker: Tracker; source: TokenS
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           {state === 'none' ? source.none : SOURCE_HINT[state]} It stays on the server and is never
           shown again.
         </p>
       </div>
-      {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
+      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={save.isPending || !token.trim()}>
           Save {source.label}
@@ -159,11 +163,6 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="tracker-url">Jira URL</Label>
-        <Input id="tracker-url" value={tracker.base_url ?? ''} readOnly disabled />
-        <p className="text-muted-foreground text-[13px]">Set by an admin for everyone.</p>
-      </div>
       {cloud && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="tracker-email">Atlassian account e-mail</Label>
@@ -186,7 +185,7 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
         />
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-muted-foreground text-ui">
           {HINT[jiraState]} It stays on the server and is never shown again.
           {cloud && (
             <>
@@ -204,8 +203,8 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
           )}
         </p>
       </div>
-      {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
-      {test.isError && <p className="text-destructive text-[13px]">{test.error.message}</p>}
+      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
+      {test.isError && <p className="text-destructive text-ui">{test.error.message}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="submit"
@@ -235,9 +234,7 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
           </Button>
         )}
         {test.isSuccess && (
-          <span className="text-status-done-foreground text-[13px]">
-            Connected as {test.data.user}
-          </span>
+          <span className="text-status-done-foreground text-ui">Connected as {test.data.user}</span>
         )}
       </div>
     </form>
@@ -259,95 +256,128 @@ function KeyPrefixes({ provider }: { provider: string }) {
   const list = choices.data?.choices ?? []
   if (list.length === 0) return null
   return (
-    <fieldset>
-      <legend className="mb-2 font-medium">Key prefixes</legend>
-      <p className="text-muted-foreground mb-3 text-[13px]">
-        A bare key like ENG-12 goes to the tracker that knows its prefix. When two of yours know it,
-        tiko asks once and remembers your answer here.
-      </p>
-      <ul className="flex flex-col gap-2">
-        {list.map(({ prefix, source }) => (
-          <li key={prefix} className="flex items-center gap-2">
-            <span className="w-24 truncate font-mono text-[13px]">{prefix}</span>
-            <RadioGroup
-              aria-label={`Tracker for ${prefix}`}
-              value={source}
-              disabled={change.isPending}
-              onValueChange={(option) => change.mutate({ prefix, source: option })}
-              className="flex gap-4"
-            >
-              {options(source).map((option) => (
-                <label
-                  key={option}
-                  className="flex cursor-pointer items-center gap-1.5 text-[13px]"
-                >
-                  <RadioGroupItem value={option} aria-label={sourceLabel(option)} />
-                  <SourceMark source={option} />
-                  {sourceLabel(option)}
-                </label>
-              ))}
-            </RadioGroup>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto"
-              disabled={change.isPending}
-              onClick={() => change.mutate({ prefix, source: null })}
-            >
-              Remove
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
+    <Group
+      title="When two trackers know a prefix"
+      hint="A bare key like ENG-12 goes to the tracker that knows its prefix. When two of yours do, tiko asks once and keeps your answer here."
+    >
+      {list.map(({ prefix, source }) => (
+        <Item key={prefix} title={<span className="font-mono">{prefix}</span>}>
+          <Segmented
+            aria-label={`Tracker for ${prefix}`}
+            value={source}
+            disabled={change.isPending}
+            onValueChange={(option) => change.mutate({ prefix, source: option })}
+            options={options(source).map((option) => ({
+              value: option,
+              label: sourceLabel(option),
+              icon: <SourceMark source={option} />,
+            }))}
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={`Forget ${prefix}`}
+            title="Ask again next time"
+            disabled={change.isPending}
+            onClick={() => change.mutate({ prefix, source: null })}
+          >
+            <X strokeWidth={1.75} />
+          </Button>
+        </Item>
+      ))}
+    </Group>
   )
 }
 
-export function MyTracker() {
+/** The person's own access to every tracker: one row each, its form only when it is needed. */
+export function MyTracker({ me }: { me: Me }) {
   const tracker = useQuery({ queryKey: ['tracker'], queryFn: getTracker })
+  const caldav = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
+  const data = tracker.data
+  const admin = me.role === 'admin'
+  // Jira without a token is what most people come here for: its form is open at once.
+  // Decided once, so a saved token does not close the form it was typed in.
+  const [open, setOpen] = useState<string | null>()
+  if (open === undefined && data) {
+    const wanted = data.provider === 'jira' && data.base_url && data.tokens.jira !== 'set'
+    setOpen(wanted ? 'jira' : null)
+  }
+  const row = (id: string, set: boolean) => ({
+    open: open === id,
+    onOpen: (next: boolean) => setOpen(next ? id : null),
+    label: set ? 'Manage' : 'Connect',
+    mark: <SourceMark source={id} />,
+  })
+  const connected = (state: string | undefined) => (state === 'set' ? 'Connected' : undefined)
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
-        title="My tracker"
-        description="Your own tokens and accounts. Cards show you only what your access allows."
+        title="Connections"
+        description="Your own access to trackers. Cards show you only what it allows, and nobody else sees it."
       />
-      {tracker.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {tracker.isPending && <p className="late text-muted-foreground text-ui">Loading…</p>}
       {tracker.isError && (
         <Alert variant="destructive">
           <AlertDescription>{tracker.error.message}</AlertDescription>
         </Alert>
       )}
-      {tracker.data?.provider === 'demo' && (
-        <p className="text-muted-foreground text-[13px]">
-          This tiko uses demo tasks, which need no token.
-        </p>
-      )}
-      {tracker.data?.provider === 'jira' && (
-        <fieldset>
-          <legend className="mb-2 font-medium">Jira</legend>
-          {tracker.data.base_url ? (
-            <TokenForm tracker={tracker.data} />
+      {data && (
+        <Panel>
+          {data.provider === 'demo' ? (
+            <Item
+              mark={<SourceMark source="jira" />}
+              title="Jira"
+              hint={
+                admin
+                  ? 'This tiko shows demo tasks, which need no token. Choose Jira in Tracker to see yours.'
+                  : 'This tiko shows demo tasks, which need no token. To see Jira tasks, ask an admin to choose Jira in Tracker.'
+              }
+            >
+              {admin && (
+                <Button variant="outline" onClick={() => openSettings('task-source')}>
+                  Open Tracker
+                </Button>
+              )}
+            </Item>
           ) : (
-            <p className="text-muted-foreground text-[13px]">
-              An admin sets the Jira URL in Task source first.
-            </p>
+            <Fold
+              title="Jira"
+              hint={data.base_url ?? 'An admin sets the Jira address in Tracker first.'}
+              status={connected(data.tokens.jira)}
+              {...row('jira', data.tokens.jira === 'set')}
+            >
+              {data.base_url ? (
+                <TokenForm tracker={data} />
+              ) : (
+                <p className="text-muted-foreground text-ui">
+                  An admin sets the Jira address in Tracker first.
+                </p>
+              )}
+            </Fold>
           )}
-        </fieldset>
+          {TOKEN_SOURCES.map((source) => (
+            <Fold
+              key={source.id}
+              title={source.name}
+              hint={source.short}
+              status={connected(data.tokens[source.id])}
+              {...row(source.id, data.tokens[source.id] === 'set')}
+            >
+              <SourceTokenForm tracker={data} source={source} />
+            </Fold>
+          ))}
+          <Fold
+            title="CalDAV"
+            hint="Task lists from Nextcloud, Radicale or another calendar server"
+            status={caldav.data?.state === 'set' ? 'Connected' : undefined}
+            {...row('caldav', caldav.data?.state === 'set')}
+            mark={<CalendarCheck strokeWidth={1.75} />}
+          >
+            <CalDavForm />
+          </Fold>
+        </Panel>
       )}
-      {tracker.data &&
-        TOKEN_SOURCES.map((source) => (
-          <fieldset key={source.id}>
-            <legend className="mb-2 font-medium">{source.name}</legend>
-            <SourceTokenForm tracker={tracker.data} source={source} />
-          </fieldset>
-        ))}
-      {tracker.data && (
-        <fieldset>
-          <legend className="mb-2 font-medium">CalDAV</legend>
-          <CalDavForm />
-        </fieldset>
-      )}
-      {tracker.data && <KeyPrefixes provider={tracker.data.provider} />}
+      {data && <KeyPrefixes provider={data.provider} />}
     </div>
   )
 }

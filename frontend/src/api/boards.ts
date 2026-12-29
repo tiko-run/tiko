@@ -24,8 +24,10 @@ const summarySchema = z.object({
 })
 
 /** The server-drawn picture of a board; the version in the address skips the image cache. */
-export const previewUrl = (board: { id: string; preview?: number | null }) =>
-  `/api/boards/${encodeURIComponent(board.id)}/preview?v=${board.preview}`
+export const previewUrl = (
+  board: { id: string; preview?: number | null },
+  theme: 'light' | 'dark',
+) => `/api/boards/${encodeURIComponent(board.id)}/preview?v=${board.preview}&theme=${theme}`
 
 export type BoardSummary = z.infer<typeof summarySchema>
 

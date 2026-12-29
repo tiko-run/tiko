@@ -1,13 +1,10 @@
 import {
   ChevronDown,
-  Download,
   Globe,
-  History,
   House,
   Keyboard,
   KeyRound,
   LayoutDashboard,
-  LayoutGrid,
   LogOut,
   Menu,
   Monitor,
@@ -22,17 +19,16 @@ import {
   Sun,
   SunMoon,
   Timer,
-  Trash2,
   UserPlus,
-  Vote,
 } from 'lucide-react'
 import { getVotes, votesKey } from '@/api/votes'
 import { OPEN_VOTES_EVENT } from '@/voting/useVoting'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { getAuthStatus, signOut } from '@/api/auth'
-import { canEdit, copiesKey, downloadBoard, listCopies, type BoardSummary } from '@/api/boards'
+import { canEdit, copiesKey, listCopies, type BoardSummary } from '@/api/boards'
 import { RenameBoardForm, TrashBoardDialog } from '@/board/BoardActions'
+import { BoardMenuItems } from '@/board/BoardMenuItems'
 import { DemoMark } from '@/board/DemoMark'
 import { SignUpDialog } from '@/auth/SignUp'
 import { SavedCopiesDialog } from '@/board/SavedCopies'
@@ -60,9 +56,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { setFocusVisible, useFocusVisible } from '@/focus/store'
@@ -70,9 +63,12 @@ import { useCommands } from '@/search/commands'
 import { COMMANDS_PREFIX, setSearchOpen } from '@/search/palette'
 import { setTimerPanelOpen } from '@/timers/panel'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
+import { foldIntoPicture } from '@/lib/board-transition'
+import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
 import { openSettings } from '@/settings/store'
-import { useNewBoard } from '@/home/actions'
+import { useDuplicateBoard, useNewBoard } from '@/home/actions'
+import { useFolders, usePlace, useStar } from '@/home/organize'
 import { clearRename, goTo } from '@/lib/navigation'
 import { topOverlay } from '@/lib/overlays'
 import { Scroller } from '@/components/Scroller'
@@ -88,7 +84,7 @@ function BoardItem({ board }: { board: BoardSummary }) {
         <Globe className="text-muted-foreground size-3.5 shrink-0" strokeWidth={1.75} />
       )}
       {foreign && (
-        <span className="text-muted-foreground ml-auto max-w-24 shrink-0 truncate pl-3 text-[12px]">
+        <span className="text-muted-foreground ml-auto max-w-24 shrink-0 truncate pl-3 text-caption">
           {board.owner?.name}
         </span>
       )}
@@ -115,6 +111,10 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   const { theme, setTheme } = useTheme()
   const focusVisible = useFocusVisible()
   const newBoard = useNewBoard()
+  const folders = useFolders()
+  const star = useStar()
+  const placeBoard = usePlace()
+  const duplicate = useDuplicateBoard()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -240,7 +240,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             group: 'Commands' as const,
             Icon: House,
             keywords: 'all boards list',
-            run: () => goTo(null),
+            run: () => foldIntoPicture(current.id),
           },
         ]
       : []),
@@ -270,7 +270,12 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   return (
     <div
       ref={topOverlay}
-      className="bg-card absolute top-4 left-4 z-10 flex items-center gap-1 rounded-lg border p-1 shadow-md"
+      className={cn(
+        'surface-chrome absolute top-4 left-4 z-10 flex items-center gap-1 p-1',
+        // On Home it lies on the side column, without a surface of its own.
+        !current &&
+          'md:bg-tray md:top-0 md:left-0 md:w-[216px] md:flex-wrap md:rounded-none md:border-0 md:p-2 md:shadow-none',
+      )}
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -284,7 +289,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
               <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
                 <span className="truncate font-medium">{me.name}</span>
                 {!demoUntil && (
-                  <span className="text-muted-foreground truncate text-[12px]">{me.username}</span>
+                  <span className="text-muted-foreground truncate text-caption">{me.username}</span>
                 )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -314,31 +319,30 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             Keyboard shortcuts
             <DropdownMenuShortcut>{formatShortcut('help')[0]}</DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <SunMoon strokeWidth={1.75} />
-              Theme
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuRadioGroup
-                value={theme}
-                onValueChange={(value) => setTheme(value as Theme)}
-              >
-                {themes.map(({ value, label, Icon }) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    <Icon strokeWidth={1.75} />
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          {current && (
-            <DropdownMenuItem onSelect={() => setTimerPanelOpen(true)}>
-              <AlarmClock strokeWidth={1.75} />
-              Reminders
-            </DropdownMenuItem>
-          )}
+          <div className="flex items-center gap-2 py-1 pr-1 pl-2 text-ui">
+            <SunMoon className="size-4" strokeWidth={1.75} />
+            Theme
+            <DropdownMenuRadioGroup
+              aria-label="Theme"
+              value={theme}
+              onValueChange={(value) => setTheme(value as Theme)}
+              className="bg-foreground/7 ml-auto flex rounded-md p-0.5"
+            >
+              {themes.map(({ value, label, Icon }) => (
+                <DropdownMenuRadioItem
+                  key={value}
+                  value={value}
+                  aria-label={label}
+                  title={label}
+                  // Stays open: the menu itself shows what the choice looks like.
+                  onSelect={(event) => event.preventDefault()}
+                  className="data-[state=checked]:bg-card data-[state=checked]:shadow-raised text-muted-foreground data-[state=checked]:text-foreground size-6 justify-center rounded-[5px] p-0 [&>[data-slot$=indicator]]:hidden"
+                >
+                  <Icon strokeWidth={1.75} />
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </div>
           <DropdownMenuCheckboxItem checked={focusVisible} onCheckedChange={setFocusVisible}>
             <Timer strokeWidth={1.75} />
             Focus timer
@@ -379,13 +383,18 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         </DialogContent>
       </Dialog>
 
+      {!current && (
+        <span className="hidden pr-2 text-title font-semibold tracking-[-0.03em] md:inline">
+          tiko
+        </span>
+      )}
       {current && (
         <Button
           variant="ghost"
           size="icon"
           aria-label="Home"
           title="Home"
-          onClick={() => goTo(null)}
+          onClick={() => foldIntoPicture(current.id)}
         >
           <House className="size-[18px]" strokeWidth={1.75} />
         </Button>
@@ -397,65 +406,55 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           // A key may save the first copy while the board is open: asked again on every open.
           <DropdownMenu onOpenChange={(open) => open && void copiesQuery.refetch()}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="max-w-64 text-[14px] font-normal">
+              <Button variant="ghost" className="max-w-64 text-body font-normal">
                 <span className="truncate">{current.name}</span>
                 <ChevronDown strokeWidth={1.75} data-icon="inline-end" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-72">
-              <Scroller viewportClassName="max-h-80 overflow-x-hidden">
-                <DropdownMenuRadioGroup value={current.id} onValueChange={(id) => goTo(id)}>
-                  {boards.map((board) => (
-                    <BoardItem key={board.id} board={board} />
-                  ))}
-                  {others.length > 0 && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuLabel className="text-muted-foreground text-[12px] font-medium">
-                        Other boards
-                      </DropdownMenuLabel>
-                      {others.map((board) => (
-                        <BoardItem key={board.id} board={board} />
-                      ))}
-                    </>
-                  )}
-                </DropdownMenuRadioGroup>
-              </Scroller>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => goTo(null)}>
-                <LayoutGrid strokeWidth={1.75} />
-                All boards
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => newBoard.mutate()} disabled={newBoard.isPending}>
-                <Plus strokeWidth={1.75} />
-                New board
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event(OPEN_VOTES_EVENT))}>
-                <Vote strokeWidth={1.75} />
-                Votes
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => downloadBoard(current.id)}>
-                <Download strokeWidth={1.75} />
-                Export board
-              </DropdownMenuItem>
-              {canEdit(current.my_role) && (
-                <DropdownMenuItem onSelect={() => setRenaming(true)}>
-                  <Pencil strokeWidth={1.75} />
-                  Rename board
+              <BoardMenuItems
+                kind="dropdown"
+                board={current}
+                folders={folders}
+                actions={{
+                  rename: () => setRenaming(true),
+                  star: (starred) => star.mutate({ id: current.id, starred }),
+                  duplicate: () => duplicate.mutate(current),
+                  move: (folderId) => placeBoard.mutate({ id: current.id, folderId }),
+                  votes: hasVotes
+                    ? () => window.dispatchEvent(new Event(OPEN_VOTES_EVENT))
+                    : undefined,
+                  copies: copies?.length ? () => setCopiesOpen(true) : undefined,
+                  trash: () => setDeleting(current),
+                }}
+              >
+                <DropdownMenuSeparator />
+                <Scroller viewportClassName="max-h-64 overflow-x-hidden">
+                  <DropdownMenuRadioGroup value={current.id} onValueChange={(id) => goTo(id)}>
+                    <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
+                      Boards
+                    </DropdownMenuLabel>
+                    {boards.map((board) => (
+                      <BoardItem key={board.id} board={board} />
+                    ))}
+                    {others.length > 0 && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="text-muted-foreground text-caption font-medium">
+                          Other boards
+                        </DropdownMenuLabel>
+                        {others.map((board) => (
+                          <BoardItem key={board.id} board={board} />
+                        ))}
+                      </>
+                    )}
+                  </DropdownMenuRadioGroup>
+                </Scroller>
+                <DropdownMenuItem onSelect={() => newBoard.mutate()} disabled={newBoard.isPending}>
+                  <Plus strokeWidth={1.75} />
+                  New board
                 </DropdownMenuItem>
-              )}
-              {copies && copies.length > 0 && (
-                <DropdownMenuItem onSelect={() => setCopiesOpen(true)}>
-                  <History strokeWidth={1.75} />
-                  Saved copies…
-                </DropdownMenuItem>
-              )}
-              {current.my_role === 'owner' && (
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(current)}>
-                  <Trash2 strokeWidth={1.75} />
-                  Move to trash…
-                </DropdownMenuItem>
-              )}
+              </BoardMenuItems>
             </DropdownMenuContent>
           </DropdownMenu>
         )
@@ -476,7 +475,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           <Button
             variant="ghost"
             size="sm"
-            className="text-[14px] font-normal"
+            className="text-body font-normal"
             onClick={() => setSigningUp(true)}
           >
             <UserPlus strokeWidth={1.75} />
@@ -494,23 +493,12 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           onOpenChange={setCopiesOpen}
         />
       )}
-      {current && hasVotes && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-[14px] font-normal"
-          onClick={() => window.dispatchEvent(new Event(OPEN_VOTES_EVENT))}
-        >
-          <Vote strokeWidth={1.75} />
-          Votes
-        </Button>
-      )}
       {current && !demoUntil && (
         <>
           <Button
             variant="ghost"
             size="sm"
-            className="text-[14px] font-normal"
+            className="text-body font-normal"
             onClick={() => setSharing(true)}
           >
             <Share2 strokeWidth={1.75} />

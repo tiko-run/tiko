@@ -37,7 +37,7 @@ export function ProjectFilter({ trackers, undated, settings, onSettings }: Props
           Projects {shown}/{all}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-96 w-72 gap-0 overflow-y-auto p-3 text-[13px]">
+      <PopoverContent align="end" className="max-h-96 w-72 gap-0 overflow-y-auto p-3 text-ui">
         {trackers.length === 0 && (
           <p className="text-muted-foreground pb-2">There are no tasks on this board yet.</p>
         )}

@@ -35,7 +35,7 @@ Reminders can also be set through the [API](../api/#reminders).
 
 ## Focus timer
 
-A pomodoro capsule at the top of the screen, with a chime and a browser notification at the end of each round:
+A pomodoro capsule. Turn on **Focus timer** in the main menu, and it sits at the top of the screen, with a chime and a browser notification at the end of each round:
 
 | Round | Length |
 |---|---|
@@ -45,7 +45,7 @@ A pomodoro capsule at the top of the screen, with a chime and a browser notifica
 
 - **Color:** the capsule warms from green to raspberry as the time runs out.
 - **Lengths** are adjustable, and the countdown survives a reload.
-- **Hide it** from the main menu.
+- **Hide it** the same way.
 
 ### Music
 

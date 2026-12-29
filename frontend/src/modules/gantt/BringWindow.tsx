@@ -210,7 +210,7 @@ export function BringWindow({
     <PopoverContent
       side="bottom"
       align="start"
-      className="flex max-h-[70vh] w-96 flex-col gap-3 overflow-y-auto p-3 text-[13px]"
+      className="flex max-h-[70vh] w-96 flex-col gap-3 overflow-y-auto p-3 text-ui"
       onEscapeKeyDown={onClose}
       onInteractOutside={onClose}
       aria-label="Bring along"
@@ -226,7 +226,7 @@ export function BringWindow({
             if (!groups.length) return null
             return (
               <div key={kind} className="flex flex-col gap-1">
-                <div className="text-muted-foreground mt-1 text-[11px] font-medium tracking-wide uppercase">
+                <div className="text-muted-foreground mt-1 text-label font-medium tracking-wide uppercase">
                   {kind === 'under' ? 'Under it' : 'Linked'}
                 </div>
                 {groups.map((g) => (

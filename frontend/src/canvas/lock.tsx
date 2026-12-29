@@ -74,7 +74,7 @@ function LockBadge({ inside }: { inside: boolean }) {
     <span
       aria-hidden
       className={cn(
-        'lock-badge bg-card text-muted-foreground absolute top-0 left-0 flex size-5 origin-top-left items-center justify-center rounded-full border shadow-sm',
+        'lock-badge bg-card text-muted-foreground absolute top-0 left-0 flex size-5 origin-top-left items-center justify-center rounded-full border shadow-raised',
         // A frame's title sits above its corner, so there the lock goes inside.
         inside ? 'm-1.5' : '-mt-2 -ml-2',
       )}

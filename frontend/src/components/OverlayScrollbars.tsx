@@ -17,9 +17,11 @@ type Metrics = {
   height: number
 }
 
-const HIDE_MS = 1000
+const HIDE_MS = 700
 const MIN_THUMB = 24
-const EDGE = 2
+const EDGE = 3
+// Clear of rounded corners.
+const ENDS = 10
 
 /** Thin bars over the content that show while it scrolls and fade when it rests. */
 export function OverlayScrollbars({ target, insetLeft = 0 }: Props) {
@@ -72,13 +74,13 @@ export function OverlayScrollbars({ target, insetLeft = 0 }: Props) {
       {m.scrollWidth > m.width + 1 && (
         <Bar
           axis="x"
-          track={m.width - insetLeft - EDGE * 2}
+          track={m.width - insetLeft - ENDS * 2}
           // The fixed columns are not part of what scrolls.
           size={m.width - insetLeft}
           content={m.scrollWidth - insetLeft}
           offset={m.left}
           visible={visible}
-          style={{ left: insetLeft + EDGE, right: EDGE, bottom: EDGE }}
+          style={{ left: insetLeft + ENDS, right: ENDS, bottom: EDGE }}
           onHold={setHeld}
           onScroll={(to) => (target.scrollLeft = to)}
           onWheel={(dx, dy) => target.scrollBy(dx, dy)}
@@ -87,12 +89,12 @@ export function OverlayScrollbars({ target, insetLeft = 0 }: Props) {
       {m.scrollHeight > m.height + 1 && (
         <Bar
           axis="y"
-          track={m.height - EDGE * 2}
+          track={m.height - ENDS * 2}
           size={m.height}
           content={m.scrollHeight}
           offset={m.top}
           visible={visible}
-          style={{ top: EDGE, bottom: EDGE, right: EDGE }}
+          style={{ top: ENDS, bottom: ENDS, right: EDGE }}
           onHold={setHeld}
           onScroll={(to) => (target.scrollTop = to)}
           onWheel={(dx, dy) => target.scrollBy(dx, dy)}
@@ -138,16 +140,21 @@ function Bar({
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute z-50 transition-opacity duration-200',
+        'pointer-events-none absolute z-50 transition-opacity',
         axis === 'x' ? 'h-1.5' : 'w-1.5',
-        visible ? 'opacity-100' : 'opacity-0',
+        // Comes at once and leaves slowly, so it never blinks between two flicks.
+        visible ? 'opacity-100 duration-(--motion-fast)' : 'opacity-0 duration-(--motion-slow)',
       )}
       style={style}
     >
       <div
+        data-thumb
         className={cn(
-          'bg-muted-foreground/35 hover:bg-muted-foreground/60 absolute rounded-full',
-          axis === 'x' ? 'inset-y-0' : 'inset-x-0',
+          // A hair at rest, full width under the pointer; the hit area is the whole 6px.
+          'after:bg-foreground/20 hover:after:bg-foreground/45 active:after:bg-foreground/45 absolute after:absolute after:rounded-full after:transition-[inset,background-color] after:content-[""]',
+          axis === 'x'
+            ? 'inset-y-0 after:inset-x-0 after:top-[3px] after:bottom-0 hover:after:top-0 active:after:top-0'
+            : 'inset-x-0 after:inset-y-0 after:right-0 after:left-[3px] hover:after:left-0 active:after:left-0',
           visible && 'pointer-events-auto',
         )}
         style={axis === 'x' ? { left: at, width: thumb } : { top: at, height: thumb }}

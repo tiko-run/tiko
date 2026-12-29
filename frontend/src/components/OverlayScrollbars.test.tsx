@@ -23,7 +23,7 @@ test('shows a bar after the fixed columns while it scrolls, then fades it', () =
   const el = scroller({ scrollWidth: 2000, clientWidth: 1000 })
   const { container } = render(<OverlayScrollbars target={el} insetLeft={300} />)
   const bar = container.firstElementChild as HTMLElement
-  expect(bar.style.left).toBe('302px')
+  expect(bar.style.left).toBe('310px')
   expect(bar.className).toContain('opacity-0')
   act(() => {
     fireEvent.scroll(el)
@@ -49,6 +49,6 @@ test('a wheel over a shown thumb scrolls the area, not what lies behind', () => 
   act(() => {
     fireEvent.scroll(el)
   })
-  fireEvent.wheel(container.querySelector('.rounded-full')!, { deltaX: 0, deltaY: 40 })
+  fireEvent.wheel(container.querySelector('[data-thumb]')!, { deltaX: 0, deltaY: 40 })
   expect(el.scrollBy).toHaveBeenCalledWith(0, 40)
 })

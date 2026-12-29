@@ -29,7 +29,7 @@ export function ShortcutsDialog({ open, onOpenChange }: Props) {
         <Scroller viewportClassName="flex max-h-[60vh] flex-col gap-4">
           {GROUPS.map((group) => (
             <section key={group} className="flex flex-col gap-1.5">
-              <h3 className="text-muted-foreground text-[13px] font-medium">{group}</h3>
+              <h3 className="text-muted-foreground text-ui font-medium">{group}</h3>
               <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
                 {ids
                   .filter((id) => SHORTCUTS[id].group === group)

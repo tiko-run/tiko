@@ -1,4 +1,5 @@
 import { dateOf, dayName, dueCounts, monthName, monthsOf, weekday, weeksOf } from '@/calendar/grid'
+import { Button } from '@/components/ui/button'
 import type { Period } from '@/calendar/grid'
 import { minWeek, type Density } from '@/calendar/density'
 import { Week } from '@/calendar/Week'
@@ -51,13 +52,15 @@ export function Months({ period, width, height, onMonth, ...week }: Props) {
           className="bg-card min-w-0 px-1"
         >
           <h4 className="flex items-center" style={{ height: TITLE }}>
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
               type="button"
-              className="hover:text-primary px-1 text-xs font-semibold"
+              className="w-fit px-1 font-semibold"
               onClick={() => onMonth(month.first)}
             >
               {monthName(month.first)}
-            </button>
+            </Button>
           </h4>
           {weeksOf(month).map((first) =>
             density === 'heat' ? (
@@ -105,7 +108,7 @@ function HeatWeek(props: {
             aria-current={day === now ? 'date' : undefined}
             onClick={() => onDay(day)}
             className={cn(
-              'hover:ring-primary min-h-0 min-w-0 rounded-[3px] text-[11px] tabular-nums hover:ring-1',
+              'hover:ring-primary min-h-0 min-w-0 rounded-tag text-label tabular-nums hover:ring-1',
               weekday(day) >= 5 && 'text-muted-foreground',
               HEAT[Math.min(due, 3)],
               day === now && 'ring-primary font-semibold ring-[1.5px] ring-inset',

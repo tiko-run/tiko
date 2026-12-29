@@ -30,7 +30,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { copyLink } from '@/lib/copy'
 import { shortDate } from '@/lib/time'
 import { toastError } from '@/lib/toast'
-import { SectionHeader } from '@/settings/sections/Section'
+import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const API_KEYS = ['api-keys']
 
@@ -71,7 +71,7 @@ export function TokenBox({
   }
   return (
     <div className="bg-accent/60 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-[13px]">Copy this {what} now. It is not shown again.</p>
+      <p className="text-ui">Copy this {what} now. It is not shown again.</p>
       <div className="flex gap-2">
         <Input
           ref={field}
@@ -79,7 +79,7 @@ export function TokenBox({
           value={token}
           aria-label={what === 'key' ? 'Key' : 'Secret'}
           onFocus={(event) => event.target.select()}
-          className="font-mono text-[12px]"
+          className="font-mono text-caption"
         />
         <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
           {copied ? <Check strokeWidth={1.75} /> : <Copy strokeWidth={1.75} />}
@@ -198,7 +198,7 @@ function CreateDialog({
               ))}
             </RadioGroup>
             {scope === 'full' && (
-              <p className="text-muted-foreground text-[13px]">
+              <p className="text-muted-foreground text-ui">
                 Rewrites and removes anything on boards you can edit, as you could. tiko saves a
                 copy of a board before the key changes people's work.
               </p>
@@ -217,18 +217,18 @@ function CreateDialog({
             {reach === 'chosen' && (
               <div className="max-h-48 overflow-y-auto rounded-md border p-1">
                 {boards.isPending && (
-                  <p className="text-muted-foreground p-1 text-[13px]">Loading boards…</p>
+                  <p className="text-muted-foreground p-1 text-ui">Loading boards…</p>
                 )}
                 {boards.isError && (
-                  <p className="text-destructive p-1 text-[13px]">{boards.error.message}</p>
+                  <p className="text-destructive p-1 text-ui">{boards.error.message}</p>
                 )}
                 {boards.isSuccess && boards.data.boards.length === 0 && (
-                  <p className="text-muted-foreground p-1 text-[13px]">You have no boards yet.</p>
+                  <p className="text-muted-foreground p-1 text-ui">You have no boards yet.</p>
                 )}
                 <ul className="flex flex-col">
                   {boards.data?.boards.map((board) => (
                     <li key={board.id}>
-                      <label className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-[13px]">
+                      <label className="hover:bg-accent flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-ui">
                         <Checkbox
                           checked={chosen.has(board.id)}
                           onCheckedChange={() => toggle(board.id)}
@@ -269,7 +269,7 @@ function CreateDialog({
               aria-invalid={wrongPassword !== null}
               required
             />
-            {wrongPassword && <p className="text-destructive text-[13px]">{wrongPassword}</p>}
+            {wrongPassword && <p className="text-destructive text-ui">{wrongPassword}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -334,10 +334,10 @@ function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKey; onRevoke: (key: ApiKey) 
       ? 'All boards'
       : `${apiKey.boards.length} ${apiKey.boards.length === 1 ? 'board' : 'boards'}`
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{apiKey.name}</span>
-        <span className="text-muted-foreground truncate text-[12px]">
+        <span className="text-muted-foreground truncate text-caption">
           <span className="font-mono">tiko_{apiKey.prefix}…</span> · {boards} · Created{' '}
           {shortDate(Date.parse(apiKey.created_at))} · {expiry(apiKey)} · {lastUsed(apiKey)}
         </span>
@@ -356,13 +356,13 @@ export function ApiKeys() {
   const [token, setToken] = useState<string | null>(null)
   const [revoking, setRevoking] = useState<ApiKey | null>(null)
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
         title="API keys"
-        description="A key lets your scripts and your own AI agent read your boards, and with write access add to them, rename them and restyle what is on them. What the agent reads leaves tiko through that agent."
+        description="For your scripts and your own AI agent. A key sees the boards you see; what an agent reads leaves tiko through it."
         action={
           keys.data?.enabled && (
-            <Button size="sm" onClick={() => setCreating(true)}>
+            <Button onClick={() => setCreating(true)}>
               <Plus strokeWidth={1.75} />
               New key
             </Button>
@@ -370,7 +370,7 @@ export function ApiKeys() {
         }
       />
       {token && <TokenBox token={token} onDone={() => setToken(null)} />}
-      {keys.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {keys.isPending && <p className="late text-muted-foreground text-ui">Loading…</p>}
       {keys.isError && (
         <Alert variant="destructive">
           <AlertDescription>{keys.error.message}</AlertDescription>
@@ -379,19 +379,17 @@ export function ApiKeys() {
       {keys.isSuccess && (
         <>
           {!keys.data.enabled && (
-            <p className="text-muted-foreground text-[13px]">
-              Your admin has switched API keys off.
-            </p>
+            <p className="text-muted-foreground text-ui">Your admin has switched API keys off.</p>
           )}
           {keys.data.keys.length === 0 && keys.data.enabled && (
-            <p className="text-muted-foreground text-[13px]">No keys yet.</p>
+            <p className="text-muted-foreground text-ui">No keys yet.</p>
           )}
           {keys.data.keys.length > 0 && (
-            <ul className="divide-y">
+            <PanelList>
               {keys.data.keys.map((item) => (
                 <KeyRow key={item.id} apiKey={item} onRevoke={setRevoking} />
               ))}
-            </ul>
+            </PanelList>
           )}
         </>
       )}

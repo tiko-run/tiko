@@ -32,7 +32,7 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
   return (
     <div
       ref={topOverlay}
-      className="bg-card absolute top-4 left-4 z-10 flex items-center gap-1 rounded-lg border p-1 shadow-md"
+      className="surface-chrome absolute top-4 left-4 z-10 flex items-center gap-1 p-1"
     >
       <a
         href="https://tiko.run"
@@ -43,7 +43,7 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
       >
         <Emblem className="size-5" />
       </a>
-      <span className="max-w-64 truncate px-1 text-[14px]">{name}</span>
+      <span className="max-w-64 truncate px-1 text-body">{name}</span>
       <Badge variant="outline" className="text-muted-foreground mx-1">
         View only
       </Badge>
@@ -72,7 +72,7 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
         )}
       </Button>
       {onSignIn && (
-        <Button variant="ghost" size="sm" className="text-[14px] font-normal" onClick={onSignIn}>
+        <Button variant="ghost" size="sm" className="text-body font-normal" onClick={onSignIn}>
           Sign in
         </Button>
       )}
@@ -163,8 +163,8 @@ export default function PublicBoard({ token, onSignIn }: { token: string; onSign
     return (
       <div className="absolute top-1/2 left-1/2 flex w-96 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 text-center">
         <Emblem className="size-8" />
-        <p className="text-[14px]">This board is not available.</p>
-        <p className="text-muted-foreground text-[13px]">
+        <p className="text-body">This board is not available.</p>
+        <p className="text-muted-foreground text-ui">
           The link was turned off, or the board was deleted.
         </p>
       </div>

@@ -25,13 +25,13 @@ export function Workload({ person, types }: { person: Person; types: StageType[]
     queryFn: () => getWorkload(person.id),
     staleTime: 0,
   })
-  if (workload.isPending) return <p className="text-muted-foreground text-[12px]">Loading…</p>
+  if (workload.isPending) return <p className="text-muted-foreground text-caption">Loading…</p>
   if (workload.isError) {
-    return <p className="text-destructive text-[12px]">The workload did not load.</p>
+    return <p className="text-destructive text-caption">The workload did not load.</p>
   }
   const { weeks, stages } = workload.data
   return (
-    <div className="bg-muted/40 flex flex-col gap-2 rounded-md border p-2 text-[12px]">
+    <div className="bg-muted/40 flex flex-col gap-2 rounded-md border p-2 text-caption">
       <ol aria-label={`Weeks of ${person.name}`} className="grid grid-cols-12 gap-1">
         {weeks.map((week, i) => (
           <li
@@ -46,12 +46,12 @@ export function Workload({ person, types }: { person: Person; types: StageType[]
               .join(' · ')}
             className="flex flex-col items-center gap-0.5"
           >
-            <span className="text-muted-foreground text-[11px] whitespace-nowrap tabular-nums">
+            <span className="text-muted-foreground text-label whitespace-nowrap tabular-nums">
               {weekLabel(week.start, weeks[i - 1]?.start)}
             </span>
             <span
               className={cn(
-                'bg-card grid h-6 w-full place-items-center rounded-[4px] border font-medium tabular-nums',
+                'bg-card grid h-6 w-full place-items-center rounded-control border font-medium tabular-nums',
                 week.stages === 0 && 'text-muted-foreground',
                 week.overlap && 'border-destructive bg-destructive/10 text-destructive',
               )}
@@ -71,7 +71,7 @@ export function Workload({ person, types }: { person: Person; types: StageType[]
             if (!stage.board) {
               return (
                 <li key={i} className="text-muted-foreground flex items-center gap-2">
-                  <span className="bg-muted rounded-[4px] px-1.5 font-medium">Busy</span>
+                  <span className="bg-muted rounded-control px-1.5 font-medium">Busy</span>
                   <span className="tabular-nums">{dates}</span>
                 </li>
               )
@@ -81,11 +81,11 @@ export function Workload({ person, types }: { person: Person; types: StageType[]
               <li key={i}>
                 <a
                   href={`/?board=${encodeURIComponent(stage.board)}`}
-                  className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-1 py-0.5"
+                  className="hover:bg-accent flex items-center gap-2 rounded-control px-1 py-0.5"
                 >
                   <span
                     className={cn(
-                      'shrink-0 rounded-[4px] px-1.5 font-semibold',
+                      'shrink-0 rounded-control px-1.5 font-semibold',
                       !type && 'bg-card text-muted-foreground border',
                     )}
                     style={type && stageColors(type.hue)}

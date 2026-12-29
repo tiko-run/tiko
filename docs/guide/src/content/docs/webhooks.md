@@ -3,7 +3,7 @@ title: Webhooks
 description: Keep Planning's people and teams in step with a list your team already keeps.
 ---
 
-A webhook lets a script or a spreadsheet send tiko the workspace's people and their teams. The **Stages and people** list then follows that list: new people appear, changed teams change, people who left are archived. Nobody retypes the team in tiko. For a one-off list, **Import…** in **Settings → Stages and people** takes a pasted table or a CSV file by the same rules ([Stages and people](/gantt/stages/)).
+A webhook lets a script or a spreadsheet send tiko the workspace's people and their teams. The **Planning** list then follows that list: new people appear, changed teams change, people who left are archived. Nobody retypes the team in tiko. For a one-off list, **Import…** in **Settings → Planning** takes a pasted table or a CSV file by the same rules ([Planning](/gantt/stages/)).
 
 ## Make a webhook
 
@@ -64,7 +64,7 @@ Then add a trigger in **Triggers**: `sendPeople`, time-driven, every 15 minutes.
 
 ## People from a webhook
 
-- **Stages and people** shows "From <webhook>" next to them. Their name and teams change only where they are sent from; time off and archiving stay in tiko.
+- **Planning** shows "From <webhook>" next to them. Their name and teams change only where they are sent from; time off and archiving stay in tiko.
 - A person another webhook sent is left as it is and counted as `owned_elsewhere`.
 - Removing a webhook keeps its people, kept by hand from then on.
 - Keys stay on the server, in tiko's database and its backups. Members, guests of a public link and exported boards never get them.

@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 
 from app.domain.boards import BoardDoc
-from app.domain.preview import draw
+from app.domain.preview import DARK, STICKY, draw, in_dark
 from app.domain.welcome import welcome_doc
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -90,6 +90,31 @@ def test_text_is_escaped():
     assert "<script" not in svg
     assert not list(root.iter(f"{SVG}script"))
     assert texts(root) == ["<script>alert(1)</script> &  ]]>"]
+
+
+def test_the_dark_picture_recolors_the_board_and_not_its_words_or_pictures():
+    words = "fill='#f5ecc6' stroke='#ffffff'"
+    svg, _ = parsed(
+        board(
+            [
+                node("s", "sticky", {"text": words, "color": "yellow"}, width=400, height=100),
+                node("c", "task_card", {"key": "DEV-1"}, 0, 200),
+                node("i", "image", {"w": 100, "h": 100, "color": "#ffffff"}, 0, 400),
+            ]
+        )
+    )
+    dark = in_dark(svg)
+    assert texts(ET.fromstring(dark))[0] == words[:40]
+    assert f"fill='{DARK[STICKY['yellow']]}'" in dark
+    assert "style='fill:#ffffff'" in dark
+    # No light fill is left in a tag.
+    tags = "".join(part.split(">")[0] for part in dark.split("<"))
+    assert "'#ffffff'" not in tags and STICKY["yellow"] not in tags
+
+
+def test_a_calendar_is_drawn_as_a_month():
+    svg, _ = parsed(board([node("c", "module", {"kind": "calendar", "content": {}})]))
+    assert svg.count("V") == 6
 
 
 def test_an_empty_board_has_no_preview():

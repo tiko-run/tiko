@@ -454,7 +454,7 @@ class SettingsService:
         if not url:
             raise JiraNotConfigured("An admin sets the Jira URL in Settings first.")
         if secret is None:
-            raise JiraNotConfigured("Connect your Jira token in Settings → My tracker.")
+            raise JiraNotConfigured("Connect your Jira token in Settings → Connections.")
         # The choice belongs to the site it was made on, not to one an admin is testing.
         values = self._values()
         same_site = url == stored_url
@@ -470,7 +470,7 @@ class SettingsService:
         if not cloud_email and plain is not None:
             raise ValidationFailed("email: enter the e-mail of your Atlassian account")
         if not cloud_email:
-            raise JiraNotConfigured("Connect your Jira token in Settings → My tracker.")
+            raise JiraNotConfigured("Connect your Jira token in Settings → Connections.")
         return JiraCredentials(
             base_url=url,
             token=secret,

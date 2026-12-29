@@ -33,7 +33,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { copyLink } from '@/lib/copy'
 import { toastError } from '@/lib/toast'
-import { Group, SectionHeader } from '@/settings/sections/Section'
+import { Permissions } from '@/settings/sections/Sharing'
+import { PanelList, SectionHeader } from '@/settings/sections/Section'
 import { formatDue } from '@/timers/time'
 
 const PEOPLE = ['people']
@@ -59,7 +60,7 @@ export function LinkBox({ link, onDone }: { link: Link; onDone: () => void }) {
   }
   return (
     <div className="bg-accent/60 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-[13px]">
+      <p className="text-ui">
         {what} Send it in a chat. It works once, until{' '}
         {formatDue(Date.parse(link.invite.expires_at))}, and is not shown again.
       </p>
@@ -70,7 +71,7 @@ export function LinkBox({ link, onDone }: { link: Link; onDone: () => void }) {
           value={full}
           aria-label="Link"
           onFocus={(event) => event.target.select()}
-          className="font-mono text-[12px]"
+          className="font-mono text-caption"
         />
         <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
           {copied ? <Check strokeWidth={1.75} /> : <Copy strokeWidth={1.75} />}
@@ -155,13 +156,13 @@ function PersonRow({
     onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE }),
   })
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className={person.disabled ? 'text-muted-foreground truncate' : 'truncate'}>
           <span className="font-medium">{person.name}</span>
           {person.id === me.id && <span className="text-muted-foreground"> (you)</span>}
         </span>
-        <span className="text-muted-foreground truncate text-[12px]">
+        <span className="text-muted-foreground truncate text-caption">
           {person.username} · {lastSeen(person)}
         </span>
       </div>
@@ -210,10 +211,10 @@ function InviteRow({ invite }: { invite: Invite }) {
   const what =
     invite.kind === 'invite' ? `Invite as ${invite.role}` : `Password reset for ${invite.username}`
   return (
-    <li className="flex items-center gap-3 py-2">
+    <li className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{what}</span>
-        <span className="text-muted-foreground text-[12px]">
+        <span className="text-muted-foreground text-caption">
           Expires {formatDue(Date.parse(invite.expires_at))}
         </span>
       </div>
@@ -244,14 +245,13 @@ export function People({ me }: { me: Me }) {
     onError: toastError,
   })
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
-        title="People"
-        description="Who works in this workspace. Invite people with a link; no mail needed."
+        title="People and access"
         action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" disabled={invite.isPending}>
+              <Button disabled={invite.isPending}>
                 <UserPlus strokeWidth={1.75} />
                 Invite
               </Button>
@@ -266,7 +266,7 @@ export function People({ me }: { me: Me }) {
         }
       />
       {link && <LinkBox link={link} onDone={() => setLink(null)} />}
-      {people.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {people.isPending && <p className="late text-muted-foreground text-ui">Loading…</p>}
       {people.isError && (
         <Alert variant="destructive">
           <AlertDescription>{people.error.message}</AlertDescription>
@@ -274,22 +274,24 @@ export function People({ me }: { me: Me }) {
       )}
       {people.isSuccess && (
         <>
-          <ul className="divide-y">
+          <PanelList aria-label="People">
             {people.data.people.map((person) => (
               <PersonRow key={person.id} person={person} me={me} onRemove={setRemoving} />
             ))}
-          </ul>
+          </PanelList>
           {people.data.invites.length > 0 && (
-            <Group title="Open links">
-              <ul className="divide-y">
+            <section className="flex flex-col gap-2">
+              <h3 className="text-ui font-semibold">Open links</h3>
+              <PanelList>
                 {people.data.invites.map((item) => (
                   <InviteRow key={item.id} invite={item} />
                 ))}
-              </ul>
-            </Group>
+              </PanelList>
+            </section>
           )}
         </>
       )}
+      <Permissions />
       <RemoveDialog person={removing} onOpenChange={(open) => !open && setRemoving(null)} />
     </div>
   )

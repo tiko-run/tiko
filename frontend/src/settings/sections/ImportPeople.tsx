@@ -26,7 +26,7 @@ function Names({ title, names }: { title: string; names: string[] }) {
   if (!names.length) return null
   const more = names.length - SHOWN
   return (
-    <p className="text-[13px]">
+    <p className="text-ui">
       <span className="font-medium">
         {title} {names.length}:
       </span>{' '}
@@ -98,10 +98,10 @@ export function ImportPeople({ admin }: { admin: boolean }) {
             value={text}
             onChange={(event) => edit(event.target.value)}
             rows={7}
-            className="max-h-48 font-mono text-[12px]"
+            className="max-h-48 font-mono text-caption"
           />
           <div className="flex items-center justify-between gap-2">
-            <label className="text-[13px] underline-offset-2 hover:underline">
+            <label className="text-ui underline-offset-2 hover:underline">
               <input
                 type="file"
                 accept=".csv,.tsv,.txt,text/csv"
@@ -111,7 +111,7 @@ export function ImportPeople({ admin }: { admin: boolean }) {
               />
               Choose a CSV file
             </label>
-            <span className="text-muted-foreground text-[13px]">
+            <span className="text-muted-foreground text-ui">
               {table?.error ?? (table ? `${table.rows.length} people` : '')}
             </span>
           </div>
@@ -130,15 +130,15 @@ export function ImportPeople({ admin }: { admin: boolean }) {
               </Label>
             </div>
           )}
-          {check.isError && <p className="text-destructive text-[13px]">{check.error.message}</p>}
+          {check.isError && <p className="text-destructive text-ui">{check.error.message}</p>}
           {preview && (
             <div className="bg-accent/60 flex flex-col gap-1 rounded-md border p-3">
-              {nothing && <p className="text-[13px]">Nothing would change.</p>}
+              {nothing && <p className="text-ui">Nothing would change.</p>}
               <Names title="Added" names={preview.added} />
               <Names title="Changed" names={preview.changed} />
               <Names title="Archived" names={preview.archived} />
               {preview.counts.owned_elsewhere > 0 && (
-                <p className="text-muted-foreground text-[13px]">
+                <p className="text-muted-foreground text-ui">
                   {preview.counts.owned_elsewhere} come from a webhook and stay as they are.
                 </p>
               )}

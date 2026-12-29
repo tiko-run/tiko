@@ -312,9 +312,10 @@ describe('typed fields', () => {
         </ReactFlowProvider>
       </QueryClientProvider>,
     )
-    const cell = screen.getByRole('combobox', { name: 'Quarter of a' }) as HTMLSelectElement
-    expect(cell.value).toBe('Q0')
-    fireEvent.change(cell, { target: { value: 'Q2' } })
+    const cell = screen.getByRole('combobox', { name: 'Quarter of a' })
+    expect(cell).toHaveTextContent('Q0')
+    fireEvent.keyDown(cell, { key: 'Enter' })
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Q2' }), { key: 'Enter' })
     expect(saved.at(-1)?.values).toEqual({ qtr: 'Q2' })
     const number = screen.getByRole('textbox', { name: 'Estimate of a' })
     fireEvent.focus(number)

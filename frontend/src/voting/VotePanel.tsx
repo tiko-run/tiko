@@ -45,12 +45,14 @@ function Progress({ round }: { round: Round }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="link"
+          size="inline"
           type="button"
-          className="text-muted-foreground hover:text-foreground text-xs underline decoration-dotted underline-offset-2"
+          className="text-muted-foreground hover:text-foreground text-xs"
         >
           {text}
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto max-w-56 min-w-36 gap-0 p-1.5 text-xs">
         <p className="text-muted-foreground px-1.5 pb-1">
@@ -178,9 +180,9 @@ export function VotePanel({
         ref={topOverlay}
         role="region"
         aria-label="Vote"
-        className="bg-card absolute top-20 left-4 z-20 flex max-w-[calc(100%-2rem)] min-w-64 flex-col gap-2 rounded-lg border p-2.5 shadow-md"
+        className="surface-chrome absolute top-20 left-4 z-20 flex max-w-[calc(100%-2rem)] min-w-64 flex-col gap-2 p-2.5"
       >
-        <span className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase">
+        <span className="text-muted-foreground flex items-center gap-1.5 text-label font-medium tracking-wide uppercase">
           <Vote className="size-3.5" strokeWidth={2} />
           Vote
         </span>

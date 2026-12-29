@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { placeBoard, starBoard, type BoardList, type BoardSummary } from '@/api/boards'
+import { listBoards, placeBoard, starBoard, type BoardList, type BoardSummary } from '@/api/boards'
 import { createFolder, deleteFolder, listFolders, renameFolder, type Folder } from '@/api/folders'
 import { deleteForever, listTrash, restoreBoard, type TrashedBoard } from '@/api/trash'
-import { toastError } from '@/lib/toast'
+import { toastError, toastUndo } from '@/lib/toast'
 
 const BOARDS = ['boards']
 const FOLDERS = ['folders']
@@ -80,26 +79,55 @@ export function useRenameFolder() {
   })
 }
 
+/** Deletes a folder; Undo makes it again with the boards it held. */
 export function useDeleteFolder(onDeleted: (id: string) => void) {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: deleteFolder,
-    onSuccess: (_, id) => {
-      const list = queryClient.getQueryData<BoardList>(BOARDS)
-      const inside = [...(list?.boards ?? []), ...(list?.all ?? [])].filter(
-        (board) => board.folder_id === id,
+  const reread = () => {
+    void queryClient.invalidateQueries({ queryKey: FOLDERS })
+    void queryClient.invalidateQueries({ queryKey: BOARDS })
+  }
+  const bringBack = async (name: string, boards: string[]) => {
+    try {
+      const folder = await createFolder(name)
+      // Asked again: a board deleted or put elsewhere meanwhile, maybe in another tab, stays so.
+      const list = await listBoards()
+      const free = [...list.boards, ...list.all].filter(
+        (board) => boards.includes(board.id) && !board.folder_id,
       )
+      const placed = await Promise.allSettled(free.map((board) => placeBoard(board.id, folder.id)))
+      const failed = placed.filter((one) => one.status === 'rejected').length
+      if (failed)
+        toastError(
+          new Error(
+            `${failed} of ${free.length} boards did not go back to ${name}. They are on Home.`,
+          ),
+        )
+    } catch (error) {
+      toastError(error as Error)
+    }
+    reread()
+  }
+  return useMutation({
+    mutationFn: (folder: Folder) => deleteFolder(folder.id),
+    onSuccess: (_, { id, name }) => {
+      const list = queryClient.getQueryData<BoardList>(BOARDS)
+      const inside = [...(list?.boards ?? []), ...(list?.all ?? [])]
+        .filter((board) => board.folder_id === id)
+        .map((board) => board.id)
       patchBoards(
         queryClient,
-        inside.map((board) => ({ id: board.id, patch: { folder_id: null } })),
+        inside.map((board) => ({ id: board, patch: { folder_id: null } })),
       )
       queryClient.setQueryData<{ folders: Folder[] }>(FOLDERS, (folders) =>
         folders ? { folders: folders.folders.filter((folder) => folder.id !== id) } : folders,
       )
-      void queryClient.invalidateQueries({ queryKey: FOLDERS })
-      void queryClient.invalidateQueries({ queryKey: BOARDS })
+      reread()
       onDeleted(id)
-      toast.success('Folder deleted. Its boards stay on Home.')
+      toastUndo(
+        `${name} deleted`,
+        () => void bringBack(name, inside),
+        inside.length ? 'Its boards stay on Home.' : undefined,
+      )
     },
     onError: toastError,
   })

@@ -295,6 +295,8 @@ def test_preview_follows_the_board(client):
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "DEMO-1" in response.text and "Rotate certs" in response.text
     assert client.get(url).text == response.text
+    dark = client.get(url, params={"theme": "dark"})
+    assert dark.status_code == 200 and dark.text != response.text
 
     tag = f"{saved['version']}.{DRAWING}"
     for header in (f'"{tag}"', f'W/"{tag}"', f'"0.{DRAWING}", "{tag}"'):

@@ -8,7 +8,7 @@ export function reload() {
   window.location.reload()
 }
 
-// Module state: About unmounts when it closes, and the page's version info moves on when the
+// Module state: Help unmounts when it closes, and the page's version info moves on when the
 // new API answers, while the update this page started still needs its Reload.
 let watched: string | null = null
 
@@ -76,7 +76,7 @@ export function UpdateSteps({
 
 /** For everyone: the instance moved to a new version under an open page. */
 export function UpdatedNotice() {
-  // Its own check, every minute: the release check of About is every 5 minutes.
+  // Its own check, every minute: the release check of Help is every 5 minutes.
   const version = useQuery({
     queryKey: ['version', 'running'],
     queryFn: getVersion,

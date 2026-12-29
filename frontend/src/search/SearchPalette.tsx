@@ -13,6 +13,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   useCallback,
   useDeferredValue,
@@ -83,7 +84,7 @@ function Row({ entry, query }: { entry: Entry; query: string[] }) {
       <EntryIcon entry={entry} />
       <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate">
         {entry.label && (
-          <span className="text-primary shrink-0 font-mono text-[12px]">
+          <span className="text-primary shrink-0 font-mono text-caption">
             <Marked text={entry.label} ranges={highlight(entry.label, query)} />
           </span>
         )}
@@ -92,7 +93,7 @@ function Row({ entry, query }: { entry: Entry; query: string[] }) {
         </span>
       </span>
       {entry.context && (
-        <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-[12px]">
+        <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-caption">
           {entry.context}
         </span>
       )}
@@ -122,7 +123,7 @@ function Option({
       role="option"
       aria-selected={active}
       className={cn(
-        'flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[14px]',
+        'flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-body',
         active && 'bg-accent',
       )}
       // Keeps focus in the input, so typing goes on after a click elsewhere in the list.
@@ -195,7 +196,7 @@ export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
         // The board stays clear behind the palette: matches light up on it and previews move it.
         overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
         // Long words wrap or are cut inside; clip, not hidden, so nothing can scroll it sideways.
-        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 shadow-xl sm:max-w-[560px]"
+        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 data-[state]:animate-none sm:max-w-[560px]"
       >
         <DialogTitle className="sr-only">Search the board</DialogTitle>
         <PaletteBody onClose={() => onOpenChange(false)} {...rest} />
@@ -353,20 +354,22 @@ function PaletteBody({
         {chips.map((chip, at) => (
           <span
             key={`${chip.field}:${chip.value}:${at}`}
-            className="bg-accent text-foreground flex h-6 items-center gap-1 rounded-sm pr-0.5 pl-1.5 text-[13px]"
+            className="bg-accent text-foreground flex h-6 items-center gap-1 rounded-sm pr-0.5 pl-1.5 text-ui"
           >
             <span className="text-muted-foreground">{MARKERS[chip.field]}</span>
             {chip.value}
-            <button
+            <Button
+              variant="quiet"
+              size="icon-2xs"
               type="button"
               // Tab picks a suggested value in the palette, so it never stops on chips.
               tabIndex={-1}
               aria-label={`Remove ${FIELD_TITLES[chip.field].toLowerCase()} ${chip.value}`}
-              className="text-muted-foreground hover:text-foreground rounded-sm p-0.5"
+              className="size-4"
               onClick={() => removeChip(at)}
             >
               <X className="size-3" strokeWidth={2} />
-            </button>
+            </Button>
           </span>
         ))}
         <input
@@ -382,14 +385,14 @@ function PaletteBody({
           placeholder={
             chips.length ? 'Add words or filters…' : 'Search notes, cards, frames, reminders…'
           }
-          className="placeholder:text-muted-foreground h-10 min-w-40 flex-1 bg-transparent text-[15px] outline-none"
+          className="placeholder:text-muted-foreground h-10 min-w-40 flex-1 bg-transparent text-title outline-none"
           value={text}
           onChange={(event) => edit(event.target.value)}
           onKeyDown={onKeyDown}
         />
       </div>
       {view.fallback && (
-        <p className="text-muted-foreground truncate px-4 pt-2 text-[12px]">
+        <p className="text-muted-foreground truncate px-4 pt-2 text-caption">
           Showing results for <span className="text-foreground">{view.fallback}</span>
         </p>
       )}
@@ -402,7 +405,7 @@ function PaletteBody({
       >
         {suggestions && suggestions.values.length > 0 && (
           <div role="group" aria-label={FIELD_TITLES[suggestions.field]}>
-            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">
+            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-caption">
               {FIELD_TITLES[suggestions.field]}
             </div>
             {suggestions.values.map(({ value, count: tasks }, at) => (
@@ -414,11 +417,11 @@ function PaletteBody({
                 onHover={hover}
                 onPick={() => pickValue(value)}
               >
-                <span className="text-muted-foreground shrink-0 text-[12px]">
+                <span className="text-muted-foreground shrink-0 text-caption">
                   {MARKERS[suggestions.field]}
                 </span>
                 <span className="flex-1 truncate">{value}</span>
-                <span className="text-muted-foreground text-[12px] tabular-nums">{tasks}</span>
+                <span className="text-muted-foreground text-caption tabular-nums">{tasks}</span>
               </Option>
             ))}
           </div>
@@ -427,7 +430,7 @@ function PaletteBody({
           view.groups.map((group) => (
             <div key={group.title ?? 'results'} role="group" aria-label={group.title}>
               {group.title && (
-                <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">
+                <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-caption">
                   {group.title}
                 </div>
               )}
@@ -450,7 +453,7 @@ function PaletteBody({
           ))}
         {commandGroups.map((group) => (
           <div key={group.title} role="group" aria-label={group.title}>
-            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">{group.title}</div>
+            <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-caption">{group.title}</div>
             {group.commands.map((command) => {
               const at = i++
               return (
@@ -469,13 +472,13 @@ function PaletteBody({
           </div>
         ))}
         {!suggestions && view.more > 0 && (
-          <p className="text-muted-foreground px-2.5 py-1.5 text-[12px]">
+          <p className="text-muted-foreground px-2.5 py-1.5 text-caption">
             {view.more} more. Type more to narrow down.
           </p>
         )}
       </Scroller>
       {count === 0 && (
-        <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-[14px] [overflow-wrap:anywhere]">
+        <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-body [overflow-wrap:anywhere]">
           {suggestions
             ? `No ${FIELD_TITLES[suggestions.field].toLowerCase()} on this board matches.`
             : typed
@@ -484,13 +487,13 @@ function PaletteBody({
         </p>
       )}
       {!typed && (
-        <p className="text-muted-foreground border-t px-4 py-2 text-[12px]">
+        <p className="text-muted-foreground border-t px-4 py-2 text-caption">
           Filter with <code>@name</code>, <code>status:</code>, <code>type:</code>,{' '}
           <code>priority:</code>. Start with <code>#</code> for frames, <code>&gt;</code> for
           commands.
         </p>
       )}
-      <div className="text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-[12px]">
+      <div className="text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-caption">
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> Move
@@ -502,15 +505,17 @@ function PaletteBody({
           <Kbd>Esc</Kbd> Close
         </span>
         {onSelectAll && view.targets.length > 0 && (
-          <button
+          <Button
+            variant="quiet"
+            size="xs"
             type="button"
-            className="hover:text-foreground ml-auto flex items-center gap-1 rounded-sm"
+            className="ml-auto font-normal"
             onMouseDown={(event) => event.preventDefault()}
             onClick={selectAll}
           >
             Select all {view.targets.length}
             <Kbd>{formatShortcut('selectMatches')[0].join('')}</Kbd>
-          </button>
+          </Button>
         )}
       </div>
     </>

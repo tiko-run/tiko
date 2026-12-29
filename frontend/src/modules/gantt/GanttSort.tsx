@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,7 +49,7 @@ export function SortArrow({
       data-sort={field}
       // Viewers sort too: the board turns their module body off, not this button.
       className={cn(
-        'text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto absolute top-1/2 right-1 flex h-5 -translate-y-1/2 items-center gap-0.5 rounded-sm px-0.5 text-[10px] tabular-nums',
+        'text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto absolute top-1/2 right-1 flex h-5 -translate-y-1/2 items-center gap-0.5 rounded-sm px-0.5 text-micro tabular-nums',
         place
           ? 'text-foreground'
           : 'opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100',
@@ -82,56 +82,42 @@ export function TaskSort({
   const own = TASK_KEYS.map((k) => ({ ...k, place: placeOf(keys, k.key) }))
   const active = own.find((k) => k.place)
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={active ? describe(active.name, active.place) : 'Sort rows'}
-            title={active ? describe(active.name, active.place) : 'Sort rows'}
-            className={cn(
-              'nodrag pointer-events-auto size-6 shrink-0',
-              active ? 'text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            <Arrow place={active?.place ?? null} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
-          {own.map(({ key, name, place }) => (
-            <DropdownMenuItem
-              key={key}
-              // The click carries Shift; the menu's own select event does not.
-              onClick={(event) => onSort(key, event.shiftKey)}
-            >
-              <span className="flex-1">{name}</span>
-              {place && <Arrow place={place} />}
-              {place && keys.length > 1 && (
-                <span className="text-muted-foreground text-xs tabular-nums">{place.n}</span>
-              )}
-            </DropdownMenuItem>
-          ))}
-          {keys.length > 0 && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onClear}>Clear sort</DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {keys.length > 0 && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Clear sort"
-          title="Clear sort"
-          className="nodrag text-muted-foreground pointer-events-auto size-6 shrink-0"
-          onClick={onClear}
+          aria-label={active ? describe(active.name, active.place) : 'Sort rows'}
+          title={active ? describe(active.name, active.place) : 'Sort rows'}
+          className={cn(
+            'nodrag pointer-events-auto size-6 shrink-0',
+            active ? 'text-foreground' : 'text-muted-foreground',
+          )}
         >
-          <X className="size-3.5" />
+          <Arrow place={active?.place ?? null} />
         </Button>
-      )}
-    </>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        {own.map(({ key, name, place }) => (
+          <DropdownMenuItem
+            key={key}
+            // The click carries Shift; the menu's own select event does not.
+            onClick={(event) => onSort(key, event.shiftKey)}
+          >
+            <span className="flex-1">{name}</span>
+            {place && <Arrow place={place} />}
+            {place && keys.length > 1 && (
+              <span className="text-muted-foreground text-xs tabular-nums">{place.n}</span>
+            )}
+          </DropdownMenuItem>
+        ))}
+        {keys.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onClear}>Clear sort</DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

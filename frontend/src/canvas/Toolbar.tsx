@@ -10,10 +10,10 @@ import {
   Shapes,
   Sticker,
   StickyNote,
-  TicketPlus,
   Type,
   type LucideIcon,
 } from 'lucide-react'
+import { TaskCardIcon } from '@/components/TaskCardIcon'
 import { useState, type FormEvent } from 'react'
 import { getCalDav } from '@/api/caldav'
 import { getTracker } from '@/api/settings'
@@ -33,6 +33,7 @@ import {
   splitRefs,
   type Resolved,
 } from '@/canvas/refs'
+import { ToolKnob, toolLook } from '@/canvas/ToolKnob'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -191,18 +192,13 @@ export function AddCardForm({
         disabled={resolve.isPending}
       />
       {errors.length > 0 ? (
-        <ul role="alert" className="text-destructive text-[13px]">
+        <ul role="alert" className="text-destructive text-ui">
           {errors.map((error) => (
             <li key={error}>{error}</li>
           ))}
         </ul>
       ) : (
-        <p
-          className={cn(
-            'text-[13px]',
-            count.isError ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
+        <p className={cn('text-ui', count.isError ? 'text-destructive' : 'text-muted-foreground')}>
           {!jql ? (
             hasRange(input) ? (
               `${keys} ${keys === 1 ? 'card' : 'cards'} from the range.`
@@ -264,7 +260,7 @@ export function CardSources({
       aria-label="Add cards from"
     >
       {tabs.map(([value, label]) => (
-        <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
+        <ToggleGroupItem key={value} value={value} className="px-3 text-ui">
           {label}
         </ToggleGroupItem>
       ))}
@@ -309,7 +305,7 @@ type Props = {
 
 const ICON = { width: 20, height: 14 }
 
-function ShapeIcon({ kind }: { kind: ShapeKind }) {
+export function ShapeIcon({ kind }: { kind: ShapeKind }) {
   return (
     <svg aria-hidden className="overflow-visible" {...ICON}>
       <path
@@ -391,7 +387,7 @@ export function Toolbar({
       id: 'tool:card',
       title: 'Add task card',
       group: 'Commands',
-      Icon: TicketPlus,
+      Icon: TaskCardIcon,
       shortcut: 'card',
       keywords: 'task issue key jql jira github',
       run: () => setOpen(true),
@@ -417,8 +413,7 @@ export function Toolbar({
   const direct = ({ tool: value, Icon }: Direct) => (
     <Button
       key={value}
-      variant={tool === value ? 'secondary' : 'ghost'}
-      size="icon"
+      {...toolLook(tool === value)}
       aria-label={SHORTCUTS[value].label}
       aria-pressed={tool === value}
       title={withShortcut(value)}
@@ -429,19 +424,19 @@ export function Toolbar({
   )
 
   return (
-    <div className="bg-card absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border p-1 shadow-md">
+    <div className="surface-chrome shadow-float absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 p-1 max-sm:gap-0">
+      <ToolKnob tool={stickersOpen ? 'sticker' : tool} />
       {MODES.map(direct)}
       <Divider />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
-            variant={open ? 'secondary' : 'ghost'}
-            size="icon"
+            {...toolLook(false, open)}
             aria-label={SHORTCUTS.card.label}
             title={withShortcut('card')}
             data-tour="tool-card"
           >
-            <TicketPlus className="size-[18px]" strokeWidth={1.75} />
+            <TaskCardIcon className="size-[18px]" strokeWidth={1.75} />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -458,8 +453,7 @@ export function Toolbar({
       <Popover open={shapesOpen} onOpenChange={setShapesOpen}>
         <PopoverTrigger asChild>
           <Button
-            variant={shapesOpen || tool === 'shape' ? 'secondary' : 'ghost'}
-            size="icon"
+            {...toolLook(tool === 'shape', shapesOpen)}
             aria-label={SHORTCUTS.shape.label}
             aria-pressed={tool === 'shape'}
             title={withShortcut('shape')}

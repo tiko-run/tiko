@@ -1,15 +1,16 @@
-import { useOnViewportChange, useReactFlow, type NodeProps } from '@xyflow/react'
+import { useOnViewportChange, type NodeProps } from '@xyflow/react'
+import { Button } from '@/components/ui/button'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { useArrival } from '@/canvas/arrive'
 import { cn } from '@/lib/utils'
 import { useTask } from '@/canvas/tasks-context'
 import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
-import { useInVote } from '@/voting/useVoting'
 import { VoteControl } from '@/voting/VoteControl'
-import { StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
+import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
 import { openSettings } from '@/settings/store'
 import { credentialName, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
@@ -27,7 +28,6 @@ function clip(text: string) {
 function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const task = useTask(data)
   const linkProps = useTaskLinkProps()
-  const { updateNodeData } = useReactFlow()
   const [open, setOpen] = useState(false)
   const pressedAt = useRef<{ x: number; y: number } | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -39,7 +39,6 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const missing = task?.state === 'not_found' || noToken || notConnected || hidden
   const done = task?.status_category === 'done'
   const collapsed = Boolean(data.collapsed)
-  const inVote = useInVote(id)
 
   // The popover is anchored in screen space and would drift away from a panned card.
   useOnViewportChange({ onStart: () => setOpen(false) })
@@ -57,6 +56,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
     setOpen((now) => !now)
   }
 
+  useArrival(id, anchor)
+
   // One inline flow, like Confluence's issue macro: wrapped lines start at the left edge.
   return (
     <>
@@ -67,9 +68,9 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             onPointerDown={onPointerDown}
             onClick={onClick}
             className={cn(
-              'bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-[13px] leading-5',
+              'lifts bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-ui leading-5',
               collapsed ? 'py-px' : 'py-1',
-              selected && 'border-primary ring-primary/30 ring-2',
+              selected && 'border-primary',
             )}
           >
             <BoardSourceMark source={task?.source ?? data.source} className="mr-1.5 align-[-2px]" />
@@ -117,23 +118,27 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
               </>
             )}
             {notConnected && (
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
-                className="text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+                className="text-muted-foreground hover:text-foreground"
                 onClick={() => openSettings('task-source')}
               >
                 {sourceName(task.source)} is not connected here
-              </button>
+              </Button>
             )}
             {noToken && (
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
-                className="text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+                className="text-muted-foreground hover:text-foreground text-left"
                 onClick={() => openSettings('tracker')}
               >
                 Connect your {sourceName(task.source)} {credentialName(task.source)} to see this
                 task
-              </button>
+              </Button>
             )}
             {task && !missing && (
               <>
@@ -143,6 +148,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                   </span>
                 )}
                 <StatusLozenge task={task} />
+                <Overdue task={task} />
               </>
             )}
             <Handles />
@@ -158,15 +164,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
               if (anchor.current?.contains(event.target as Node)) event.preventDefault()
             }}
           >
-            <CardDetails
-              task={task}
-              collapsed={collapsed}
-              onToggleCollapsed={() => {
-                // A card in a running vote or locked in place keeps its look.
-                if (!inVote && !data.lock) updateNodeData(id, { collapsed: !collapsed })
-                setOpen(false)
-              }}
-            />
+            <CardDetails task={task} />
           </PopoverContent>
         )}
       </Popover>

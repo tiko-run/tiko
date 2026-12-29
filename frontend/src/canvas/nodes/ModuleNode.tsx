@@ -58,8 +58,8 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
   return (
     <div
       className={cn(
-        'bg-card flex h-full w-full flex-col rounded-md border shadow-sm',
-        selected && 'border-primary ring-primary ring-1',
+        'lifts lifts-large surface-resting flex h-full w-full flex-col rounded-md',
+        selected && 'border-primary',
         !view && 'border-dashed',
       )}
     >
@@ -69,7 +69,7 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
         minHeight={Math.max(def?.minSize.height ?? 80, minHeight)}
       />
       <div
-        className="flex shrink-0 items-center gap-2 border-b px-3 text-[13px] font-medium"
+        className="flex shrink-0 items-center gap-2 border-b px-3 text-ui font-medium"
         style={{ height: HEADER }}
       >
         <Icon className="text-muted-foreground size-4" strokeWidth={1.75} />
@@ -114,7 +114,7 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
             </Asleep>
           </div>
         ) : (
-          <p className="text-muted-foreground p-3 text-[13px]">
+          <p className="text-muted-foreground p-3 text-ui">
             {def
               ? 'This module has content this version cannot read.'
               : `Unknown module "${data.kind}". A newer tiko can show it; it is kept as is.`}

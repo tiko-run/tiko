@@ -27,7 +27,7 @@ TIKO_DEMO=1
 - **[Planning](../gantt/stages/)** turned on, with made-up stage types and people. They are the visitor's own copy: add a stage type, a person or time off, and nobody else sees it. Workload counts the visitor's own boards.
 - **Seven days.** Each visit starts the count again. After seven days away the visitor is deleted with their workspace: boards, their trash, Planning lists and task statuses.
 
-A visitor cannot share a board, turn on a public link, change a name or a password, store a tracker token, or reach **Settings → Security** and **My tracker**. A visitor who signs out, or clears cookies, cannot open their boards again.
+A visitor cannot share a board, turn on a public link, change a name or a password, store a tracker token, or reach **Settings → Profile** and **Connections**. A visitor who signs out, or clears cookies, cannot open their boards again.
 
 ## Signing up
 
@@ -37,7 +37,7 @@ The visitor becomes a regular member on the spot: the same workspace, boards, Pl
 
 - sign in from any device and turn on public links;
 - keep the workspace to themselves, so Share finds nobody to add;
-- add their own token in **Settings → My tracker**, if the instance is connected to a tracker, and put its tasks next to the demo cards they already have.
+- add their own token in **Settings → Connections**, if the instance is connected to a tracker, and put its tasks next to the demo cards they already have.
 
 How many boards a person with an account may own is up to you: set `TIKO_BOARD_LIMIT`, for example `TIKO_BOARD_LIMIT=3` to keep the visitor's three. Without it there is no limit after sign-up. Admins are never limited.
 

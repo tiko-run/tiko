@@ -219,7 +219,7 @@ def show_caldav_lists(
 ) -> ListsOut:
     _, account = settings.caldav_account(person.id)
     if account is None:
-        raise ValidationFailed("Connect your CalDAV account in Settings → My tracker.")
+        raise ValidationFailed("Connect your CalDAV account in Settings → Connections.")
     changed = CalDavAccount(
         address=account.address,
         username=account.username,

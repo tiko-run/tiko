@@ -39,7 +39,7 @@ export function TimerButton({ timers, now }: ButtonProps) {
     ? `Next: ${next.note || 'Reminder'} · in ${formatLeft(next.at! - now)}`
     : 'Reminders on this board'
   return (
-    <div className="bg-card rounded-lg border p-1 shadow-md">
+    <>
       <Button
         variant={open ? 'secondary' : 'ghost'}
         size="sm"
@@ -54,14 +54,15 @@ export function TimerButton({ timers, now }: ButtonProps) {
         <span className="tabular-nums">{running.length}</span>
         {fired > 0 && (
           <span
-            className="timer-cube flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums"
+            className="timer-cube flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-label font-semibold tabular-nums"
             data-state="fired"
           >
             {fired}
           </span>
         )}
       </Button>
-    </div>
+      <span className="bg-border mx-1 h-4 w-px" />
+    </>
   )
 }
 
@@ -95,10 +96,10 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
     <section
       role="dialog"
       aria-label="Reminders"
-      className="bg-card absolute top-16 right-4 z-10 flex max-h-[calc(100dvh-8rem)] w-80 flex-col rounded-lg border shadow-md"
+      className="surface-chrome absolute top-16 right-4 max-sm:top-29 z-10 flex max-h-[calc(100dvh-8rem)] w-80 flex-col"
     >
       <header className="flex items-center gap-2 border-b py-1 pr-1 pl-3">
-        <h2 className="flex-1 text-[14px] font-medium">Reminders</h2>
+        <h2 className="flex-1 text-body font-medium">Reminders</h2>
         <Button
           size="icon-sm"
           variant="ghost"
@@ -110,13 +111,13 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
       </header>
       <Scroller viewportClassName="flex flex-col gap-2 p-2">
         {groups.length === 0 && (
-          <p className="text-muted-foreground px-1 py-2 text-[13px]">
+          <p className="text-muted-foreground px-1 py-2 text-ui">
             No reminders on this board. Pick the Reminder tool (R) and click an element.
           </p>
         )}
         {groups.map((group) => (
           <section key={group.title} aria-label={group.title} className="flex flex-col">
-            <h3 className="text-muted-foreground px-1 pb-1 text-[12px] font-medium">
+            <h3 className="text-muted-foreground px-1 pb-1 text-caption font-medium">
               {group.title}
             </h3>
             <ul className="flex flex-col">
@@ -124,9 +125,11 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
                 const Icon = ICONS[timer.state]
                 return (
                   <li key={timer.id} className="hover:bg-accent group/row rounded-md">
-                    <button
+                    <Button
+                      variant="row"
+                      size="row"
                       type="button"
-                      className="flex w-full items-center gap-2 px-1 py-1.5 text-left"
+                      className="px-1 py-1.5 hover:bg-transparent"
                       onClick={() => onOpen(timer.id)}
                     >
                       <span
@@ -138,31 +141,34 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
                       <span className="min-w-0 flex-1">
                         <span
                           className={cn(
-                            'block truncate text-[13px]',
+                            'block truncate text-ui',
                             timer.state === 'done' && 'text-muted-foreground',
                           )}
                         >
                           {timer.note || 'Reminder'}
                         </span>
-                        <span className="text-muted-foreground block truncate text-[12px] tabular-nums">
+                        <span className="text-muted-foreground block truncate text-caption tabular-nums">
                           {[when(timer, now), timer.holder && `on ${timer.holder}`]
                             .filter(Boolean)
                             .join(' · ')}
                         </span>
                       </span>
-                    </button>
+                    </Button>
                     {timer.state === 'fired' && (
                       <div className="flex gap-1 pb-1.5 pl-9">
                         <Button size="xs" onClick={() => onDone(timer.id)}>
                           Done
                         </Button>
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => onSnooze(timer.id, SNOOZES[0].ms)}
-                        >
-                          {SNOOZES[0].label}
-                        </Button>
+                        {SNOOZES.map(({ label, ms }) => (
+                          <Button
+                            key={label}
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => onSnooze(timer.id, ms)}
+                          >
+                            {label}
+                          </Button>
+                        ))}
                       </div>
                     )}
                   </li>

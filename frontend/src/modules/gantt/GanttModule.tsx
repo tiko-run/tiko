@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import {
+  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -24,23 +25,20 @@ import { toast } from 'sonner'
 import { getRelations, type Relations, type Task } from '@/api/tasks'
 import { useReadOnly } from '@/canvas/readonly'
 import { taskRef, TasksContext } from '@/canvas/tasks-context'
+import { DayFields } from '@/calendar/DayFields'
+import { MenuPages } from '@/components/MenuPages'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-  DropdownMenuSub,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { GanttAdd } from '@/modules/gantt/GanttAdd'
 import { GanttBar } from '@/modules/gantt/GanttBar'
@@ -101,6 +99,7 @@ import {
   fitLabel,
   fitToPlan,
   panelSticks,
+  roomyLabel,
   range,
   ROW_HEIGHT,
   rowHeight,
@@ -205,7 +204,7 @@ function HeaderRow({ cells, top }: { cells: ReturnType<typeof placed>; top: bool
         <div
           key={cell.from}
           className={cn(
-            'absolute inset-y-0 truncate border-l px-1.5 text-center text-[12px] leading-6',
+            'absolute inset-y-0 truncate border-l px-1.5 text-center text-caption leading-6',
             top ? 'text-foreground font-semibold' : 'text-muted-foreground',
           )}
           style={{ left: cell.left, width: cell.width }}
@@ -398,8 +397,9 @@ export function GanttModule({
   const now = today()
   // On the board the columns that do not fit wait for the expanded view.
   const fit = expanded ? undefined : width
-  const left = timelineLeft(content, planning.enabled, fit)
-  const fitted = fitLabel(content, planning.enabled, fit)
+  const drawn = expanded ? roomyLabel(content, width) : content
+  const left = timelineLeft(drawn, planning.enabled, fit)
+  const fitted = fitLabel(drawn, planning.enabled, fit)
   const labelWidth = fitted.labelWidth
   const { shown: shownColumns, hidden: hiddenColumns } = boardColumns(fitted, fit)
   const sticks = expanded && panelSticks(content, planning.enabled, width)
@@ -1028,7 +1028,7 @@ export function GanttModule({
         onKeyDown={(event) => {
           if (!event.currentTarget.contains(event.target as Node)) event.stopPropagation()
         }}
-        className={cn('flex flex-col text-[13px]', !expanded && 'h-full')}
+        className={cn('flex flex-col text-ui', !expanded && 'h-full')}
         style={
           expanded
             ? { width: Math.max(width, left + axis.width), minHeight: viewHeight }
@@ -1557,7 +1557,7 @@ function DriftGhost({
             onPointerLeave={() => setHovered(false)}
           />
         </PopoverTrigger>
-        <PopoverContent side="top" className="flex w-auto max-w-64 flex-col gap-2 p-3 text-[13px]">
+        <PopoverContent side="top" className="flex w-auto max-w-64 flex-col gap-2 p-3 text-ui">
           <p>
             <span className="text-muted-foreground">In the tracker: </span>
             {trackerDates(tracked)}
@@ -1579,7 +1579,7 @@ function DriftGhost({
               >
                 Fit stages to tracker dates
               </Button>
-              <p className="text-muted-foreground text-[12px]">
+              <p className="text-muted-foreground text-caption">
                 {canSpread
                   ? 'Stages share the dates equally, then adjust them as you need.'
                   : 'The tracker dates have fewer days than the row has stages.'}
@@ -1587,7 +1587,7 @@ function DriftGhost({
             </>
           ) : (
             parent && (
-              <p className="text-muted-foreground text-[12px]">
+              <p className="text-muted-foreground text-caption">
                 Rows with children keep their own dates.
               </p>
             )
@@ -1637,7 +1637,7 @@ function ExtendButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'nodrag nopan absolute top-1/2 size-6 -translate-y-1/2 rounded-full shadow-sm',
+        'nodrag nopan absolute top-1/2 size-6 -translate-y-1/2 rounded-full shadow-raised',
         side === 'start' ? (inside ? 'left-1' : '-left-3') : inside ? 'right-1' : '-right-3',
       )}
     >
@@ -1696,6 +1696,7 @@ function formatRange(start: string, end: string) {
 export function GanttControls({ content, onChange, side }: ModuleControlsProps<GanttContent>) {
   const planning = usePlanning()
   const current = SCALES.find((s) => s.scale === content.scale) ?? SCALES[1]
+  const rules = ruleNames(content.bring ?? {})
   return (
     <>
       <DropdownMenu>
@@ -1739,46 +1740,72 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
               <SlidersHorizontal className="size-4" strokeWidth={1.75} />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side={side} align="end" className="w-52">
-            {planning.enabled && (
-              <>
-                <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
-                  Names of people
-                </DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={content.people ?? 'inline'}
-                  onValueChange={(where) => {
-                    const { people: _people, ...rest } = content
-                    onChange(where === 'below' ? { ...content, people: 'below' } : rest)
-                  }}
-                >
-                  <DropdownMenuRadioItem value="inline">After the stage type</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="below">Under each stage</DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem
-                  checked={Boolean(content.workingDays)}
-                  onCheckedChange={(on) => {
-                    const { workingDays: _working, ...rest } = content
-                    onChange(on ? { ...content, workingDays: true } : rest)
-                  }}
-                >
-                  Working days only
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => openSettings('planning')}>
-                  <Users className="size-4" strokeWidth={1.75} />
-                  People…
-                </DropdownMenuItem>
-              </>
-            )}
-            {content.bring && (
-              <BringRules
-                rules={content.bring}
-                separated={planning.enabled}
-                onChange={(remember) => onChange(withRules(content, remember))}
-              />
-            )}
+          <DropdownMenuContent side={side} align="end" className="w-64">
+            <MenuPages
+              kit={{ Item: DropdownMenuItem, Separator: DropdownMenuSeparator }}
+              pages={Object.fromEntries(
+                rules.map(({ id, name }) => [
+                  name,
+                  <BringRule
+                    key={id}
+                    rule={content.bring![id]}
+                    onChange={(rule) => onChange(withRules(content, { [id]: rule }))}
+                  />,
+                ]),
+              )}
+            >
+              {(more) => (
+                <>
+                  {planning.enabled && (
+                    <>
+                      <DropdownMenuLabel className="text-muted-foreground text-caption font-normal">
+                        Names of people
+                      </DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={content.people ?? 'inline'}
+                        onValueChange={(where) => {
+                          const { people: _people, ...rest } = content
+                          onChange(where === 'below' ? { ...content, people: 'below' } : rest)
+                        }}
+                      >
+                        <DropdownMenuRadioItem value="inline">
+                          After the stage type
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="below">
+                          Under each stage
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuCheckboxItem
+                        checked={Boolean(content.workingDays)}
+                        onCheckedChange={(on) => {
+                          const { workingDays: _working, ...rest } = content
+                          onChange(on ? { ...content, workingDays: true } : rest)
+                        }}
+                      >
+                        Working days only
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => openSettings('planning')}>
+                        <Users className="size-4" strokeWidth={1.75} />
+                        Planning settings…
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {rules.length > 0 && (
+                    <>
+                      {planning.enabled && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel className="text-muted-foreground text-caption font-normal">
+                        Bring along
+                      </DropdownMenuLabel>
+                      {rules.map(({ id, name }) => (
+                        <Fragment key={id}>{more(name)}</Fragment>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+            </MenuPages>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -1786,71 +1813,59 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
   )
 }
 
-/** The plan's bring-along rules (spec 059): what each task type brings, to change or drop. */
-function BringRules({
-  rules,
-  separated,
-  onChange,
-}: {
-  rules: NonNullable<GanttContent['bring']>
-  separated: boolean
-  onChange: (remember: Record<string, Rule | null>) => void
-}) {
-  const named = (id: string) => {
-    const type = id.slice(id.indexOf(':') + 1)
-    return type.charAt(0).toUpperCase() + type.slice(1)
-  }
+type Rules = NonNullable<GanttContent['bring']>
+
+/** "With every Epic", for each task type the plan has a bring-along rule for (spec 059). */
+function ruleNames(rules: Rules) {
+  const typeOf = (id: string) => id.slice(id.indexOf(':') + 1)
+  return Object.keys(rules).map((id) => {
+    const type = typeOf(id)
+    const name = `With every ${type.charAt(0).toUpperCase()}${type.slice(1)}`
+    // Two trackers may both have epics: then the tracker is named too.
+    const shared = Object.keys(rules).filter((other) => typeOf(other) === type).length > 1
+    return { id, name: shared ? `${name} (${id.slice(0, id.indexOf(':'))})` : name }
+  })
+}
+
+/** What one task type brings along, to change or drop. */
+function BringRule({ rule, onChange }: { rule: Rule; onChange: (rule: Rule | null) => void }) {
+  const set = (change: Partial<Rule>) => onChange({ ...rule, ...change })
+  const group = (gid: string, change: { on?: boolean; line?: boolean }) =>
+    set({ groups: rule.groups.map((g) => (g.id === gid ? { ...g, ...change } : g)) })
+  const stay = (event: Event) => event.preventDefault()
   return (
     <>
-      {separated && <DropdownMenuSeparator />}
-      <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
-        Bring along
-      </DropdownMenuLabel>
-      {Object.entries(rules).map(([id, rule]) => {
-        const set = (change: Partial<Rule>) => onChange({ [id]: { ...rule, ...change } })
-        const group = (gid: string, change: { on?: boolean; line?: boolean }) =>
-          set({ groups: rule.groups.map((g) => (g.id === gid ? { ...g, ...change } : g)) })
-        return (
-          <DropdownMenuSub key={id}>
-            <DropdownMenuSubTrigger>With every {named(id)}</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-60">
-              {rule.groups.map((g) => (
-                <DropdownMenuCheckboxItem
-                  key={g.id}
-                  checked={g.on}
-                  onSelect={(event) => event.preventDefault()}
-                  onCheckedChange={(on) => group(g.id, { on })}
-                >
-                  {g.label}
-                </DropdownMenuCheckboxItem>
-              ))}
-              {rule.groups
-                .filter((g) => g.on && g.id.startsWith('link'))
-                .map((g) => (
-                  <DropdownMenuCheckboxItem
-                    key={`line-${g.id}`}
-                    checked={Boolean(g.line)}
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={(line) => group(g.id, { line })}
-                  >
-                    {g.label}: as dependency lines
-                  </DropdownMenuCheckboxItem>
-                ))}
-              <DropdownMenuCheckboxItem
-                checked={Boolean(rule.deeper)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(deeper) => set({ deeper })}
-              >
-                And what is under them too
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => onChange({ [id]: null })}>
-                Stop bringing along
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )
-      })}
+      {rule.groups.map((g) => (
+        <DropdownMenuCheckboxItem
+          key={g.id}
+          checked={g.on}
+          onSelect={stay}
+          onCheckedChange={(on) => group(g.id, { on })}
+        >
+          {g.label}
+        </DropdownMenuCheckboxItem>
+      ))}
+      {rule.groups
+        .filter((g) => g.on && g.id.startsWith('link'))
+        .map((g) => (
+          <DropdownMenuCheckboxItem
+            key={`line-${g.id}`}
+            checked={Boolean(g.line)}
+            onSelect={stay}
+            onCheckedChange={(line) => group(g.id, { line })}
+          >
+            {g.label}: as dependency lines
+          </DropdownMenuCheckboxItem>
+        ))}
+      <DropdownMenuCheckboxItem
+        checked={Boolean(rule.deeper)}
+        onSelect={stay}
+        onCheckedChange={(deeper) => set({ deeper })}
+      >
+        And what is under them too
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={() => onChange(null)}>Stop bringing along</DropdownMenuItem>
     </>
   )
 }
@@ -1870,11 +1885,15 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
   )
   const fitted = drawn && { ...content, start: drawn.start, end: drawn.end, scale: drawn.scale }
 
+  // Two dates that make a range apply at once, as "Fit to the plan" does; Enter only closes.
+  const pick = (next: { start: string; end: string }) => {
+    setDraft(next)
+    if (next.start && next.end && fitsRange(parseDay(next.start), parseDay(next.end)))
+      onChange({ ...content, ...next })
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!valid) return
-    onChange({ ...content, ...draft })
-    setOpen(false)
+    if (valid) setOpen(false)
   }
 
   return (
@@ -1891,39 +1910,25 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
           Dates
         </Button>
       </PopoverTrigger>
-      <PopoverContent side={side} className="w-64 p-3">
+      <PopoverContent side={side} className="w-66 p-3">
         <form onSubmit={submit} className="flex flex-col gap-2">
-          {(['start', 'end'] as const).map((field) => (
-            <div key={field} className="flex flex-col gap-1">
-              <Label htmlFor={`gantt-${field}`} className="text-[13px] capitalize">
-                {field}
-              </Label>
-              <Input
-                id={`gantt-${field}`}
-                type="date"
-                value={draft[field]}
-                onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-              />
-            </div>
-          ))}
+          <DayFields value={draft} onChange={pick} />
+          {/* Enter needs a button to press. */}
+          <input type="submit" hidden />
           {!valid && (
-            <p role="alert" className="text-destructive text-[13px]">
+            <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most 3 years apart.
             </p>
           )}
-          <Button type="submit" size="sm" disabled={!valid}>
-            Apply
-          </Button>
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={!fitted}
             title="Dates and scale that show every bar and milestone"
             onClick={() => {
               if (!fitted) return
               onChange(fitted)
-              setOpen(false)
+              setDraft({ start: fitted.start, end: fitted.end })
             }}
           >
             Fit to the plan

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Plus } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import {
   addField,
@@ -14,6 +14,7 @@ import type { Task } from '@/api/tasks'
 import { sourceName } from '@/sources/registry'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
@@ -294,24 +295,15 @@ function Cell({
     const choices =
       value && !field.options.includes(value) ? [value, ...field.options] : field.options
     return (
-      <select
-        aria-label={label}
+      <Select
+        bare
+        label={label}
         value={value}
-        onChange={(event) => onSave(event.target.value)}
-        className={cn(
-          CELL,
-          'text-foreground appearance-none [&>option]:bg-card [&>option]:text-foreground',
-          !value && 'text-muted-foreground',
-        )}
+        options={['', ...choices].map((o) => ({ value: o, label: o || inherited }))}
+        onChange={onSave}
+        className={cn(CELL, 'text-foreground', !value && 'text-muted-foreground')}
         style={{ width }}
-      >
-        <option value="">{inherited}</option>
-        {choices.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
+      />
     )
   }
   const save = () => {
@@ -388,10 +380,10 @@ function ColumnPicker({
         collisionPadding={8}
         className="max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto p-2"
       >
-        <div className="flex flex-col gap-1 text-[13px]">
+        <div className="flex flex-col gap-1 text-ui">
           <div className="flex items-center justify-between px-2 py-1">
             <span className="font-semibold">Columns</span>
-            <span className="text-muted-foreground text-[12px] tabular-nums">
+            <span className="text-muted-foreground text-caption tabular-nums">
               {columns.length} / {MAX_COLUMNS}
             </span>
           </div>
@@ -403,22 +395,23 @@ function ColumnPicker({
                   .map((f) => {
                     const shown = columns.includes(f.id)
                     return (
-                      <button
+                      <Button
+                        variant="row"
+                        size="row"
                         key={f.id}
                         type="button"
                         aria-pressed={shown}
                         disabled={!shown && full}
                         onClick={() => onChange(toggleColumn(content, f.id))}
-                        className="hover:bg-accent flex items-center gap-2 rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
                       >
                         <Check className={cn('size-3.5 shrink-0', !shown && 'invisible')} />
                         <span className="min-w-0 flex-1 truncate">{f.name}</span>
                         {f.kind === 'tracker' && (
-                          <span className="text-muted-foreground shrink-0 text-[11px]">
+                          <span className="text-muted-foreground shrink-0 text-label">
                             {sourceName(f.source ?? '')}
                           </span>
                         )}
-                      </button>
+                      </Button>
                     )
                   })}
               </div>
@@ -592,24 +585,12 @@ function FromTracker({
   return (
     <div role="group" aria-label="From tracker" className="flex flex-col gap-2 border-t px-1 pt-2">
       {(sources.data?.length ?? 0) > 1 && (
-        <div className="relative">
-          <select
-            aria-label="Tracker"
-            value={picked}
-            onChange={(event) => setSource(event.target.value)}
-            className="bg-card text-foreground h-8 w-full appearance-none rounded-md border pr-7 pl-2"
-          >
-            {sources.data!.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden
-            className="text-muted-foreground pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2"
-          />
-        </div>
+        <Select
+          label="Tracker"
+          value={picked}
+          options={sources.data!.map((s) => ({ value: s.id, label: s.name }))}
+          onChange={setSource}
+        />
       )}
       <Input
         autoFocus
@@ -625,23 +606,25 @@ function FromTracker({
         {found.data?.map((f) => {
           const have = added.some((a) => a.source === picked && a.tracker_field === f.id)
           return (
-            <button
+            <Button
+              variant="row"
+              size="row"
               key={f.id}
               type="button"
               disabled={have || full}
               onClick={() => void add(f.id)}
-              className="hover:bg-accent flex flex-col rounded-[4px] px-2 py-1 text-left disabled:opacity-50"
+              className="flex-col items-start gap-0"
             >
               <span className="truncate">{f.name}</span>
-              <span className="text-muted-foreground truncate text-[11px]">
+              <span className="text-muted-foreground truncate text-label">
                 {have ? 'Already a field' : `${f.type} · ${f.id}`}
                 {!have && f.project ? ` · project ${f.project}` : ''}
               </span>
-            </button>
+            </Button>
           )
         })}
         {found.data?.length === 0 && (
-          <p className="text-muted-foreground px-2 py-1 text-[12px]">No field matches.</p>
+          <p className="text-muted-foreground px-2 py-1 text-caption">No field matches.</p>
         )}
       </div>
       <div className="flex justify-start">

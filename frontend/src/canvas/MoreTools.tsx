@@ -2,6 +2,7 @@ import { AlarmClock, Code, ImagePlus, Plus, Sticker, type LucideIcon } from 'luc
 import { Fragment, useRef, useState } from 'react'
 import { useAfterClose } from '@/canvas/actions'
 import { Button } from '@/components/ui/button'
+import { toolLook } from '@/canvas/ToolKnob'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -130,8 +131,7 @@ export function MoreTools({
     >
       <DropdownMenuTrigger asChild>
         <Button
-          variant={open || active ? 'secondary' : 'ghost'}
-          size="icon"
+          {...toolLook(active !== null, open)}
           aria-label={SHORTCUTS.module.label}
           aria-pressed={active !== null}
           title={withShortcut('module')}

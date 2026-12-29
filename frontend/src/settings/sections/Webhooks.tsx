@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { shortDate } from '@/lib/time'
 import { toastError } from '@/lib/toast'
 import { TokenBox } from '@/settings/sections/ApiKeys'
-import { SectionHeader } from '@/settings/sections/Section'
+import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const WEBHOOKS = ['webhooks']
 const GUIDE = 'https://docs.tiko.run/webhooks/'
@@ -41,7 +41,7 @@ function Deliveries({ hook }: { hook: Webhook }) {
   if (found.isError) {
     return (
       <div className="flex items-center gap-2">
-        <p className="text-destructive text-[13px]">{found.error.message}</p>
+        <p className="text-destructive text-ui">{found.error.message}</p>
         <Button size="sm" variant="outline" onClick={() => void found.refetch()}>
           Try again
         </Button>
@@ -49,10 +49,10 @@ function Deliveries({ hook }: { hook: Webhook }) {
     )
   }
   if (!found.data.length) {
-    return <p className="text-muted-foreground text-[13px]">No deliveries yet.</p>
+    return <p className="text-muted-foreground text-ui">No deliveries yet.</p>
   }
   return (
-    <ul className="flex flex-col gap-1 text-[13px]">
+    <ul className="flex flex-col gap-1 text-ui">
       {found.data.map((d, i) => (
         <li key={`${d.at}-${i}`} className="flex gap-2">
           <span className="text-muted-foreground w-28 shrink-0 tabular-nums">
@@ -106,16 +106,18 @@ function HookRow({
   })
   const busy = pause.isPending || secret.isPending || remove.isPending
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3">
+    <li className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <button
+        <Button
+          variant="link"
+          size="inline"
           type="button"
-          className="min-w-0 flex-1 truncate text-left font-medium"
+          className="text-foreground min-w-0 flex-1 truncate text-left text-ui font-medium"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           {hook.name}
-        </button>
+        </Button>
         {hook.paused && <Badge variant="outline">Paused</Badge>}
         <Button
           size="icon"
@@ -152,7 +154,7 @@ function HookRow({
         value={hookUrl(hook.id)}
         aria-label={`Address of ${hook.name}`}
         onFocus={(event) => event.target.select()}
-        className="font-mono text-[12px]"
+        className="font-mono text-caption"
       />
       {open && <Deliveries hook={hook} />}
     </li>
@@ -188,12 +190,12 @@ export function Webhooks() {
     if (name.trim()) make.mutate()
   }
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
         title="Webhooks"
-        description="A script or a spreadsheet sends the workspace's people and their teams here, and the list in Stages and people follows. Name and teams then change only where they are sent from."
+        description="A script or a spreadsheet sends the workspace's people and their teams here, and the people in Planning follow."
       />
-      <p className="text-muted-foreground text-[13px]">
+      <p className="text-muted-foreground text-ui">
         What to send and a ready script for a spreadsheet are in the{' '}
         <a className="underline" href={GUIDE} target="_blank" rel="noreferrer">
           guide
@@ -202,11 +204,11 @@ export function Webhooks() {
       </p>
       {secret && <TokenBox token={secret} what="secret" onDone={done} />}
       {(hooks.data?.length ?? 0) > 0 && (
-        <ul className="flex flex-col gap-2">
+        <PanelList>
           {hooks.data!.map((hook) => (
             <HookRow key={hook.id} hook={hook} onSecret={setSecret} held={held} hold={hold} />
           ))}
-        </ul>
+        </PanelList>
       )}
       <form onSubmit={submit} className="flex items-center gap-2">
         <Input

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import { addPerson, storePerson, type Person } from '@/api/planning'
@@ -93,29 +94,30 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-muted-foreground text-[12px]">People</span>
+      <span className="text-muted-foreground text-caption">People</span>
       <div className="flex flex-wrap gap-1">
         {stagePeople(chosen, people).map((p) => (
           <span
             key={p.id}
             className={cn(
-              'bg-muted inline-flex items-center rounded-full py-0.5 pl-2 text-[12px]',
+              'bg-muted inline-flex items-center rounded-full py-0.5 pl-2 text-caption',
               p.archived && 'text-muted-foreground',
             )}
           >
             {p.name}
-            <button
+            <Button
+              variant="quiet"
+              size="icon-2xs"
               type="button"
               aria-label={`Remove ${p.name}`}
               onClick={() => onRemove(p.id)}
-              className="text-muted-foreground hover:text-foreground px-1.5"
             >
               <X className="size-3" />
-            </button>
+            </Button>
           </span>
         ))}
         {chosen.length === 0 && (
-          <span className="text-muted-foreground text-[12px]">Nobody yet</span>
+          <span className="text-muted-foreground text-caption">Nobody yet</span>
         )}
       </div>
       {!full && (
@@ -135,7 +137,9 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
       {!full && shown.length > 0 && (
         <div role="listbox" aria-label="People to add" className="flex flex-col">
           {shown.map((choice, i) => (
-            <button
+            <Button
+              variant="row"
+              size="row"
               key={choice.kind === 'person' ? choice.person.id : `${choice.kind}:${choice.name}`}
               type="button"
               role="option"
@@ -143,10 +147,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
               // Keeps the field focused, so the list stays open for the next pick.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void pick(choice)}
-              className={cn(
-                'hover:bg-accent flex items-center gap-2 rounded-[4px] px-1.5 py-1 text-left text-[13px]',
-                i === 0 && 'bg-accent',
-              )}
+              className={cn('px-1.5', i === 0 && 'bg-accent')}
             >
               {choice.kind === 'new' ? (
                 <span>+ Add “{choice.name}” to people</span>
@@ -155,12 +156,12 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
                   <span className="truncate">
                     {choice.kind === 'person' ? choice.person.name : choice.name}
                   </span>
-                  <span className="text-muted-foreground ml-auto shrink-0 text-[12px]">
+                  <span className="text-muted-foreground ml-auto shrink-0 text-caption">
                     {choice.kind === 'person' ? choice.person.teams.join(', ') : 'From tracker'}
                   </span>
                 </>
               )}
-            </button>
+            </Button>
           ))}
         </div>
       )}

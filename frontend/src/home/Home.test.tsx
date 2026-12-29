@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BoardSummary } from '@/api/boards'
 import { Home } from './Home'
@@ -87,6 +88,14 @@ function renderHome(others: BoardSummary[] = []) {
   )
 }
 
+const place = (name: string) =>
+  within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', {
+    name: new RegExp(`^${name}`),
+  })
+const pickView = async (name: string) => {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'View' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitemradio', { name }))
+}
 const names = () => screen.getAllByRole('link').map((link) => link.textContent)
 const address = () => new URL(window.location.href).searchParams
 
@@ -101,21 +110,31 @@ test('lists boards by last change and splits mine from shared with me', async ()
   renderHome()
   await waitFor(() => expect(screen.getAllByText('You')).toHaveLength(2))
   expect(names()).toEqual(['Sprint 12', 'Roadmap Q4', 'Archive'])
-  expect(screen.getByRole('radio', { name: /^All\s?3$/ })).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: /^Mine\s?2$/ })).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: /^Shared with me\s?1$/ })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: /^Mine/ }))
+  expect(place('All boards')).toHaveTextContent(/3$/)
+  expect(place('Mine')).toHaveTextContent(/2$/)
+  expect(place('Shared with me')).toHaveTextContent(/1$/)
+  fireEvent.click(place('Mine'))
   expect(names()).toEqual(['Roadmap Q4', 'Archive'])
-  fireEvent.click(screen.getByRole('radio', { name: /^Shared with me/ }))
+  fireEvent.click(place('Shared with me'))
   expect(names()).toEqual(['Sprint 12'])
   expect(screen.getByText('Bob')).toBeInTheDocument()
+})
+
+test('without boards of others there is nothing to tell mine from', () => {
+  mockFetch()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Home boards={[board('b1', 'Roadmap Q4')]} others={[]} />
+    </QueryClientProvider>,
+  )
+  const places = screen.getByRole('navigation', { name: 'Places' })
+  expect(within(places).queryByRole('button', { name: /^Mine/ })).toBeNull()
 })
 
 test('sorts by name and remembers it', async () => {
   mockFetch()
   renderHome()
-  fireEvent.keyDown(screen.getByRole('button', { name: /Last change/ }), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Name' }))
+  await pickView('Name')
   expect(names()).toEqual(['Archive', 'Roadmap Q4', 'Sprint 12'])
   expect(JSON.parse(localStorage.getItem('tiko.home') ?? '{}')).toEqual({
     sort: 'name',
@@ -123,7 +142,7 @@ test('sorts by name and remembers it', async () => {
   })
 })
 
-test('the grid shows previews, a placeholder for an empty board, and the list loads none', () => {
+test('the grid shows previews, a placeholder for an empty board, and the list loads none', async () => {
   mockFetch()
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -138,7 +157,7 @@ test('the grid shows previews, a placeholder for an empty board, and the list lo
   )
   const images = document.querySelectorAll('img')
   expect([...images].map((image) => image.getAttribute('src'))).toEqual([
-    '/api/boards/b1/preview?v=7',
+    '/api/boards/b1/preview?v=7&theme=light',
   ])
   expect(images[0]).toHaveAttribute('loading', 'lazy')
   expect(screen.getByText('E')).toBeInTheDocument()
@@ -150,7 +169,7 @@ test('the grid shows previews, a placeholder for an empty board, and the list lo
   expect(document.querySelector('img')).toBeNull()
   expect(screen.getByText('R')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('radio', { name: 'List' }))
+  await pickView('List')
   expect(screen.queryByText('E')).toBeNull()
   expect(JSON.parse(localStorage.getItem('tiko.home') ?? '{}')).toEqual({
     sort: 'updated',
@@ -158,7 +177,7 @@ test('the grid shows previews, a placeholder for an empty board, and the list lo
   })
 })
 
-test('the list view is remembered and draws no previews', () => {
+test('the list view is remembered and draws no previews', async () => {
   mockFetch()
   localStorage.setItem('tiko.home', JSON.stringify({ layout: 'list' }))
   render(
@@ -167,7 +186,8 @@ test('the list view is remembered and draws no previews', () => {
     </QueryClientProvider>,
   )
   expect(document.querySelector('img')).toBeNull()
-  expect(screen.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.keyDown(screen.getByRole('button', { name: 'View' }), { key: 'Enter' })
+  expect(await screen.findByRole('menuitemradio', { name: 'List' })).toBeChecked()
 })
 
 test('finds a board from the keyboard: slash, typing, arrows and Enter', async () => {
@@ -254,7 +274,7 @@ test("an admin sees other people's boards apart, only under All", async () => {
   renderHome([board('b9', 'Ops plan', { owner: { id: 'u9', name: 'Dana' } })])
   const section = await screen.findByRole('region', { name: 'Other boards' })
   expect(within(section).getByText('Ops plan')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: /^Mine/ }))
+  fireEvent.click(place('Mine'))
   expect(screen.queryByText('Ops plan')).toBeNull()
 })
 
@@ -332,8 +352,7 @@ test('a star and the folder menu send the change', async () => {
   fireEvent.keyDown(within(menu).getByRole('menuitem', { name: 'Move to folder' }), {
     key: 'ArrowRight',
   })
-  const folders = (await screen.findAllByRole('menu')).at(-1)!
-  fireEvent.click(within(folders).getByRole('menuitem', { name: 'Team' }))
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Team' }))
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
       '/api/boards/b3/folder',
@@ -350,8 +369,7 @@ test('without folders the move menu says so', async () => {
   fireEvent.keyDown(within(menu).getByRole('menuitem', { name: 'Move to folder' }), {
     key: 'ArrowRight',
   })
-  const sub = (await screen.findAllByRole('menu')).at(-1)!
-  expect(within(sub).getByRole('menuitem', { name: 'No folders yet' })).toHaveAttribute(
+  expect(within(menu).getByRole('menuitem', { name: 'No folders yet' })).toHaveAttribute(
     'aria-disabled',
     'true',
   )
@@ -393,7 +411,8 @@ test('a new folder is named in place, and a board dragged onto it moves there', 
   )
 })
 
-test('deleting a folder asks nothing and keeps its boards', async () => {
+test('deleting a folder asks nothing, keeps its boards and can be undone', async () => {
+  const done = vi.spyOn(toast, 'success')
   const fetch = mockFetch()
   renderHome()
   fireEvent.keyDown(await screen.findByRole('button', { name: 'Actions for Team' }), {
@@ -409,6 +428,15 @@ test('deleting a folder asks nothing and keeps its boards', async () => {
     ),
   )
   expect(fetch).not.toHaveBeenCalledWith('/api/boards/b1', expect.anything())
+  const [, options] = done.mock.calls.at(-1)!
+  ;(options!.action as unknown as { onClick: () => void }).onClick()
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/folders',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Team' }) }),
+    ),
+  )
+  done.mockRestore()
 })
 
 test('the trash lists deleted boards with the time left, restores and deletes for good', async () => {

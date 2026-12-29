@@ -46,7 +46,7 @@ GitHub cards work with no token at all. There are two tokens you may add, for tw
 | | No token | Instance token | Your own token |
 |---|---|---|---|
 | Who sets it | Nobody | Whoever runs tiko | Each person, for themselves |
-| Where | | `GITHUB_TOKEN` in the environment | **Settings → My tracker** |
+| Where | | `GITHUB_TOKEN` in the environment | **Settings → Connections** |
 | Public repositories | Yes | Yes | Yes |
 | Private repositories | No | No, never | The ones the token reads, shown to you only |
 | How often cards update | Every few minutes | At the board's pace | At the board's pace |
@@ -89,7 +89,7 @@ If the limit does run out, the GitHub row turns red and says when the next try i
 
 ## Your own token
 
-A person adds their own GitHub token in **Settings → My tracker**. From then on:
+A person adds their own GitHub token in **Settings → Connections**. From then on:
 
 - issues and pull requests of private repositories the token can read are live cards, added by link or key like any other;
 - all their GitHub cards, public ones too, refresh at the board's pace on the request limit of their own GitHub account, not on the one the instance shares.
@@ -108,7 +108,7 @@ Create a fine-grained token, so that it can only read:
 4. In **Repository access** choose "Only select repositories" and pick the ones you want on your boards.
 5. In **Permissions** press **Add permissions** and tick **Issues** and **Pull requests**. The list starts empty, and picking repositories alone gives the token no access to them.
 6. Check that both read "Access: Read-only". GitHub adds **Metadata** itself, so the **Repositories** tab counts 3.
-7. Press **Generate token**, copy it and paste it into **Settings → My tracker**.
+7. Press **Generate token**, copy it and paste it into **Settings → Connections**.
 
 </Steps>
 
@@ -145,7 +145,7 @@ Everyone on the team adds their own token that reads the repository. There is no
 
 GitHub counts requests per account, not per token: a second token of yours does not add to the 5000 an hour, and your other tools spend the same limit. tiko stops asking when a tenth of your limit is left and starts again when GitHub resets it; the GitHub row of the sync indicator says so, and cards keep their last data meanwhile.
 
-If GitHub rejects your token (it expired or you revoked it), public cards keep updating without it, private ones show the key, and the GitHub row says "GitHub rejected your token". Enter a new one in **Settings → My tracker**.
+If GitHub rejects your token (it expired or you revoked it), public cards keep updating without it, private ones show the key, and the GitHub row says "GitHub rejected your token". Enter a new one in **Settings → Connections**.
 
 ## Due dates
 

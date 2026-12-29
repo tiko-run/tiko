@@ -112,7 +112,7 @@ def _linear(request: Request) -> TaskProvider:
     return NotConnected(
         LINEAR,
         name,
-        ValidationFailed(f"Connect your {name} key in Settings → My tracker."),
+        ValidationFailed(f"Connect your {name} key in Settings → Connections."),
         linear_url,
     )
 

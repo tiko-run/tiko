@@ -1,6 +1,9 @@
-import { Minus, Plus, RotateCcw, SkipForward, Volume1, X } from 'lucide-react'
+import { Plus, RotateCcw, SkipForward, Volume1, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { NumberField } from '@/components/ui/number-field'
+import { Segmented } from '@/components/ui/segmented'
+import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { askNotify, notifyPermission, type NotifyPermission } from './alerts'
 import type * as library from './library'
@@ -13,36 +16,21 @@ type Length = keyof typeof LIMITS
 
 function Stepper({ field, label, unit }: { field: Length; label: string; unit?: string }) {
   const { settings } = useFocus()
-  const value = settings[field]
   const [min, max] = LIMITS[field]
   const id = useId()
   return (
     <div className="flex min-h-7 items-center justify-between gap-2">
-      <span id={id}>{label}</span>
-      <div role="group" aria-labelledby={id} className="flex h-7 items-center rounded-md border">
-        <button
-          type="button"
-          aria-label={`Less ${label.toLowerCase()}`}
-          disabled={value <= min}
-          onClick={() => updateSettings({ [field]: value - 1 })}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground grid h-full w-6 place-items-center rounded-l-md disabled:opacity-40"
-        >
-          <Minus className="size-3" strokeWidth={1.75} />
-        </button>
-        <span className="w-14 text-center font-mono text-[12px] tabular-nums" aria-live="polite">
-          {value}
-          {unit && ` ${unit}`}
-        </span>
-        <button
-          type="button"
-          aria-label={`More ${label.toLowerCase()}`}
-          disabled={value >= max}
-          onClick={() => updateSettings({ [field]: value + 1 })}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground grid h-full w-6 place-items-center rounded-r-md disabled:opacity-40"
-        >
-          <Plus className="size-3" strokeWidth={1.75} />
-        </button>
-      </div>
+      <label htmlFor={id}>{label}</label>
+      <NumberField
+        id={id}
+        name={label.toLowerCase()}
+        unit={unit}
+        min={min}
+        max={max}
+        value={settings[field]}
+        onChange={(value) => updateSettings({ [field]: value })}
+        className="h-7"
+      />
     </div>
   )
 }
@@ -65,7 +53,7 @@ function Toggle({
         <label htmlFor={id}>{label}</label>
         <Switch id={id} checked={checked} onCheckedChange={onChange} />
       </div>
-      {hint && <p className="text-muted-foreground text-[12px]">{hint}</p>}
+      {hint && <p className="text-muted-foreground text-caption">{hint}</p>}
     </div>
   )
 }
@@ -86,7 +74,7 @@ function TimerTab() {
   }
 
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-ui">
       <div className="flex gap-1.5">
         <Button
           variant="outline"
@@ -149,16 +137,18 @@ function MusicTab() {
     list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' })
   }, [player.index, player.tracks.length])
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-ui">
       <Scroller className="-mx-1" viewportClassName="max-h-[196px]">
         <ol ref={list} className="flex flex-col gap-px" aria-label="Tracks">
           {player.tracks.map((track, i) => (
             <li key={music.trackKey(track)} className="group/track relative">
-              <button
+              <Button
+                variant="row"
+                size="row"
                 type="button"
                 aria-current={i === player.index || undefined}
                 onClick={() => music.pick(i)}
-                className="hover:bg-muted aria-current:bg-muted flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-[12px] aria-current:font-semibold"
+                className="px-1.5 text-caption aria-current:font-semibold"
               >
                 <span className="text-muted-foreground w-4 font-mono tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">
@@ -173,16 +163,18 @@ function MusicTab() {
                     {music.formatDuration(track.duration)}
                   </span>
                 )}
-              </button>
+              </Button>
               {track.id && (
-                <button
+                <Button
+                  variant="quiet"
+                  size="icon-2xs"
                   type="button"
                   aria-label={`Remove ${track.title}`}
                   onClick={() => music.removeOwnTrack(track.id!)}
-                  className="text-muted-foreground bg-muted hover:text-foreground absolute top-1/2 right-1 grid h-5 w-8 justify-items-end pr-0.5 -translate-y-1/2 place-items-center rounded opacity-0 group-hover/track:opacity-100 focus-visible:opacity-100"
+                  className="bg-muted absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-hover/track:opacity-100 focus-visible:opacity-100 active:not-aria-[haspopup]:-translate-y-1/2"
                 >
                   <X className="size-3" strokeWidth={1.75} />
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -198,12 +190,12 @@ function MusicTab() {
         Add your own tracks
       </Button>
       {player.saveError && (
-        <p role="alert" className="text-destructive text-[12px] leading-snug">
+        <p role="alert" className="text-destructive text-caption leading-snug">
           {player.saveError}
         </p>
       )}
       {player.storage && (
-        <p className="text-muted-foreground text-[12px] leading-snug">
+        <p className="text-muted-foreground text-caption leading-snug">
           Your files: {music.formatBytes(player.storage.bytes)} in this browser.{' '}
           {PROTECTION[player.storage.protection]}
         </p>
@@ -220,24 +212,21 @@ function MusicTab() {
         }}
       />
       <div className="bg-border h-px" />
-      <label className="text-muted-foreground flex items-center gap-2">
+      <div className="text-muted-foreground flex items-center gap-2">
         <Volume1 className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="sr-only">Volume</span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={Math.round(player.volume * 100)}
-          onChange={(event) => music.setVolume(Number(event.target.value) / 100)}
-          className="accent-muted-foreground h-4 flex-1"
+        <Slider
+          aria-label="Volume"
+          value={[Math.round(player.volume * 100)]}
+          onValueChange={([volume]) => music.setVolume(volume / 100)}
+          className="h-4 flex-1"
         />
-      </label>
+      </div>
       <Toggle
         label="Pause music on breaks"
         checked={player.pauseOnBreaks}
         onChange={music.setPauseOnBreaks}
       />
-      <p className="text-muted-foreground text-[11px]">
+      <p className="text-muted-foreground text-label">
         Tracks by HoliznaCC0 and omfgdude, CC0, via OpenGameArt. Your own files stay in this browser
         and are never uploaded.
       </p>
@@ -252,29 +241,17 @@ const TABS = [
 
 export function FocusSettings() {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('timer')
-  const id = useId()
   const { Panel } = TABS.find((t) => t.id === tab)!
   return (
     <div className="flex flex-col gap-2.5">
-      <div role="tablist" className="bg-muted flex gap-0.5 rounded-md p-0.5">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`${id}-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`${id}-panel`}
-            onClick={() => setTab(t.id)}
-            className="text-muted-foreground aria-selected:bg-card aria-selected:text-foreground flex-1 rounded px-2 py-0.5 text-[12px] aria-selected:shadow-xs"
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`}>
-        <Panel />
-      </div>
+      <Segmented
+        fill
+        aria-label="Focus settings"
+        options={TABS.map(({ id: value, label }) => ({ value, label }))}
+        value={tab}
+        onValueChange={(value) => setTab(value as typeof tab)}
+      />
+      <Panel />
     </div>
   )
 }

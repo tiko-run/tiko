@@ -90,7 +90,7 @@ class NoCalDav(NotConnected):
         super().__init__(
             CALDAV,
             "CalDAV",
-            ValidationFailed("Connect your CalDAV account in Settings → My tracker."),
+            ValidationFailed("Connect your CalDAV account in Settings → Connections."),
         )
 
     def lists(self) -> list[TaskList]:

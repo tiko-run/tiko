@@ -70,7 +70,7 @@ export function SavedCopiesDialog({ board, copies, open, onOpenChange }: Props) 
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{what(copy)}</p>
-                    <p className="text-muted-foreground text-[12px]">
+                    <p className="text-muted-foreground text-caption">
                       <time dateTime={copy.saved_at} title={relativeTime(copy.saved_at) ?? ''}>
                         {savedAt.format(new Date(copy.saved_at))}
                       </time>{' '}

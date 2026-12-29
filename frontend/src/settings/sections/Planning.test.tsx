@@ -117,6 +117,9 @@ function show(role: 'admin' | 'member', enabled: boolean) {
   return Object.assign(fetchMock, { queryClient })
 }
 
+const openTab = async (name: string) =>
+  fireEvent.mouseDown(await screen.findByRole('tab', { name }), { button: 0 })
+
 test('an admin turns Planning on and sees the stage types', async () => {
   show('admin', false)
   const toggle = await screen.findByRole('switch', { name: 'Cut Gantt rows into stages' })
@@ -150,6 +153,7 @@ test('an archived type moves to the archived list', async () => {
 
 test('a person is added by hand with teams, and archived', async () => {
   const fetchMock = show('member', true)
+  await openTab('People')
   expect(await screen.findByText('Tracker assignee')).toBeInTheDocument()
   expect(screen.getByLabelText('Teams of Oleg')).toHaveValue('Web')
   fireEvent.change(screen.getByLabelText('New person'), { target: { value: 'Petra' } })
@@ -172,6 +176,7 @@ test('a person is added by hand with teams, and archived', async () => {
 
 test('a rename by someone else shows in a field nobody is typing in', async () => {
   const fetchMock = show('member', true)
+  await openTab('People')
   const { queryClient } = fetchMock
   expect(await screen.findByLabelText('Name of Oleg')).toHaveValue('Oleg')
   act(() =>
@@ -193,6 +198,7 @@ test('a rename by someone else shows in a field nobody is typing in', async () =
 
 test("time off is added and removed in the person's card", async () => {
   const listed = show('member', true)
+  await openTab('People')
   const off = { id: 'o1', start: '2026-10-05', end: '2026-10-09' }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/planning/people/p1/off') return Response.json({ ...people[0], off: [off] })
@@ -224,6 +230,7 @@ test("time off is added and removed in the person's card", async () => {
 
 test('time off cannot end before it starts', async () => {
   show('member', true)
+  await openTab('People')
   fireEvent.click(await screen.findByRole('button', { name: 'Add time off for Oleg' }))
   fireEvent.change(screen.getByLabelText('Oleg is away from'), {
     target: { value: '2026-10-09' },
@@ -235,6 +242,7 @@ test('time off cannot end before it starts', async () => {
 
 test('a field is added and archived, the seeded ones too', async () => {
   const fetchMock = show('member', true)
+  await openTab('Fields')
   const field = await screen.findByLabelText('New field')
   fireEvent.change(field, { target: { value: 'Budget code' } })
   fireEvent.submit(field)
@@ -250,6 +258,7 @@ test('a field is added and archived, the seeded ones too', async () => {
 
 test('a late answer to a rename does not bring an archived field back', async () => {
   const fetchMock = show('member', true)
+  await openTab('Fields')
   const field = await screen.findByLabelText('Name of field Quarter')
   let late: () => void = () => {}
   const plain = fetchMock.getMockImplementation()!
@@ -271,10 +280,11 @@ test('a late answer to a rename does not bring an archived field back', async ()
 
 test('a day off is added and removed', async () => {
   const fetchMock = show('member', true)
-  fireEvent.change(await screen.findByLabelText('New day off'), {
-    target: { value: '2026-11-04' },
-  })
-  fireEvent.click(within(screen.getByRole('group', { name: 'Days off' })).getByText('Add'))
+  await openTab('Days off')
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-02T12:00:00') })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add days' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Wednesday, November 4, 2026' }))
+  vi.useRealTimers()
   expect(await screen.findByText('Wed Nov 4, 2026')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/planning/days-off',
@@ -286,6 +296,7 @@ test('a day off is added and removed', async () => {
 
 test('a saved view is deleted for every board', async () => {
   const fetchMock = show('member', true)
+  await openTab('Views')
   fireEvent.click(await screen.findByRole('button', { name: 'Delete view Web in Q4' }))
   expect(await screen.findByText(/No views yet/)).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith(
@@ -296,6 +307,7 @@ test('a saved view is deleted for every board', async () => {
 
 test("a person's workload shows the weeks and every stage", async () => {
   show('member', true)
+  await openTab('People')
   fireEvent.click(await screen.findByRole('button', { name: 'Workload of Oleg' }))
   const weeks = await screen.findByRole('list', { name: 'Weeks of Oleg' })
   expect(within(weeks).getAllByRole('listitem')).toHaveLength(12)
@@ -308,6 +320,7 @@ test("a person's workload shows the weeks and every stage", async () => {
 
 test("a webhook's person shows where it comes from and keeps name and teams read-only", async () => {
   const api = show('admin', true)
+  await openTab('People')
   await screen.findByRole('textbox', { name: 'Name of Oleg' })
   act(() =>
     api.queryClient.setQueryData(['planning'], (was: { people: object[] }) => ({

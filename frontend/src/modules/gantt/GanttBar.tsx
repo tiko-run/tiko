@@ -126,12 +126,13 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
       <>
         <div
           role="slider"
+          data-bar
           aria-label={`${label} summary`}
           aria-valuetext={formatSpan(span, countDays(axis, span))}
           onPointerDown={start('move')}
           {...handlers}
           className={cn(
-            'peer absolute top-[7px] h-5 cursor-grab rounded-[4px] text-[12px] leading-5 font-semibold whitespace-nowrap select-none active:cursor-grabbing',
+            'peer absolute top-[7px] h-5 cursor-grab rounded-control text-caption leading-5 font-semibold whitespace-nowrap select-none active:cursor-grabbing',
             live ? BAR_COLOR[task.status_category] : 'bg-foreground/75 text-background',
             task?.status_category === 'done' && 'line-through',
             box.clippedStart && 'rounded-l-none',
@@ -173,12 +174,13 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
     <>
       <div
         role="slider"
+        data-bar
         aria-label={`${label} dates`}
         aria-valuetext={formatSpan(span, countDays(axis, span))}
         onPointerDown={start('move')}
         {...handlers}
         className={cn(
-          'peer absolute top-[7px] flex h-5 cursor-grab items-center overflow-hidden rounded-[4px] px-1.5 text-[12px] leading-5 font-medium whitespace-nowrap select-none active:cursor-grabbing',
+          'peer absolute top-[7px] flex h-5 cursor-grab items-center overflow-hidden rounded-control px-1.5 text-caption leading-5 font-medium whitespace-nowrap select-none active:cursor-grabbing',
           task && !missing
             ? BAR_COLOR[task.status_category]
             : task
@@ -250,7 +252,7 @@ export function DatesTip({
     <span
       role="tooltip"
       className={cn(
-        'bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%-4px)] z-30 hidden max-w-72 flex-col rounded-[4px] px-1.5 py-1 text-[11px] leading-4 whitespace-nowrap peer-hover:flex peer-focus-visible:flex',
+        'bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%-4px)] z-30 hidden max-w-72 flex-col rounded-control px-1.5 py-1 text-label leading-4 whitespace-nowrap peer-hover:flex peer-focus-visible:flex',
         // While dragging, the bar is compared with the ones above: the tip moves below it,
         // dates only and lighter.
         shown && 'bg-foreground/55 top-[calc(100%-4px)] bottom-auto flex py-0.5',

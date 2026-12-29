@@ -19,7 +19,7 @@ function HiddenContent({ id }: { id: string }) {
       [...(state.parentLookup.get(id)?.values() ?? [])].filter((n) => n.type !== 'anchor').length,
   )
   return (
-    <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2 p-2 text-center text-[13px]">
+    <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2 p-2 text-center text-ui">
       <EyeOff className="size-5" strokeWidth={1.75} />
       {count === 1 ? '1 element hidden' : `${count} elements hidden`}
       {!viewer && (
@@ -50,13 +50,15 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
   return (
     // The selection outline sits outside the faded layer, so a faint frame still shows it is picked.
     <div
-      className={cn('relative h-full w-full rounded-md', selected && 'outline-primary outline-1')}
+      className={cn(
+        'relative h-full w-full rounded-surface',
+        selected && 'outline-primary outline-1',
+      )}
     >
       <div
         className={cn(
-          'absolute inset-0 rounded-md border',
-          !tint && 'bg-muted/40',
-          selected && !tint && 'bg-accent',
+          'absolute inset-0 rounded-surface border',
+          !tint && 'bg-tray border-transparent',
         )}
         style={{ background: tint, opacity }}
       />
@@ -67,7 +69,7 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
         minHeight={MIN_SIZE.frame.height}
       />
       <div
-        className="frame-title absolute bottom-full left-0 mb-1 max-w-full text-[13px] font-medium"
+        className="frame-title absolute bottom-full left-0 mb-1 max-w-full text-ui font-medium"
         style={{ opacity }}
       >
         <EditableText

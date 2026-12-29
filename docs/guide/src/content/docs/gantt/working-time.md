@@ -4,7 +4,7 @@ description: Hide weekends, mark days off and people's time off, and see each pe
 ---
 
 :::note[Needs Planning]
-Planning is on in a new tiko, and always on on the [public demo](https://demo.tiko.run). An instance set up before keeps the switch where it was; an admin turns it on in **Settings → Stages and people**.
+Planning is on in a new tiko, and always on on the [public demo](https://demo.tiko.run). An instance set up before keeps the switch where it was; an admin turns it on in **Settings → Planning**.
 :::
 
 ## Working days
@@ -18,13 +18,13 @@ With **Weeks**, the header shows months over weeks, and each week reads by its d
 
 ### Days off
 
-Days off are holidays for the whole tiko, such as a national holiday or a team day. Add them in **Settings → Stages and people → Days off**. On a Gantt with working days only, a day off is shaded like a weekend and does not count, so a stage across it lasts one day less.
+Days off are holidays for the whole tiko, such as a national holiday or a team day. Add them in **Settings → Planning → Days off**. On a Gantt with working days only, a day off is shaded like a weekend and does not count, so a stage across it lasts one day less.
 
 ## Time off
 
 Time off belongs to a person, not to a board: mark it once and every Gantt where that person has a stage shows it. tiko keeps only the dates, never the reason.
 
-- **Mark it in Settings:** in **Settings → Stages and people**, open **Time off** under a person and pick the first and last day.
+- **Mark it in Settings:** in **Settings → Planning**, open **Time off** under a person and pick the first and last day.
 - **Mark it on the Gantt:** when someone on the Gantt is away inside its dates, a **Time off** lane appears above the rows. Drag across it, or click it for a week, and pick who is away. Ranges that overlap stack.
 - **Remove it:** click a range on the lane.
 
@@ -32,7 +32,7 @@ A stage whose person is away on any of its days gets a red outline and a "!" bef
 
 ## Workload
 
-Open **Settings → Stages and people** and click the calendar button next to a person to see their next twelve weeks across every board.
+Open **Settings → Planning** and click the calendar button next to a person to see their next twelve weeks across every board.
 
 - **Each week** shows how many stages the person has.
 - **A red week:** two stages fall on the same working day.

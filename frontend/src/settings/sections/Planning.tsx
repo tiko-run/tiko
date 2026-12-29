@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, CalendarRange, Plus, X } from 'lucide-react'
-import { useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import type { Me } from '@/api/auth'
 import {
   addField,
@@ -29,19 +29,23 @@ import {
   type Person,
   type SavedView,
   type StageType,
+  type TimeOff,
 } from '@/api/planning'
+import { DayFields } from '@/calendar/DayFields'
+import { DayGrid } from '@/components/DayGrid'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { formatDate, parseDay } from '@/modules/gantt/timeline'
+import { formatDate, formatDay, parseDay, type Day } from '@/modules/gantt/timeline'
 import { offDates } from '@/modules/gantt/timeoff'
 import { cn } from '@/lib/utils'
 import { splitOptions } from '@/modules/gantt/fields'
-import { toastError } from '@/lib/toast'
+import { toastError, toastUndo } from '@/lib/toast'
 import { ImportPeople } from '@/settings/sections/ImportPeople'
 import { stageColors } from '@/planning/colors'
-import { Group, SectionHeader } from '@/settings/sections/Section'
+import { Item, Panel, PanelList, SectionHeader } from '@/settings/sections/Section'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Workload } from '@/settings/sections/Workload'
 
 export function Planning({ me }: { me: Me }) {
@@ -54,37 +58,114 @@ export function Planning({ me }: { me: Me }) {
     onError: toastError,
   })
   const enabled = planning.data?.enabled ?? false
+  const data = enabled ? planning.data : undefined
   return (
-    <div className="flex flex-col gap-5">
-      <SectionHeader
-        title="Planning"
-        description="Stages and people for the Gantt, shared by every board on this tiko."
-      />
-      <Group title="Planning mode">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="planning-mode">Cut Gantt rows into stages</Label>
+    <div className="flex flex-col gap-6">
+      <SectionHeader title="Planning" description="For the Gantt on every board of this tiko." />
+      <Panel>
+        <Item
+          title="Cut Gantt rows into stages"
+          htmlFor="planning-mode"
+          hint={
+            admin
+              ? 'Off, every task is one bar. The stages are kept until it is on again.'
+              : 'Only an admin can switch Planning on or off.'
+          }
+        >
           <Switch
             id="planning-mode"
             checked={enabled}
             disabled={!planning.data || !admin || toggle.isPending}
             onCheckedChange={(on) => toggle.mutate(on)}
           />
-        </div>
-        <p className="text-muted-foreground text-[13px]">
-          {admin
-            ? 'Off by default. Switching it off keeps every stage; the Gantt shows one bar per task until it is on again.'
-            : 'Only an admin can switch Planning on or off.'}
-        </p>
-      </Group>
-      {enabled && planning.data && <StageTypes types={planning.data.types} />}
-      {enabled && planning.data && (
-        <People people={planning.data.people} types={planning.data.types} admin={admin} />
+        </Item>
+      </Panel>
+      {data && (
+        <Tabs defaultValue="stages" className="flex flex-col gap-4">
+          <TabsList aria-label="Planning">
+            <TabsTrigger value="stages">Stages</TabsTrigger>
+            <TabsTrigger value="people">People</TabsTrigger>
+            <TabsTrigger value="fields">Fields</TabsTrigger>
+            <TabsTrigger value="views">Views</TabsTrigger>
+            <TabsTrigger value="off">Days off</TabsTrigger>
+          </TabsList>
+          <TabsContent value="stages">
+            <StageTypes types={data.types} />
+          </TabsContent>
+          <TabsContent value="people">
+            <People people={data.people} types={data.types} admin={admin} />
+          </TabsContent>
+          <TabsContent value="fields">
+            <Fields fields={data.fields} />
+          </TabsContent>
+          <TabsContent value="views">
+            <Views views={data.views} />
+          </TabsContent>
+          <TabsContent value="off">
+            <DaysOff dates={data.daysOff} />
+          </TabsContent>
+        </Tabs>
       )}
-      {enabled && planning.data && <Fields fields={planning.data.fields} />}
-      {enabled && planning.data && <Views views={planning.data.views} />}
-      {enabled && planning.data && <DaysOff dates={planning.data.daysOff} />}
     </div>
   )
+}
+
+// A field that looks like text until it is pointed at or typed in.
+const QUIET =
+  'hover:border-input focus-visible:bg-card h-8 flex-1 border-transparent bg-transparent dark:bg-transparent'
+
+function Listing({
+  hint,
+  action,
+  children,
+}: {
+  hint: string
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-muted-foreground max-w-[62ch] text-ui">{hint}</p>
+        {action}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** The color of a stage type: a dot that opens the hues. */
+function StageColor({ type, onPick }: { type: StageType; onPick: (hue: Hue) => void }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="icon" variant="ghost" aria-label={`Color of ${type.name}`} title="Color">
+          <span className="size-4 rounded-full" style={dot(type.hue)} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-auto flex-row gap-1.5 p-2">
+        {HUES.map((hue) => (
+          <button
+            key={hue}
+            type="button"
+            aria-label={`Hue ${hue}`}
+            aria-pressed={type.hue === hue}
+            onClick={() => onPick(hue)}
+            className={cn(
+              'size-5 rounded-full outline-offset-2',
+              type.hue === hue && 'outline-primary outline-1',
+            )}
+            style={dot(hue)}
+          />
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function dot(hue: number) {
+  const { background, boxShadow } = stageColors(hue)
+  return { background, boxShadow }
 }
 
 function StageTypes({ types }: { types: StageType[] }) {
@@ -112,10 +193,11 @@ function StageTypes({ types }: { types: StageType[] }) {
     if (name.trim()) add.mutate({ name: name.trim(), hue: freeHue(types) })
   }
   return (
-    <Group title="Stage types">
-      <ul className="flex flex-col gap-2">
+    <Listing hint="A stage takes its name and color on every Gantt. Archived, it stays where it is used.">
+      <PanelList>
         {active.map((t) => (
           <li key={t.id} className="flex items-center gap-2">
+            <StageColor type={t} onPick={(hue) => change.mutate({ id: t.id, hue })} />
             <Draft
               label={`Name of ${t.name}`}
               value={t.name}
@@ -123,27 +205,7 @@ function StageTypes({ types }: { types: StageType[] }) {
               required
               onSave={(next) => change.mutate({ id: t.id, name: next })}
               className="font-medium"
-              style={stageColors(t.hue)}
             />
-            <div role="group" aria-label={`Color of ${t.name}`} className="flex gap-1">
-              {HUES.map((hue) => (
-                <button
-                  key={hue}
-                  type="button"
-                  aria-label={`Hue ${hue}`}
-                  aria-pressed={t.hue === hue}
-                  onClick={() => change.mutate({ id: t.id, hue })}
-                  className={cn(
-                    'size-4 rounded-full',
-                    t.hue === hue && 'ring-primary ring-2 ring-offset-1',
-                  )}
-                  style={{
-                    background: stageColors(hue).background,
-                    boxShadow: stageColors(hue).boxShadow,
-                  }}
-                />
-              ))}
-            </div>
             <Button
               size="icon"
               variant="ghost"
@@ -155,22 +217,25 @@ function StageTypes({ types }: { types: StageType[] }) {
             </Button>
           </li>
         ))}
-      </ul>
-      <form onSubmit={submit} className="flex gap-2">
-        <Input
-          aria-label="New stage type"
-          placeholder="New type, e.g. Testing"
-          maxLength={40}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
-          Add
-        </Button>
-      </form>
+        <li>
+          <form onSubmit={submit} className="-ml-2.5 flex gap-2">
+            <Input
+              aria-label="New stage type"
+              placeholder="Add a stage, e.g. Testing"
+              maxLength={40}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={QUIET}
+            />
+            <Button type="submit" variant="ghost" disabled={!name.trim() || add.isPending}>
+              Add
+            </Button>
+          </form>
+        </li>
+      </PanelList>
       {archived.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[12px]">Archived</span>
+          <span className="text-muted-foreground text-caption">Archived</span>
           {archived.map((t) => (
             <div key={t.id} className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{t.name}</span>
@@ -186,7 +251,7 @@ function StageTypes({ types }: { types: StageType[] }) {
           ))}
         </div>
       )}
-    </Group>
+    </Listing>
   )
 }
 
@@ -238,97 +303,96 @@ function People({
     if (name.trim()) add.mutate({ name: name.trim(), teams: parseTeams(teams) })
   }
   return (
-    <Group title="People">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-muted-foreground text-[13px]">
-          Who stages are planned for. Most of them never sign in; accounts are a list of their own.
-        </p>
-        <ImportPeople admin={admin} />
-      </div>
-      {active.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {active.map((p) => (
-            <li key={p.id} className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                {p.from_hook ? (
-                  // The webhook owns name and teams: they change where it sends them from.
-                  <div
-                    className="flex min-w-0 flex-1 items-center gap-2 px-2.5"
-                    title={`Change the name and teams where the webhook ${p.from_hook} sends them from`}
-                  >
-                    <span className="truncate font-medium">{p.name}</span>
-                    <span className="text-muted-foreground truncate text-[13px]">
-                      {p.teams.join(', ')}
-                    </span>
-                  </div>
-                ) : (
-                  <>
-                    <Draft
-                      label={`Name of ${p.name}`}
-                      value={p.name}
-                      maxLength={80}
-                      required
-                      onSave={(next) => change.mutate({ id: p.id, name: next })}
-                      className="font-medium"
-                    />
-                    <Draft
-                      label={`Teams of ${p.name}`}
-                      placeholder="Teams"
-                      value={p.teams.join(', ')}
-                      onSave={(next) => change.mutate({ id: p.id, teams: parseTeams(next) })}
-                    />
-                  </>
-                )}
-                <span className="text-muted-foreground w-24 shrink-0 truncate text-[12px]">
-                  {p.from_hook ? `From ${p.from_hook}` : SOURCES[p.source]}
-                </span>
-                <Button
-                  size="icon"
-                  variant={open === p.id ? 'secondary' : 'ghost'}
-                  aria-label={`Workload of ${p.name}`}
-                  aria-expanded={open === p.id}
-                  title="Stages on every board over the next twelve weeks"
-                  onClick={() => setOpen(open === p.id ? null : p.id)}
+    <Listing
+      hint="Who stages are planned for. Most of them never sign in: accounts are a list of their own."
+      action={<ImportPeople admin={admin} />}
+    >
+      <PanelList>
+        {active.map((p) => (
+          <li key={p.id} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              {p.from_hook ? (
+                // The webhook owns name and teams: they change where it sends them from.
+                <div
+                  className="flex min-w-0 flex-1 items-center gap-2 px-2.5"
+                  title={`Change the name and teams where the webhook ${p.from_hook} sends them from`}
                 >
-                  <CalendarRange className="size-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Archive ${p.name}`}
-                  title="Archive: stages keep the name, nobody offers it again"
-                  onClick={() => change.mutate({ id: p.id, archived: true })}
-                >
-                  <Archive className="size-4" />
-                </Button>
-              </div>
-              <TimeOffList person={p} />
-              {open === p.id && <Workload person={p} types={types} />}
-            </li>
-          ))}
-        </ul>
-      )}
-      <form onSubmit={submit} className="flex gap-2">
-        <Input
-          aria-label="New person"
-          placeholder="Name"
-          maxLength={80}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Input
-          aria-label="Teams of the new person"
-          placeholder="Teams, e.g. Web, Core"
-          value={teams}
-          onChange={(event) => setTeams(event.target.value)}
-        />
-        <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
-          Add
-        </Button>
-      </form>
+                  <span className="truncate font-medium">{p.name}</span>
+                  <span className="text-muted-foreground truncate text-ui">
+                    {p.teams.join(', ')}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <Draft
+                    label={`Name of ${p.name}`}
+                    value={p.name}
+                    maxLength={80}
+                    required
+                    onSave={(next) => change.mutate({ id: p.id, name: next })}
+                    className="font-medium"
+                  />
+                  <Draft
+                    label={`Teams of ${p.name}`}
+                    placeholder="Teams"
+                    value={p.teams.join(', ')}
+                    onSave={(next) => change.mutate({ id: p.id, teams: parseTeams(next) })}
+                  />
+                </>
+              )}
+              <span className="text-muted-foreground w-24 shrink-0 truncate text-caption">
+                {p.from_hook ? `From ${p.from_hook}` : SOURCES[p.source]}
+              </span>
+              <Button
+                size="icon"
+                variant={open === p.id ? 'secondary' : 'ghost'}
+                aria-label={`Workload of ${p.name}`}
+                aria-expanded={open === p.id}
+                title="Stages on every board over the next twelve weeks"
+                onClick={() => setOpen(open === p.id ? null : p.id)}
+              >
+                <CalendarRange className="size-4" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Archive ${p.name}`}
+                title="Archive: stages keep the name, nobody offers it again"
+                onClick={() => change.mutate({ id: p.id, archived: true })}
+              >
+                <Archive className="size-4" />
+              </Button>
+            </div>
+            <TimeOffList person={p} />
+            {open === p.id && <Workload person={p} types={types} />}
+          </li>
+        ))}
+        <li>
+          <form onSubmit={submit} className="-ml-2.5 flex gap-2">
+            <Input
+              aria-label="New person"
+              placeholder="Add a person"
+              maxLength={80}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={QUIET}
+            />
+            <Input
+              aria-label="Teams of the new person"
+              placeholder="Teams, e.g. Web, Core"
+              value={teams}
+              onChange={(event) => setTeams(event.target.value)}
+              className={QUIET}
+            />
+            <Button type="submit" variant="ghost" disabled={!name.trim() || add.isPending}>
+              Add
+            </Button>
+          </form>
+        </li>
+      </PanelList>
       {archived.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[12px]">Archived</span>
+          <span className="text-muted-foreground text-caption">Archived</span>
           {archived.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{p.name}</span>
@@ -345,7 +409,7 @@ function People({
           ))}
         </div>
       )}
-    </Group>
+    </Listing>
   )
 }
 
@@ -389,12 +453,8 @@ function Fields({ fields }: { fields: Field[] }) {
     if (name.trim()) add.mutate(name.trim())
   }
   return (
-    <Group title="Fields">
-      <p className="text-muted-foreground text-[13px]">
-        Columns a Gantt can show next to the task titles. A child row shows its parent's value until
-        it gets its own.
-      </p>
-      <ul className="flex flex-col gap-2">
+    <Listing hint="Columns a Gantt can show beside the titles. A child row shows its parent's value until it gets its own.">
+      <PanelList>
         {active.map((f) => (
           <li key={f.id} className="flex items-center gap-2">
             <Draft
@@ -416,7 +476,7 @@ function Fields({ fields }: { fields: Field[] }) {
               />
             ) : (
               f.type === 'number' && (
-                <span className="text-muted-foreground shrink-0 px-1 text-[12px]">Number</span>
+                <span className="text-muted-foreground shrink-0 px-1 text-caption">Number</span>
               )
             )}
             <Button
@@ -430,22 +490,25 @@ function Fields({ fields }: { fields: Field[] }) {
             </Button>
           </li>
         ))}
-      </ul>
-      <form onSubmit={submit} className="flex gap-2">
-        <Input
-          aria-label="New field"
-          placeholder="New field, e.g. Quarter"
-          maxLength={40}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
-          Add
-        </Button>
-      </form>
+        <li>
+          <form onSubmit={submit} className="-ml-2.5 flex gap-2">
+            <Input
+              aria-label="New field"
+              placeholder="Add a field, e.g. Quarter"
+              maxLength={40}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={QUIET}
+            />
+            <Button type="submit" variant="ghost" disabled={!name.trim() || add.isPending}>
+              Add
+            </Button>
+          </form>
+        </li>
+      </PanelList>
       {archived.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[12px]">Archived</span>
+          <span className="text-muted-foreground text-caption">Archived</span>
           {archived.map((f) => (
             <div key={f.id} className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{f.name}</span>
@@ -462,7 +525,7 @@ function Fields({ fields }: { fields: Field[] }) {
           ))}
         </div>
       )}
-    </Group>
+    </Listing>
   )
 }
 
@@ -477,17 +540,18 @@ function Views({ views }: { views: SavedView[] }) {
     onError: toastError,
   })
   return (
-    <Group title="Views">
-      <p className="text-muted-foreground text-[13px]">
-        {views.length
+    <Listing
+      hint={
+        views.length
           ? 'Saved sets of Gantt filters. Every Gantt lists them above its rows.'
-          : 'No views yet. Filter a Gantt and pick "Save as view".'}
-      </p>
+          : 'No views yet. Filter a Gantt and pick "Save as view".'
+      }
+    >
       {views.length > 0 && (
-        <ul className="flex flex-col gap-1">
+        <PanelList>
           {views.map((view) => (
             <li key={view.id} className="flex items-center justify-between gap-2">
-              <span className="truncate">{view.name}</span>
+              <span className="truncate text-ui font-medium">{view.name}</span>
               <Button
                 size="icon"
                 variant="ghost"
@@ -499,16 +563,15 @@ function Views({ views }: { views: SavedView[] }) {
               </Button>
             </li>
           ))}
-        </ul>
+        </PanelList>
       )}
-    </Group>
+    </Listing>
   )
 }
 
 /** Holidays and other days nobody works: shaded and not counted on working-day Gantts. */
 function DaysOff({ dates }: { dates: string[] }) {
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState('')
   const save = useMutation({
     mutationFn: (next: string[]) => setDaysOff(next),
     onSuccess: (saved) => {
@@ -517,53 +580,60 @@ function DaysOff({ dates }: { dates: string[] }) {
         (was) => was && { ...was, daysOff: saved.dates },
       )
       void queryClient.invalidateQueries({ queryKey: ['workload'] })
-      setDraft('')
     },
     onError: toastError,
   })
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (draft && !dates.includes(draft)) save.mutate([...dates, draft])
+  const chosen = dates.map(parseDay)
+  const toggle = (day: Day) => {
+    const iso = formatDay(day)
+    save.mutate(dates.includes(iso) ? dates.filter((d) => d !== iso) : [...dates, iso].sort())
   }
   return (
-    <Group title="Days off">
-      <p className="text-muted-foreground text-[13px]">
-        Holidays for everyone. A Gantt with "Working days only" shades them and leaves them out of
-        every count.
-      </p>
-      <div className="flex flex-wrap items-center gap-1 text-[12px]">
-        {dates.map((iso) => (
-          <span
-            key={iso}
-            className="bg-muted flex items-center gap-0.5 rounded-full py-0.5 pr-0.5 pl-2 tabular-nums"
-          >
-            {formatDate(parseDay(iso), true)}
-            <button
-              type="button"
-              aria-label={`Remove day off ${iso}`}
-              disabled={save.isPending}
-              onClick={() => save.mutate(dates.filter((d) => d !== iso))}
-              className="text-muted-foreground hover:text-foreground rounded-full p-0.5"
+    <Listing
+      hint={
+        'Holidays for everyone. A Gantt with "Working days only" shades them and leaves them out of every count.'
+      }
+    >
+      <Panel>
+        <div
+          className="flex flex-wrap items-center gap-1 text-caption"
+          role="group"
+          aria-label="Days off"
+        >
+          {dates.map((iso) => (
+            <span
+              key={iso}
+              className="bg-muted flex items-center gap-0.5 rounded-full py-0.5 pr-0.5 pl-2 tabular-nums"
             >
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        {dates.length === 0 && <span className="text-muted-foreground mr-1">None</span>}
-        <form onSubmit={submit} className="flex items-center gap-1">
-          <Input
-            type="date"
-            aria-label="New day off"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            className="h-7 w-36 text-[12px]"
-          />
-          <Button type="submit" size="xs" variant="outline" disabled={!draft || save.isPending}>
-            Add
-          </Button>
-        </form>
-      </div>
-    </Group>
+              {formatDate(parseDay(iso), true)}
+              <Button
+                variant="quiet"
+                size="icon-2xs"
+                type="button"
+                aria-label={`Remove day off ${iso}`}
+                disabled={save.isPending}
+                onClick={() => save.mutate(dates.filter((d) => d !== iso))}
+                className="size-4 rounded-full"
+              >
+                <X className="size-3" />
+              </Button>
+            </span>
+          ))}
+          {dates.length === 0 && <span className="text-muted-foreground mr-1">None</span>}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button size="xs" variant="ghost">
+                <Plus className="size-3" />
+                Add days
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-60 p-2">
+              <DayGrid label="Days off" chosen={chosen} disabled={save.isPending} onPick={toggle} />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </Panel>
+    </Listing>
   )
 }
 
@@ -587,8 +657,13 @@ function TimeOffList({ person }: { person: Person }) {
     onError: toastError,
   })
   const remove = useMutation({
-    mutationFn: (offId: string) => removeTimeOff(person.id, offId),
-    onSuccess: replace,
+    mutationFn: (off: TimeOff) => removeTimeOff(person.id, off.id),
+    onSuccess: (saved, off) => {
+      replace(saved)
+      toastUndo(`${person.name} is no longer away`, () => {
+        addTimeOff(person.id, { start: off.start, end: off.end }).then(replace, toastError)
+      })
+    },
     onError: toastError,
   })
   const valid = Boolean(span.start && span.end) && span.end >= span.start
@@ -597,7 +672,7 @@ function TimeOffList({ person }: { person: Person }) {
     if (valid) add.mutate()
   }
   return (
-    <div className="flex flex-wrap items-center gap-1 text-[12px]">
+    <div className="flex flex-wrap items-center gap-1 text-caption">
       <span className="text-muted-foreground mr-1">Time off</span>
       {person.off.map((off) => (
         <span
@@ -605,54 +680,43 @@ function TimeOffList({ person }: { person: Person }) {
           className="bg-muted flex items-center gap-0.5 rounded-full py-0.5 pr-0.5 pl-2 tabular-nums"
         >
           {offDates(off)}
-          <button
+          <Button
+            variant="quiet"
+            size="icon-2xs"
             type="button"
             aria-label={`Remove time off ${offDates(off)} of ${person.name}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(off.id)}
-            className="text-muted-foreground hover:text-foreground rounded-full p-0.5"
+            onClick={() => remove.mutate(off)}
+            className="size-4 rounded-full"
           >
             <X className="size-3" />
-          </button>
+          </Button>
         </span>
       ))}
-      {person.off.length === 0 && !adding && <span className="text-muted-foreground">None</span>}
-      {adding ? (
-        <form onSubmit={submit} className="flex items-center gap-1">
-          <Input
-            type="date"
-            aria-label={`${person.name} is away from`}
-            value={span.start}
-            onChange={(event) => setSpan({ ...span, start: event.target.value })}
-            className="h-7 w-36 text-[12px]"
-          />
-          <span className="text-muted-foreground">–</span>
-          <Input
-            type="date"
-            aria-label={`${person.name} is away until`}
-            value={span.end}
-            min={span.start || undefined}
-            onChange={(event) => setSpan({ ...span, end: event.target.value })}
-            className="h-7 w-36 text-[12px]"
-          />
-          <Button type="submit" size="xs" variant="outline" disabled={!valid || add.isPending}>
-            Add
+      {person.off.length === 0 && <span className="text-muted-foreground">None</span>}
+      <Popover open={adding} onOpenChange={setAdding}>
+        <PopoverTrigger asChild>
+          <Button size="xs" variant="ghost" aria-label={`Add time off for ${person.name}`}>
+            <Plus className="size-3" />
+            Time off
           </Button>
-          <Button type="button" size="xs" variant="ghost" onClick={() => setAdding(false)}>
-            Cancel
-          </Button>
-        </form>
-      ) : (
-        <Button
-          size="xs"
-          variant="ghost"
-          aria-label={`Add time off for ${person.name}`}
-          onClick={() => setAdding(true)}
-        >
-          <Plus className="size-3" />
-          Time off
-        </Button>
-      )}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-66 p-3">
+          <form onSubmit={submit} className="flex flex-col gap-2">
+            <DayFields
+              value={span}
+              onChange={setSpan}
+              labels={{
+                start: `${person.name} is away from`,
+                end: `${person.name} is away until`,
+              }}
+            />
+            <Button type="submit" disabled={!valid || add.isPending}>
+              Add
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }
@@ -689,7 +753,7 @@ function Draft({
       onChange={(event) => setDraft(event.target.value)}
       onBlur={save}
       onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-      className={cn('h-8 flex-1', className)}
+      className={cn(QUIET, className)}
       {...rest}
     />
   )

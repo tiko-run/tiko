@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils'
 
 // One look for the shown code and the field over it, so the caret sits on its letters.
 const CODE_TEXT =
-  'm-0 py-3 pr-3 font-mono text-[13px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]'
+  'm-0 py-3 pr-3 font-mono text-ui leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]'
 
 type Highlighter = typeof import('@/canvas/code/highlight')
 
@@ -259,8 +259,8 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
       {selected && !readOnly && <WidthGrips />}
       <div
         className={cn(
-          'bg-card text-card-foreground overflow-hidden rounded-md border shadow-sm',
-          selected && 'ring-primary ring-2',
+          'lifts lifts-large surface-resting overflow-hidden rounded-md',
+          selected && 'outline-primary outline-1',
         )}
       >
         <div className="text-muted-foreground flex h-8 items-center gap-1 border-b px-1.5 text-xs">

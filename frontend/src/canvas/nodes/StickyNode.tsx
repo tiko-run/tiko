@@ -11,6 +11,7 @@ import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
 import type { StickyNode as StickyNodeType } from '@/canvas/types'
 import { Pile, STACK } from '@/canvas/stack'
+import { useArrival } from '@/canvas/arrive'
 import { cn } from '@/lib/utils'
 import { ReadOnlyContext, useReadOnly } from '@/canvas/readonly'
 import { useInVote } from '@/voting/useVoting'
@@ -46,6 +47,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
   useLayoutEffect(fit, [fit, data.text, data.markdown, data.bold, width, height])
 
   useTurnedHandles(id, data.rotation)
+  useArrival(id, box)
 
   const block = useCallback(() => setBlocked((n) => n + 1), [])
 
@@ -64,11 +66,11 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
         {data.stack && <Pile color={data.color} opacity={data.opacity} />}
         <div
           ref={box}
-          data-align={data.align}
+          data-text-align={data.align}
           title={data.stack && !boardReadOnly ? 'Drag to take a note' : undefined}
           className={cn(
-            'relative h-full w-full rounded-md p-3 leading-[1.35]',
-            selected && 'ring-primary ring-2',
+            'lifts relative h-full w-full rounded-md p-3 leading-[1.35]',
+            selected && 'outline-primary outline-1',
           )}
           style={{
             background: faded(`var(--sticky-${data.color})`, data.opacity),

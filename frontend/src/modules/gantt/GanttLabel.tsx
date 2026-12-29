@@ -8,6 +8,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useContext, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { Task } from '@/api/tasks'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -232,7 +233,7 @@ export function GanttLabel({
         <span
           title={`${progress.done} of ${progress.total} done`}
           className={cn(
-            'text-muted-foreground shrink-0 pl-1 text-[12px] tabular-nums',
+            'text-muted-foreground shrink-0 pl-1 text-caption tabular-nums',
             progress.done === progress.total && 'text-status-done-foreground font-medium',
           )}
         >
@@ -269,15 +270,16 @@ function RowAction({
   onClick: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
-    <button
+    <Button
+      variant="quiet"
+      size="icon-2xs"
       type="button"
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="text-muted-foreground hover:text-foreground rounded-sm p-0.5"
     >
       <Icon className="size-3.5" />
-    </button>
+    </Button>
   )
 }
 
@@ -294,7 +296,7 @@ function FlagMark({ flags, count }: { flags: Flags; count: boolean }) {
       title={text}
       data-flag={kind}
       className={cn(
-        'flex shrink-0 items-center gap-0.5 pl-1 text-[12px] font-medium tabular-nums',
+        'flex shrink-0 items-center gap-0.5 pl-1 text-caption font-medium tabular-nums',
         kind === 'blocker' ? 'text-destructive' : 'text-warning',
       )}
     >

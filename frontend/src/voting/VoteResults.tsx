@@ -9,6 +9,7 @@ import {
   type Round,
   type VotesOverview,
 } from '@/api/votes'
+import { Confirm } from '@/components/Confirm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toastError } from '@/lib/toast'
@@ -49,20 +50,21 @@ export function VoteResults({
   })
   const round = lookup.data
   const [renaming, setRenaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const reread = () => client.invalidateQueries({ queryKey: votesKey(boardId) })
 
   return (
     <div
       role="region"
       aria-label="Vote results"
-      className="bg-card absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col rounded-lg border shadow-md"
+      className="surface-chrome absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col"
     >
       <div className="flex items-center gap-1 border-b p-2">
         {roundId !== null && (
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="All votes"
+            aria-label="Past votes"
             onClick={() => onPick(null)}
           >
             <ChevronLeft />
@@ -89,7 +91,7 @@ export function VoteResults({
           </form>
         ) : (
           <span className="flex-1 truncate px-1 text-sm font-semibold">
-            {roundId === null ? 'Votes' : (round?.name ?? '…')}
+            {roundId === null ? 'Past votes' : (round?.name ?? '…')}
           </span>
         )}
         {round?.can_manage && roundId !== null && !renaming && (
@@ -106,12 +108,7 @@ export function VoteResults({
               size="icon-xs"
               variant="ghost"
               aria-label="Delete vote"
-              onClick={() =>
-                deleteRound(boardId, round.id).then(() => {
-                  onPick(null)
-                  void reread()
-                }, toastError)
-              }
+              onClick={() => setDeleting(true)}
             >
               <Trash2 />
             </Button>
@@ -135,6 +132,24 @@ export function VoteResults({
           </div>
         ) : null}
       </div>
+      {round && (
+        <Confirm
+          open={deleting}
+          onOpenChange={setDeleting}
+          title="Delete this vote?"
+          action="Delete vote"
+          destructive
+          onConfirm={() =>
+            deleteRound(boardId, round.id).then(() => {
+              onPick(null)
+              void reread()
+            }, toastError)
+          }
+        >
+          The results of "{round.name}" are gone for everyone and cannot be brought back. The
+          elements stay on the board.
+        </Confirm>
+      )}
     </div>
   )
 }
@@ -150,23 +165,25 @@ function Past({
   if (!past.length)
     return (
       <p className="text-muted-foreground p-2 text-sm">
-        No votes yet. Select notes or cards and press Vote in the bar above them.
+        No votes yet. Select notes or cards and pick Start a vote.
       </p>
     )
   return (
     <ul className="flex flex-col">
       {past.map((round) => (
         <li key={round.id}>
-          <button
+          <Button
+            variant="row"
+            size="row"
             type="button"
-            className="hover:bg-accent flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+            className="items-baseline"
             onClick={() => onPick(round.id)}
           >
             <span className="flex-1 truncate">{round.name}</span>
             <span className="text-muted-foreground shrink-0 text-xs">
               {dateFormat.format(new Date(round.started_at))} · {round.voted_count} voted
             </span>
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -196,10 +213,12 @@ function Ranking({
           const here = exists(row.element)
           return (
             <li key={row.element}>
-              <button
+              <Button
+                variant="row"
+                size="row"
                 type="button"
                 disabled={!here}
-                className="hover:bg-accent flex w-full flex-col gap-1 rounded-md px-2 py-1.5 text-left disabled:hover:bg-transparent"
+                className="flex-col items-stretch gap-1 disabled:hover:bg-transparent"
                 onClick={() => onFly(row.element)}
               >
                 <span className="flex items-baseline gap-2 text-sm">
@@ -225,7 +244,7 @@ function Ranking({
                       .join(', ')}
                   </span>
                 )}
-              </button>
+              </Button>
             </li>
           )
         })}

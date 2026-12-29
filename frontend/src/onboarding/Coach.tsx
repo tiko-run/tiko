@@ -54,7 +54,10 @@ const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
   },
   timer_list: {
     hints: [{ anchor: 'timer-list', text: 'Click here to see every reminder on the board.' }],
-    fallback: { anchor: 'main-menu', text: 'Open the main menu and pick Reminders.' },
+    fallback: {
+      anchor: 'tool-more',
+      text: 'Set a reminder first. The list then opens from the clock at the top right.',
+    },
   },
   gantt_task: {
     hints: [
@@ -64,13 +67,6 @@ const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
         text: 'Drag a card onto the chart, or click Add on it and type a task key or a plain task.',
       },
     ],
-  },
-  focus: {
-    hints: [{ anchor: 'focus-start', text: 'Press Start. You can pause any time.' }],
-    fallback: {
-      anchor: 'main-menu',
-      text: 'Turn on Focus timer in the main menu, then press Start.',
-    },
   },
 }
 
@@ -98,7 +94,7 @@ function hintsFor(item: Exclude<Item, 'tracker'>): Hint[] {
 }
 
 function place(target: HTMLElement | null): CSSProperties {
-  // Without a control to point at, the hint sits just above About, in sight but clear of the
+  // Without a control to point at, the hint sits just above Help, in sight but clear of the
   // board's middle where the person clicks and of the toolbar's popovers.
   if (!target) return { bottom: 72, left: 16 }
   const box = target.getBoundingClientRect()
@@ -212,7 +208,8 @@ export default function Coach({
     <div
       role="status"
       aria-live="polite"
-      className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 fixed z-50 flex items-start gap-2 rounded-lg border p-3 text-[13px] shadow-md motion-reduce:animate-none"
+      className="surface-overlay motion-overlay fixed z-50 flex items-start gap-2 p-3 text-ui"
+      data-state="open"
       style={{ ...style, width: WIDTH }}
     >
       {done ? (

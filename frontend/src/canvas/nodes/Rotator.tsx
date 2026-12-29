@@ -156,7 +156,7 @@ function Spots({ id, rotation }: { id: string; rotation: number }) {
           // By the pointer, where the eye already is: it never covers the element's text.
           <div
             className={cn(
-              'pointer-events-none fixed z-50 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums shadow-sm',
+              'pointer-events-none fixed z-50 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums shadow-raised',
               onMagnet(rotation)
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-foreground text-background',

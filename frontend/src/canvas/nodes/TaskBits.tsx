@@ -1,3 +1,5 @@
+import { useToday } from '@/calendar/useToday'
+import { parseDay } from '@/modules/gantt/timeline'
 import { createContext, useContext } from 'react'
 import {
   Bookmark,
@@ -69,7 +71,7 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
   'pull request': GitPullRequest,
 }
 
-/** The instance's own icons by lowercased type name, from Settings → Task source. */
+/** The instance's own icons by lowercased type name, from Settings → Tracker. */
 export const TypeIconsContext = createContext<Record<string, string>>({})
 
 // Own keys only: a type or a saved icon named like `constructor` must not find Object's.
@@ -89,21 +91,40 @@ export function TypeIcon({ typeName }: { typeName: string }) {
   return <Icon aria-label={typeName || 'Issue'} className="size-3.5 shrink-0" strokeWidth={1.75} />
 }
 
-const LOZENGE = {
-  new: 'bg-status-new text-status-new-foreground',
-  indeterminate: 'bg-status-progress text-status-progress-foreground',
-  done: 'bg-status-done text-status-done-foreground',
+const DOT = {
+  new: 'bg-status-new-dot',
+  indeterminate: 'bg-status-progress-dot',
+  done: 'bg-status-done-dot',
 }
 
+/** The status as the tracker names it, with a dot in the color of its category. */
 export function StatusLozenge({ task }: { task: Task }) {
   return (
-    <span
-      className={cn(
-        'inline-block rounded-[3px] px-1 align-[1px] text-[11px] leading-4 font-semibold tracking-[0.04em] whitespace-nowrap uppercase',
-        LOZENGE[task.status_category],
-      )}
-    >
+    <span className="inline-block text-caption leading-4 font-medium whitespace-nowrap">
+      <span
+        aria-hidden
+        className={cn(
+          'mr-1 inline-block size-2 rounded-full transition-colors duration-(--motion-slow)',
+          DOT[task.status_category],
+        )}
+      />
       {task.status_name}
+    </span>
+  )
+}
+
+/** How late an open task is; nothing until its due day has passed. */
+export function Overdue({ task }: { task: Task }) {
+  return task.due && task.status_category !== 'done' ? <DaysLate due={task.due} /> : null
+}
+
+// Apart, so only cards with a due day keep an eye on the date.
+function DaysLate({ due }: { due: string }) {
+  const days = useToday() - parseDay(due)
+  if (days < 1) return null
+  return (
+    <span className="text-destructive ml-1.5 text-caption font-medium whitespace-nowrap tabular-nums">
+      {days === 1 ? '1 day late' : `${days} days late`}
     </span>
   )
 }

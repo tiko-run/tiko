@@ -4,7 +4,7 @@ import '@/onboarding/tour.css'
 import { formatShortcut, type ShortcutId } from '@/lib/shortcuts'
 import { LOOPS } from '@/onboarding/loops'
 
-export type StepId = 'welcome' | 'add' | 'search' | 'timer' | 'gantt' | 'focus' | 'arrange'
+export type StepId = 'welcome' | 'add' | 'search' | 'timer' | 'gantt' | 'arrange'
 
 type Step = {
   id: StepId
@@ -46,16 +46,10 @@ export const STEPS: Step[] = [
     text: `Add a Gantt chart from <b>+</b> and drag cards onto it. Bars keep the live status. ${key('module')}`,
   },
   {
-    id: 'focus',
-    anchor: 'focus',
-    title: 'Focus with music',
-    text: 'A pomodoro timer with music. Start a session, skip a track or add your own.',
-  },
-  {
     id: 'arrange',
-    anchor: 'about',
+    anchor: 'help',
     title: 'Arrange it your way',
-    text: `Group cards with frames, notes and arrows. ${key('help')} shows every shortcut. Run this tour again from About.`,
+    text: `Group cards with frames, notes and arrows. ${key('help')} shows every shortcut. Run this tour again from Help.`,
   },
 ]
 

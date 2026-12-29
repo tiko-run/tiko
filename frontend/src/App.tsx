@@ -11,11 +11,13 @@ import { NewPassword } from '@/auth/NewPassword'
 import { SignIn } from '@/auth/SignIn'
 import { SettingsDialog } from '@/settings/SettingsDialog'
 import { PrefixDialog } from '@/canvas/PrefixDialog'
-import { AboutButton } from '@/board/AboutButton'
-import { GettingStarted } from '@/onboarding/GettingStarted'
+import { Opening } from '@/board/Opening'
+import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
 import { UpdatedNotice } from '@/board/UpdateProgress'
 import { FocusCapsule } from '@/focus/FocusCapsule'
+import { useBoardLayer, useBoardMove } from '@/lib/board-transition'
+import { cn } from '@/lib/utils'
 import { useFocusVisible } from '@/focus/store'
 import { NoAccess } from '@/board/NoAccess'
 import { TopBar } from '@/board/TopBar'
@@ -51,8 +53,9 @@ function reloadOnce(error: unknown): Promise<never> {
 }
 
 // xyflow needs the DOM, so the canvas is loaded only in the browser, never in prerender.
+const loadCanvas = () => import('@/canvas/Canvas')
 const Canvas = lazy(() =>
-  import('@/canvas/Canvas').then((module) => {
+  loadCanvas().then((module) => {
     try {
       sessionStorage.removeItem(RELOADED)
     } catch {
@@ -129,6 +132,14 @@ export default function App() {
   useEffect(() => {
     if (current) opened.current.add(current.id)
   }, [current])
+  const layer = useRef<HTMLDivElement>(null)
+  const moving = useBoardMove().phase !== 'still'
+  useBoardLayer(layer, current?.id)
+  // Home gets the canvas ready, so a board opens at once.
+  const atHome = !boardId && !!mine
+  useEffect(() => {
+    if (atHome) void loadCanvas().catch(() => {})
+  }, [atHome])
   const missing = !!boardId && !!boards.data && !current && !boards.isFetching
 
   useEffect(() => {
@@ -241,6 +252,16 @@ export default function App() {
   }
 
   const error = auth.error ?? boards.error
+  const help = (home: boolean) => (
+    <div
+      className={cn(
+        'absolute bottom-4 left-4 z-10',
+        home ? 'md:bottom-0 md:left-0' : 'max-sm:bottom-20',
+      )}
+    >
+      <HelpButton flat={home} admin={serverAdmin} demo={!!auth.data?.me?.demo_expires_at} />
+    </div>
+  )
 
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
@@ -253,23 +274,26 @@ export default function App() {
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
-      {current && (
-        <Suspense fallback={<Skeleton className="absolute inset-0 rounded-none" />}>
-          <Canvas key={current.id} boardId={current.id} />
-        </Suspense>
+      {/* Home lies under a board only while one opens out of it or folds back into it. */}
+      {mine && others && (!boardId || (current && moving)) && (
+        <>
+          <Home boards={mine} others={others} />
+          <TopBar boards={mine} others={others} />
+          {help(true)}
+        </>
       )}
-      {mine && others && !boardId && <Home boards={mine} others={others} />}
-      {missing && <NoAccess />}
-      {mine && others && (!boardId || current) && (
-        <TopBar boards={mine} others={others} current={current} renameOnOpen={renameOnOpen} />
-      )}
-      {signedIn && focusVisible && <FocusCapsule />}
-      {signedIn && (
-        <div className="absolute bottom-4 left-4 z-10 flex items-end gap-2">
-          <AboutButton admin={serverAdmin} />
-          <GettingStarted demo={!!auth.data?.me?.demo_expires_at} />
+      {current && mine && others && (
+        <div ref={layer} className="bg-background absolute inset-0 z-10 overflow-hidden">
+          <Suspense fallback={<Opening board={current.id} />}>
+            <Canvas key={current.id} boardId={current.id} />
+          </Suspense>
+          <TopBar boards={mine} others={others} current={current} renameOnOpen={renameOnOpen} />
+          {help(false)}
         </div>
       )}
+      {missing && <NoAccess />}
+      {signedIn && missing && help(false)}
+      {signedIn && focusVisible && <FocusCapsule />}
       {signedIn && <UpdatedNotice />}
       {serverAdmin && <UpdateBanner />}
       {signedIn && <SettingsDialog />}
