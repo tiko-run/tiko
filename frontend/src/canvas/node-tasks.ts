@@ -1,4 +1,6 @@
-import type { TaskLink } from '@/canvas/tasks-context'
+import type { Task } from '@/api/tasks'
+import { hiddenIds } from '@/canvas/hidden'
+import { taskRef, type TaskLink } from '@/canvas/tasks-context'
 import type { AppNode } from '@/canvas/types'
 import { findModule, parseContent } from '@/modules/registry'
 
@@ -30,4 +32,27 @@ export function hasMixedSources(nodes: AppNode[], defaultSource: string) {
     }
   }
   return false
+}
+
+/**
+ * Refs of the tasks a module that draws the whole board shows, as one string that stays equal
+ * while elements only move. Empty when no such module is on the board. What a frame hides is
+ * left out: the calendar must not give it away. So are the tasks such a module holds itself:
+ * they belong to it alone, and another one must not lose them when they leave the first.
+ */
+export function boardRefs(nodes: AppNode[]) {
+  const drawsAll = (n: AppNode) =>
+    n.type === 'module' && Boolean(findModule(n.data.kind)?.boardTasks)
+  if (!nodes.some(drawsAll)) return ''
+  const hidden = hiddenIds(nodes)
+  const refs = nodes
+    .filter((n) => !hidden.has(n.id) && !drawsAll(n))
+    .flatMap((n) => nodeTasks(n).map(taskRef))
+  return [...new Set(refs)].join('\n')
+}
+
+/** The tasks behind `boardRefs`, each once however many cards and rows point at it. */
+export function tasksOf(refs: string, tasks: Record<string, Task>): Task[] {
+  if (!refs) return []
+  return [...new Set(refs.split('\n').flatMap((ref) => tasks[ref] ?? []))]
 }

@@ -1,0 +1,92 @@
+import { Undo2, X } from 'lucide-react'
+import type { CSSProperties, PointerEvent, ReactNode } from 'react'
+import type { Task } from '@/api/tasks'
+import type { CalendarEdit, Press } from '@/calendar/edit'
+import { trackerDays } from '@/calendar/grid'
+import { PlanDays } from '@/calendar/PlanDays'
+import type { Plan } from '@/calendar/settings'
+import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { taskRef } from '@/canvas/tasks-context'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { formatSpan } from '@/modules/gantt/timeline'
+
+/** What every list and grid of the calendar passes to its tasks. */
+export type Chips = {
+  /** The chip whose mini-card is open. */
+  open: string | null
+  onOpen: (chip: string | null) => void
+  plan: Plan
+  edit?: CalendarEdit
+  press: (event: PointerEvent, press: Press) => void
+  wasDrag: () => boolean
+}
+
+type Props = {
+  chips: Chips
+  /** Tells apart the same task in two places. */
+  id: string
+  task: Task
+  label: string
+  onPointerDown?: (event: PointerEvent) => void
+  className: string
+  style?: CSSProperties
+  children: ReactNode
+}
+
+/** A task in the calendar; a click opens the mini-card its card on the board has. */
+export function TaskChip({ chips, id, task, label, children, ...button }: Props) {
+  const { open, onOpen, plan, edit, wasDrag } = chips
+  const days = plan[taskRef(task)]
+  const shown = days ?? trackerDays(task)
+  const unplan = edit?.unplanOf(task)
+  const remove = edit?.removeOf(task)
+  return (
+    <Popover open={open === id} onOpenChange={(next) => onOpen(next ? id : null)}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          onClickCapture={(event) => {
+            if (!wasDrag()) return
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          {...button}
+        >
+          {children}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 p-3">
+        <CardDetails
+          task={task}
+          planned={days && formatSpan(days)}
+          actions={
+            <div className="-ml-2.5 flex">
+              {unplan && (
+                <Button variant="ghost" size="sm" onClick={unplan}>
+                  <Undo2 strokeWidth={1.75} />
+                  {task.start || task.due ? 'Tracker dates' : 'Clear days'}
+                </Button>
+              )}
+              {remove && (
+                <Button variant="ghost" size="sm" onClick={remove}>
+                  <X strokeWidth={1.75} />
+                  Remove
+                </Button>
+              )}
+            </div>
+          }
+        />
+        {edit && shown && (
+          <PlanDays
+            key={`${shown.start}:${shown.end}`}
+            days={shown}
+            onPlan={(next) => edit.onPlan(task, next)}
+          />
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}

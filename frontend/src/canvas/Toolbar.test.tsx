@@ -179,7 +179,7 @@ test('the toolbar keeps eight buttons; the rest is under + by name', async () =>
   ])
   openMore()
   const names = screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))
-  expect(names).toEqual(['Gantt', 'Reminder', 'Image', 'Sticker', 'Code'])
+  expect(names).toEqual(['Gantt', 'Calendar', 'Reminder', 'Image', 'Sticker', 'Code'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Gantt' }))
   expect(onAddModule).toHaveBeenCalledWith('gantt')
   await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())

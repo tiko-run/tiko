@@ -25,6 +25,9 @@ export function indexTasks(tasks: Record<string, Task>, defaultSource: string) {
 // Snapshots live outside node data so a refresh never rewrites the board doc.
 export const TasksContext = createContext<Record<string, Task>>({})
 
+/** Each task of the board's cards and Gantts once, for modules that draw them all; else empty. */
+export const BoardTasksContext = createContext<Task[]>([])
+
 export function useTask(link: TaskLink): Task | undefined {
   return useContext(TasksContext)[taskRef(link)]
 }

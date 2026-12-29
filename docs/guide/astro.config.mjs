@@ -129,6 +129,7 @@ export default defineConfig({
                         'gantt/working-time',
                       ],
                     },
+                    'calendar',
                     'focus-and-reminders',
                   ],
                 },

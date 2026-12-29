@@ -100,7 +100,8 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
       <div
         className={cn(
           'nodrag nopan relative min-h-0 flex-1 cursor-default',
-          readOnly && 'pointer-events-none overflow-hidden',
+          readOnly && 'overflow-hidden',
+          readOnly && !def?.viewerUse && 'pointer-events-none',
         )}
       >
         {view && def ? (

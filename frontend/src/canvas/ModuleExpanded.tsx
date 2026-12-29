@@ -100,7 +100,12 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
             className="no-scrollbar absolute inset-0 overflow-auto outline-none"
           >
             {/* A viewer scrolls the plan but cannot change it. */}
-            <div className={cn('w-max min-w-full', readOnly && 'pointer-events-none')}>
+            <div
+              className={cn(
+                'w-max min-w-full',
+                readOnly && !def.viewerUse && 'pointer-events-none',
+              )}
+            >
               {scroller && (
                 <ExpandedContext.Provider value>
                   <def.View
