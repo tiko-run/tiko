@@ -6,7 +6,7 @@
 // the second after the gesture, `open` ms until the first text. `work` is the longest piece of
 // work on the main thread in ms and `over8` how many took over 8 ms, a frame at 120 Hz: a bench
 // runs at 60 Hz and does not see those as slow frames, a hand feels them as cogs. Exits with 1
-// when a frame is over LIMIT (33 ms) or the work of a pan over WORK (20 ms).
+// when a frame, of the gesture or of the second after it, is over LIMIT (33 ms) or the work of a pan over WORK (20 ms).
 // Playwright comes from the folder it runs in, not from the repository:
 //   cd "$(mktemp -d)" && npm i playwright && npx playwright install chromium
 //   BASE=http://localhost:3000 PASSWORD=<admin> node <repo>/scripts/load/zoom/bench.mjs '<seed.py output>'
@@ -77,13 +77,14 @@ const recorded = (page) =>
     return window.__gaps.slice(1);
   });
 
-const zoomOf = (page) =>
-  page.evaluate(
-    () =>
-      new DOMMatrix(
-        document.querySelector(".react-flow__viewport").style.transform,
-      ).a,
-  );
+const viewOf = (page) =>
+  page.evaluate(() => {
+    const { a, e, f } = new DOMMatrix(
+      document.querySelector(".react-flow__viewport").style.transform,
+    );
+    return { zoom: a, x: e, y: f };
+  });
+const zoomOf = async (page) => (await viewOf(page)).zoom;
 
 let failed = false;
 for (const [name, id] of Object.entries(boards)) {
@@ -117,6 +118,7 @@ for (const [name, id] of Object.entries(boards)) {
       transferMode: "ReportEvents",
       traceConfig: { includedCategories: ["devtools.timeline", "toplevel"] },
     });
+    const before = await viewOf(page);
     await record(page);
     let low = zoom;
     const steps = pan
@@ -162,12 +164,16 @@ for (const [name, id] of Object.entries(boards)) {
     const after = await recorded(page);
     // A tour or a dialog over the board would swallow the wheel and pass with perfect frames.
     if (!pan && low === zoom) throw new Error("the board did not zoom");
-    if (pan && (await zoomOf(page)) !== zoom)
-      throw new Error("a swipe zoomed the board");
+    const now = await viewOf(page);
+    if (pan && now.zoom !== zoom) throw new Error("a swipe zoomed the board");
+    // The swipes do not add up to zero, so a board that took them is elsewhere.
+    if (pan && Math.hypot(now.x - before.x, now.y - before.y) < 100)
+      throw new Error("the board did not move");
     const total = gaps.reduce((a, b) => a + b, 0);
     const max = Math.round(Math.max(...gaps));
+    const settle = Math.round(Math.max(...after));
     const longest = Math.round(Math.max(...work));
-    if (max > LIMIT + 1 || (pan && longest > WORK)) failed = true;
+    if (Math.max(max, settle) > LIMIT + 1 || (pan && longest > WORK)) failed = true;
     console.log(
       JSON.stringify({
         board: name,
@@ -177,7 +183,7 @@ for (const [name, id] of Object.entries(boards)) {
         slow: gaps.filter((gap) => gap > LIMIT + 1).length,
         work: longest,
         over8: work.filter((ms) => ms > 8).length,
-        settle: Math.round(Math.max(...after)),
+        settle,
         open,
         low: Number(low.toFixed(2)),
         dom: await page.evaluate(
