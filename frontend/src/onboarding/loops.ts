@@ -56,15 +56,6 @@ export const LOOPS: Record<StepId, string> = {
     ${card('DEMO-12', 'Retry payments', 'story', ' tl-dragged', '--x:24px;--y:142px')}
   </div>`,
 
-  focus: `<div class="tl-art tl-focus">
-    <div class="tl-capsule">
-      <span class="tl-play"></span>
-      <b>24:59</b>
-      <span class="tl-eq"><i></i><i></i><i></i><i></i></span>
-    </div>
-    <div class="tl-track"><span>Rain on the window</span><i></i></div>
-  </div>`,
-
   arrange: `<div class="tl-art tl-arrange">
     <div class="tl-fr"><b>Ideas</b></div>
     <i class="tl-st yellow">Split the cron</i>

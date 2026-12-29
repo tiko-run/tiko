@@ -65,13 +65,6 @@ const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
       },
     ],
   },
-  focus: {
-    hints: [{ anchor: 'focus-start', text: 'Press Start. You can pause any time.' }],
-    fallback: {
-      anchor: 'main-menu',
-      text: 'Turn on Focus timer in the main menu, then press Start.',
-    },
-  },
 }
 
 // Long enough to read the check and see the confetti land before the hint goes.
@@ -212,7 +205,8 @@ export default function Coach({
     <div
       role="status"
       aria-live="polite"
-      className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 fixed z-50 flex items-start gap-2 rounded-lg border p-3 text-ui shadow-md motion-reduce:animate-none"
+      className="surface-overlay motion-overlay fixed z-50 flex items-start gap-2 p-3 text-ui"
+      data-state="open"
       style={{ ...style, width: WIDTH }}
     >
       {done ? (

@@ -65,7 +65,7 @@ test('says done when the item is done, then goes', () => {
 test('another item being done does not end it', () => {
   board()
   render(<Coach item="set_timer" onClose={() => {}} />)
-  act(() => didOnboarding('focus'))
+  act(() => didOnboarding('add_card'))
   expect(screen.getByRole('status')).toHaveTextContent('Click +, or press R.')
 })
 

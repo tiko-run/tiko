@@ -325,80 +325,6 @@
 }
 
 /* Focus: the capsule counts down while music plays. */
-.tl-capsule {
-  position: absolute;
-  left: 50%;
-  top: 34px;
-  display: grid;
-  grid-template-columns: 32px 1fr 32px;
-  align-items: center;
-  width: 220px;
-  height: 52px;
-  margin-left: -110px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 26px 26px 12px 12px;
-  background: linear-gradient(
-    110deg,
-    color-mix(in oklch, var(--primary) 18%, var(--card)),
-    var(--card) 60%
-  );
-  background-size: 200% 100%;
-  animation: tl-drift 9s ease-in-out infinite alternate;
-}
-.tl-capsule b {
-  font-family: var(--font-mono);
-  font-size: 20px;
-  font-weight: 600;
-  text-align: center;
-}
-.tl-play {
-  justify-self: start;
-  width: 0;
-  height: 0;
-  border-top: 7px solid transparent;
-  border-bottom: 7px solid transparent;
-  border-left: 11px solid var(--primary);
-}
-.tl-eq {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 16px;
-}
-.tl-eq i {
-  width: 3px;
-  height: 100%;
-  border-radius: 1px;
-  background: var(--primary);
-  transform-origin: bottom;
-  animation: tl-eq 1.1s ease-in-out infinite alternate;
-}
-.tl-eq i:nth-child(2) {
-  animation-delay: -0.4s;
-}
-.tl-eq i:nth-child(3) {
-  animation-delay: -0.8s;
-}
-.tl-eq i:nth-child(4) {
-  animation-delay: -0.2s;
-}
-.tl-track {
-  position: absolute;
-  left: 50%;
-  top: 104px;
-  width: 220px;
-  margin-left: -110px;
-  color: var(--muted-foreground);
-}
-.tl-track i {
-  display: block;
-  height: 3px;
-  margin-top: 6px;
-  border-radius: 2px;
-  background: linear-gradient(var(--primary), var(--primary)) left / 40% 100% no-repeat var(--muted);
-  animation: tl-progress 9s linear infinite;
-}
 
 /* Arrange: a note slides next to another and a guide shows when their tops line up. */
 .tl-fr {
@@ -636,27 +562,6 @@
   100% {
     opacity: 0;
     transform: translate(130px, -56px) scale(0.9);
-  }
-}
-@keyframes tl-drift {
-  to {
-    background-position: 100% 0;
-  }
-}
-@keyframes tl-eq {
-  from {
-    transform: scaleY(0.25);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-@keyframes tl-progress {
-  from {
-    background-size: 10% 100%;
-  }
-  to {
-    background-size: 90% 100%;
   }
 }
 @keyframes tl-slide {

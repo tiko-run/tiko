@@ -76,7 +76,7 @@ Drop cards onto a Gantt to get bars with live status, stages, milestones and dep
 
 ### Reminders and a focus timer
 
-Put a reminder next to a card. It goes off after a set time or when the task leaves its status. A focus timer with music sits at the top of the screen. [Reminders and focus →](https://docs.tiko.run/focus-and-reminders/)
+Put a reminder next to a card. It goes off after a set time or when the task leaves its status. Turn on the focus timer in the main menu, and it sits at the top of the screen with music. [Reminders and focus →](https://docs.tiko.run/focus-and-reminders/)
 
 [![A reminder on a card goes off when the task leaves its status, then the focus timer starts](https://media.tiko.run/readme/readme-timers.webp)](https://media.tiko.run/readme/readme-timers.mp4)
 

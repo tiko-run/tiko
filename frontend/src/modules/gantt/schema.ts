@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { currentQuarter, formatDay, today } from '@/modules/gantt/timeline'
 
+/** The width of the titles until someone drags it. */
+export const DEFAULT_LABEL = 160
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 // Mirrors MAX_REASON in backend/app/domain/modules/gantt.py, counted in code points as Python does.
@@ -15,7 +18,7 @@ export const ganttSchema = z.object({
   start: isoDate,
   end: isoDate,
   scale: z.enum(['day', 'week', 'month', 'quarter']),
-  labelWidth: z.number().default(160),
+  labelWidth: z.number().default(DEFAULT_LABEL),
   rows: z
     .array(
       z.object({
@@ -94,7 +97,7 @@ export function ganttDefaults(): GanttContent {
     start: formatDay(quarter.start),
     end: formatDay(quarter.end),
     scale: 'week',
-    labelWidth: 160,
+    labelWidth: DEFAULT_LABEL,
     rows: [],
     milestones: [],
     links: [],

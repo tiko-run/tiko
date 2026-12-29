@@ -1,13 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Circle, ListChecks } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import {
-  ITEMS,
-  saveOnboarding,
-  useOnboarding,
-  type Item,
-  type OnboardingChange,
-} from '@/api/onboarding'
+import { saveOnboarding, useOnboarding, type Item, type OnboardingChange } from '@/api/onboarding'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -15,15 +9,15 @@ import { setChecklistOpen, useChecklistOpen } from '@/onboarding/checklist-open'
 import { onOnboardingDone } from '@/onboarding/done'
 import { openSettings } from '@/settings/store'
 
+// In the order they are listed: a board shows real work only once a tracker is connected.
 const LABELS: Record<Item, string> = {
+  tracker: 'Connect your tracker',
   add_card: 'Add a task card',
   paste_link: 'Paste a task link onto the board',
   search_filter: 'Search with a filter',
   set_timer: 'Set a reminder',
   timer_list: 'Open the list of reminders',
   gantt_task: 'Put a task into a Gantt chart',
-  focus: 'Start a focus session',
-  tracker: 'Connect your tracker',
 }
 
 // Loaded on the first Show me: most people never press it.
@@ -40,7 +34,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
   const open = useChecklistOpen()
   const [coaching, setCoaching] = useState<Exclude<Item, 'tracker'> | null>(null)
   const stopCoaching = useCallback(() => setCoaching(null), [])
-  const items = ITEMS.filter((item) => !(demo && item === 'tracker'))
+  const items = (Object.keys(LABELS) as Item[]).filter((item) => !(demo && item === 'tracker'))
   const done = items.filter((item) => state?.done[item])
   const allDone = done.length === items.length
 
@@ -90,7 +84,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
   return (
     <>
       <Popover open={open} onOpenChange={setChecklistOpen}>
-        <div className="bg-card rounded-lg border p-1 shadow-md">
+        <div className="surface-chrome p-1">
           <PopoverTrigger asChild>
             <Button
               variant="ghost"
@@ -119,7 +113,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
           </div>
           <div className="bg-muted h-1 overflow-hidden rounded-full">
             <div
-              className="bg-primary h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+              className="bg-primary h-full rounded-full transition-[width] duration-(--motion-slow) motion-reduce:transition-none"
               style={{ width: `${(done.length / items.length) * 100}%` }}
             />
           </div>

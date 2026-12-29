@@ -1,11 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import type { Me } from '@/api/auth'
 import { MyTracker } from '@/settings/sections/MyTracker'
+
+const me: Me = {
+  id: 'u1',
+  username: 'ann',
+  name: 'Ann Lee',
+  role: 'admin',
+  server_admin: true,
+  workspace: null,
+}
 
 afterEach(() => vi.unstubAllGlobals())
 
-function show(tracker: Record<string, unknown>) {
+function show(tracker: Record<string, unknown>, person = me) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/me/tracker' && init?.method === 'PUT') {
       const source = JSON.parse(String(init.body)).source as string
@@ -19,7 +29,7 @@ function show(tracker: Record<string, unknown>) {
   vi.stubGlobal('fetch', fetchMock)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MyTracker />
+      <MyTracker me={person} />
     </QueryClientProvider>,
   )
   return fetchMock
@@ -48,6 +58,17 @@ test('says demo tasks need no token', async () => {
   show({ provider: 'demo', base_url: null, tokens: { jira: 'none', github: 'none' } })
   expect(await screen.findByText(/demo tasks, which need no token/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Personal access token')).toBeNull()
+})
+
+test('leads an admin from demo tasks to where Jira is chosen, and tells others who to ask', async () => {
+  const demo = { provider: 'demo', base_url: null, tokens: { jira: 'none', github: 'none' } }
+  show(demo)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Task source' }))
+  expect(new URLSearchParams(window.location.search).get('settings')).toBe('task-source')
+  cleanup()
+  show(demo, { ...me, role: 'member' })
+  expect(await screen.findByText(/ask an admin/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Open Task source' })).toBeNull()
 })
 
 test('asks to enter a token again after the URL changed', async () => {
@@ -133,7 +154,7 @@ test('lists remembered key prefixes, switches and removes them', async () => {
   vi.stubGlobal('fetch', fetchMock)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MyTracker />
+      <MyTracker me={me} />
     </QueryClientProvider>,
   )
   const group = await screen.findByRole('radiogroup', { name: 'Tracker for CORE' })

@@ -78,7 +78,7 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
         Icon: SlidersHorizontal,
         render: () => <Preferences />,
       },
-      { id: 'tracker', label: 'My tracker', Icon: Plug, render: () => <MyTracker /> },
+      { id: 'tracker', label: 'My tracker', Icon: Plug, render: (me) => <MyTracker me={me} /> },
     ],
   },
   {

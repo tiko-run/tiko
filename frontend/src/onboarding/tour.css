@@ -3,12 +3,12 @@
   width: 352px;
   max-width: calc(100vw - 32px);
   padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-dialog);
   background: var(--popover);
   color: var(--popover-foreground);
   font-family: inherit;
-  box-shadow: 0 8px 28px oklch(0.2 0.02 260 / 0.18);
+  box-shadow: var(--elevation-overlay);
 }
 .tour-popover .driver-popover-arrow {
   border-color: var(--popover);
@@ -35,13 +35,13 @@
 }
 .tour-popover .driver-popover-title {
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 .tour-popover .driver-popover-description {
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-ui);
   line-height: 1.5;
   color: var(--muted-foreground);
 }
@@ -56,7 +56,7 @@
   background: var(--muted);
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-label);
 }
 .tour-popover .driver-popover-close-btn {
   color: var(--muted-foreground);
@@ -68,7 +68,7 @@
   margin-top: 14px;
 }
 .tour-popover .driver-popover-progress-text {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--muted-foreground);
 }
 .tour-popover .driver-popover-footer button {
@@ -78,7 +78,7 @@
   background: var(--background);
   color: var(--foreground);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-ui);
   text-shadow: none;
 }
 .tour-popover .driver-popover-footer button:hover {

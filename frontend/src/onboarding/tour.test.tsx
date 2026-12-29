@@ -29,9 +29,8 @@ test('each step says it in under 25 words, without exclamation marks', () => {
 test('a step points at its anchor, or is centered when the anchor is not on screen', () => {
   document.body.innerHTML = '<button data-tour="tool-card"></button>'
   const steps = driveSteps()
-  expect(steps).toHaveLength(7)
+  expect(steps).toHaveLength(6)
   expect(steps[1].element).toBe(document.querySelector('[data-tour="tool-card"]'))
-  // The focus capsule is hidden here, so its step has no element.
   expect(steps[5].element).toBeUndefined()
   expect(steps[0].element).toBeUndefined()
 })

@@ -3,7 +3,9 @@ import { z } from 'zod'
 import { fetchJson } from '@/api/client'
 import { toastError } from '@/lib/toast'
 
+/** What the server may hold as done; `focus` is no longer on the list, but older accounts have it. */
 export const ITEMS = [
+  'tracker',
   'add_card',
   'paste_link',
   'search_filter',
@@ -11,9 +13,8 @@ export const ITEMS = [
   'timer_list',
   'gantt_task',
   'focus',
-  'tracker',
 ] as const
-export type Item = (typeof ITEMS)[number]
+export type Item = Exclude<(typeof ITEMS)[number], 'focus'>
 
 const onboardingSchema = z.object({
   tour_seen: z.boolean(),

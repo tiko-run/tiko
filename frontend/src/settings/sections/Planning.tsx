@@ -72,7 +72,7 @@ export function Planning({ me }: { me: Me }) {
         </div>
         <p className="text-muted-foreground text-ui">
           {admin
-            ? 'Off by default. Switching it off keeps every stage; the Gantt shows one bar per task until it is on again.'
+            ? 'On in a new tiko. Switching it off keeps every stage; the Gantt shows one bar per task until it is on again.'
             : 'Only an admin can switch Planning on or off.'}
         </p>
       </Group>

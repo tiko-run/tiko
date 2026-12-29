@@ -9,6 +9,7 @@ import {
   type Tracker,
 } from '@/api/settings'
 import { choosePrefix, forgetPrefix, getPrefixChoices } from '@/api/tasks'
+import type { Me } from '@/api/auth'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { toastError } from '@/lib/toast'
 import { CalDavForm } from '@/settings/sections/CalDavForm'
 import { SectionHeader } from '@/settings/sections/Section'
+import { openSettings } from '@/settings/store'
 import { didOnboarding } from '@/onboarding/done'
 import { SourceMark } from '@/sources/SourceMark'
 import { TOKEN_SOURCES, sourceLabel } from '@/sources/registry'
@@ -298,7 +300,7 @@ function KeyPrefixes({ provider }: { provider: string }) {
   )
 }
 
-export function MyTracker() {
+export function MyTracker({ me }: { me: Me }) {
   const tracker = useQuery({ queryKey: ['tracker'], queryFn: getTracker })
   return (
     <div className="flex flex-col gap-5">
@@ -313,9 +315,19 @@ export function MyTracker() {
         </Alert>
       )}
       {tracker.data?.provider === 'demo' && (
-        <p className="text-muted-foreground text-ui">
-          This tiko uses demo tasks, which need no token.
-        </p>
+        <div className="flex flex-col items-start gap-2 rounded-lg border p-3 text-ui">
+          <p>
+            This tiko shows demo tasks, which need no token.{' '}
+            {me.role === 'admin'
+              ? 'To see your Jira tasks, choose Jira in Task source.'
+              : 'To see Jira tasks, ask an admin to choose Jira in Task source.'}
+          </p>
+          {me.role === 'admin' && (
+            <Button variant="outline" size="sm" onClick={() => openSettings('task-source')}>
+              Open Task source
+            </Button>
+          )}
+        </div>
       )}
       {tracker.data?.provider === 'jira' && (
         <fieldset>

@@ -9,7 +9,6 @@ import {
   type TimerSettings,
   type TimerState,
 } from './timer'
-import { didOnboarding } from '@/onboarding/done'
 
 export interface FocusStore {
   settings: TimerSettings
@@ -25,7 +24,7 @@ const LATE_ALERT = 5_000
 function load(): FocusStore {
   const now = Date.now()
   const settings = { ...DEFAULT_SETTINGS }
-  const fresh: FocusStore = { settings, timer: initialState(settings), visible: true, now }
+  const fresh: FocusStore = { settings, timer: initialState(settings), visible: false, now }
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (!raw || typeof raw !== 'object') return fresh
@@ -107,7 +106,6 @@ export function updateTimer(
   const s = current()
   const now = Date.now()
   const timer = change(s.timer, s.settings, now)
-  if (timer.status === 'running' && s.timer.status !== 'running') didOnboarding('focus')
   set({ ...s, timer, now })
 }
 
