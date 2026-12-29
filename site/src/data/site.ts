@@ -40,7 +40,7 @@ export const FAQ = [
   },
   {
     q: 'Which trackers does tiko work with?',
-    a: 'Jira Cloud, Jira Data Center and Server, and GitHub issues and pull requests. Linear and Plane are planned. One board can mix tasks from several trackers.',
+    a: 'Jira Cloud, Jira Data Center and Server, GitHub issues and pull requests, Linear, and task lists over CalDAV, such as Nextcloud or Apple Reminders. Plane and others are planned. One board can mix tasks from several trackers.',
   },
   {
     q: 'Does tiko replace my tracker?',
@@ -71,7 +71,7 @@ export const brand = (text: string) => text.replace(/\btiko\b/g, '<b class="tiko
 export const TRACKERS = [
   { id: 'jira', name: 'Jira', live: true },
   { id: 'github', name: 'GitHub', live: true },
-  { id: 'linear', name: 'Linear' },
+  { id: 'linear', name: 'Linear', live: true },
   { id: 'gitlab', name: 'GitLab' },
   { id: 'plane', name: 'Plane' },
   { id: 'notion', name: 'Notion' },
