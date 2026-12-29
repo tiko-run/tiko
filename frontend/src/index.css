@@ -34,6 +34,10 @@
 }
 
 @theme inline {
+  /* Tailwind's own names in shadcn's files follow the roles, so a size changes in one place. */
+  --text-xs: var(--text-caption);
+  --text-sm: var(--text-body);
+  --text-base: var(--text-title);
   --shadow-raised: var(--elevation-raised);
   --shadow-chrome: var(--elevation-chrome);
   --shadow-float: var(--elevation-float);

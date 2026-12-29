@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import css from '@/index.css?raw'
+import design from '../../../DESIGN.md?raw'
 import { cn, TEXT_ROLES } from '@/lib/utils'
 
 const files = Object.entries(
@@ -25,6 +26,11 @@ const RULES: [RegExp, string][] = [
     /\btype="(date|time|datetime-local|month|week|number|range|color|checkbox|radio)"|<(select|datalist|progress|meter)\b/,
     "a control of ours, not the browser's: DateInput, DayGrid, NumberField, Select, Slider, Checkbox",
   ],
+  [
+    /MenuPrimitive\.Sub|MenuSub\b/,
+    'MenuPages: a second page of the same menu, not a menu beside it',
+  ],
+  [/\bwindow\.(alert|confirm|prompt)\(/, 'Confirm, or toastUndo for what can be put back'],
   [/from ['"]cn['"]/, "cn from '@/lib/utils', which knows the text roles"],
 ]
 
@@ -79,4 +85,25 @@ test('a plain button is Button, not one styled by hand', () => {
   expect(raw.map(([file]) => file.replace(/^\.\.\//, '').replace('.tsx', '')).sort()).toEqual(
     [...OWN_BUTTONS].sort(),
   )
+})
+
+// DESIGN.md is what people and agents read before they draw. A color changed in one place only
+// would send the next one after the old look.
+test('the colors in DESIGN.md are the ones in index.css', () => {
+  const color = design.slice(design.indexOf('## Color'), design.indexOf('## Typography'))
+  const [light, dark] = color.split('Dark theme')
+  const block = (from: string) => {
+    const start = css.indexOf(from)
+    return css.slice(start, css.indexOf('\n}', start))
+  }
+  const said = (text: string) =>
+    [...text.matchAll(/`--([a-z-]+)`[^`\n]*`(oklch\([^`]+\))`/g)].map(
+      ([, token, value]) => `--${token}: ${value}`,
+    )
+  const wrong = (text: string, theme: string) =>
+    said(text).filter((line) => !theme.includes(`${line};`))
+  expect(said(light).length).toBeGreaterThan(8)
+  expect(said(dark).length).toBeGreaterThan(8)
+  expect(wrong(light, block(':root {'))).toEqual([])
+  expect(wrong(dark, block('.dark {'))).toEqual([])
 })

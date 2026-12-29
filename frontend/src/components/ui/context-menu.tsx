@@ -2,7 +2,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Scroller } from '@/components/Scroller'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
-import { ChevronRightIcon, CheckIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
 
 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
@@ -27,10 +27,6 @@ function ContextMenuGroup({ ...props }: React.ComponentProps<typeof ContextMenuP
 
 function ContextMenuPortal({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Portal>) {
   return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />
-}
-
-function ContextMenuSub({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Sub>) {
-  return <ContextMenuPrimitive.Sub data-slot="context-menu-sub" {...props} />
 }
 
 function ContextMenuRadioGroup({
@@ -82,51 +78,6 @@ function ContextMenuItem({
       )}
       {...props}
     />
-  )
-}
-
-function ContextMenuSubTrigger({
-  className,
-  inset,
-  children,
-  ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & {
-  inset?: boolean
-}) {
-  return (
-    <ContextMenuPrimitive.SubTrigger
-      data-slot="context-menu-sub-trigger"
-      data-inset={inset}
-      className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-ui outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <ChevronRightIcon className="ml-auto" />
-    </ContextMenuPrimitive.SubTrigger>
-  )
-}
-
-function ContextMenuSubContent({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
-  return (
-    <ContextMenuPrimitive.SubContent
-      data-slot="context-menu-sub-content"
-      sideOffset={6}
-      alignOffset={-5}
-      className={cn(
-        'z-50 min-w-32 origin-(--radix-context-menu-content-transform-origin) flex flex-col overflow-hidden surface-overlay motion-overlay',
-        className,
-      )}
-      {...props}
-    >
-      <Scroller viewportClassName="overflow-x-hidden p-1">{children}</Scroller>
-    </ContextMenuPrimitive.SubContent>
   )
 }
 
@@ -246,8 +197,5 @@ export {
   ContextMenuShortcut,
   ContextMenuGroup,
   ContextMenuPortal,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuRadioGroup,
 }
