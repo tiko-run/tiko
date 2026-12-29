@@ -2,6 +2,7 @@ import { useStoreApi } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
+import { PAINTED } from '@/canvas/paint/enabled'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 // At 20% and below text is under 3 screen pixels: elements are drawn as blocks.
@@ -83,6 +84,8 @@ export function createDetail(store: Store, live: LiveView) {
 
   /** Marks what is far away for index.css. On the elements themselves: React has no part in it. */
   const skipFar = (reveal = false) => {
+    // Drawn by the GPU, elements leave empty boxes: there is nothing to skip.
+    if (PAINTED) return
     const { domNode, edgeLookup } = store.getState()
     marked = live.get()
     const mark = (element: Element, away: boolean) => {

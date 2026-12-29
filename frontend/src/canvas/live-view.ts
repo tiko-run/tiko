@@ -1,5 +1,6 @@
 import { useStore, useStoreApi, type Transform, type Viewport } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { PAINTED } from '@/canvas/paint/enabled'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 /** The board has stopped when it stood still this long. */
@@ -40,6 +41,13 @@ export function createLiveView(store: Store) {
   lift()
   let shieldTimer: ReturnType<typeof setTimeout> | undefined
   let layers: { board: HTMLElement; dots: SVGPatternElement | null } | null = null
+  let picked: { nodes: AppNode[] | null; any: boolean } = { nodes: null, any: false }
+  // Grips are drawn from the store's zoom, so with something picked it has to follow.
+  const anyPicked = () => {
+    const { nodes } = store.getState()
+    if (picked.nodes !== nodes) picked = { nodes, any: nodes.some((node) => node.selected) }
+    return picked.any
+  }
   // An element or an arrow in hand is placed by the store, also when it drags the board along.
   const held = () => {
     const { connection, userSelectionActive, paneDragging } = store.getState()
@@ -73,6 +81,16 @@ export function createLiveView(store: Store) {
     const [x, y, zoom] = view
     board.style.transform = `translate(${x}px,${y}px) scale(${zoom})`
     if (!dots) return
+    if (PAINTED) {
+      // The grid of 16 (Canvas.tsx), the way xyflow draws it.
+      const gap = String(16 * zoom)
+      dots.setAttribute('width', gap)
+      dots.setAttribute('height', gap)
+      dots.setAttribute('patternTransform', `translate(-${8 * zoom},-${8 * zoom})`)
+      dots.firstElementChild?.setAttribute('r', String(zoom / 2))
+      dots.firstElementChild?.setAttribute('cx', String(zoom / 2))
+      dots.firstElementChild?.setAttribute('cy', String(zoom / 2))
+    }
     dots.setAttribute('x', String(x % dots.width.baseVal.value))
     dots.setAttribute('y', String(y % dots.height.baseVal.value))
   }
@@ -89,7 +107,7 @@ export function createLiveView(store: Store) {
     move({ x, y, zoom }: Viewport) {
       const zoomed = zoom !== view[2]
       view = [x, y, zoom]
-      if (zoomed || held()) flush()
+      if (held() || (zoomed && (!PAINTED || anyPicked()))) flush()
       else {
         draw()
         clearTimeout(timer)

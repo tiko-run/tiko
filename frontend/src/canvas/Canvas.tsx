@@ -23,6 +23,9 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Code } from 'lucide-react'
 import { LiveViewContext, useCreateLiveView } from '@/canvas/live-view'
+import { paintedView, useStage } from '@/canvas/paint/PaintedNode'
+import { StageContext } from '@/canvas/paint/stage'
+import { useTask } from '@/canvas/tasks-context'
 import { viewportStarted } from '@/canvas/viewport-start'
 import { useCommands } from '@/search/commands'
 import {
@@ -237,11 +240,21 @@ import { topOverlay } from '@/lib/overlays'
 const edgeTypes = { default: TurnedEdge }
 
 const nodeTypes = {
-  task_card: withLockedView(withPresence(farView(TaskCardNode, FarCard))),
+  task_card: withLockedView(
+    withPresence(
+      paintedView(farView(TaskCardNode, FarCard), TaskCardNode, FarCard, ({ data }) =>
+        useTask(data),
+      ),
+    ),
+  ),
   frame: withLockedView(withPresence(farView(FrameNode, FarFrame))),
-  sticky: withLockedView(withPresence(farView(StickyNode, FarSticky))),
-  shape: withLockedView(withPresence(farView(ShapeNode, FarShape))),
-  text: withLockedView(withPresence(farView(TextNode, FarText))),
+  sticky: withLockedView(
+    withPresence(paintedView(farView(StickyNode, FarSticky), StickyNode, FarSticky)),
+  ),
+  shape: withLockedView(
+    withPresence(paintedView(farView(ShapeNode, FarShape), ShapeNode, FarShape)),
+  ),
+  text: withLockedView(withPresence(paintedView(farView(TextNode, FarText), TextNode, FarText))),
   code: withLockedView(withPresence(farView(CodeNode, FarCode))),
   // Far out a picture is still itself: its smallest copy is as cheap as a block.
   image: withLockedView(withPresence(farView(ImageNode, FarImage, { anyZoom: true }))),
@@ -493,6 +506,7 @@ export function BoardCanvas({
   // Other people's moves in progress; arrows and everything else placed from a node follow.
   const boardView = useCreateLiveView()
   const { detail, far } = useBoardDetail(boardView)
+  const stage = useStage(boardView)
   const [dragFrom, setDragFrom] = useState<Map<string, XYPosition> | null>(null)
   // The drop may come before React has drawn the start, so it reads this instead.
   const dragFromNow = useRef<Map<string, XYPosition> | null>(null)
@@ -1712,6 +1726,12 @@ export function BoardCanvas({
     <div
       ref={setSurfaceEl}
       className="absolute inset-0"
+      onPointerOver={(event) => {
+        const over = (event.target as Element).closest<HTMLElement>('.react-flow__node')
+        // What the pointer passes on the way to a popover or a grip stays in hand.
+        if (over || (event.target as Element).closest('.react-flow__pane'))
+          stage?.hover(over?.dataset.id ?? null)
+      }}
       onPointerMove={(event) => {
         pointer.current = { x: event.clientX, y: event.clientY }
         // The hand holds the board by a point: under the pointer it stays the same one.
@@ -2001,93 +2021,97 @@ export function BoardCanvas({
                       <FarContext.Provider value={far}>
                         <DetailContext.Provider value={detail}>
                           <LiveViewContext.Provider value={boardView}>
-                            <SelectedByContext.Provider value={live.selections}>
-                              <ModuleHostContext.Provider value={moduleHost}>
-                                <ExpandModuleContext.Provider value={setExpandedId}>
-                                  <ExpandedIdContext.Provider value={folding ? null : expandedId}>
-                                    {readOnly ? (
-                                      surface
-                                    ) : (
-                                      <CanvasContextMenu
-                                        target={menuTarget}
-                                        onPlace={placeAt}
-                                        onAddShape={(kind, point) =>
-                                          drawShape({ ...point, width: 0, height: 0 }, kind)
-                                        }
-                                        onAddSticker={(choice, point) =>
-                                          void addSticker(choice, point)
-                                        }
-                                        onAddCards={addCards}
-                                        onAddModule={addModule}
-                                        onAddImages={(files, point) => void addImages(files, point)}
-                                        actions={actions}
-                                      >
-                                        {surface}
-                                      </CanvasContextMenu>
-                                    )}
-                                    {expandedNode && (
-                                      <ModuleExpanded
-                                        node={expandedNode}
-                                        readOnly={readOnly}
-                                        onChange={(content) =>
-                                          flow.updateNodeData(expandedNode.id, { content })
-                                        }
-                                        onFold={() => setFolding(true)}
-                                        onClose={() => {
-                                          setFolding(false)
-                                          setExpandedId(null)
-                                        }}
-                                      />
-                                    )}
-                                  </ExpandedIdContext.Provider>
-                                </ExpandModuleContext.Provider>
-                              </ModuleHostContext.Provider>
-                            </SelectedByContext.Provider>
-                            {guest ? (
-                              // Timers on the board are its people's reminders: a guest sees them, nothing rings.
-                              <div ref={topOverlay} className="absolute top-4 right-4 z-10">
-                                {indicator}
-                              </div>
-                            ) : (
-                              <BoardTimers
+                            <StageContext.Provider value={stage}>
+                              <SelectedByContext.Provider value={live.selections}>
+                                <ModuleHostContext.Provider value={moduleHost}>
+                                  <ExpandModuleContext.Provider value={setExpandedId}>
+                                    <ExpandedIdContext.Provider value={folding ? null : expandedId}>
+                                      {readOnly ? (
+                                        surface
+                                      ) : (
+                                        <CanvasContextMenu
+                                          target={menuTarget}
+                                          onPlace={placeAt}
+                                          onAddShape={(kind, point) =>
+                                            drawShape({ ...point, width: 0, height: 0 }, kind)
+                                          }
+                                          onAddSticker={(choice, point) =>
+                                            void addSticker(choice, point)
+                                          }
+                                          onAddCards={addCards}
+                                          onAddModule={addModule}
+                                          onAddImages={(files, point) =>
+                                            void addImages(files, point)
+                                          }
+                                          actions={actions}
+                                        >
+                                          {surface}
+                                        </CanvasContextMenu>
+                                      )}
+                                      {expandedNode && (
+                                        <ModuleExpanded
+                                          node={expandedNode}
+                                          readOnly={readOnly}
+                                          onChange={(content) =>
+                                            flow.updateNodeData(expandedNode.id, { content })
+                                          }
+                                          onFold={() => setFolding(true)}
+                                          onClose={() => {
+                                            setFolding(false)
+                                            setExpandedId(null)
+                                          }}
+                                        />
+                                      )}
+                                    </ExpandedIdContext.Provider>
+                                  </ExpandModuleContext.Provider>
+                                </ModuleHostContext.Provider>
+                              </SelectedByContext.Provider>
+                              {guest ? (
+                                // Timers on the board are its people's reminders: a guest sees them, nothing rings.
+                                <div ref={topOverlay} className="absolute top-4 right-4 z-10">
+                                  {indicator}
+                                </div>
+                              ) : (
+                                <BoardTimers
+                                  nodes={nodes}
+                                  tasks={tasks}
+                                  onOpen={openTimer}
+                                  onChange={updateTimer}
+                                >
+                                  {indicator}
+                                </BoardTimers>
+                              )}
+                              <BoardSearch
+                                boardId={board.id}
                                 nodes={nodes}
+                                edges={edges}
                                 tasks={tasks}
-                                onOpen={openTimer}
-                                onChange={updateTimer}
-                              >
-                                {indicator}
-                              </BoardTimers>
-                            )}
-                            <BoardSearch
-                              boardId={board.id}
-                              nodes={nodes}
-                              edges={edges}
-                              tasks={tasks}
-                              onJump={jumpTo}
-                              onSelect={selectNodes}
-                            />
-                            {liveNotice && (
-                              <Alert
-                                variant={live.status === 'unsaved' ? 'destructive' : 'default'}
-                                className="absolute top-16 right-4 z-10 w-80"
-                              >
-                                <AlertDescription>{liveNotice}</AlertDescription>
-                              </Alert>
-                            )}
-                            {!readOnly && (
-                              <Toolbar
-                                tool={tool}
-                                onTool={setTool}
-                                onShape={(kind) => {
-                                  setShapeKind(kind)
-                                  setTool('shape')
-                                }}
-                                onAddCards={addCards}
-                                onAddModule={(kind) => addModule(kind, viewportCenter())}
-                                onImages={(files) => void addImages(files, viewportCenter())}
-                                onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                                onJump={jumpTo}
+                                onSelect={selectNodes}
                               />
-                            )}
+                              {liveNotice && (
+                                <Alert
+                                  variant={live.status === 'unsaved' ? 'destructive' : 'default'}
+                                  className="absolute top-16 right-4 z-10 w-80"
+                                >
+                                  <AlertDescription>{liveNotice}</AlertDescription>
+                                </Alert>
+                              )}
+                              {!readOnly && (
+                                <Toolbar
+                                  tool={tool}
+                                  onTool={setTool}
+                                  onShape={(kind) => {
+                                    setShapeKind(kind)
+                                    setTool('shape')
+                                  }}
+                                  onAddCards={addCards}
+                                  onAddModule={(kind) => addModule(kind, viewportCenter())}
+                                  onImages={(files) => void addImages(files, viewportCenter())}
+                                  onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                                />
+                              )}
+                            </StageContext.Provider>
                           </LiveViewContext.Provider>
                         </DetailContext.Provider>
                       </FarContext.Provider>

@@ -1,5 +1,13 @@
 import { BaseEdge, Position, useInternalNode, type EdgeProps, type XYPosition } from '@xyflow/react'
-import { memo, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { ArrowLabel } from '@/canvas/EdgeLabel'
 import {
   clampTo,
@@ -14,6 +22,7 @@ import {
 import { placeLabel } from '@/canvas/fly'
 import { LabelEditing } from '@/canvas/label-editing'
 import { useLabelDrag } from '@/canvas/label-drag'
+import { StageContext } from '@/canvas/paint/stage'
 import { FarContext, useReadOnly } from '@/canvas/readonly'
 import { turnedBounds, turnVector } from '@/canvas/turn'
 import { sideInset, type ShapeKind } from '@/canvas/shapes'
@@ -129,6 +138,8 @@ function end(
   return { at: turnedEnd(boxOf(node), used, deg, inset), deg, side: used }
 }
 
+const never = () => () => {}
+
 function TurnedEdgeView(props: EdgeProps) {
   const label = (props.data as EdgeData | undefined)?.label
   const { editing } = useContext(LabelEditing)
@@ -179,6 +190,17 @@ function TurnedEdgeView(props: EdgeProps) {
     placeLabel(props.id, { x: atX, y: atY })
     return () => placeLabel(props.id, null)
   }, [props.id, atX, atY])
+  // An arrow at rest with no words on it is on the canvas (canvas/paint).
+  const stage = useContext(StageContext)
+  const ready = useSyncExternalStore(stage?.whenReady ?? never, () => stage?.ready() ?? false)
+  const onCanvas = ready && !props.selected && !labelled
+  useEffect(() => {
+    if (!stage || !onCanvas) return
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--muted-foreground')
+    stage.arrow(props.id, path, color, '#b1b1b7', Number(props.style?.strokeWidth ?? 1))
+    return () => stage.dropArrow(props.id)
+  }, [stage, onCanvas, props.id, path, props.style])
+  if (onCanvas) return null
   return (
     <>
       <BaseEdge

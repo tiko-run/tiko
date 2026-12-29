@@ -575,6 +575,14 @@
   visibility: hidden !important;
 }
 
+/* Pictures of the elements at rest (canvas/paint), under what is still HTML. */
+.board-paint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 /* Over the board in a swipe (canvas/live-view.ts), above any element's own z-index. */
 .swipe-shield {
   position: absolute;
