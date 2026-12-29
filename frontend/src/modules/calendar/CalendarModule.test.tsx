@@ -123,6 +123,8 @@ test('the view and own dates are picked in the selection bar', () => {
   press('2 weeks')
   const weeks = { start: '2026-12-28', end: '2027-01-10' }
   expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULTS, view: 'custom', range: weeks })
+  fireEvent.keyDown(screen.getByLabelText('end'), { key: 'Enter' })
+  expect(screen.queryByLabelText('end')).toBeNull()
 })
 
 test('long views open a month and a day, and Back returns', () => {

@@ -63,10 +63,11 @@ export function NumberField({
           aria-valuetext={value !== undefined && unit ? `${value} ${unit}` : undefined}
           value={draft ?? value ?? ''}
           onChange={(event) => {
-            const text = event.target.value.replace(/\D/g, '')
+            const text = event.target.value.trim()
             setDraft(text)
             const next = Number(text)
-            if (text && next >= min && next <= max) onChange(next)
+            // "12.5" is no whole number: not taken, and never read as 125.
+            if (/^\d+$/.test(text) && next >= min && next <= max) onChange(next)
           }}
           onBlur={() => setDraft(null)}
           onKeyDown={(event) => {

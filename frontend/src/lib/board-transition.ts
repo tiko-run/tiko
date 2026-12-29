@@ -76,7 +76,11 @@ export function useBoardLayer(layer: RefObject<HTMLElement | null>, board: strin
   const { phase, from } = useBoardMove()
   useLayoutEffect(() => {
     const element = layer.current
-    if (!element || !board || phase === 'still') return
+    if (phase === 'still') return
+    // The browser's Back and Forward cut in: a move of one board must never play on another, and
+    // one that lost its board is over. An opening may still wait for its address.
+    if (board ? move.board !== board : phase === 'leaving') return set({ phase: 'still' })
+    if (!element || !board) return
     let gone = false
     let playing: Animation | undefined
     if (phase === 'opening') {

@@ -1913,6 +1913,8 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
       <PopoverContent side={side} className="w-66 p-3">
         <form onSubmit={submit} className="flex flex-col gap-2">
           <DayFields value={draft} onChange={pick} />
+          {/* Enter needs a button to press. */}
+          <input type="submit" hidden />
           {!valid && (
             <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most 3 years apart.

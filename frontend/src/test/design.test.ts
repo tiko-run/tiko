@@ -76,7 +76,7 @@ const OWN_BUTTONS = [
 
 test('a plain button is Button, not one styled by hand', () => {
   const raw = files.filter(([, text]) => /<button\b/.test(text))
-  expect(raw.map(([file]) => file.replace('../', '').replace('.tsx', '')).sort()).toEqual(
+  expect(raw.map(([file]) => file.replace(/^\.\.\//, '').replace('.tsx', '')).sort()).toEqual(
     [...OWN_BUTTONS].sort(),
   )
 })

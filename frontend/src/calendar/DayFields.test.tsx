@@ -35,6 +35,9 @@ test('the focused field is the one a click sets, and words are read as a date', 
   fireEvent.change(end, { target: { value: 'someday' } })
   fireEvent.blur(end)
   expect(end).toBeInvalid()
+  // A day picked instead takes the place of the words.
+  fireEvent.click(day('January 4, 2027'))
+  expect(shown()).toEqual(['Dec 29, 2026', 'Jan 4, 2027'])
   fireEvent.change(end, { target: { value: 'jan 9' } })
   fireEvent.blur(end)
   expect(shown()).toEqual(['Dec 29, 2026', 'Jan 9, 2027'])

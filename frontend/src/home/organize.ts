@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { placeBoard, starBoard, type BoardList, type BoardSummary } from '@/api/boards'
+import { listBoards, placeBoard, starBoard, type BoardList, type BoardSummary } from '@/api/boards'
 import { createFolder, deleteFolder, listFolders, renameFolder, type Folder } from '@/api/folders'
 import { deleteForever, listTrash, restoreBoard, type TrashedBoard } from '@/api/trash'
 import { toastError, toastUndo } from '@/lib/toast'
@@ -89,12 +89,19 @@ export function useDeleteFolder(onDeleted: (id: string) => void) {
   const bringBack = async (name: string, boards: string[]) => {
     try {
       const folder = await createFolder(name)
-      // A board deleted or put elsewhere meanwhile does not keep the others out.
-      const list = queryClient.getQueryData<BoardList>(BOARDS)
-      const free = [...(list?.boards ?? []), ...(list?.all ?? [])].filter(
+      // Asked again: a board deleted or put elsewhere meanwhile, maybe in another tab, stays so.
+      const list = await listBoards()
+      const free = [...list.boards, ...list.all].filter(
         (board) => boards.includes(board.id) && !board.folder_id,
       )
-      await Promise.allSettled(free.map((board) => placeBoard(board.id, folder.id)))
+      const placed = await Promise.allSettled(free.map((board) => placeBoard(board.id, folder.id)))
+      const failed = placed.filter((one) => one.status === 'rejected').length
+      if (failed)
+        toastError(
+          new Error(
+            `${failed} of ${free.length} boards did not go back to ${name}. They are on Home.`,
+          ),
+        )
     } catch (error) {
       toastError(error as Error)
     }

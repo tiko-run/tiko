@@ -51,6 +51,35 @@ test('leaving plays first and changes the address once it is over', async () => 
   expect(result.current).toBe('still')
 })
 
+test.each([
+  ['to another board', 'b2'],
+  ['to Home', undefined],
+])('browser Back %s ends a move that was playing', async (_, to) => {
+  const finish: (() => void)[] = []
+  Element.prototype.animate = vi.fn(() => ({
+    finished: new Promise<void>((r) => finish.push(r)),
+    cancel: vi.fn(),
+  })) as never
+  window.history.replaceState(null, '', '/?board=b1')
+  const layer = { current: document.createElement('div') }
+  const { result, rerender } = renderHook(
+    ({ id }: { id?: string }) => {
+      useBoardLayer(layer, id)
+      return useBoardMove().phase
+    },
+    { initialProps: { id: 'b1' } as { id?: string } },
+  )
+  act(() => foldIntoPicture('b1'))
+  await waitFor(() => expect(finish).toHaveLength(1))
+  window.history.replaceState(null, '', to ? `/?board=${to}` : '/')
+  rerender({ id: to })
+  expect(result.current).toBe('still')
+  await new Promise((r) => setTimeout(r, 60))
+  // The board the person went back to stays open, and nothing plays on it.
+  expect(board()).toBe(to ?? null)
+  expect(finish).toHaveLength(1)
+})
+
 test('reduced motion skips it', () => {
   Element.prototype.animate = vi.fn() as never
   vi.stubGlobal('matchMedia', () => ({ matches: true }))

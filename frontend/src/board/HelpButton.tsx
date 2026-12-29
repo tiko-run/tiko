@@ -134,139 +134,148 @@ export function HelpButton({ admin = false, demo = false, flat = false }: HelpPr
             </Button>
           </PopoverTrigger>
         </div>
-        <PopoverContent side="top" align="start" className="w-80 gap-3 p-3">
-          {started.shown && <GettingStarted {...started} />}
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 self-center text-title font-semibold tracking-[-0.03em]">
-              <Emblem className="size-5" />
-              tiko
-            </h2>
-            {info && (
-              <a
-                href={`${REPO}/releases/tag/v${info.version}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-muted-foreground hover:text-foreground font-mono text-caption"
-                title="Release notes for this version"
-              >
-                v{info.version}
-              </a>
-            )}
-          </div>
-          {(update || watchedUpdate()) && info && (
-            <div className="bg-accent flex items-start gap-2 rounded-md p-2 text-ui">
-              {security ? (
-                <ShieldAlert
-                  className="text-destructive mt-0.5 size-4 shrink-0"
-                  strokeWidth={1.75}
-                />
-              ) : (
-                <ArrowUpCircle className="text-primary mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
-              )}
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="font-medium">
-                  {info.newer.length > 1
-                    ? `${info.newer.length} new versions available`
-                    : 'New version available'}
-                </span>
-                {security && (
-                  <span className="text-destructive">Includes a security fix. Update soon.</span>
-                )}
-                <Scroller viewportClassName="max-h-28">
-                  <ul className="flex flex-col" aria-label="New releases">
-                    {info.newer.map((release) => (
-                      <li key={release.version} className="flex items-baseline gap-2">
-                        <a
-                          href={release.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary font-mono text-caption"
-                        >
-                          v{release.version}
-                        </a>
-                        {LEVEL_LABEL[release.level] && (
-                          <span
-                            className={cn(
-                              'text-caption',
-                              release.level === 'security'
-                                ? 'text-destructive'
-                                : 'text-muted-foreground',
-                            )}
-                          >
-                            {LEVEL_LABEL[release.level]}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </Scroller>
-                <UpdateAction info={info} admin={admin} />
-                <a href={UPGRADE_DOCS} target="_blank" rel="noreferrer" className="text-primary">
-                  How to upgrade
+        <PopoverContent
+          side="top"
+          align="start"
+          className="max-h-(--radix-popover-content-available-height) w-80 p-0"
+        >
+          <Scroller viewportClassName="flex flex-col gap-3 p-3">
+            {started.shown && <GettingStarted {...started} />}
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="flex items-center gap-1.5 self-center text-title font-semibold tracking-[-0.03em]">
+                <Emblem className="size-5" />
+                tiko
+              </h2>
+              {info && (
+                <a
+                  href={`${REPO}/releases/tag/v${info.version}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-muted-foreground hover:text-foreground font-mono text-caption"
+                  title="Release notes for this version"
+                >
+                  v{info.version}
                 </a>
+              )}
+            </div>
+            {(update || watchedUpdate()) && info && (
+              <div className="bg-accent flex items-start gap-2 rounded-md p-2 text-ui">
+                {security ? (
+                  <ShieldAlert
+                    className="text-destructive mt-0.5 size-4 shrink-0"
+                    strokeWidth={1.75}
+                  />
+                ) : (
+                  <ArrowUpCircle
+                    className="text-primary mt-0.5 size-4 shrink-0"
+                    strokeWidth={1.75}
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="font-medium">
+                    {info.newer.length > 1
+                      ? `${info.newer.length} new versions available`
+                      : 'New version available'}
+                  </span>
+                  {security && (
+                    <span className="text-destructive">Includes a security fix. Update soon.</span>
+                  )}
+                  <Scroller viewportClassName="max-h-28">
+                    <ul className="flex flex-col" aria-label="New releases">
+                      {info.newer.map((release) => (
+                        <li key={release.version} className="flex items-baseline gap-2">
+                          <a
+                            href={release.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary font-mono text-caption"
+                          >
+                            v{release.version}
+                          </a>
+                          {LEVEL_LABEL[release.level] && (
+                            <span
+                              className={cn(
+                                'text-caption',
+                                release.level === 'security'
+                                  ? 'text-destructive'
+                                  : 'text-muted-foreground',
+                              )}
+                            >
+                              {LEVEL_LABEL[release.level]}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </Scroller>
+                  <UpdateAction info={info} admin={admin} />
+                  <a href={UPGRADE_DOCS} target="_blank" rel="noreferrer" className="text-primary">
+                    How to upgrade
+                  </a>
+                </div>
               </div>
-            </div>
-          )}
-          {info?.update_check && (
-            <div className="text-muted-foreground -my-1 flex items-center justify-between text-caption">
-              <span>
-                {update
-                  ? ''
-                  : info.latest
-                    ? 'You are on the latest version'
-                    : 'No answer from GitHub yet'}
-              </span>
-              <Button
-                variant="ghost"
-                size="xs"
-                disabled={check.isPending}
-                onClick={() => check.mutate()}
-              >
-                {check.isPending ? 'Checking…' : 'Check now'}
-              </Button>
-            </div>
-          )}
-          <p className="text-muted-foreground text-ui leading-normal">
-            An infinite canvas for your tasks: live cards from your tracker, arranged the way you
-            think. Open source, self-hosted, no ads or analytics trackers.
-          </p>
-          <Button
-            variant="row"
-            size="row"
-            type="button"
-            className="-mx-2 w-auto"
-            onClick={() => {
-              setOpen(false)
-              void startTour(queryClient)
-            }}
-          >
-            <Compass strokeWidth={1.75} />
-            Take the tour
-          </Button>
-          {!started.shown && (
+            )}
+            {info?.update_check && (
+              <div className="text-muted-foreground -my-1 flex items-center justify-between text-caption">
+                <span>
+                  {update
+                    ? ''
+                    : info.latest
+                      ? 'You are on the latest version'
+                      : 'No answer from GitHub yet'}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={check.isPending}
+                  onClick={() => check.mutate()}
+                >
+                  {check.isPending ? 'Checking…' : 'Check now'}
+                </Button>
+              </div>
+            )}
+            <p className="text-muted-foreground text-ui leading-normal">
+              An infinite canvas for your tasks: live cards from your tracker, arranged the way you
+              think. Open source, self-hosted, no ads or analytics trackers.
+            </p>
             <Button
               variant="row"
               size="row"
               type="button"
-              className="-mx-2 -mt-3 w-auto"
-              onClick={() => saveOnboarding(queryClient, { hidden: false })}
+              className="-mx-2 w-auto"
+              onClick={() => {
+                setOpen(false)
+                void startTour(queryClient)
+              }}
             >
-              <ListChecks strokeWidth={1.75} />
-              Getting started
+              <Compass strokeWidth={1.75} />
+              Take the tour
             </Button>
-          )}
-          <nav className="-mx-2 flex flex-col" aria-label="tiko links">
-            <AboutLink href={REPO} icon={<GitHubIcon />}>
-              Source code on GitHub
-            </AboutLink>
-            <AboutLink href={DOCS} icon={<BookOpen strokeWidth={1.75} />}>
-              Documentation
-            </AboutLink>
-            <AboutLink href={`${REPO}/issues/new/choose`} icon={<Bug strokeWidth={1.75} />}>
-              Report a bug or idea
-            </AboutLink>
-          </nav>
-          <p className="text-muted-foreground border-t pt-2 text-caption">AGPL-3.0 license</p>
+            {!started.shown && (
+              <Button
+                variant="row"
+                size="row"
+                type="button"
+                className="-mx-2 -mt-3 w-auto"
+                onClick={() => saveOnboarding(queryClient, { hidden: false })}
+              >
+                <ListChecks strokeWidth={1.75} />
+                Getting started
+              </Button>
+            )}
+            <nav className="-mx-2 flex flex-col" aria-label="tiko links">
+              <AboutLink href={REPO} icon={<GitHubIcon />}>
+                Source code on GitHub
+              </AboutLink>
+              <AboutLink href={DOCS} icon={<BookOpen strokeWidth={1.75} />}>
+                Documentation
+              </AboutLink>
+              <AboutLink href={`${REPO}/issues/new/choose`} icon={<Bug strokeWidth={1.75} />}>
+                Report a bug or idea
+              </AboutLink>
+            </nav>
+            <p className="text-muted-foreground border-t pt-2 text-caption">AGPL-3.0 license</p>
+          </Scroller>
         </PopoverContent>
       </Popover>
       {started.coaching && (

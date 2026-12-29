@@ -74,6 +74,8 @@ export function DatesPopover({ settings: { range }, onRange, side, iconOnly }: P
             ))}
           </div>
           <DayFields value={draft} onChange={pick} />
+          {/* Enter needs a button to press. */}
+          <input type="submit" hidden />
           {!valid && (
             <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most a year apart.

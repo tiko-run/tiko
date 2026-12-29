@@ -8,6 +8,7 @@ test('a number is taken within its limits, typed or stepped', () => {
   const field = screen.getByRole('spinbutton', { name: 'Votes' })
   fireEvent.change(field, { target: { value: '1' } })
   fireEvent.change(field, { target: { value: '99' } })
+  fireEvent.change(field, { target: { value: '1.2' } })
   expect(onChange).not.toHaveBeenCalled()
   fireEvent.change(field, { target: { value: '12' } })
   expect(onChange).toHaveBeenLastCalledWith(12)
