@@ -1,6 +1,6 @@
-import { useOnViewportChange } from '@xyflow/react'
 import { ChevronLeft, ChevronRight, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useViewportStart } from '@/canvas/viewport-start'
 import type { Task } from '@/api/tasks'
 import { AddTask, type Adding } from '@/calendar/AddTask'
 import { DatesPopover } from '@/calendar/DatesPopover'
@@ -52,11 +52,9 @@ export function Calendar(props: Props) {
   // One mini-card at a time, by where it was opened; it would drift from a panned board.
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState<Adding | null>(null)
-  useOnViewportChange({
-    onStart: () => {
-      setOpen(null)
-      setAdding(null)
-    },
+  useViewportStart(open !== null || adding !== null, () => {
+    setOpen(null)
+    setAdding(null)
   })
   const root = useRef<HTMLDivElement>(null)
   const { drag, press, wasDrag } = useTaskDrag(root, edit?.onPlan)

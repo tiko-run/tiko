@@ -12,6 +12,8 @@ import {
   useReactFlow,
   useStore,
   type Connection,
+  type NodeChange,
+  type NodeDimensionChange,
   type OnConnectEnd,
   type XYPosition,
   type OnBeforeDelete,
@@ -20,6 +22,8 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Code } from 'lucide-react'
+import { LiveViewContext, useCreateLiveView } from '@/canvas/live-view'
+import { viewportStarted } from '@/canvas/viewport-start'
 import { useCommands } from '@/search/commands'
 import {
   useCallback,
@@ -64,6 +68,7 @@ import {
 } from '@/canvas/lock'
 import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
 import { selectionActions } from '@/canvas/actions'
+import { DetailContext, FAR_ZOOM, useBoardDetail } from '@/canvas/detail'
 import {
   asHidden,
   hiddenIds,
@@ -99,7 +104,7 @@ import {
 } from '@/canvas/align'
 import { absorbCards, MODULE_HEADER } from '@/canvas/modules'
 import { useTouchSelect } from '@/canvas/touch-select'
-import { useWheel, useWheelMode } from '@/canvas/wheel'
+import { PAN_SPEED, useSwipeOwner, useWheel, useWheelMode } from '@/canvas/wheel'
 import { moduleControls } from '@/canvas/module-controls'
 import { announce, toolPoint } from '@/canvas/arrive'
 import { ModuleExpanded } from '@/canvas/ModuleExpanded'
@@ -130,6 +135,7 @@ import { withHandles } from '@/canvas/handles'
 import {
   FarCard,
   FarFrame,
+  FarImage,
   FarModule,
   FarShape,
   FarSticky,
@@ -238,7 +244,7 @@ const nodeTypes = {
   text: withLockedView(withPresence(farView(TextNode, FarText))),
   code: withLockedView(withPresence(farView(CodeNode, FarCode))),
   // Far out a picture is still itself: its smallest copy is as cheap as a block.
-  image: withLockedView(withPresence(ImageNode)),
+  image: withLockedView(withPresence(farView(ImageNode, FarImage, { anyZoom: true }))),
   module: withLockedView(withPresence(farView(ModuleNode, FarModule))),
   anchor: AnchorNode,
   timer: withPresence(TimerNode),
@@ -264,8 +270,6 @@ const MIN_ARROW = 16
 // A link named after an element takes this much of its first line.
 const LINK_NAME = 60
 // Leaves room for the top bar, the focus capsule and the toolbar over the board.
-// At 20% and below text is under 3 screen pixels: elements are drawn as blocks.
-const FAR_ZOOM = 0.2
 const FIT_NEW_BOARD = { padding: 0.16, maxZoom: 1, animate: false }
 const FIT_BOARD = { padding: 0.1 }
 const viewportCenter = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
@@ -396,6 +400,7 @@ export function BoardCanvas({
   }, [])
   // Each person keeps their own view of a board; one they have not opened here fits its content.
   const [lastView] = useState(() => readViewport(board.id))
+  const [firstView] = useState(() => lastView ?? { x: 0, y: 0, zoom: 1 })
   const [added, setAdded] = useState<Record<string, Task>>({})
   const [tool, setTool] = useState<Tool>('select')
   const [minimapShown, setMinimapShown] = useState(readMinimapShown)
@@ -486,7 +491,8 @@ export function BoardCanvas({
     [flow],
   )
   // Other people's moves in progress; arrows and everything else placed from a node follow.
-  const far = useStore((state) => state.transform[2] <= FAR_ZOOM)
+  const boardView = useCreateLiveView()
+  const { detail, far } = useBoardDetail(boardView)
   const [dragFrom, setDragFrom] = useState<Map<string, XYPosition> | null>(null)
   // The drop may come before React has drawn the start, so it reads this instead.
   const dragFromNow = useRef<Map<string, XYPosition> | null>(null)
@@ -599,10 +605,25 @@ export function BoardCanvas({
   const wheel = useWheel()
   // State, not a ref: the surface mounts after the first render, once the board loads.
   const [surfaceEl, setSurfaceEl] = useState<HTMLDivElement | null>(null)
+  // Before the modes: it may hand them a wheel that a block under the pointer would keep.
+  useSwipeOwner(surfaceEl)
   useWheelMode(surfaceEl, wheel)
   useNoLockedZoom(surfaceEl, far, tool === 'hand')
   const { nodes: touchNodes, edges: touchEdges } = touch
   const store = useStoreApi<AppNode, AppEdge>()
+  // A card drawn in full for the first time takes its real size, and each one would redraw the
+  // whole board mid-pan: 25 ms on 2000 elements. Sizes wait and go in one change.
+  const heldSizes = useRef(new Map<string, NodeDimensionChange>())
+  const holdSize = useCallback(
+    (change: NodeChange<AppNode>) => {
+      if (change.type !== 'dimensions' || 'resizing' in change || change.setAttributes) return false
+      // An element measured for the first time is waited for: a new card is placed by its size.
+      if (!flow.getNode(change.id)?.measured?.width) return false
+      heldSizes.current.set(change.id, change)
+      return true
+    },
+    [flow],
+  )
   const onNodesChangeShown = useMemo(() => {
     const change = touchNodes((changes) => {
       const { nodeLookup, userSelectionRect } = store.getState()
@@ -616,9 +637,21 @@ export function BoardCanvas({
     // Stand-ins are drawn only; xyflow still measures them.
     return (changes: Parameters<typeof change>[0]) => {
       const real = changes.filter((c) => !('id' in c) || !isStandIn(c.id))
-      if (real.length) change(real)
+      const now = detail.isBusy() ? real.filter((c) => !holdSize(c)) : real
+      if (now.length) change(now)
     }
-  }, [touchNodes, guides.onNodesChange, store, flow])
+  }, [touchNodes, guides.onNodesChange, store, flow, detail, holdSize])
+  useEffect(
+    () =>
+      detail.onIdle(() => {
+        const sizes = [...heldSizes.current.values()].filter((c) =>
+          store.getState().nodeLookup.has(c.id),
+        )
+        heldSizes.current.clear()
+        if (sizes.length) onNodesChangeShown(sizes)
+      }),
+    [detail, store, onNodesChangeShown],
+  )
   const onEdgesChangeShown = useMemo(() => touchEdges(onEdgesChange), [touchEdges, onEdgesChange])
   useShortcut('undo', live.undo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
   useShortcut('redo', live.redo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
@@ -1681,7 +1714,8 @@ export function BoardCanvas({
       className="absolute inset-0"
       onPointerMove={(event) => {
         pointer.current = { x: event.clientX, y: event.clientY }
-        presence.cursor(screenToFlowPosition(pointer.current))
+        // The hand holds the board by a point: under the pointer it stays the same one.
+        if (!boardView.panning()) presence.cursor(screenToFlowPosition(pointer.current))
       }}
       onPointerLeave={() => {
         pointer.current = null
@@ -1788,13 +1822,19 @@ export function BoardCanvas({
             if (flow.getViewport().zoom <= FAR_ZOOM) onNodeDoubleClick(event)
             else labels.edit(edge.id)
           }}
-          onMoveEnd={(_, viewport) => saveViewport(board.id, viewport)}
+          onMoveStart={viewportStarted}
+          onMoveEnd={(_, viewport) => {
+            boardView.flush()
+            saveViewport(board.id, viewport)
+          }}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           defaultEdgeOptions={defaultEdgeOptions}
           connectionMode={ConnectionMode.Loose}
           defaultViewport={lastView ?? undefined}
-          onlyRenderVisibleElements
+          // Constant: it only hands every step to `boardView`, which tells the store.
+          viewport={firstView}
+          onViewportChange={boardView.move}
           // Selecting must not restack: a frame someone selects would cover, for them alone, what
           // everyone else sees lying on top of it.
           elevateNodesOnSelect={false}
@@ -1808,6 +1848,7 @@ export function BoardCanvas({
           selectionMode={SelectionMode.Partial}
           panOnDrag={tool === 'hand' ? true : [1]}
           panOnScroll={wheel !== 'zoom'}
+          panOnScrollSpeed={PAN_SPEED}
           elementsSelectable={!placing}
           // The hand moves the board alone, wherever the drag starts.
           nodesDraggable={tool === 'select' && !readOnly && !panning}
@@ -1958,91 +1999,97 @@ export function BoardCanvas({
                   <BoardSourcesContext.Provider value={boardSources}>
                     <ReadOnlyContext.Provider value={readOnly}>
                       <FarContext.Provider value={far}>
-                        <SelectedByContext.Provider value={live.selections}>
-                          <ModuleHostContext.Provider value={moduleHost}>
-                            <ExpandModuleContext.Provider value={setExpandedId}>
-                              <ExpandedIdContext.Provider value={folding ? null : expandedId}>
-                                {readOnly ? (
-                                  surface
-                                ) : (
-                                  <CanvasContextMenu
-                                    target={menuTarget}
-                                    onPlace={placeAt}
-                                    onAddShape={(kind, point) =>
-                                      drawShape({ ...point, width: 0, height: 0 }, kind)
-                                    }
-                                    onAddSticker={(choice, point) => void addSticker(choice, point)}
-                                    onAddCards={addCards}
-                                    onAddModule={addModule}
-                                    onAddImages={(files, point) => void addImages(files, point)}
-                                    actions={actions}
-                                  >
-                                    {surface}
-                                  </CanvasContextMenu>
-                                )}
-                                {expandedNode && (
-                                  <ModuleExpanded
-                                    node={expandedNode}
-                                    readOnly={readOnly}
-                                    onChange={(content) =>
-                                      flow.updateNodeData(expandedNode.id, { content })
-                                    }
-                                    onFold={() => setFolding(true)}
-                                    onClose={() => {
-                                      setFolding(false)
-                                      setExpandedId(null)
-                                    }}
-                                  />
-                                )}
-                              </ExpandedIdContext.Provider>
-                            </ExpandModuleContext.Provider>
-                          </ModuleHostContext.Provider>
-                        </SelectedByContext.Provider>
-                        {guest ? (
-                          // Timers on the board are its people's reminders: a guest sees them, nothing rings.
-                          <div ref={topOverlay} className="absolute top-4 right-4 z-10">
-                            {indicator}
-                          </div>
-                        ) : (
-                          <BoardTimers
-                            nodes={nodes}
-                            tasks={tasks}
-                            onOpen={openTimer}
-                            onChange={updateTimer}
-                          >
-                            {indicator}
-                          </BoardTimers>
-                        )}
-                        <BoardSearch
-                          boardId={board.id}
-                          nodes={nodes}
-                          edges={edges}
-                          tasks={tasks}
-                          onJump={jumpTo}
-                          onSelect={selectNodes}
-                        />
-                        {liveNotice && (
-                          <Alert
-                            variant={live.status === 'unsaved' ? 'destructive' : 'default'}
-                            className="absolute top-16 right-4 z-10 w-80"
-                          >
-                            <AlertDescription>{liveNotice}</AlertDescription>
-                          </Alert>
-                        )}
-                        {!readOnly && (
-                          <Toolbar
-                            tool={tool}
-                            onTool={setTool}
-                            onShape={(kind) => {
-                              setShapeKind(kind)
-                              setTool('shape')
-                            }}
-                            onAddCards={addCards}
-                            onAddModule={(kind) => addModule(kind, viewportCenter())}
-                            onImages={(files) => void addImages(files, viewportCenter())}
-                            onSticker={(choice) => void addSticker(choice, viewportCenter())}
-                          />
-                        )}
+                        <DetailContext.Provider value={detail}>
+                          <LiveViewContext.Provider value={boardView}>
+                            <SelectedByContext.Provider value={live.selections}>
+                              <ModuleHostContext.Provider value={moduleHost}>
+                                <ExpandModuleContext.Provider value={setExpandedId}>
+                                  <ExpandedIdContext.Provider value={folding ? null : expandedId}>
+                                    {readOnly ? (
+                                      surface
+                                    ) : (
+                                      <CanvasContextMenu
+                                        target={menuTarget}
+                                        onPlace={placeAt}
+                                        onAddShape={(kind, point) =>
+                                          drawShape({ ...point, width: 0, height: 0 }, kind)
+                                        }
+                                        onAddSticker={(choice, point) =>
+                                          void addSticker(choice, point)
+                                        }
+                                        onAddCards={addCards}
+                                        onAddModule={addModule}
+                                        onAddImages={(files, point) => void addImages(files, point)}
+                                        actions={actions}
+                                      >
+                                        {surface}
+                                      </CanvasContextMenu>
+                                    )}
+                                    {expandedNode && (
+                                      <ModuleExpanded
+                                        node={expandedNode}
+                                        readOnly={readOnly}
+                                        onChange={(content) =>
+                                          flow.updateNodeData(expandedNode.id, { content })
+                                        }
+                                        onFold={() => setFolding(true)}
+                                        onClose={() => {
+                                          setFolding(false)
+                                          setExpandedId(null)
+                                        }}
+                                      />
+                                    )}
+                                  </ExpandedIdContext.Provider>
+                                </ExpandModuleContext.Provider>
+                              </ModuleHostContext.Provider>
+                            </SelectedByContext.Provider>
+                            {guest ? (
+                              // Timers on the board are its people's reminders: a guest sees them, nothing rings.
+                              <div ref={topOverlay} className="absolute top-4 right-4 z-10">
+                                {indicator}
+                              </div>
+                            ) : (
+                              <BoardTimers
+                                nodes={nodes}
+                                tasks={tasks}
+                                onOpen={openTimer}
+                                onChange={updateTimer}
+                              >
+                                {indicator}
+                              </BoardTimers>
+                            )}
+                            <BoardSearch
+                              boardId={board.id}
+                              nodes={nodes}
+                              edges={edges}
+                              tasks={tasks}
+                              onJump={jumpTo}
+                              onSelect={selectNodes}
+                            />
+                            {liveNotice && (
+                              <Alert
+                                variant={live.status === 'unsaved' ? 'destructive' : 'default'}
+                                className="absolute top-16 right-4 z-10 w-80"
+                              >
+                                <AlertDescription>{liveNotice}</AlertDescription>
+                              </Alert>
+                            )}
+                            {!readOnly && (
+                              <Toolbar
+                                tool={tool}
+                                onTool={setTool}
+                                onShape={(kind) => {
+                                  setShapeKind(kind)
+                                  setTool('shape')
+                                }}
+                                onAddCards={addCards}
+                                onAddModule={(kind) => addModule(kind, viewportCenter())}
+                                onImages={(files) => void addImages(files, viewportCenter())}
+                                onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                              />
+                            )}
+                          </LiveViewContext.Provider>
+                        </DetailContext.Provider>
                       </FarContext.Provider>
                     </ReadOnlyContext.Provider>
                   </BoardSourcesContext.Provider>

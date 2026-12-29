@@ -10,6 +10,7 @@ What the measurements of `specs/019-performance` and `specs/021-performance-2` w
 | `window.py` | What the server saw in one measured window, read from Prometheus |
 | `profile.py` | Top frames of a py-spy profile |
 | `gantt/seed.py`, `gantt/bench.mjs` | One Gantt of 200 to 1000 rows: open, scroll, drag a row and a stage, at 1x and 4x CPU in a browser (spec 063) |
+| `zoom/seed.py`, `zoom/bench.mjs` | A board of 500 to 1990 mixed elements and a Gantt: zoom, zoom through the 20% where elements turn into blocks, swipes. Fails when a frame takes over 33 ms or a swipe has over 20 ms of work in one piece |
 
 The scripts use `httpx`, `websockets` and `pycrdt`, which the backend already has:
 
@@ -61,3 +62,7 @@ Do not read the SQLite file of a running instance from the host on Docker Deskto
 ## Gantt size
 
 `gantt/seed.py` makes one board per plan, named by rows and stages per leaf, and prints the boards as JSON for `gantt/bench.mjs`. The bench needs Playwright in the folder it runs from; the header of the script has the commands. Plans above today's limits need a stand with them raised by hand, never committed: `MAX_ROWS` in `frontend/src/modules/gantt/rows.ts`, `backend/app/domain/gantt_steps.py` and `backend/app/domain/gantt_bring.py`, `max_length` of `rows` in `backend/app/domain/modules/gantt.py`, `MAX_CONTENT_BYTES` in `backend/app/domain/modules/__init__.py` and `MAX_MESSAGE_BYTES` in `backend/app/domain/live.py`. Run it against a production build: the dev server's checks make every number worse.
+
+## Zoom
+
+`zoom/seed.py` makes boards named by elements and Gantts, `500x1 1990x1`; a board holds 2000 elements at most. Pass its output to `zoom/bench.mjs`. Run the bench on a production build with nothing else busy on the machine, before and after a change to how elements are drawn. `CPU=4` stands in for a slow laptop.

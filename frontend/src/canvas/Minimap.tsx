@@ -7,6 +7,7 @@ import {
   type ReactFlowState,
 } from '@xyflow/react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useLiveTransform } from '@/canvas/live-view'
 import { reducedMotion } from '@/canvas/fly'
 import { fillCss, fillOf } from '@/canvas/selection-props'
 import type { AppNode } from '@/canvas/types'
@@ -132,15 +133,8 @@ function paint(canvas: HTMLCanvasElement, nodes: Iterable<InternalNode<AppNode>>
 }
 
 type View = { x: number; y: number; zoom: number; width: number; height: number }
-const viewOf = (s: ReactFlowState): View => ({
-  x: s.transform[0],
-  y: s.transform[1],
-  zoom: s.transform[2],
-  width: s.width,
-  height: s.height,
-})
-const sameView = (a: View, b: View) =>
-  a.x === b.x && a.y === b.y && a.zoom === b.zoom && a.width === b.width && a.height === b.height
+const widthOf = (s: ReactFlowState) => s.width
+const heightOf = (s: ReactFlowState) => s.height
 const nodesOf = (s: ReactFlowState) => s.nodes
 
 /**
@@ -154,7 +148,8 @@ export function Minimap({ onFits }: { onFits?: (fits: boolean) => void }) {
   const store = useStoreApi<AppNode>()
   const theme = useTheme().resolved
   const nodes = useStore(nodesOf)
-  const view = useStore(viewOf, sameView)
+  const [x, y, zoom] = useLiveTransform()
+  const view: View = { x, y, zoom, width: useStore(widthOf), height: useStore(heightOf) }
   const canvas = useRef<HTMLCanvasElement>(null)
   const [drawing, setDrawing] = useState<Drawing | null>(null)
   const last = useRef(0)

@@ -62,10 +62,19 @@ const CORNERS = [
   { top: false, left: false },
 ]
 
-/** Arrows meet a turned element where it is drawn, so its arrow points are measured again. */
+/**
+ * Arrows meet a turned element where it is drawn, so its arrow points are measured again. A
+ * straight one has them from its size (canvas/handles.ts), and measuring asks every element and
+ * arrow of the board, so drawing one in full must not cause it.
+ */
 export function useTurnedHandles(id: string, rotation: number | undefined) {
   const updateNodeInternals = useUpdateNodeInternals()
-  useEffect(() => updateNodeInternals(id), [id, rotation, updateNodeInternals])
+  const measured = useRef(0)
+  useEffect(() => {
+    if (measured.current === (rotation ?? 0)) return
+    measured.current = rotation ?? 0
+    updateNodeInternals(id)
+  }, [id, rotation, updateNodeInternals])
 }
 
 /** Spots just outside the corners that turn the element around its center; one shows an icon. */

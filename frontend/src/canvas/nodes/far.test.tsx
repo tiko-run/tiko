@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider } from '@xyflow/react'
 import { beforeAll, expect, test } from 'vitest'
 import { FarCode, FarSticky, farView } from '@/canvas/nodes/far'
@@ -38,11 +38,6 @@ function Board({ far }: { far: boolean }) {
   )
 }
 
-const frames = (count: number) =>
-  act(async () => {
-    for (let i = 0; i < count; i++) await new Promise((done) => requestAnimationFrame(done))
-  })
-
 test('far out a note is a block of bars with no text and no arrow dots', () => {
   render(
     <ReactFlowProvider>
@@ -54,7 +49,22 @@ test('far out a note is a block of bars with no text and no arrow dots', () => {
   expect(document.querySelector('.react-flow__handle')).toBeNull()
 })
 
-test('zoomed back in the note shows its text and dots again', async () => {
+test('off screen, but not far out, a light note still has its words', () => {
+  render(
+    <ReactFlowProvider>
+      <FarContext.Provider value={false}>
+        <div style={{ width: 800, height: 600 }}>
+          <ReactFlow nodes={notes} nodeTypes={{ sticky: FarSticky }} />
+        </div>
+      </FarContext.Provider>
+    </ReactFlowProvider>,
+  )
+  expect(screen.getByText(/Book the flight/)).toBeTruthy()
+  expect(document.querySelector('.react-flow__node span.bg-current')).toBeNull()
+  expect(document.querySelector('.react-flow__handle')).toBeNull()
+})
+
+test('zoomed back in the note shows its text and dots again', () => {
   const { rerender } = render(
     <ReactFlowProvider>
       <Board far />
@@ -65,7 +75,6 @@ test('zoomed back in the note shows its text and dots again', async () => {
       <Board far={false} />
     </ReactFlowProvider>,
   )
-  await frames(2)
   expect(screen.getByText(/Book the flight/)).toBeTruthy()
   expect(document.querySelectorAll('.react-flow__handle')).toHaveLength(4)
 })

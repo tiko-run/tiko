@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { fitFontSize, STICKY_FONT, wouldExceed } from '@/canvas/fit'
+import { describe, expect, it, test } from 'vitest'
+import { STICKY_FONT, fitFontSize, fitOf, rememberFit, wouldExceed } from '@/canvas/fit'
 
 describe('fitFontSize', () => {
   it('keeps the full size when the text fits', () => {
@@ -47,4 +47,12 @@ describe('wouldExceed', () => {
   it('never blocks deleting from an older, longer note', () => {
     expect(wouldExceed(field(3000), 0)).toBe(false)
   })
+})
+
+test('before it was measured, a long note is guessed smaller, a short one full size', () => {
+  expect(fitOf({ text: 'Call' }, 200, 160)).toBe(STICKY_FONT)
+  const long = { text: 'Договориться о дате релиза '.repeat(40) }
+  expect(fitOf(long, 200, 160)).toBeLessThan(10)
+  rememberFit(long, 7.5)
+  expect(fitOf(long, 200, 160)).toBe(7.5)
 })
