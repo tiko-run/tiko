@@ -195,7 +195,7 @@ export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
         // The board stays clear behind the palette: matches light up on it and previews move it.
         overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
         // Long words wrap or are cut inside; clip, not hidden, so nothing can scroll it sideways.
-        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 shadow-xl sm:max-w-[560px]"
+        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 data-[state]:animate-none sm:max-w-[560px]"
       >
         <DialogTitle className="sr-only">Search the board</DialogTitle>
         <PaletteBody onClose={() => onOpenChange(false)} {...rest} />

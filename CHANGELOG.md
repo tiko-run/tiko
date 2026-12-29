@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, from a single day to a year, or on dates of your own, such as a sprint. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
 
+### Changed
+
+- Menus, panels and dialogs stand out from the board: softer shadows instead of grey outlines, rounder corners, and in the dark theme menus are lighter than what is under them. They open out of the button you pressed.
+- Read whole task titles in an expanded Gantt: the task column opens twice as wide until you set your own width.
+- The top of the screen is free for your board: the focus timer is off until you turn on **Focus timer** in the main menu. If you have used it before, it stays where it was.
+- Get to your real tasks sooner: **Connect your tracker** is the first thing in **Getting started**, and on demo tasks **My tracker** leads an admin to where Jira is chosen.
+
 ## [2026.12.3] - 2026-12-25
 
 ### Added

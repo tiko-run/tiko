@@ -25,7 +25,7 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
       className="absolute top-16 right-4 z-10 flex w-72 flex-col gap-2"
     >
       {missed > 0 && (
-        <div className="bg-card flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3 text-ui shadow-md">
+        <div className="surface-chrome flex items-center gap-2 py-1 pr-1 pl-3 text-ui">
           <span className="flex-1">
             {missed === 1
               ? 'A reminder went off while the board was closed.'
@@ -37,10 +37,7 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
         </div>
       )}
       {fired.slice(0, SHOWN).map((timer) => (
-        <div
-          key={timer.id}
-          className="bg-card flex flex-col gap-1.5 rounded-lg border p-2 text-ui shadow-md"
-        >
+        <div key={timer.id} className="surface-chrome flex flex-col gap-1.5 p-2 text-ui">
           <button
             type="button"
             className="flex items-center gap-2 text-left"

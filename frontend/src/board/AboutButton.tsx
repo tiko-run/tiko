@@ -76,7 +76,7 @@ export function AboutButton({ admin = false }: { admin?: boolean }) {
     : 'About tiko'
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div data-tour="about" className="bg-card rounded-lg border p-1 shadow-md">
+      <div data-tour="about" className="surface-chrome p-1">
         <PopoverTrigger asChild>
           <Button
             variant="ghost"

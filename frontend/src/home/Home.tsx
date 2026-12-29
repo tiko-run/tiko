@@ -713,7 +713,7 @@ const BoardCard = memo(function BoardCard({
       <StarButton
         board={board}
         menu={menu}
-        className="bg-background/80 hover:bg-background absolute top-2 right-2 z-10 size-7 border shadow-xs backdrop-blur-sm"
+        className="bg-background/80 hover:bg-background absolute top-2 right-2 z-10 size-7 border shadow-raised backdrop-blur-sm"
       />
       <div className="flex items-center gap-1 py-2 pr-1.5 pl-3">
         <div className="flex min-w-0 flex-1 flex-col">

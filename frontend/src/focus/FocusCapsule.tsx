@@ -66,7 +66,7 @@ export function FocusCapsule() {
           ref={topOverlay}
           aria-label="Focus timer"
           data-tour="focus"
-          className="focus-capsule bg-card absolute top-4 left-1/2 z-10 w-[264px] -translate-x-1/2 rounded-t-[26px] rounded-b-xl border shadow-md"
+          className="surface-chrome focus-capsule absolute top-4 left-1/2 z-10 w-[264px] -translate-x-1/2 rounded-t-[26px] rounded-b-xl"
         >
           <div
             className="focus-dial grid h-14 grid-cols-[36px_1fr_36px] items-center gap-1.5 rounded-t-[25px] px-2.5"
@@ -80,7 +80,7 @@ export function FocusCapsule() {
               className="group relative grid size-8 place-items-center rounded-full bg-(--focus-tint) outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <Icon className="size-[18px]" strokeWidth={1.75} />
-              <span className="bg-foreground/80 text-background pointer-events-none absolute top-full left-1/2 z-20 mt-1.5 -translate-x-1/2 rounded px-1.5 py-1 text-label font-semibold whitespace-nowrap opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100">
+              <span className="bg-foreground/80 text-background pointer-events-none absolute top-full left-1/2 z-20 mt-1.5 -translate-x-1/2 rounded px-1.5 py-1 text-label font-semibold whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                 {label}
               </span>
             </span>
@@ -163,12 +163,7 @@ export function FocusCapsule() {
           </div>
         </section>
       </PopoverAnchor>
-      <PopoverContent
-        align="center"
-        side="bottom"
-        sideOffset={8}
-        className="w-[300px] p-3 duration-200 ease-out data-closed:duration-100"
-      >
+      <PopoverContent align="center" side="bottom" sideOffset={8} className="w-[300px] p-3">
         <FocusSettings />
       </PopoverContent>
     </Popover>

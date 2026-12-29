@@ -78,7 +78,7 @@ export function ImportReport({
     <div
       role="region"
       aria-label="Import report"
-      className="bg-card absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 overflow-auto rounded-lg border p-3 shadow-md"
+      className="surface-chrome absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 overflow-auto p-3"
     >
       <div className="flex items-start gap-2">
         <CircleCheck className="text-primary mt-0.5 size-4 shrink-0" strokeWidth={2} />

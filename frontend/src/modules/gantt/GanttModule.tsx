@@ -101,6 +101,7 @@ import {
   fitLabel,
   fitToPlan,
   panelSticks,
+  roomyLabel,
   range,
   ROW_HEIGHT,
   rowHeight,
@@ -398,8 +399,9 @@ export function GanttModule({
   const now = today()
   // On the board the columns that do not fit wait for the expanded view.
   const fit = expanded ? undefined : width
-  const left = timelineLeft(content, planning.enabled, fit)
-  const fitted = fitLabel(content, planning.enabled, fit)
+  const drawn = expanded ? roomyLabel(content, width) : content
+  const left = timelineLeft(drawn, planning.enabled, fit)
+  const fitted = fitLabel(drawn, planning.enabled, fit)
   const labelWidth = fitted.labelWidth
   const { shown: shownColumns, hidden: hiddenColumns } = boardColumns(fitted, fit)
   const sticks = expanded && panelSticks(content, planning.enabled, width)
@@ -1637,7 +1639,7 @@ function ExtendButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'nodrag nopan absolute top-1/2 size-6 -translate-y-1/2 rounded-full shadow-sm',
+        'nodrag nopan absolute top-1/2 size-6 -translate-y-1/2 rounded-full shadow-raised',
         side === 'start' ? (inside ? 'left-1' : '-left-3') : inside ? 'right-1' : '-right-3',
       )}
     >

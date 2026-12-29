@@ -178,7 +178,7 @@ export function VotePanel({
         ref={topOverlay}
         role="region"
         aria-label="Vote"
-        className="bg-card absolute top-20 left-4 z-20 flex max-w-[calc(100%-2rem)] min-w-64 flex-col gap-2 rounded-lg border p-2.5 shadow-md"
+        className="surface-chrome absolute top-20 left-4 z-20 flex max-w-[calc(100%-2rem)] min-w-64 flex-col gap-2 p-2.5"
       >
         <span className="text-muted-foreground flex items-center gap-1.5 text-label font-medium tracking-wide uppercase">
           <Vote className="size-3.5" strokeWidth={2} />

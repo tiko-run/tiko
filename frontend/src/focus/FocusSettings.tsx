@@ -266,7 +266,7 @@ export function FocusSettings() {
             aria-selected={tab === t.id}
             aria-controls={`${id}-panel`}
             onClick={() => setTab(t.id)}
-            className="text-muted-foreground aria-selected:bg-card aria-selected:text-foreground flex-1 rounded px-2 py-0.5 text-caption aria-selected:shadow-xs"
+            className="text-muted-foreground aria-selected:bg-card aria-selected:text-foreground flex-1 rounded px-2 py-0.5 text-caption aria-selected:shadow-raised"
           >
             {t.label}
           </button>

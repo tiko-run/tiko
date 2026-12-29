@@ -32,7 +32,7 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
   return (
     <div
       ref={topOverlay}
-      className="bg-card absolute top-4 left-4 z-10 flex items-center gap-1 rounded-lg border p-1 shadow-md"
+      className="surface-chrome absolute top-4 left-4 z-10 flex items-center gap-1 p-1"
     >
       <a
         href="https://tiko.run"

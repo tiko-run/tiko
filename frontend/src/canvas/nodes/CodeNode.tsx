@@ -259,7 +259,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
       {selected && !readOnly && <WidthGrips />}
       <div
         className={cn(
-          'bg-card text-card-foreground overflow-hidden rounded-md border shadow-sm',
+          'surface-resting overflow-hidden rounded-md',
           selected && 'ring-primary ring-2',
         )}
       >

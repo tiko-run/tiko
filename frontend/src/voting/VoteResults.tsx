@@ -55,7 +55,7 @@ export function VoteResults({
     <div
       role="region"
       aria-label="Vote results"
-      className="bg-card absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col rounded-lg border shadow-md"
+      className="surface-chrome absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col"
     >
       <div className="flex items-center gap-1 border-b p-2">
         {roundId !== null && (

@@ -188,7 +188,7 @@ export const FarModule = memo(function FarModule({ data, selected }: NodeProps<M
   return (
     <div
       className={cn(
-        'bg-card flex h-full w-full flex-col rounded-md border shadow-sm',
+        'surface-resting flex h-full w-full flex-col rounded-md',
         selected && 'border-primary ring-primary ring-1',
       )}
     >

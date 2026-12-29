@@ -116,7 +116,7 @@ export function Shift({
         state
           ? {
               transform: y ? `translateY(${y}px)` : undefined,
-              transition: animate ? 'transform 150ms ease-out' : undefined,
+              transition: animate ? 'transform var(--motion-fast) var(--ease-move)' : undefined,
               visibility: hidden ? 'hidden' : undefined,
             }
           : undefined
@@ -147,7 +147,7 @@ export function Placeholder() {
         top: place.top + 2,
         height: place.height - 4,
         left: 4 + place.depth * INDENT,
-        transition: animate ? 'left 100ms ease-out' : undefined,
+        transition: animate ? 'left var(--motion-fast) var(--ease-move)' : undefined,
       }}
     >
       {!place.fits && 'Too deep: 5 levels at most'}
@@ -168,7 +168,7 @@ export const DragGhost = forwardRef<
       ref={ref}
       data-testid="gantt-drag-ghost"
       aria-hidden
-      className="bg-card pointer-events-none absolute top-0 left-0 z-20 rounded-sm shadow-md will-change-transform"
+      className="bg-card pointer-events-none absolute top-0 left-0 z-20 rounded-sm shadow-lifted will-change-transform"
       style={{ width }}
     >
       {ghost.rows.slice(0, GHOST_ROWS).map(({ row, depth }) => (
@@ -210,9 +210,7 @@ export function LassoBox() {
 /** Dependency lines point at the rows' old places while rows move, so they step aside. */
 export function FadeWhileDragging({ children }: { children: ReactNode }) {
   const dragging = useDrag((store) => store.ghost !== null, false)
-  return (
-    <div className={cn('transition-opacity duration-100', dragging && 'opacity-0')}>{children}</div>
-  )
+  return <div className={cn('transition-opacity', dragging && 'opacity-0')}>{children}</div>
 }
 
 /** The band under the rows, which rows of another Gantt push the last ones over. */

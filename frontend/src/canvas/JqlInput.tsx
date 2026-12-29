@@ -244,7 +244,7 @@ export function JqlInput({
       {open && (
         <Scroller
           className={cn(
-            'bg-popover text-popover-foreground absolute right-0 left-0 z-10 rounded-md border shadow-md',
+            'surface-overlay absolute right-0 left-0 z-10',
             listBelow ? 'top-full mt-1' : 'bottom-full mb-1',
           )}
           viewportClassName="max-h-64 p-1"

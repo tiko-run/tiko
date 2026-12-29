@@ -138,7 +138,7 @@ function Bar({
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute z-50 transition-opacity duration-200',
+        'pointer-events-none absolute z-50 transition-opacity duration-(--motion-base)',
         axis === 'x' ? 'h-1.5' : 'w-1.5',
         visible ? 'opacity-100' : 'opacity-0',
       )}

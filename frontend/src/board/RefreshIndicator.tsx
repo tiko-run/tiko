@@ -84,7 +84,7 @@ export function RefreshIndicator({ sources, serverError, syncedAt, refreshing, o
   const health = syncHealth(sources, serverError)
 
   return (
-    <div className="bg-card flex items-center gap-1 rounded-lg border p-1 text-ui shadow-md">
+    <div className="surface-chrome flex items-center gap-1 p-1 text-ui">
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="sm" className="font-normal" aria-label="Sync status">

@@ -25,14 +25,14 @@ function Toaster(props: ToasterProps) {
         {
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
-          '--border-radius': 'var(--radius)',
+          '--normal-border': 'var(--edge)',
+          '--border-radius': 'var(--radius-surface)',
           fontFamily: 'var(--font-sans)',
         } as CSSProperties
       }
       // A modal dialog switches pointer events off for the rest of the page.
       toastOptions={{
-        classNames: { toast: 'pointer-events-auto', description: 'whitespace-pre-line' },
+        classNames: { toast: 'pointer-events-auto shadow-overlay!', description: 'whitespace-pre-line' },
       }}
       {...props}
     />

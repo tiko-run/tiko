@@ -424,7 +424,7 @@ export function Toolbar({
   )
 
   return (
-    <div className="bg-card absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border p-1 shadow-md">
+    <div className="surface-chrome absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 p-1">
       {MODES.map(direct)}
       <Divider />
       <Popover open={open} onOpenChange={setOpen}>

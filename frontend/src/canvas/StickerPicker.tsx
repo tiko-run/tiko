@@ -130,7 +130,7 @@ function Cell({
           title="Remove from the workspace's stickers"
           aria-label={`Remove ${name} from the workspace's stickers`}
           onClick={onRemove}
-          className="bg-card absolute -top-1 -right-1 hidden rounded-full border p-0.5 shadow-sm group-focus-within:block group-hover:block"
+          className="bg-card absolute -top-1 -right-1 hidden rounded-full border p-0.5 shadow-raised group-focus-within:block group-hover:block"
         >
           <X className="size-3" />
         </button>

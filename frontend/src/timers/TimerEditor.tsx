@@ -63,7 +63,7 @@ function Segmented<T>({
           size="xs"
           variant={option.value === value ? 'outline' : 'ghost'}
           aria-pressed={option.value === value}
-          className={cn('flex-1 font-normal', option.value === value && 'bg-card shadow-xs')}
+          className={cn('flex-1 font-normal', option.value === value && 'bg-card shadow-raised')}
           onClick={() => onChange(option.value)}
         >
           {option.label}
