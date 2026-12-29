@@ -1,5 +1,7 @@
 ---
 import { DOCS, TRACKERS } from '../data/site'
+import Icon from './Icon.astro'
+import Logo from './Logo.astro'
 import Mark from './Mark.astro'
 
 // The same planned set the hero rotator marks "soon", so the two never disagree.
@@ -11,8 +13,10 @@ const planned = TRACKERS.filter((t) => !t.live)
     <span class="label">Works with</span>
     <span class="tracker"><Mark tracker="jira" /> Jira Cloud, Data Center and Server</span>
     <span class="tracker"><Mark tracker="github" /> GitHub Issues</span>
+    <span class="tracker"><Logo id="linear" /> Linear</span>
+    <span class="tracker"><Icon name="list-checks" size={18} /> CalDAV task lists</span>
     <span class="soon">
-      Planned: {planned.slice(0, 3).map((t) => t.name).join(', ')}{planned.length > 3 && ` and ${planned.length - 3} more`}
+      Planned: {planned.slice(0, 2).map((t) => t.name).join(', ')}{planned.length > 2 && ` and ${planned.length - 2} more`}
     </span>
     <a class="more" href={`${DOCS}/trackers/`}>All trackers</a>
   </div>
