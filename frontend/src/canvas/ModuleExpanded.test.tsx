@@ -56,6 +56,7 @@ function Board({ readOnly = false }: { readOnly?: boolean }) {
           node={node}
           readOnly={readOnly}
           onChange={(next) => updateNodeData(node.id, { content: next })}
+          onFold={() => {}}
           onClose={() => setOpen(null)}
         />
       )}

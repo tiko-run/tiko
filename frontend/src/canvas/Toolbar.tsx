@@ -10,10 +10,10 @@ import {
   Shapes,
   Sticker,
   StickyNote,
-  TicketPlus,
   Type,
   type LucideIcon,
 } from 'lucide-react'
+import { TaskCardIcon } from '@/components/TaskCardIcon'
 import { useState, type FormEvent } from 'react'
 import { getCalDav } from '@/api/caldav'
 import { getTracker } from '@/api/settings'
@@ -387,7 +387,7 @@ export function Toolbar({
       id: 'tool:card',
       title: 'Add task card',
       group: 'Commands',
-      Icon: TicketPlus,
+      Icon: TaskCardIcon,
       shortcut: 'card',
       keywords: 'task issue key jql jira github',
       run: () => setOpen(true),
@@ -436,7 +436,7 @@ export function Toolbar({
             title={withShortcut('card')}
             data-tour="tool-card"
           >
-            <TicketPlus className="size-[18px]" strokeWidth={1.75} />
+            <TaskCardIcon className="size-[18px]" strokeWidth={1.75} />
           </Button>
         </PopoverTrigger>
         <PopoverContent

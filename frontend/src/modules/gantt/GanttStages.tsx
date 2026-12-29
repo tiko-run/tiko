@@ -367,6 +367,7 @@ function StageBar({
             ]
               .filter(Boolean)
               .join('. ')}
+            data-bar
             onPointerDown={start('move')}
             onKeyDown={key}
             {...handlers}

@@ -85,7 +85,7 @@ export const FarSticky = memo(function FarSticky({ data, selected }: NodeProps<S
     <div
       className={cn(
         'relative flex h-full w-full flex-col gap-2.5 rounded-md p-3',
-        selected && 'ring-primary ring-2',
+        selected && 'outline-primary outline-1',
         data.stack && STACK,
       )}
       style={{
@@ -189,7 +189,7 @@ export const FarModule = memo(function FarModule({ data, selected }: NodeProps<M
     <div
       className={cn(
         'surface-resting flex h-full w-full flex-col rounded-md',
-        selected && 'border-primary ring-primary ring-1',
+        selected && 'border-primary',
       )}
     >
       <div className="text-muted-foreground flex h-9 shrink-0 items-center border-b px-3">
@@ -219,7 +219,7 @@ export const FarCard = memo(function FarCard({
     <div
       className={cn(
         'bg-card text-muted-foreground flex items-center gap-1.5 rounded-md border px-2',
-        selected && 'border-primary ring-primary/30 ring-2',
+        selected && 'border-primary',
       )}
       style={{ width: width || 160, height: height || 24 }}
     >
@@ -247,7 +247,7 @@ export const FarCode = memo(function FarCode({ id, data, selected }: NodeProps<C
         'bg-card flex w-full flex-col gap-2.5 rounded-md border',
         // A folded block is only its header: body padding would grow it past the full one.
         !data.collapsed && 'p-3 pt-11',
-        selected && 'ring-primary ring-2',
+        selected && 'outline-primary outline-1',
       )}
       style={{ height }}
     >

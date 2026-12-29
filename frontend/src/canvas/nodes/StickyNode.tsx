@@ -70,7 +70,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
           title={data.stack && !boardReadOnly ? 'Drag to take a note' : undefined}
           className={cn(
             'lifts relative h-full w-full rounded-md p-3 leading-[1.35]',
-            selected && 'ring-primary ring-2',
+            selected && 'outline-primary outline-1',
           )}
           style={{
             background: faded(`var(--sticky-${data.color})`, data.opacity),

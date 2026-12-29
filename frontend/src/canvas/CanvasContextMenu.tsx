@@ -1,4 +1,5 @@
-import { AlarmClock, Code, Frame, ImagePlus, StickyNote, TicketPlus, Type } from 'lucide-react'
+import { AlarmClock, Code, Frame, ImagePlus, StickyNote, Type } from 'lucide-react'
+import { TaskCardIcon } from '@/components/TaskCardIcon'
 import { useRef, useState, type ReactNode } from 'react'
 import { ActionItems, useAfterClose, type Action } from '@/canvas/actions'
 import type { XYPosition } from '@xyflow/react'
@@ -123,7 +124,7 @@ export function CanvasContextMenu({
             <>
               <ContextMenuLabel>Add</ContextMenuLabel>
               <AddItem
-                Icon={TicketPlus}
+                Icon={TaskCardIcon}
                 label="Task card"
                 shortcut="card"
                 onSelect={later(() => setCardAt(target.point))}

@@ -29,7 +29,7 @@ const ICONS: Record<Mode, typeof Timer> = {
 }
 
 const DECK_BUTTON =
-  'text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground grid size-[26px] shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/35'
+  'text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground grid size-[26px] shrink-0 place-items-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 export function FocusCapsule() {
   const { settings, timer, now } = useFocus()
@@ -77,7 +77,7 @@ export function FocusCapsule() {
               tabIndex={0}
               role="img"
               aria-label={label}
-              className="group relative grid size-8 place-items-center rounded-full bg-(--focus-tint) outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+              className="group relative grid size-8 place-items-center rounded-full bg-(--focus-tint) outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Icon className="size-[18px]" strokeWidth={1.75} />
               <span className="bg-foreground/80 text-background pointer-events-none absolute top-full left-1/2 z-20 mt-1.5 -translate-x-1/2 rounded px-1.5 py-1 text-label font-semibold whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -113,7 +113,7 @@ export function FocusCapsule() {
               onClick={onPlay}
               aria-label={running ? 'Pause' : 'Start'}
               data-tour="focus-start"
-              className="grid size-[34px] place-items-center justify-self-end rounded-full bg-(--focus-ink) text-(--focus-fill) transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/35"
+              className="grid size-[34px] place-items-center justify-self-end rounded-full bg-(--focus-ink) text-(--focus-fill) transition-opacity outline-none hover:opacity-90 focus-visible:ring-1 focus-visible:ring-ring"
             >
               {running ? (
                 <Pause className="size-4" fill="currentColor" strokeWidth={0} />

@@ -156,7 +156,7 @@ export function Side({ demo, others, place, onPlace, folders, counts, onDropBoar
       <button
         type="button"
         onClick={() => openSettings()}
-        className="hover:bg-foreground/5 hidden h-8 shrink-0 border border-transparent items-center gap-2 rounded-md px-2 text-left text-ui outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
+        className="hover:bg-foreground/5 hidden h-8 shrink-0 border border-transparent items-center gap-2 rounded-md px-2 text-left text-ui outline-none focus-visible:ring-1 focus-visible:ring-ring md:flex"
       >
         <Settings className="text-muted-foreground size-4" strokeWidth={1.75} />
         Settings
@@ -204,7 +204,7 @@ function Entry({ chosen, onChoose, onDropBoard, icon, label, count, menu }: Entr
         type="button"
         onClick={onChoose}
         aria-current={chosen ? 'page' : undefined}
-        className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+        className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
       >
         {icon}
         <span className="truncate">{label}</span>

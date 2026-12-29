@@ -407,6 +407,8 @@ export function BoardCanvas({
   const [connecting, setConnecting] = useState(false)
   const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  // The view of it is on its way back into the block.
+  const [folding, setFolding] = useState(false)
   const refresh = useRefresh(board.id, { background: !guest && waitsForStatus(nodes), guest })
   const tasks = useMemo(
     () => indexTasks(newest([board.tasks, added, refresh.data?.tasks ?? {}]), board.default_source),
@@ -1956,7 +1958,7 @@ export function BoardCanvas({
                         <SelectedByContext.Provider value={live.selections}>
                           <ModuleHostContext.Provider value={moduleHost}>
                             <ExpandModuleContext.Provider value={setExpandedId}>
-                              <ExpandedIdContext.Provider value={expandedId}>
+                              <ExpandedIdContext.Provider value={folding ? null : expandedId}>
                                 {readOnly ? (
                                   surface
                                 ) : (
@@ -1978,7 +1980,11 @@ export function BoardCanvas({
                                     onChange={(content) =>
                                       flow.updateNodeData(expandedNode.id, { content })
                                     }
-                                    onClose={() => setExpandedId(null)}
+                                    onFold={() => setFolding(true)}
+                                    onClose={() => {
+                                      setFolding(false)
+                                      setExpandedId(null)
+                                    }}
                                   />
                                 )}
                               </ExpandedIdContext.Provider>

@@ -260,7 +260,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
       <div
         className={cn(
           'lifts lifts-large surface-resting overflow-hidden rounded-md',
-          selected && 'ring-primary ring-2',
+          selected && 'outline-primary outline-1',
         )}
       >
         <div className="text-muted-foreground flex h-8 items-center gap-1 border-b px-1.5 text-xs">

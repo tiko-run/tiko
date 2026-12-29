@@ -15,6 +15,8 @@ type Props = {
   node: ModuleNode
   readOnly: boolean
   onChange: (content: unknown) => void
+  /** The view starts folding: the block on the board draws again, to be there when it lands. */
+  onFold: () => void
   onClose: () => void
 }
 
@@ -25,6 +27,33 @@ const typing = (target: EventTarget | null) =>
   (target.isContentEditable ||
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement)
+
+const OPENING = { duration: 420, easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)' }
+const FOLDING = { duration: 280, easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)' }
+// Past the first rows nobody sees the wave, and a plan of a thousand rows has a thousand bars.
+const MAX_BARS = 24
+
+/** The bars in sight stretch out from their start, row after row. */
+function growBars(view: HTMLElement) {
+  const grow = () => {
+    const bars = [...view.querySelectorAll<HTMLElement>('[data-bar]')].slice(0, MAX_BARS)
+    bars.forEach((bar, i) =>
+      bar.animate(
+        [
+          { transform: 'scaleX(0.4)', opacity: 0, transformOrigin: '0 50%' },
+          { transform: 'none', opacity: 1, transformOrigin: '0 50%' },
+        ],
+        { ...OPENING, delay: 90 + i * 45, fill: 'backwards' },
+      ),
+    )
+    return bars.length > 0
+  }
+  if (grow()) return
+  // The plan draws once the view knows its size, a render later; seen here before it is painted.
+  const watch = new MutationObserver(() => grow() && watch.disconnect())
+  watch.observe(view, { childList: true, subtree: true })
+  setTimeout(() => watch.disconnect(), 1000)
+}
 
 /**
  * Opens the big view out of the module's block on the board, or folds it back into it.
@@ -40,22 +69,28 @@ function unfold(view: HTMLElement, id: string, back: boolean): Animation | null 
   const box = view.getBoundingClientRect()
   const inside = (value: number, size: number) => `${Math.max(0, Math.min(value, size))}px`
   const small = `inset(${inside(block.top - box.top, box.height)} ${inside(box.right - block.right, box.width)} ${inside(box.bottom - block.bottom, box.height)} ${inside(block.left - box.left, box.width)} round 6px)`
-  const frames = [
-    { clipPath: small, opacity: 0.6 },
-    { opacity: 1, offset: 0.3 },
-    { clipPath: 'inset(0px 0px 0px 0px round 14px)', opacity: 1 },
-  ]
-  if (!back)
-    return view.animate(frames, { duration: 420, easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)' })
-  return view.animate([frames[2], frames[0]], {
-    duration: 260,
-    easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)',
-    fill: 'forwards',
-  })
+  const whole = 'inset(0px 0px 0px 0px round 14px)'
+  // The dimming is a sibling of the view: it comes and goes with it, not before or after.
+  const dim = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')
+  if (!back) {
+    dim?.animate({ opacity: [0, 1] }, { ...OPENING, easing: 'ease-out' })
+    growBars(view)
+    return view.animate({ clipPath: [small, whole] }, OPENING)
+  }
+  dim?.animate({ opacity: [1, 0] }, { ...FOLDING, easing: 'ease-in-out', fill: 'forwards' })
+  // It fades as it lands, so the block on the board takes over without a jump.
+  return view.animate(
+    [
+      { clipPath: whole, opacity: 1 },
+      { opacity: 1, offset: 0.55 },
+      { clipPath: small, opacity: 0 },
+    ],
+    { ...FOLDING, fill: 'forwards' },
+  )
 }
 
 /** A module over the dimmed board at full size; it edits the same block the board shows. */
-export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
+export function ModuleExpanded({ node, readOnly, onChange, onFold, onClose }: Props) {
   const host = useContext(ModuleHostContext)
   const planning = usePlanning()
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
@@ -87,8 +122,10 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
     if (closing.current) return
     closing.current = true
     const folding = view && unfold(view, node.id, true)
-    if (folding) void folding.finished.then(onClose, onClose)
-    else onClose()
+    if (folding) {
+      onFold()
+      void folding.finished.then(onClose, onClose)
+    } else onClose()
   }
 
   if (!def || !parsed?.success) return null

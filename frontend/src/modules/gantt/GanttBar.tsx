@@ -126,6 +126,7 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
       <>
         <div
           role="slider"
+          data-bar
           aria-label={`${label} summary`}
           aria-valuetext={formatSpan(span, countDays(axis, span))}
           onPointerDown={start('move')}
@@ -173,6 +174,7 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
     <>
       <div
         role="slider"
+        data-bar
         aria-label={`${label} dates`}
         aria-valuetext={formatSpan(span, countDays(axis, span))}
         onPointerDown={start('move')}

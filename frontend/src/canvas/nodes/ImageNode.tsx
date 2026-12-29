@@ -91,7 +91,10 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
         minHeight={MIN_SIZE.image.height}
       />
       <div
-        className={cn('relative h-full w-full overflow-hidden', selected && 'ring-primary ring-2')}
+        className={cn(
+          'relative h-full w-full overflow-hidden',
+          selected && 'outline-primary outline-1',
+        )}
         // The tone only holds the place: a transparent picture shows the board through it, and a
         // sticker, cut out by nature, has no box to show.
         style={{ background: shown || local || data.sticker ? undefined : data.color }}
