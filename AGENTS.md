@@ -32,7 +32,8 @@ Any change a person can see, even one button:
 1. Read "How we design" at the top of [DESIGN.md](DESIGN.md) and the entries of the parts you touch. Need comes before looks: say what stays, goes and moves before drawing.
 2. Build from what is there: `frontend/src/components/ui/`, `frontend/src/components/`, theme tokens. No native controls, no submenus, no raw sizes, shadows, durations or colors. A piece added with the shadcn CLI is brought to our tokens first.
 3. `frontend/src/test/design.test.ts` guards this. It fails → fix the screen, not the rule.
-4. Look at it in a browser in light and dark, and update `DESIGN.md` in the same PR.
+4. Look at it in a browser in light and dark, at 390px and on a wide screen, and update `DESIGN.md` in the same PR.
+5. The report or the PR says what was kept, removed and moved and why, and in which themes, sizes and browsers it was seen.
 
 DESIGN.md wins over any design skill: `/impeccable` and `/ui-review` check against it, `/hallmark` is for pages outside the app.
 
