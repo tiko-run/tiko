@@ -21,16 +21,20 @@ const { chromium } = playwright.chromium ? playwright : playwright.default;
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const LIMIT = Number(process.env.LIMIT ?? 33);
 const WORK = Number(process.env.WORK ?? 20);
+// Two frames at 60 Hz are 33.3 ms, and the clock is not exact.
+const SLACK = 0.7;
 const CPU = Number(process.env.CPU ?? 1);
 const boards = JSON.parse(process.argv[2]);
 
 // Zoom at the start, events per direction, wheel step. Every gesture ends where it began.
 const SCENARIOS = {
-  near: { zoom: 0.5, turn: 20, step: 5 },
-  cross: { zoom: 0.5, turn: 30, step: 7 },
+  near: { zoom: 0.5, turn: 20, step: 5, low: [0.2, 0.35] },
+  cross: { zoom: 0.5, turn: 30, step: 7, low: [0, 0.2] },
   pan: { zoom: 0.5, pan: true },
 };
 const EVENTS = 120;
+// xyflow zooms ten times faster by the same wheel on a Mac, where Ctrl + wheel is a pinch.
+const WHEEL = process.platform === "darwin" ? 1 : 10;
 // Whole numbers: tiko takes a fractional vertical step for a mouse wheel and zooms.
 const SWIPES = [
   [0, 90],
@@ -88,7 +92,7 @@ const zoomOf = async (page) => (await viewOf(page)).zoom;
 
 let failed = false;
 for (const [name, id] of Object.entries(boards)) {
-  for (const [scenario, { zoom, turn, step, pan }] of Object.entries(
+  for (const [scenario, { zoom, turn, step, pan, low: range }] of Object.entries(
     SCENARIOS,
   )) {
     const page = await context.newPage();
@@ -125,7 +129,7 @@ for (const [name, id] of Object.entries(boards)) {
       ? SWIPES
       : Array.from({ length: EVENTS }, (_, i) => [
           0,
-          Math.floor(i / turn) % 2 ? -step : step,
+          (Math.floor(i / turn) % 2 ? -step : step) * WHEEL,
         ]);
     for (const [i, [deltaX, deltaY]] of steps.entries()) {
       // Not awaited: a hand does not wait for the page either.
@@ -163,27 +167,28 @@ for (const [name, id] of Object.entries(boards)) {
     await page.waitForTimeout(1000);
     const after = await recorded(page);
     // A tour or a dialog over the board would swallow the wheel and pass with perfect frames.
-    if (!pan && low === zoom) throw new Error("the board did not zoom");
+    if (range && (low < range[0] || low > range[1]))
+      throw new Error(`${scenario} zoomed out to ${low}, not to ${range}`);
     const now = await viewOf(page);
     if (pan && now.zoom !== zoom) throw new Error("a swipe zoomed the board");
     // The swipes do not add up to zero, so a board that took them is elsewhere.
     if (pan && Math.hypot(now.x - before.x, now.y - before.y) < 100)
       throw new Error("the board did not move");
     const total = gaps.reduce((a, b) => a + b, 0);
-    const max = Math.round(Math.max(...gaps));
-    const settle = Math.round(Math.max(...after));
-    const longest = Math.round(Math.max(...work));
-    if (Math.max(max, settle) > LIMIT + 1 || (pan && longest > WORK)) failed = true;
+    const max = Math.max(...gaps);
+    const settle = Math.max(...after);
+    const longest = Math.max(...work);
+    if (Math.max(max, settle) > LIMIT + SLACK || (pan && longest > WORK)) failed = true;
     console.log(
       JSON.stringify({
         board: name,
         scenario,
         fps: Math.round((gaps.length / total) * 1000),
-        max,
-        slow: gaps.filter((gap) => gap > LIMIT + 1).length,
-        work: longest,
+        max: Math.round(max),
+        slow: gaps.filter((gap) => gap > LIMIT + SLACK).length,
+        work: Math.round(longest),
         over8: work.filter((ms) => ms > 8).length,
-        settle,
+        settle: Math.round(settle),
         open,
         low: Number(low.toFixed(2)),
         dom: await page.evaluate(
