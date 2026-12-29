@@ -10,12 +10,12 @@ One branch, `feat/tracker-sheet`, one PR.
 
 ## Phase 1: Step `tracker-sheet`
 
-- [ ] T001 File the "not yet" issues and put their numbers into the sheet
-- [ ] T002 `domain/support.py` with its checks and tests
-- [ ] T003 `Source` without defaults and with a sheet for each of the five sources; `search` and `prefixes` gone, their readers moved
-- [ ] T004 `JiraChoices` port for the two Jira settings lists
-- [ ] T005 Guards: every tracker method and `Task` field is assigned; no adapter imports in `api/` and `domain/`; both tested on made-up code
-- [ ] T006 Proof: `make openapi` changes nothing, `make check` green
+- [x] T001 File the "not yet" issues and put their numbers into the sheet
+- [x] T002 `domain/support.py` with its checks and tests
+- [x] T003 `Source` without defaults and with a sheet for each of the five sources; `search` and `prefixes` gone, their readers moved
+- [x] T004 `JiraChoices` port for the two Jira settings lists
+- [x] T005 Guards: every tracker method and `Task` field is assigned; no adapter imports in `api/` and `domain/`; both tested on made-up code
+- [x] T006 Proof: `make openapi` changes nothing, `make check` green
 
 ## Phase 2: Step `tracker-contract`
 
