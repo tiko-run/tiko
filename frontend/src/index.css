@@ -541,6 +541,26 @@
   z-index: 10000 !important;
 }
 
+/* A card or a note in the hand comes off the board: one at a time, a heap of shadows is slow.
+   Only the drawing grows, never the node, whose handles arrows are measured from. */
+.lifts {
+  transition:
+    scale var(--motion-fast) var(--ease-move),
+    box-shadow var(--motion-base) var(--ease-move);
+}
+.react-flow:not(.several-selected) .react-flow__node.dragging .lifts {
+  scale: 1.02;
+  box-shadow: var(--tw-ring-shadow, 0 0 #0000), var(--elevation-lifted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lifts {
+    transition: none;
+  }
+  .react-flow__node.dragging .lifts {
+    scale: none !important;
+  }
+}
+
 /* The lock of a locked element shows under the pointer only: a board of them stays quiet. */
 .lock-badge {
   opacity: 0;

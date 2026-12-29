@@ -1,5 +1,5 @@
 import { Minimize2, Puzzle } from 'lucide-react'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OverlayScrollbars } from '@/components/OverlayScrollbars'
 import { Button } from '@/components/ui/button'
 import type { ModuleNode } from '@/canvas/types'
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ExpandedContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
 import { findModule, parseContent } from '@/modules/registry'
+import { reducedMotion } from '@/canvas/fly'
 import { cn } from '@/lib/utils'
 import { usePlanning } from '@/planning/context'
 
@@ -24,6 +25,33 @@ const typing = (target: EventTarget | null) =>
   (target.isContentEditable ||
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement)
+
+/**
+ * Opens the big view out of the module's block on the board, or folds it back into it.
+ *
+ * The view has its final size at once and only its clip moves, so a plan of a thousand rows is laid
+ * out one time. Null when nothing should play: reduced motion, or the block is out of sight.
+ */
+function unfold(view: HTMLElement, id: string, back: boolean): Animation | null {
+  const block = document
+    .querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
+    ?.getBoundingClientRect()
+  if (!view.animate || !block || reducedMotion()) return null
+  const box = view.getBoundingClientRect()
+  const inside = (value: number, size: number) => `${Math.max(0, Math.min(value, size))}px`
+  const small = `inset(${inside(block.top - box.top, box.height)} ${inside(box.right - block.right, box.width)} ${inside(box.bottom - block.bottom, box.height)} ${inside(block.left - box.left, box.width)} round 6px)`
+  const frames = [
+    { clipPath: small, opacity: 0.6 },
+    { opacity: 1, offset: 0.3 },
+    { clipPath: 'inset(0px 0px 0px 0px round 14px)', opacity: 1 },
+  ]
+  if (!back) return view.animate(frames, { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+  return view.animate([frames[2], frames[0]], {
+    duration: 140,
+    easing: 'cubic-bezier(0.7, 0, 0.84, 0)',
+    fill: 'forwards',
+  })
+}
 
 /** A module over the dimmed board at full size; it edits the same block the board shows. */
 export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
@@ -48,13 +76,28 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
     return () => observer.disconnect()
   }, [scroller])
 
+  // State, not a ref: the dialog's portal draws the view one render later.
+  const [view, setView] = useState<HTMLDivElement | null>(null)
+  const closing = useRef(false)
+  useLayoutEffect(() => {
+    if (view) unfold(view, node.id, false)
+  }, [view, node.id])
+  const close = () => {
+    if (closing.current) return
+    closing.current = true
+    const folding = view && unfold(view, node.id, true)
+    if (folding) void folding.finished.then(onClose, onClose)
+    else onClose()
+  }
+
   if (!def || !parsed?.success) return null
   const Icon = def.Icon ?? Puzzle
   const inset = def.expandedInset?.(parsed.data, planning, box.width) ?? 0
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
+        ref={setView}
         data-module-expanded
         showCloseButton={false}
         aria-describedby={undefined}
@@ -71,7 +114,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
         onEscapeKeyDown={(event) => {
           if (typing(event.target)) event.preventDefault()
         }}
-        className="bg-card inset-4 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none md:inset-8"
+        className="bg-card data-[state]:animate-none inset-4 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none md:inset-8"
       >
         <header className="flex h-11 shrink-0 items-center gap-1 border-b px-3">
           <Icon className="text-muted-foreground mr-1 size-4 shrink-0" strokeWidth={1.75} />
@@ -87,7 +130,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
             aria-label="Collapse"
             title="Collapse (Esc)"
             className="ml-auto"
-            onClick={onClose}
+            onClick={close}
           >
             <Minimize2 strokeWidth={1.75} />
           </Button>

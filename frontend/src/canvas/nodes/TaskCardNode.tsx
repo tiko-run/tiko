@@ -1,6 +1,7 @@
 import { useOnViewportChange, useReactFlow, type NodeProps } from '@xyflow/react'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { useArrival } from '@/canvas/arrive'
 import { cn } from '@/lib/utils'
 import { useTask } from '@/canvas/tasks-context'
 import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
@@ -57,6 +58,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
     setOpen((now) => !now)
   }
 
+  useArrival(id, anchor)
+
   // One inline flow, like Confluence's issue macro: wrapped lines start at the left edge.
   return (
     <>
@@ -67,7 +70,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             onPointerDown={onPointerDown}
             onClick={onClick}
             className={cn(
-              'bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-ui leading-5',
+              'lifts bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-ui leading-5',
               collapsed ? 'py-px' : 'py-1',
               selected && 'border-primary ring-primary/30 ring-2',
             )}

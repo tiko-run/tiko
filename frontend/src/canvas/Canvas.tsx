@@ -102,6 +102,7 @@ import { absorbCards, MODULE_HEADER } from '@/canvas/modules'
 import { useTouchSelect } from '@/canvas/touch-select'
 import { useWheel, useWheelMode } from '@/canvas/wheel'
 import { moduleControls } from '@/canvas/module-controls'
+import { announce, toolPoint } from '@/canvas/arrive'
 import { ModuleExpanded } from '@/canvas/ModuleExpanded'
 import { AnchorNode } from '@/canvas/nodes/AnchorNode'
 import { FrameNode } from '@/canvas/nodes/FrameNode'
@@ -671,6 +672,7 @@ export function BoardCanvas({
       const center = screenToFlowPosition(at ?? viewportCenter())
       // Ids and the close-up are set out here: React may run the updater twice.
       const ids = list.map(() => newId())
+      announce(ids, at ? undefined : toolPoint('tool-card'))
       const guess = columnPositions(
         list.map(() => CARD_GUESS),
         center,
@@ -1133,6 +1135,7 @@ export function BoardCanvas({
     } as AppNode
     if (kind === 'frame') return addFrame(node)
     markFresh(node.id)
+    if (kind === 'sticky') announce([node.id])
     // A new code block comes selected, so its language can be picked right away.
     const others = (current: AppNode[]) =>
       kind === 'code' ? current.map((n) => ({ ...n, selected: false })) : current
