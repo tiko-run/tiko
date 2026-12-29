@@ -27,7 +27,14 @@ Profile: **oss** ([strategy](docs/playbook/01-strategy.md)). Research: [docs/res
 - **Stay in your zone** when working in parallel.
 ## UI
 
-Before UI work read [DESIGN.md](DESIGN.md) (missing → create it per [10-design.md](docs/playbook/10-design.md)). Components come from shadcn in `frontend/src/components/ui/`, colors from theme tokens. New screen — `/hallmark`, polish — `/impeccable`, slice check — `/ui-review`.
+Any change a person can see, even one button:
+
+1. Read "How we design" at the top of [DESIGN.md](DESIGN.md) and the entries of the parts you touch. Need comes before looks: say what stays, goes and moves before drawing.
+2. Build from what is there: `frontend/src/components/ui/`, `frontend/src/components/`, theme tokens. No native controls, no submenus, no raw sizes, shadows, durations or colors. A piece added with the shadcn CLI is brought to our tokens first.
+3. `frontend/src/test/design.test.ts` guards this. It fails → fix the screen, not the rule.
+4. Look at it in a browser in light and dark, and update `DESIGN.md` in the same PR.
+
+DESIGN.md wins over any design skill: `/impeccable` and `/ui-review` check against it, `/hallmark` is for pages outside the app.
 
 ## Coding standards
 
