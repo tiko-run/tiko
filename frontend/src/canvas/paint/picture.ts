@@ -37,10 +37,21 @@ type Step =
   | { kind: 'clip'; x: number; y: number; w: number; h: number; radius: number }
   | { kind: 'unclip' }
 
-/** What is drawn outside of the box, such as a border's half or an outline of a shape. */
-export const MARGIN = 4
+// Room for a border's half or the outline of a shape.
+const MARGIN = 4
 
-export type Picture = { width: number; height: number; steps: Step[] }
+export type Picture = {
+  steps: Step[]
+  /** What the picture covers, from the element's corner: a frame's title is above its box. */
+  x: number
+  y: number
+  width: number
+  height: number
+  /** Boxes too big for a picture, such as a frame's: the GPU fills them by itself. */
+  plain: Extract<Step, { kind: 'box' }>[]
+}
+
+const BIG = 400_000
 
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\)|none)$/
 const px = (value: string) => Number.parseFloat(value) || 0
@@ -81,7 +92,13 @@ function geometry(el: SVGElement): Path2D | null {
 }
 
 /** Null when something in the element cannot be read this way: it stays HTML. */
-export function takePicture(root: HTMLElement, width: number, height: number): Picture | null {
+export function takePicture(
+  root: HTMLElement,
+  width: number,
+  height: number,
+  /** The first box is drawn by itself whatever its size. */
+  floor = false,
+): Picture | null {
   if (root.querySelector('img, video, canvas, iframe, input, textarea')) return null
   const at = root.getBoundingClientRect()
   if (!at.width || !at.height) return null
@@ -228,18 +245,44 @@ export function takePicture(root: HTMLElement, width: number, height: number): P
     if (clipped) steps.push({ kind: 'unclip' })
   }
   for (const child of root.children) visit(child, 1)
-  return { width, height, steps }
+  const plain: Picture['plain'] = []
+  while (steps[0]?.kind === 'box' && (floor ? !plain.length : steps[0].w * steps[0].h > BIG)) {
+    plain.push(steps[0])
+    steps.shift()
+  }
+  let [left, top, right, bottom] = plain.length
+    ? [Infinity, Infinity, -Infinity, -Infinity]
+    : [0, 0, width, height]
+  for (const step of steps) {
+    if (step.kind !== 'box' && step.kind !== 'text') continue
+    left = Math.min(left, step.x)
+    top = Math.min(top, step.y)
+    right = Math.max(right, step.x + step.w)
+    bottom = Math.max(bottom, step.y + step.h)
+  }
+  if (left > right) [left, top, right, bottom] = [0, 0, 0, 0]
+  return {
+    steps,
+    plain,
+    x: left - MARGIN,
+    y: top - MARGIN,
+    width: right - left + MARGIN * 2,
+    height: bottom - top + MARGIN * 2,
+  }
 }
 
-/** Paints the picture `scale` device pixels to a board one, with `MARGIN` around it. */
-export function paint({ width, height, steps }: Picture, scale: number): HTMLCanvasElement {
+/** Paints the picture `scale` device pixels to a board one. */
+export function paint(
+  { x: left, y: top, width, height, steps }: Picture,
+  scale: number,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.ceil((width + MARGIN * 2) * scale))
-  canvas.height = Math.max(1, Math.ceil((height + MARGIN * 2) * scale))
+  canvas.width = Math.max(1, Math.ceil(width * scale))
+  canvas.height = Math.max(1, Math.ceil(height * scale))
   const g = canvas.getContext('2d')
   if (!g) return canvas
   g.scale(scale, scale)
-  g.translate(MARGIN, MARGIN)
+  g.translate(-left, -top)
   g.textBaseline = 'alphabetic'
   g.textAlign = 'left'
   for (const step of steps) {

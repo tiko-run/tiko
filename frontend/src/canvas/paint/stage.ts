@@ -1,10 +1,13 @@
 import type { useStoreApi } from '@xyflow/react'
-import type { Application, Container, Graphics, Sprite, Texture } from 'pixi.js'
+import type { Application, Container, Graphics, Sprite } from 'pixi.js'
 import { createContext } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
-import { MARGIN, paint, takePicture, type Picture } from '@/canvas/paint/picture'
-import type { AppEdge, AppNode } from '@/canvas/types'
+import { flatten } from '@/canvas/edge-label'
+import { distance, lifted, lineBox, pieces, type Layer, type Point } from '@/canvas/paint/layers'
+import { paint, takePicture, type Picture } from '@/canvas/paint/picture'
+import { turnedBounds } from '@/canvas/turn'
+import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 
 type Pixi = typeof import('pixi.js')
 type Store = ReturnType<typeof useStoreApi<AppNode, AppEdge>>
@@ -17,20 +20,44 @@ type Item = {
   live: boolean
   cannot: boolean
   redraw: () => void
+  /** HTML only because it lies on something that is. */
+  up: boolean
+  /**
+   * A frame: only its fill is on the canvas, under what lies in it. Its title is outside the box
+   * and takes the pointer, so it is HTML, and a picture only while the HTML is skipped.
+   */
+  floor: boolean
   picture: Picture | null
+  view: Container | null
+  fill: Graphics | null
   sprite: Sprite | null
   scale: number
   at: unknown
 }
-type Arrow = {
+
+/** An arrow as `TurnedEdge` tells it, also while it draws itself in HTML. */
+export type ArrowLook = {
   path: string
   color: string
   head: string
   width: number
+  dashes: string | null
+  /** Picked or being edited: drawn in HTML. */
+  html: boolean
+  /** Where its words are; they are HTML. */
+  label: Point | null
+}
+type Arrow = ArrowLook & {
+  line: Point[]
   g: Graphics | null
   drawn: string
+  up: boolean
+  redraw: () => void
 }
 
+// Elements and arrows are drawn in slices of their order, so any overlap comes out right and a
+// change makes the GPU's list for one slice anew, not for the board.
+const SLICE = 48
 // A small picture every element keeps, so nothing comes into view empty or as a grey bar.
 const SMALL = 0.5
 // Screens around the visible one that are painted sharp ahead of a swipe.
@@ -41,16 +68,17 @@ const MOVING_MS = 2
 const LOOK_EVERY_MS = 80
 
 const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-const known = new Map<string, number>()
+const known = new Map<string, { color: number; alpha: number }>()
 /** PixiJS reads no `oklch`; the browser turns any color into numbers. */
 function numeric(color: string) {
   const had = known.get(color)
   if (had !== undefined) return had
-  if (!probe) return 0x888888
+  if (!probe) return { color: 0x888888, alpha: 1 }
+  probe.clearRect(0, 0, 1, 1)
   probe.fillStyle = color
   probe.fillRect(0, 0, 1, 1)
-  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data
-  const value = (r << 16) | (g << 8) | b
+  const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data
+  const value = { color: (r << 16) | (g << 8) | b, alpha: a / 255 }
   known.set(color, value)
   return value
 }
@@ -63,15 +91,17 @@ export function createStage(store: Store, live: LiveView) {
   let pixi: Pixi | null = null
   let app: Application | null = null
   let world: Container
-  let arrowLayer: Container
-  let nodeLayer: Container
+  let slices: Container[] = []
+  let stacked = ''
+  let rank = new Map<string, number>()
+  let hoveredArrow: string | null = null
+  const waiting: Item[] = []
   let frame = 0
   let movedAt = -Infinity
   let zoomedAt = -Infinity
   let zoom = live.get()[2]
   let hovered: string | null = null
   let stopped = false
-  let ordered: unknown = null
   let lookedAt = -Infinity
   let misplaced = true
   let shownFrom = 0
@@ -105,28 +135,39 @@ export function createStage(store: Store, live: LiveView) {
     )
   }
 
+  const nearPoint = (at: Point | null) => {
+    if (!at) return false
+    const { width, height } = store.getState()
+    const [tx, ty, z] = live.get()
+    const [x, y] = [at.x * z + tx, at.y * z + ty]
+    return x > -width / 2 && x < width * 1.5 && y > -height / 2 && y < height * 1.5
+  }
+
   let skipped: HTMLElement | null = null
   /** In motion the browser skips the HTML layer, unless something in it can be seen. */
   const skipHtml = (moving: boolean) => {
-    const { domNode, nodes, edges } = store.getState()
+    const { domNode, nodes } = store.getState()
     const layer = domNode?.querySelector<HTMLElement>('.react-flow__viewport')
     const skip =
       moving &&
       !!layer &&
-      arrows.size === edges.length &&
+      // An arrow in hand, or words on one, are HTML too.
+      ![...arrows.values()].some((arrow) => arrow.html || arrow.up || nearPoint(arrow.label)) &&
       !layer.contains(document.activeElement) &&
       !nodes.some((node) => {
         const item = items.get(node.id)
-        const empty = item && !item.live && item.sprite && item.taken === item.version
+        const empty = item && !item.live && !item.up && item.view && item.taken === item.version
         return !empty && near(node.id, 0.5)
       })
     if (skipped && (!skip || skipped !== layer)) {
       skipped.style.contentVisibility = ''
       skipped = null
+      misplaced = true
     }
     if (skip && !skipped) {
       layer.style.contentVisibility = 'hidden'
       skipped = layer
+      misplaced = true
     }
   }
 
@@ -136,21 +177,48 @@ export function createStage(store: Store, live: LiveView) {
       .domNode?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
 
   const drop = (item: Item) => {
-    item.sprite?.destroy({ texture: true, textureSource: true })
-    item.sprite = null
+    item.sprite?.texture.destroy(true)
+    item.view?.destroy({ children: true })
+    item.view = item.fill = item.sprite = null
     item.scale = 0
   }
 
   const dress = (item: Item, scale: number) => {
-    if (!pixi || !item.picture) return
-    const texture: Texture = pixi.Texture.from(paint(item.picture, scale))
+    const { picture } = item
+    if (!pixi || !picture) return
+    if (!item.view) {
+      item.view = new pixi.Container()
+      stacked = ''
+    }
+    item.fill?.destroy()
+    item.fill = null
+    if (picture.plain.length) {
+      item.fill = new pixi.Graphics()
+      for (const { x, y, w, h, radius, fill, border, alpha } of picture.plain) {
+        if (fill) {
+          const paint = numeric(fill)
+          item.fill
+            .roundRect(x, y, w, h, radius)
+            .fill({ color: paint.color, alpha: paint.alpha * alpha })
+        }
+        if (border) {
+          const paint = numeric(border.color)
+          const half = border.width / 2
+          item.fill
+            .roundRect(x + half, y + half, w - border.width, h - border.width, radius)
+            .stroke({ width: border.width, color: paint.color, alpha: paint.alpha * alpha })
+        }
+      }
+      item.view.addChildAt(item.fill, 0)
+    }
+    const texture = pixi.Texture.from(paint(picture, scale))
     const old = item.sprite?.texture
     if (item.sprite) item.sprite.texture = texture
     else {
       item.sprite = new pixi.Sprite({ texture, roundPixels: true })
-      nodeLayer.addChild(item.sprite)
-      ordered = null
+      item.view.addChild(item.sprite)
     }
+    item.sprite.position.set(picture.x, picture.y)
     item.sprite.scale.set(1 / scale)
     item.scale = scale
     item.at = null
@@ -163,7 +231,11 @@ export function createStage(store: Store, live: LiveView) {
     const node = store.getState().nodeLookup.get(item.id)
     const { width, height } = node?.measured ?? {}
     if (!wrapper || !width || !height) return false
-    const picture = takePicture(wrapper, width, height)
+    // Its fill is hidden in HTML once it is on the canvas.
+    const over = item.floor ? wrapper.querySelector('.over-its-fill') : null
+    over?.classList.remove('over-its-fill')
+    const picture = takePicture(wrapper, width, height, item.floor)
+    over?.classList.add('over-its-fill')
     if (!picture) {
       item.cannot = true
       return false
@@ -174,67 +246,121 @@ export function createStage(store: Store, live: LiveView) {
     return true
   }
 
+  /** Everything on the board in the order it is seen, the lowest first. */
+  const layersNow = () => {
+    const { nodeLookup, nodes, edges } = store.getState()
+    const found: { key: number; layer: Layer }[] = []
+    const levelOf = (id: string) => {
+      const node = nodeLookup.get(id)
+      return node?.parentId ? node.internals.z : 0
+    }
+    edges.forEach((edge, i) => {
+      const arrow = arrows.get(edge.id)
+      if (!arrow?.line.length) return
+      // As xyflow levels an arrow: its own and that of an end inside a frame.
+      const z = (edge.zIndex ?? 0) + Math.max(levelOf(edge.source), levelOf(edge.target))
+      const layer = { id: edge.id, box: lineBox(arrow.line), line: arrow.line, html: arrow.html }
+      found.push({ key: z * 1e5 + i, layer })
+    })
+    nodes.forEach((node, i) => {
+      const at = nodeLookup.get(node.id)
+      if (!at || node.hidden) return
+      const item = items.get(node.id)
+      const { x, y } = at.internals.positionAbsolute
+      const flat = { x, y, width: at.measured.width ?? 0, height: at.measured.height ?? 0 }
+      const box = turnedBounds(flat, (node.data as Turned).rotation ?? 0)
+      const html = item ? !item.floor && (item.live || item.cannot) : true
+      found.push({ key: at.internals.z * 1e5 + 5e4 + i, layer: { id: node.id, box, html } })
+    })
+    return found.sort((a, b) => a.key - b.key).map(({ layer }) => layer)
+  }
+
+  const viewOf = (id: string) => items.get(id)?.view ?? arrows.get(id)?.g ?? null
+
+  /** Puts everything in its place and order, and decides what has to be HTML. */
   const place = () => {
-    const { nodeLookup, nodes } = store.getState()
+    if (!pixi) return
+    const { nodeLookup } = store.getState()
+    const layers = layersNow()
+    const up = lifted(layers)
+    rank = new Map(layers.map((layer, i) => [layer.id, i]))
+    const changed: (() => void)[] = []
     for (const item of items.values()) {
-      const { sprite } = item
-      if (!sprite) continue
+      if (item.up !== up.has(item.id)) {
+        item.up = !item.up
+        changed.push(item.redraw)
+      }
+      const { view } = item
+      if (!view) continue
       const at = nodeLookup.get(item.id)?.internals
-      sprite.visible = Boolean(at) && !item.live && item.taken === item.version
+      const current = item.taken === item.version
+      view.visible = Boolean(at) && !item.up && (item.floor || (!item.live && current))
+      if (item.floor && item.sprite) item.sprite.visible = skipped !== null
       if (!at || item.at === at.positionAbsolute) continue
       item.at = at.positionAbsolute
-      sprite.position.set(at.positionAbsolute.x - MARGIN, at.positionAbsolute.y - MARGIN)
+      view.position.set(at.positionAbsolute.x, at.positionAbsolute.y)
     }
-    if (ordered !== nodes) {
-      ordered = nodes
-      const order = new Map(
-        nodes.map((n, i) => [n.id, (nodeLookup.get(n.id)?.internals.z ?? 0) * 1e5 + i]),
-      )
-      const byLayer = [...items.values()]
-        .filter((item) => item.sprite)
-        .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-      let moved = false
-      byLayer.forEach((item, i) => {
-        if (nodeLayer.children[i] !== item.sprite) moved = true
-      })
-      if (moved) {
-        nodeLayer.removeChildren()
-        for (const item of byLayer) if (item.sprite) nodeLayer.addChild(item.sprite)
+    for (const [id, arrow] of arrows) {
+      if (arrow.up !== up.has(id)) {
+        arrow.up = !arrow.up
+        changed.push(arrow.redraw)
       }
+      if (arrow.g) arrow.g.visible = !arrow.html && !arrow.up
     }
+    const order = layers.map((layer) => layer.id).filter(viewOf)
+    const key = order.join(' ')
+    if (key !== stacked) {
+      stacked = key
+      for (const slice of slices) {
+        slice.removeChildren()
+        slice.destroy()
+      }
+      slices = []
+      order.forEach((id, i) => {
+        if (i % SLICE === 0) {
+          const slice = new pixi!.Container({ isRenderGroup: true })
+          slices.push(slice)
+          world.addChild(slice)
+        }
+        const view = viewOf(id)
+        if (view) slices[slices.length - 1].addChild(view)
+      })
+    }
+    // In this frame: what goes from the canvas has to be there in HTML.
+    if (changed.length) flushSync(() => changed.forEach((redraw) => redraw()))
   }
 
   const drawArrows = () => {
     if (!pixi) return
     for (const arrow of arrows.values()) {
-      const key = `${arrow.path} ${arrow.color} ${arrow.head} ${arrow.width}`
+      const { color, head, width, dashes } = arrow
+      const key = `${arrow.path} ${color} ${head} ${width} ${dashes}`
       if (arrow.drawn === key) continue
       arrow.drawn = key
-      const n = arrow.path.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? []
       if (!arrow.g) {
         arrow.g = new pixi.Graphics()
-        arrowLayer.addChild(arrow.g)
+        stacked = ''
       }
-      arrow.g.clear()
-      if (n.length < 8) continue
-      const [x1, y1, ax, ay, bx, by, x, y] = n
+      const { g, line } = arrow
+      g.clear()
+      if (line.length < 2) continue
+      const ink = numeric(color)
+      for (const piece of pieces(line, dashes)) {
+        g.moveTo(piece[0].x, piece[0].y)
+        for (const { x, y } of piece.slice(1)) g.lineTo(x, y)
+        g.stroke({ width, color: ink.color, alpha: ink.alpha, join: 'round' })
+      }
+      // Turned as the curve arrives: its last control point is the pair before the end.
+      const n = arrow.path.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? []
+      const [bx, by, x, y] = n.slice(-4)
       const turn = Math.atan2(y - by, x - bx)
       const tip = (dx: number, dy: number) => [
         x + dx * Math.cos(turn) - dy * Math.sin(turn),
         y + dx * Math.sin(turn) + dy * Math.cos(turn),
       ]
-      arrow.g
-        .moveTo(x1, y1)
-        .bezierCurveTo(ax, ay, bx, by, x, y)
-        .stroke({ width: arrow.width, color: numeric(arrow.color) })
-        // xyflow's closed arrowhead: 12.5 to 20 units of its own, by the width of the line.
-        .poly([
-          x,
-          y,
-          ...tip(-3.4 * arrow.width, -2.7 * arrow.width),
-          ...tip(-3.4 * arrow.width, 2.7 * arrow.width),
-        ])
-        .fill(numeric(arrow.head))
+      // xyflow's closed arrowhead: 12.5 to 20 units of its own, by the width of the line.
+      g.poly([x, y, ...tip(-3.4 * width, -2.7 * width), ...tip(-3.4 * width, 2.7 * width)])
+      g.fill(numeric(head).color)
     }
   }
 
@@ -262,13 +388,12 @@ export function createStage(store: Store, live: LiveView) {
       const rest: Item[] = []
       for (const item of due)
         (near(item.id, 0) ? seen : near(item.id, AHEAD) ? ahead : rest).push(item)
-      const taken: Item[] = []
       const visit = (item: Item, scale: number) => {
         if (item.taken !== item.version) {
           // Reading the HTML while the board moves would lay it out in every frame.
           if (moving || !take(item)) return
           dress(item, scale)
-          taken.push(item)
+          waiting.push(item)
         } else if (item.scale !== scale && !(scale === SMALL && item.scale > SMALL))
           dress(item, scale)
       }
@@ -282,6 +407,7 @@ export function createStage(store: Store, live: LiveView) {
         }
       }
       run(seen, sharp)
+      const seenDone = !more
       if (!more) run(ahead, sharp)
       if (!more && !moving) {
         run(rest, SMALL)
@@ -291,8 +417,12 @@ export function createStage(store: Store, live: LiveView) {
           if (item.scale > SMALL && !near(item.id, 2)) dress(item, SMALL)
         }
       }
-      if (taken.length) flushSync(() => taken.forEach((item) => item.redraw()))
-      for (const { id, sprite } of items.values()) if (sprite) sprite.renderable = near(id, 1.5)
+      // All in view at once: half of them in HTML would lie over the other half.
+      if (waiting.length && seenDone) {
+        const done = waiting.splice(0)
+        flushSync(() => done.forEach((item) => item.redraw()))
+      }
+      for (const { id, view } of items.values()) if (view) view.renderable = near(id, 1.5)
       misplaced = true
     } else more = true
     if (misplaced) {
@@ -303,7 +433,7 @@ export function createStage(store: Store, live: LiveView) {
     if (zooming && z < shownFrom) {
       // Zooming out brings in what was too far to draw.
       shownFrom = 0
-      for (const { sprite } of items.values()) if (sprite) sprite.renderable = true
+      for (const { view } of items.values()) if (view) view.renderable = true
     } else if (!zooming) shownFrom = z
     const r = devicePixelRatio
     world.position.set(Math.round(x * r) / r, Math.round(y * r) / r)
@@ -335,9 +465,6 @@ export function createStage(store: Store, live: LiveView) {
       made.canvas.className = 'board-paint'
       attach()
       world = new pixi.Container({ isRenderGroup: true })
-      arrowLayer = new pixi.Container({ isRenderGroup: true })
-      nodeLayer = new pixi.Container({ isRenderGroup: true })
-      world.addChild(arrowLayer, nodeLayer)
       made.stage.addChild(world)
       const stopLive = live.subscribe(() => {
         const next = live.get()[2]
@@ -349,8 +476,13 @@ export function createStage(store: Store, live: LiveView) {
       const stopStore = store.subscribe((now, was) => {
         if (now.width !== was.width || now.height !== was.height)
           made.renderer.resize(now.width, now.height)
-        else if (now.nodes === was.nodes && now.transform === was.transform) return
-        if (now.nodes !== was.nodes) misplaced = true
+        else if (
+          now.nodes === was.nodes &&
+          now.edges === was.edges &&
+          now.transform === was.transform
+        )
+          return
+        if (now.nodes !== was.nodes || now.edges !== was.edges) misplaced = true
         wake()
       })
       readyListeners.forEach((listener) => listener())
@@ -387,9 +519,10 @@ export function createStage(store: Store, live: LiveView) {
         misplaced = true
         wake()
       }
-      return { empty: !live && item.taken === version && item.sprite !== null, size: item.size }
+      const empty = !live && !item.up && item.taken === version && item.view !== null
+      return { empty, size: item.size }
     },
-    watch(id: string, redraw: () => void) {
+    watch(id: string, floor: boolean, redraw: () => void) {
       const known = items.get(id)
       if (known) known.redraw = redraw
       else
@@ -401,7 +534,11 @@ export function createStage(store: Store, live: LiveView) {
           live: false,
           cannot: false,
           redraw,
+          up: false,
+          floor,
           picture: null,
+          view: null,
+          fill: null,
           sprite: null,
           scale: 0,
           at: null,
@@ -423,17 +560,45 @@ export function createStage(store: Store, live: LiveView) {
     },
     isHovered: (id: string) => hovered === id,
 
-    arrow(id: string, path: string, color: string, head: string, width: number) {
+    arrow(id: string, look: ArrowLook, redraw: () => void) {
       const had = arrows.get(id)
-      if (had) Object.assign(had, { path, color, head, width })
-      else arrows.set(id, { path, color, head, width, g: null, drawn: '' })
+      const line = had?.path === look.path ? had.line : flatten(look.path).points
+      if (had) Object.assign(had, look, { line, redraw })
+      else arrows.set(id, { ...look, line, redraw, g: null, drawn: '', up: false })
       misplaced = true
       wake()
     },
     dropArrow(id: string) {
       arrows.get(id)?.g?.destroy()
       arrows.delete(id)
+      misplaced = true
+      stacked = ''
       wake()
+    },
+    isArrowUp: (id: string) => arrows.get(id)?.up ?? false,
+    isArrowHovered: (id: string) => hoveredArrow === id,
+    /** The highest arrow within `reach` of a point of the board, if it is above that element. */
+    arrowAt(point: Point, reach: number, element?: string) {
+      let found: string | null = null
+      let best = element ? (rank.get(element) ?? Infinity) : -1
+      for (const [id, { line, html }] of arrows) {
+        if (html || line.length < 2) continue
+        const { x, y, width, height } = lineBox(line)
+        if (point.x < x - reach || point.x > x + width + reach) continue
+        if (point.y < y - reach || point.y > y + height + reach) continue
+        const level = rank.get(id) ?? -1
+        if (level <= best || distance(line, point) > reach) continue
+        found = id
+        best = level
+      }
+      return found
+    },
+    hoverArrow(id: string | null) {
+      if (hoveredArrow === id) return
+      const was = hoveredArrow
+      hoveredArrow = id
+      if (was) arrows.get(was)?.redraw()
+      if (id) arrows.get(id)?.redraw()
     },
     /** Everything is painted anew: another theme, fonts that have come. */
     again() {
@@ -445,8 +610,9 @@ export function createStage(store: Store, live: LiveView) {
     },
     stats: () => ({
       items: items.size,
-      painted: [...items.values()].filter((i) => i.sprite && i.taken === i.version).length,
+      painted: [...items.values()].filter((i) => i.view && i.taken === i.version).length,
       html: [...items.values()].filter((i) => i.cannot).length,
+      up: [...items.values(), ...arrows.values()].filter((i) => i.up).length,
       arrows: arrows.size,
       megabytes: Math.round(
         [...items.values()].reduce(

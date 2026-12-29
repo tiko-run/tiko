@@ -4,7 +4,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useReducer,
   useState,
   useSyncExternalStore,
 } from 'react'
@@ -22,6 +24,7 @@ import {
 import { placeLabel } from '@/canvas/fly'
 import { LabelEditing } from '@/canvas/label-editing'
 import { useLabelDrag } from '@/canvas/label-drag'
+import { useTheme } from '@/lib/theme'
 import { StageContext } from '@/canvas/paint/stage'
 import { FarContext, useReadOnly } from '@/canvas/readonly'
 import { turnedBounds, turnVector } from '@/canvas/turn'
@@ -145,6 +148,7 @@ function TurnedEdgeView(props: EdgeProps) {
   const { editing } = useContext(LabelEditing)
   const far = useContext(FarContext)
   const readOnly = useReadOnly()
+  const { resolved } = useTheme()
   const labelled = !!label || editing === props.id
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
   const onSize = useCallback(
@@ -190,28 +194,53 @@ function TurnedEdgeView(props: EdgeProps) {
     placeLabel(props.id, { x: atX, y: atY })
     return () => placeLabel(props.id, null)
   }, [props.id, atX, atY])
-  // An arrow at rest with no words on it is on the canvas (canvas/paint).
+  // At rest the line is on the canvas (canvas/paint); its words are HTML in any case.
   const stage = useContext(StageContext)
   const ready = useSyncExternalStore(stage?.whenReady ?? never, () => stage?.ready() ?? false)
-  const onCanvas = ready && !props.selected && !labelled
-  useEffect(() => {
-    if (!stage || !onCanvas) return
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--muted-foreground')
-    stage.arrow(props.id, path, color, '#b1b1b7', Number(props.style?.strokeWidth ?? 1))
-    return () => stage.dropArrow(props.id)
-  }, [stage, onCanvas, props.id, path, props.style])
-  if (onCanvas) return null
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const held = Boolean(props.selected) || editing === props.id
+  const width = Number(props.style?.strokeWidth ?? 1)
+  useLayoutEffect(() => {
+    if (!stage || !ready) return
+    const css = getComputedStyle(document.querySelector('.react-flow') ?? document.documentElement)
+    stage.arrow(
+      props.id,
+      {
+        path,
+        color: css.getPropertyValue('--xy-edge-stroke'),
+        head: css.getPropertyValue('--xy-edge-stroke-default') || '#b1b1b7',
+        width,
+        dashes: dashes || null,
+        html: held,
+        label: atX === null || atY === null ? null : { x: atX, y: atY },
+      },
+      redraw,
+    )
+  }, [stage, ready, props.id, path, width, dashes, held, atX, atY, resolved])
+  useEffect(() => () => stage?.dropArrow(props.id), [stage, props.id])
+  const onCanvas = ready && !held && !stage?.isArrowUp(props.id)
   return (
     <>
-      <BaseEdge
-        id={props.id}
-        path={path}
-        markerStart={props.markerStart}
-        markerEnd={props.markerEnd}
-        style={dashes ? { ...props.style, strokeDasharray: dashes } : props.style}
-        pathLength={dashes && poly ? poly.total : undefined}
-        interactionWidth={props.interactionWidth}
-      />
+      {onCanvas && stage?.isArrowHovered(props.id) && (
+        <path
+          d={path}
+          fill="none"
+          strokeOpacity={0}
+          strokeWidth={props.interactionWidth ?? 20}
+          className="react-flow__edge-interaction"
+        />
+      )}
+      {!onCanvas && (
+        <BaseEdge
+          id={props.id}
+          path={path}
+          markerStart={props.markerStart}
+          markerEnd={props.markerEnd}
+          style={dashes ? { ...props.style, strokeDasharray: dashes } : props.style}
+          pathLength={dashes && poly ? poly.total : undefined}
+          interactionWidth={props.interactionWidth}
+        />
+      )}
       {at && (
         <ArrowLabel
           edge={props}

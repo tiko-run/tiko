@@ -57,7 +57,7 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
     >
       <div
         className={cn(
-          'absolute inset-0 rounded-surface border',
+          'frame-fill absolute inset-0 rounded-surface border',
           !tint && 'bg-tray border-transparent',
         )}
         style={{ background: tint, opacity }}

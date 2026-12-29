@@ -583,6 +583,11 @@
   pointer-events: none;
 }
 
+/* A frame in hand: its fill is on the canvas still, under what lies in it. */
+.over-its-fill .frame-fill {
+  visibility: hidden;
+}
+
 /* Over the board in a swipe (canvas/live-view.ts), above any element's own z-index. */
 .swipe-shield {
   position: absolute;

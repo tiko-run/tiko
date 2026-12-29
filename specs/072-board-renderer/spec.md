@@ -80,8 +80,8 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 
 ## Slices
 
-1. `renderer-proof`: cards, notes, shapes, texts and arrows as pictures inside the real board, behind `?renderer=canvas`. Known gaps: overlaps with HTML, frames, a click on an arrow, search dimming, turned elements stay HTML. **Gate:** the numbers of Done when for swipe and zoom, and a try by hand on a 120 Hz screen. If it fails, stop.
-2. `renderer-stacking`: Decisions 8 and 9, frames, labels and free ends, a click on an arrow; the bench gets a board of overlaps and a drag of 200.
+1. `renderer-proof` (done): cards, notes, shapes, texts and arrows as pictures inside the real board, behind `?renderer=canvas`. **Gate:** the numbers of Done when for swipe and zoom, and a try by hand on a 120 Hz screen. If it fails, stop.
+2. `renderer-stacking` (done but the bench): Decisions 8 and 9, frames, labels and free ends, a click on an arrow; the bench gets a board of overlaps and a drag of 200.
 3. `renderer-elements`: code, pictures, turned elements, reactions, votes, search, other people's selection; picture tests in Chromium.
 4. `renderer-access`: names, keyboard, links, touch, a lost context, memory; picture tests in Firefox and WebKit; the switch in Settings.
 5. `renderer-default`: on by default.

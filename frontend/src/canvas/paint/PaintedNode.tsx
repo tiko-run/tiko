@@ -10,19 +10,23 @@ import { useTheme } from '@/lib/theme'
 /**
  * An element that is a picture on the canvas at rest and the full one in hand. `Light` is what
  * the picture is taken of; `useLook` returns what else it depends on, such as a card's task.
+ * With `floor` only its fill is on the canvas: others lie on it.
  */
 export function paintedView<P extends NodeProps>(
   Old: ComponentType<P>,
   Full: ComponentType<P>,
   Light: ComponentType<P>,
-  useLook: (props: P) => unknown = () => null,
+  {
+    useLook = () => null,
+    floor = false,
+  }: { useLook?: (props: P) => unknown; floor?: boolean } = {},
 ) {
   if (!PAINTED) return Old
   function Painted(props: P) {
     const stage = useContext(StageContext)
     const { id, data, width, height, selected, dragging } = props
     const [, redraw] = useReducer((n: number) => n + 1, 0)
-    useEffect(() => stage?.watch(id, redraw), [stage, id])
+    useEffect(() => stage?.watch(id, floor, redraw), [stage, id])
     const look = useLook(props)
     const { resolved } = useTheme()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new object whenever one changes
@@ -30,6 +34,12 @@ export function paintedView<P extends NodeProps>(
     const turned = Boolean((data as Turned).rotation)
     const live = Boolean(selected || dragging || turned || stage?.isHovered(id))
     const { empty, size } = stage?.see(id, version, live) ?? { empty: false, size: null }
+    if (floor && size)
+      return (
+        <div className="over-its-fill contents">
+          <Full {...props} />
+        </div>
+      )
     if (live) return <Full {...props} />
     if (empty && size) return <div style={size} />
     return (

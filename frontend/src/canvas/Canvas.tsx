@@ -242,12 +242,14 @@ const edgeTypes = { default: TurnedEdge }
 const nodeTypes = {
   task_card: withLockedView(
     withPresence(
-      paintedView(farView(TaskCardNode, FarCard), TaskCardNode, FarCard, ({ data }) =>
-        useTask(data),
-      ),
+      paintedView(farView(TaskCardNode, FarCard), TaskCardNode, FarCard, {
+        useLook: ({ data }) => useTask(data),
+      }),
     ),
   ),
-  frame: withLockedView(withPresence(farView(FrameNode, FarFrame))),
+  frame: withLockedView(
+    withPresence(paintedView(farView(FrameNode, FarFrame), FrameNode, FrameNode, { floor: true })),
+  ),
   sticky: withLockedView(
     withPresence(paintedView(farView(StickyNode, FarSticky), StickyNode, FarSticky)),
   ),
@@ -279,6 +281,9 @@ const drawn = ({ width, height }: { width: number; height: number }) =>
 const MIN_FRAME = { width: 160, height: 120 }
 // An arrow released closer than this to where it started was a click on the handle, not a drag.
 const MIN_ARROW = 16
+
+// Half the width of the invisible line xyflow puts along an arrow for the pointer.
+const ARROW_REACH = 10
 
 // A link named after an element takes this much of its first line.
 const LINK_NAME = 60
@@ -1734,6 +1739,14 @@ export function BoardCanvas({
       }}
       onPointerMove={(event) => {
         pointer.current = { x: event.clientX, y: event.clientY }
+        if (stage && !event.buttons && !boardView.panning()) {
+          // An arrow on the canvas takes no pointer; the one under it gets a line that does.
+          const target = event.target as Element
+          const under = target.closest<HTMLElement>('.react-flow__node')?.dataset.id
+          const board = under || target.closest('.react-flow__pane, .react-flow__edge')
+          const at = screenToFlowPosition(pointer.current)
+          stage.hoverArrow(board ? stage.arrowAt(at, ARROW_REACH, under) : null)
+        }
         // The hand holds the board by a point: under the pointer it stays the same one.
         if (!boardView.panning()) presence.cursor(screenToFlowPosition(pointer.current))
       }}
@@ -1824,7 +1837,17 @@ export function BoardCanvas({
             else dropNodes(ids)
           }}
           onBeforeDelete={onBeforeDelete}
-          onPaneClick={place}
+          onPaneClick={(event) => {
+            // By touch nothing was hovered first.
+            const arrow =
+              tool === 'select' &&
+              stage?.arrowAt(
+                screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+                ARROW_REACH,
+              )
+            if (arrow) selectOnly(arrow, 'edge')
+            else place(event)
+          }}
           onPaneContextMenu={(event) =>
             !readOnly &&
             setMenuTarget({ kind: 'pane', point: { x: event.clientX, y: event.clientY } })
