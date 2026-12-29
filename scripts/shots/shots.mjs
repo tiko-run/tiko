@@ -54,7 +54,7 @@ const SCREENS = {
   shortcuts: press("?"),
   share: (page) => page.getByRole("button", { name: "Share" }).first().click(),
   sync: (page) => page.getByRole("button", { name: "Sync status" }).click(),
-  about: (page) => page.getByRole("button", { name: /^About/ }).click(),
+  help: (page) => page.getByRole("button", { name: /^Help/ }).click(),
   preferences: settings("preferences"),
   tracker: settings("tracker"),
   people: settings("people"),
@@ -107,7 +107,7 @@ async function take(dir) {
         // Nothing moves; the sync state and the other tabs of this run are not part of the look.
         await page.addStyleTag({
           content:
-            "[class*=presence-]{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}[aria-label='Sync status'] *,[aria-label='Sync status'] ~ * svg,button:disabled svg{opacity:0!important}",
+            "[class*=presence-]{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}[aria-label='Sync status'] *,[aria-label='Sync status'] ~ * svg{opacity:0!important}",
         });
         await page.evaluate(() => {
           for (const text of document.querySelectorAll(

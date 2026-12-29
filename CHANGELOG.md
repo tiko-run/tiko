@@ -10,7 +10,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Menus, panels and dialogs stand out from the board: softer shadows instead of grey outlines, rounder corners, and in the dark theme menus are lighter than what is under them. They open out of the button you pressed.
+- tiko has a new, quieter look: warm greys, softer shadows instead of outlines, a dot for the status on a card, and color left to your statuses and notes. In the dark theme sticky notes are deep instead of bright. Menus open out of the button you pressed, and the tool in hand is easy to see.
+- More room for the board: five blocks around it instead of nine. Reminders and sync share one, **Help** holds what to try first, updates and the links that were in About, and the zoom shows its value in one row.
+- The minimap steps aside while the whole board is on screen.
 - Read whole task titles in an expanded Gantt: the task column opens twice as wide until you set your own width.
 - The top of the screen is free for your board: the focus timer is off until you turn on **Focus timer** in the main menu. If you have used it before, it stays where it was.
 - Get to your real tasks sooner: **Connect your tracker** is the first thing in **Getting started**, and on demo tasks **My tracker** leads an admin to where Jira is chosen.

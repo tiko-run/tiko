@@ -28,7 +28,10 @@ export function BoardTimers({ nodes, tasks, onOpen, onChange, children }: Props)
 
   return (
     <>
-      <div ref={topOverlay} className="absolute top-4 right-4 z-10 flex items-center gap-2">
+      <div
+        ref={topOverlay}
+        className="surface-chrome absolute top-4 right-4 max-sm:top-17 z-10 flex items-center p-1 text-ui"
+      >
         <TimerButton timers={timers} now={now} />
         {children}
       </div>

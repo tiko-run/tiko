@@ -4,8 +4,6 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
-  ControlButton,
-  Controls,
   Panel,
   MarkerType,
   ReactFlow,
@@ -21,7 +19,7 @@ import {
   useKeyPress,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ArrowLeft, Code, Map as MapIcon, Maximize } from 'lucide-react'
+import { Code } from 'lucide-react'
 import { useCommands } from '@/search/commands'
 import {
   useCallback,
@@ -120,6 +118,7 @@ import { useArrivedTasks } from '@/canvas/useArrivedTasks'
 import { BoardTasksContext, indexTasks, taskRef, TasksContext } from '@/canvas/tasks-context'
 import { BoardSourcesContext } from '@/sources/board-sources'
 import { Toolbar, type Tool } from '@/canvas/Toolbar'
+import { ZoomBar } from '@/canvas/ZoomBar'
 import { RefreshIndicator } from '@/board/RefreshIndicator'
 import { lastFetched, lastSynced, newest } from '@/board/refresh-timing'
 import { useRefresh, type Guest } from '@/board/useRefresh'
@@ -399,6 +398,7 @@ export function BoardCanvas({
   const [added, setAdded] = useState<Record<string, Task>>({})
   const [tool, setTool] = useState<Tool>('select')
   const [minimapShown, setMinimapShown] = useState(readMinimapShown)
+  const [boardFits, setBoardFits] = useState(false)
   const toggleMinimap = () => {
     saveMinimapShown(!minimapShown)
     setMinimapShown(!minimapShown)
@@ -1820,36 +1820,14 @@ export function BoardCanvas({
           <Background variant={BackgroundVariant.Dots} gap={16} color="var(--grid)" />
           {/* One column, so the minimap stays above the zoom buttons however many there are. */}
           <Panel position="bottom-right" className="canvas-corner">
-            {minimapShown && <Minimap />}
-            <Controls showInteractive={false} showFitView={false}>
-              <ControlButton
-                className="react-flow__controls-fitview"
-                onClick={() => fit(FIT_BOARD)}
-                title="Fit view"
-                aria-label="Fit view"
-              >
-                <Maximize style={{ fill: 'none' }} />
-              </ControlButton>
-              {canGoBack && (
-                <ControlButton
-                  onClick={goBack}
-                  title="Back to where you were (B)"
-                  aria-label="Back to where you were"
-                >
-                  <ArrowLeft />
-                </ControlButton>
-              )}
-              <ControlButton
-                className="max-sm:hidden"
-                onClick={toggleMinimap}
-                title={minimapShown ? 'Hide minimap' : 'Show minimap'}
-                aria-label={minimapShown ? 'Hide minimap' : 'Show minimap'}
-                aria-pressed={minimapShown}
-              >
-                {/* xyflow fills control icons; a closed outline must stay an outline. */}
-                <MapIcon style={{ fill: 'none' }} />
-              </ControlButton>
-            </Controls>
+            {minimapShown && <Minimap onFits={setBoardFits} />}
+            <ZoomBar
+              onFit={() => fit(FIT_BOARD)}
+              onBack={canGoBack ? goBack : undefined}
+              minimapShown={minimapShown}
+              boardFits={minimapShown && boardFits}
+              onMinimap={toggleMinimap}
+            />
           </Panel>
           <Guides guides={guides.guides} />
           <GroupOutlines nodes={shown.nodes} />

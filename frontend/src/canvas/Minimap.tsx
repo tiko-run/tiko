@@ -11,6 +11,7 @@ import { reducedMotion } from '@/canvas/fly'
 import { fillCss, fillOf } from '@/canvas/selection-props'
 import type { AppNode } from '@/canvas/types'
 import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 import { boundsOf, fit, HEIGHT, WIDTH, type Rect } from '@/canvas/minimap-fit'
 
 const KEY = 'tiko.minimap'
@@ -148,7 +149,7 @@ const nodesOf = (s: ReactFlowState) => s.nodes
  * Elements are painted on one canvas, a few times a second at most, and only when they change.
  * Panning and zooming move the drawing and the frame, without a pass over the elements.
  */
-export function Minimap() {
+export function Minimap({ onFits }: { onFits?: (fits: boolean) => void }) {
   const flow = useReactFlow()
   const store = useStoreApi<AppNode>()
   const theme = useTheme().resolved
@@ -186,6 +187,16 @@ export function Minimap() {
     height: r.height * map.scale,
   })
   const frame = at(seen)
+  // Nothing to find while the whole board is on screen: the map steps aside.
+  const all = drawing?.bounds
+  const fits =
+    !!all &&
+    all.x >= seen.x &&
+    all.y >= seen.y &&
+    all.x + all.width <= seen.x + seen.width &&
+    all.y + all.height <= seen.y + seen.height
+  useEffect(() => onFits?.(fits), [fits, onFits])
+  useEffect(() => () => onFits?.(false), [onFits])
 
   // The scale is kept for the whole press: the map rescales as the view leaves the content.
   const press = useRef<{
@@ -230,7 +241,7 @@ export function Minimap() {
   return (
     <Panel
       position="bottom-right"
-      className="react-flow__minimap canvas-minimap max-sm:hidden"
+      className={cn('react-flow__minimap canvas-minimap max-sm:hidden', fits && 'hidden')}
       data-testid="minimap"
     >
       <div

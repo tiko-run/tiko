@@ -35,6 +35,7 @@
 @theme inline {
   --shadow-raised: var(--elevation-raised);
   --shadow-chrome: var(--elevation-chrome);
+  --shadow-float: var(--elevation-float);
   --shadow-overlay: var(--elevation-overlay);
   --shadow-lifted: var(--elevation-lifted);
   /* The Gantt's titles and fields, set apart from the timeline. */
@@ -43,6 +44,7 @@
   --font-sans: 'IBM Plex Sans Variable', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   --color-grid: var(--grid);
+  --color-tray: var(--tray);
   --color-status-new: var(--status-new);
   --color-status-new-foreground: var(--status-new-foreground);
   --color-status-progress: var(--status-progress);
@@ -78,6 +80,11 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-action: var(--action);
+  --color-action-foreground: var(--action-foreground);
+  --color-status-new-dot: var(--status-new-dot);
+  --color-status-progress-dot: var(--status-progress-dot);
+  --color-status-done-dot: var(--status-done-dot);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -94,30 +101,39 @@
 }
 
 :root {
-  --background: oklch(0.985 0.002 250);
-  --foreground: oklch(0.24 0.01 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.01 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.01 260);
-  --primary: oklch(0.53 0.17 255);
+  --background: oklch(0.968 0.003 80);
+  --foreground: oklch(0.23 0.008 70);
+  --card: oklch(0.998 0.001 80);
+  --card-foreground: oklch(0.23 0.008 70);
+  --popover: oklch(0.998 0.001 80);
+  --popover-foreground: oklch(0.23 0.008 70);
+  --primary: oklch(0.5 0.15 255);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.96 0.004 260);
-  --secondary-foreground: oklch(0.24 0.01 260);
-  --muted: oklch(0.96 0.004 260);
-  --muted-foreground: oklch(0.52 0.012 260);
-  --accent: oklch(0.96 0.012 255);
-  --accent-foreground: oklch(0.24 0.01 260);
+  /* Ink: the tool in hand and the main button. Blue stays for links and the selection. */
+  --action: oklch(0.23 0.008 70);
+  --action-foreground: oklch(0.985 0.001 80);
+  --secondary: oklch(0.945 0.004 80);
+  --secondary-foreground: oklch(0.23 0.008 70);
+  --muted: oklch(0.95 0.004 80);
+  --muted-foreground: oklch(0.5 0.01 70);
+  --accent: oklch(0.945 0.005 80);
+  --accent-foreground: oklch(0.23 0.008 70);
   --destructive: oklch(0.58 0.2 27);
-  --border: oklch(0.91 0.005 250);
-  --input: oklch(0.91 0.005 250);
-  --ring: oklch(0.53 0.17 255);
-  --grid: oklch(0.9 0.004 250);
+  --border: oklch(0.905 0.004 80);
+  --input: oklch(0.895 0.004 80);
+  --ring: oklch(0.5 0.15 255);
+  --grid: oklch(0.89 0.004 80);
+  /* What a frame without a color is: a shallow tray under its cards. */
+  --tray: oklch(0.945 0.004 80);
   /* Sync dot: saturated enough to tell green from amber at 10px. */
   --sync-ok: oklch(0.65 0.17 150);
   --sync-partial: oklch(0.78 0.16 75);
   /* Thin lines on the board: darker than the sync amber to read on white. */
   --warning: oklch(0.68 0.17 55);
+  /* The dot beside a status name; the fills under it are for bars of a plan. */
+  --status-new-dot: oklch(0.7 0.01 80);
+  --status-progress-dot: oklch(0.62 0.16 250);
+  --status-done-dot: oklch(0.66 0.15 150);
   --status-new: oklch(0.93 0.006 260);
   --status-new-foreground: oklch(0.42 0.01 260);
   --status-progress: oklch(0.93 0.04 255);
@@ -134,15 +150,15 @@
   --presence-6: oklch(0.58 0.18 295);
   --presence-7: oklch(0.58 0.19 340);
   --presence-foreground: oklch(0.99 0 0);
-  /* Sticky notes keep the same light fills in both themes, like status lozenges. */
-  --sticky-yellow: oklch(0.94 0.05 95);
+  /* Paper by day; the dark theme has its own deep set, so a note does not glare there. */
+  --sticky-yellow: oklch(0.94 0.055 95);
   --sticky-orange: oklch(0.94 0.05 60);
-  --sticky-pink: oklch(0.94 0.05 0);
+  --sticky-pink: oklch(0.925 0.045 5);
   --sticky-violet: oklch(0.94 0.05 300);
-  --sticky-blue: oklch(0.94 0.05 240);
-  --sticky-green: oklch(0.94 0.05 150);
-  --sticky-foreground: oklch(0.24 0.01 260);
-  /* Links on a sticky fill, which is light in both themes; elsewhere a link is --primary. */
+  --sticky-blue: oklch(0.935 0.035 235);
+  --sticky-green: oklch(0.935 0.05 150);
+  --sticky-foreground: oklch(0.25 0.01 70);
+  /* Links on a sticky fill; elsewhere a link is --primary. */
   --sticky-link: oklch(0.48 0.17 255);
   /* How much of a sticky color a filled frame takes: a tint under its elements, not a slab. */
   --frame-tint: 60%;
@@ -161,17 +177,19 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.375rem;
-  /* Elevation: raised for small marks on the board, chrome for the bars over it, overlay for
+  /* Elevation: raised for small marks on the board, chrome for the bars in its corners, float for
+     the toolbar and what follows the selection, overlay for
      menus and dialogs, lifted for what is in the hand. The edge is see-through, so it takes the
      tone of what is under it instead of drawing a grey line. */
-  --edge: oklch(0.24 0.02 260 / 0.1);
-  --elevation-raised: 0 1px 2px oklch(0.24 0.02 260 / 0.1);
-  --elevation-chrome:
-    0 1px 2px oklch(0.24 0.02 260 / 0.05), 0 4px 12px -2px oklch(0.24 0.02 260 / 0.08);
+  --edge: oklch(0.23 0.02 70 / 0.1);
+  --elevation-raised: 0 1px 2px oklch(0.23 0.02 70 / 0.1);
+  --elevation-chrome: 0 1px 2px oklch(0.23 0.02 70 / 0.05);
+  --elevation-float:
+    0 1px 2px oklch(0.23 0.02 70 / 0.05), 0 6px 20px -4px oklch(0.23 0.02 70 / 0.16);
   --elevation-overlay:
-    0 2px 4px oklch(0.24 0.02 260 / 0.04), 0 12px 32px -6px oklch(0.24 0.02 260 / 0.18);
+    0 2px 4px oklch(0.23 0.02 70 / 0.04), 0 12px 32px -6px oklch(0.23 0.02 70 / 0.18);
   --elevation-lifted:
-    0 2px 6px oklch(0.24 0.02 260 / 0.08), 0 16px 32px -8px oklch(0.24 0.02 260 / 0.22);
+    0 2px 6px oklch(0.23 0.02 70 / 0.08), 0 16px 32px -8px oklch(0.23 0.02 70 / 0.22);
   /* Motion: instant for leaving, fast for menus and hover, base for dialogs, slow for panels. */
   --motion-instant: 80ms;
   --motion-fast: 140ms;
@@ -188,45 +206,55 @@
 }
 
 .dark {
-  --frame-tint: 20%;
+  --frame-tint: 45%;
   color-scheme: dark;
   /* A light upper edge does the lifting here: a shadow alone is lost on a dark canvas. */
-  --edge: oklch(0.95 0.01 255 / 0.1);
-  --elevation-raised: 0 1px 2px oklch(0.12 0.01 255 / 0.4);
-  --elevation-chrome:
-    inset 0 1px 0 oklch(0.95 0.01 255 / 0.05), 0 1px 2px oklch(0.12 0.01 255 / 0.3),
-    0 4px 12px -2px oklch(0.12 0.01 255 / 0.35);
+  --edge: oklch(0.95 0.01 80 / 0.1);
+  --elevation-raised: 0 1px 2px oklch(0.1 0.005 70 / 0.4);
+  --elevation-chrome: 0 1px 2px oklch(0.1 0.005 70 / 0.3);
+  --elevation-float: 0 2px 4px oklch(0.1 0.005 70 / 0.3), 0 8px 24px oklch(0.08 0.005 70 / 0.5);
   --elevation-overlay:
-    inset 0 1px 0 oklch(0.95 0.01 255 / 0.06), 0 2px 4px oklch(0.12 0.01 255 / 0.3),
-    0 12px 32px -6px oklch(0.12 0.01 255 / 0.6);
+    inset 0 1px 0 oklch(0.95 0.01 80 / 0.06), 0 2px 4px oklch(0.1 0.005 70 / 0.3),
+    0 12px 32px -6px oklch(0.1 0.005 70 / 0.6);
   --elevation-lifted:
-    0 2px 6px oklch(0.12 0.01 255 / 0.35), 0 16px 32px -8px oklch(0.12 0.01 255 / 0.65);
-  /* Soft slate after GitHub's dark dimmed theme, not near-black. */
-  --background: oklch(0.274 0.018 252);
-  --foreground: oklch(0.877 0.014 258);
-  --card: oklch(0.311 0.022 259);
-  --card-foreground: oklch(0.877 0.014 258);
-  --popover: oklch(0.345 0.022 258);
-  --popover-foreground: oklch(0.877 0.014 258);
-  --primary: oklch(0.684 0.152 255);
-  --primary-foreground: oklch(0.22 0.018 256);
-  --secondary: oklch(0.35 0.022 257);
-  --secondary-foreground: oklch(0.877 0.014 258);
-  --muted: oklch(0.35 0.022 257);
-  --muted-foreground: oklch(0.71 0.016 255);
-  --accent: oklch(0.35 0.035 255);
-  --accent-foreground: oklch(0.877 0.014 258);
+    0 2px 6px oklch(0.1 0.005 70 / 0.35), 0 16px 32px -8px oklch(0.1 0.005 70 / 0.65);
+  /* A warm graphite, not near-black. */
+  --background: oklch(0.215 0.004 70);
+  --foreground: oklch(0.92 0.005 80);
+  --card: oklch(0.27 0.005 70);
+  --card-foreground: oklch(0.92 0.005 80);
+  --popover: oklch(0.305 0.006 70);
+  --popover-foreground: oklch(0.92 0.005 80);
+  --primary: oklch(0.75 0.11 255);
+  --primary-foreground: oklch(0.2 0.02 255);
+  --action: oklch(0.92 0.005 80);
+  --action-foreground: oklch(0.2 0.005 70);
+  --secondary: oklch(0.335 0.006 70);
+  --secondary-foreground: oklch(0.92 0.005 80);
+  --muted: oklch(0.32 0.006 70);
+  --muted-foreground: oklch(0.71 0.008 80);
+  --accent: oklch(0.34 0.007 70);
+  --accent-foreground: oklch(0.92 0.005 80);
   --destructive: oklch(0.702 0.164 26);
-  --border: oklch(0.384 0.018 255);
-  --input: oklch(0.384 0.018 255);
-  --ring: oklch(0.684 0.152 255);
-  --grid: oklch(0.345 0.018 255);
+  --border: oklch(0.36 0.006 70);
+  --input: oklch(0.38 0.006 70);
+  --ring: oklch(0.75 0.11 255);
+  --grid: oklch(0.3 0.005 70);
+  --tray: oklch(0.24 0.004 70);
   --sync-ok: oklch(0.72 0.17 150);
   --sync-partial: oklch(0.82 0.15 80);
   --warning: oklch(0.78 0.15 60);
   --focus-fill-l: 0.38;
   --focus-ink-l: 0.9;
   --focus-chroma-k: 0.9;
+  --sticky-yellow: oklch(0.42 0.05 90);
+  --sticky-orange: oklch(0.41 0.055 55);
+  --sticky-pink: oklch(0.4 0.05 5);
+  --sticky-violet: oklch(0.4 0.05 300);
+  --sticky-blue: oklch(0.4 0.045 240);
+  --sticky-green: oklch(0.4 0.045 155);
+  --sticky-foreground: oklch(0.94 0.01 80);
+  --sticky-link: oklch(0.83 0.08 250);
   --status-new: oklch(0.93 0.006 260);
   --status-new-foreground: oklch(0.42 0.01 260);
   --status-progress: oklch(0.93 0.04 255);
@@ -274,11 +302,11 @@
 
     /* A step lighter than the card in the dark theme, so what sits on it steps up too. */
     &:is(.dark *) {
-      --accent: oklch(0.4 0.035 255);
-      --muted: oklch(0.385 0.022 257);
-      --secondary: oklch(0.395 0.022 257);
-      --border: oklch(0.42 0.018 255);
-      --input: oklch(0.44 0.018 255);
+      --accent: oklch(0.37 0.008 70);
+      --muted: oklch(0.355 0.007 70);
+      --secondary: oklch(0.37 0.007 70);
+      --border: oklch(0.4 0.007 70);
+      --input: oklch(0.42 0.007 70);
     }
   }
 
@@ -440,12 +468,6 @@
 .react-flow {
   --xy-background-color: var(--background);
   --xy-node-border-radius: var(--radius);
-  --xy-controls-button-background-color: var(--card);
-  --xy-controls-button-background-color-hover: var(--accent);
-  --xy-controls-button-color: var(--foreground);
-  --xy-controls-button-color-hover: var(--foreground);
-  --xy-controls-button-border-color: var(--border);
-  --xy-controls-box-shadow: var(--elevation-chrome);
   --xy-attribution-background-color: transparent;
   --xy-edge-stroke: var(--muted-foreground);
   --xy-edge-stroke-selected: var(--primary);
@@ -455,18 +477,18 @@
   --xy-resize-background-color: var(--primary);
 }
 
-.react-flow__controls {
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-surface);
-  overflow: hidden;
-}
-
 /* The minimap and the zoom buttons stack in one corner column. */
 .canvas-corner {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+}
+/* A phone has no room for it beside the toolbar. */
+@media (width < 40rem) {
+  .react-flow .canvas-corner {
+    bottom: 64px;
+  }
 }
 .canvas-corner > .react-flow__panel {
   position: static;

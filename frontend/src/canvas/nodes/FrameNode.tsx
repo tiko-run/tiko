@@ -50,13 +50,15 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
   return (
     // The selection outline sits outside the faded layer, so a faint frame still shows it is picked.
     <div
-      className={cn('relative h-full w-full rounded-md', selected && 'outline-primary outline-1')}
+      className={cn(
+        'relative h-full w-full rounded-surface',
+        selected && 'outline-primary outline-1',
+      )}
     >
       <div
         className={cn(
-          'absolute inset-0 rounded-md border',
-          !tint && 'bg-muted/40',
-          selected && !tint && 'bg-accent',
+          'absolute inset-0 rounded-surface border',
+          !tint && 'bg-tray border-transparent',
         )}
         style={{ background: tint, opacity }}
       />

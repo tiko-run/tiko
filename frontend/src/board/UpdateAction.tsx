@@ -56,7 +56,7 @@ function Failed({ status }: { status: NonNullable<UpdateInfo['status']> }) {
   )
 }
 
-/** The way to update from About: the button for an admin, or what to do instead. */
+/** The way to update from Help: the button for an admin, or what to do instead. */
 export function UpdateAction({ info, admin }: { info: VersionInfo; admin: boolean }) {
   const queryClient = useQueryClient()
   const query = useUpdate(true)

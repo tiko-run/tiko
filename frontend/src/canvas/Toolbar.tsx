@@ -33,6 +33,7 @@ import {
   splitRefs,
   type Resolved,
 } from '@/canvas/refs'
+import { ToolKnob, toolLook } from '@/canvas/ToolKnob'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -412,8 +413,7 @@ export function Toolbar({
   const direct = ({ tool: value, Icon }: Direct) => (
     <Button
       key={value}
-      variant={tool === value ? 'secondary' : 'ghost'}
-      size="icon"
+      {...toolLook(tool === value)}
       aria-label={SHORTCUTS[value].label}
       aria-pressed={tool === value}
       title={withShortcut(value)}
@@ -424,14 +424,14 @@ export function Toolbar({
   )
 
   return (
-    <div className="surface-chrome absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 p-1">
+    <div className="surface-chrome shadow-float absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 p-1 max-sm:gap-0">
+      <ToolKnob tool={stickersOpen ? 'sticker' : tool} />
       {MODES.map(direct)}
       <Divider />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
-            variant={open ? 'secondary' : 'ghost'}
-            size="icon"
+            {...toolLook(false, open)}
             aria-label={SHORTCUTS.card.label}
             title={withShortcut('card')}
             data-tour="tool-card"
@@ -453,8 +453,7 @@ export function Toolbar({
       <Popover open={shapesOpen} onOpenChange={setShapesOpen}>
         <PopoverTrigger asChild>
           <Button
-            variant={shapesOpen || tool === 'shape' ? 'secondary' : 'ghost'}
-            size="icon"
+            {...toolLook(tool === 'shape', shapesOpen)}
             aria-label={SHORTCUTS.shape.label}
             aria-pressed={tool === 'shape'}
             title={withShortcut('shape')}

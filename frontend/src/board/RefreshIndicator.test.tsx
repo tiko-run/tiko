@@ -29,11 +29,17 @@ function renderIndicator(props: Partial<Parameters<typeof RefreshIndicator>[0]> 
   return onRefresh
 }
 
-test('counts seconds since the last sync', () => {
+test('tells the age of the last sync only once it is late', () => {
   renderIndicator()
-  expect(screen.getByRole('status')).toHaveTextContent('All trackers in sync. Synced 0s ago')
+  expect(screen.getByRole('status')).toHaveTextContent(/^All trackers in sync\. Synced$/)
   act(() => vi.advanceTimersByTime(12_000))
-  expect(screen.getByRole('status')).toHaveTextContent('Synced 12s ago')
+  expect(screen.getByRole('status')).toHaveTextContent(/Synced$/)
+  expect(screen.getByRole('button', { name: 'Sync status' })).toHaveAttribute(
+    'title',
+    'Synced 12s ago',
+  )
+  act(() => vi.advanceTimersByTime(6 * 60_000))
+  expect(screen.getByRole('status')).toHaveTextContent('Synced 6m ago')
 })
 
 test('keeps errors out of the bar and lists them per tracker on click', () => {
@@ -44,9 +50,9 @@ test('keeps errors out of the bar and lists them per tracker on click', () => {
     synced_at: null,
     error: { code: 'unavailable', message: 'Linear returned 503', retry_after: 60 },
   }
-  const onRefresh = renderIndicator({ sources: [jira, linear], syncedAt: Date.now() - 90_000 })
+  const onRefresh = renderIndicator({ sources: [jira, linear], syncedAt: Date.now() - 400_000 })
   expect(screen.getByRole('status')).toHaveTextContent(
-    'Some trackers are not syncing. Synced 2m ago',
+    'Some trackers are not syncing. Synced 7m ago',
   )
   expect(screen.queryByText(/503/)).toBeNull()
 

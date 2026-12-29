@@ -47,9 +47,9 @@ export const STEPS: Step[] = [
   },
   {
     id: 'arrange',
-    anchor: 'about',
+    anchor: 'help',
     title: 'Arrange it your way',
-    text: `Group cards with frames, notes and arrows. ${key('help')} shows every shortcut. Run this tour again from About.`,
+    text: `Group cards with frames, notes and arrows. ${key('help')} shows every shortcut. Run this tour again from Help.`,
   },
 ]
 

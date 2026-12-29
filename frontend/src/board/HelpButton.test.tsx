@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { AboutButton } from '@/board/AboutButton'
+import { setChecklistOpen } from '@/onboarding/checklist-open'
+import { HelpButton } from '@/board/HelpButton'
 
 afterEach(() => vi.unstubAllGlobals())
+// Its open state is shared, so it would stay open for the next test.
+afterEach(() => act(() => setChecklistOpen(false)))
 
 const RELEASES = 'https://github.com/tiko-run/tiko/releases/tag'
 
@@ -27,12 +30,16 @@ function info(overrides: object = {}) {
 function renderWith(body: object, ...more: object[]) {
   const answers = [body, ...more]
   const fetch = vi.fn(
-    async () => new Response(JSON.stringify(answers.shift() ?? body), { status: 200 }),
+    // Getting started asks for its own state too; only version requests use up the answers.
+    async (url: string, _init?: RequestInit) =>
+      url.includes('/version')
+        ? new Response(JSON.stringify(answers.shift() ?? body), { status: 200 })
+        : new Response('null', { status: 500 }),
   )
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AboutButton />
+      <HelpButton />
     </QueryClientProvider>,
   )
   return fetch
@@ -40,7 +47,7 @@ function renderWith(body: object, ...more: object[]) {
 
 test('shows the running version and project links', async () => {
   renderWith(info({ latest: release('2026.10.6') }))
-  fireEvent.click(screen.getByRole('button', { name: 'About tiko' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Help' }))
   expect(await screen.findByRole('link', { name: 'v2026.10.6' })).toHaveAttribute(
     'href',
     `${RELEASES}/v2026.10.6`,
@@ -66,7 +73,7 @@ test('lists the missed releases with their levels', async () => {
       newer: [release('2026.11.2'), release('2026.11.1', 'hotfix')],
     }),
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'About tiko, update available' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Help, update available' }))
   expect(await screen.findByText('2 new versions available')).toBeInTheDocument()
   const list = screen.getByRole('list', { name: 'New releases' })
   expect(list).toHaveTextContent('v2026.11.2v2026.11.1Hotfix')
@@ -86,9 +93,7 @@ test('marks a security update on the button and in the panel', async () => {
       newer: [release('2026.11.1', 'security')],
     }),
   )
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'About tiko, security update available' }),
-  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Help, security update available' }))
   expect(await screen.findByText('Includes a security fix. Update soon.')).toBeInTheDocument()
   expect(screen.getByText('Security')).toBeInTheDocument()
 })
@@ -98,7 +103,7 @@ test('check now asks the server at once', async () => {
     info(),
     info({ latest: release('2026.11.1'), update_available: true, newer: [release('2026.11.1')] }),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'About tiko' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Help' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Check now' }))
   expect(await screen.findByText('New version available')).toBeInTheDocument()
   expect(fetch).toHaveBeenCalledWith(
@@ -109,14 +114,14 @@ test('check now asks the server at once', async () => {
 
 test('no check button when update checks are off', async () => {
   renderWith(info({ update_check: false }))
-  fireEvent.click(screen.getByRole('button', { name: 'About tiko' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Help' }))
   expect(await screen.findByRole('link', { name: 'v2026.10.6' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull()
 })
 
 test('does not claim the latest version before GitHub answered', async () => {
   renderWith(info())
-  fireEvent.click(screen.getByRole('button', { name: 'About tiko' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Help' }))
   expect(await screen.findByText('No answer from GitHub yet')).toBeInTheDocument()
 })
 
@@ -151,10 +156,10 @@ test('keeps the reload of a watched update when the new version already answers'
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AboutButton admin />
+      <HelpButton admin />
     </QueryClientProvider>,
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'About tiko, update available' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Help, update available' }))
   expect(await screen.findByText('Updating to v2026.11.1…')).toBeInTheDocument()
   status = { ...running, state: 'done', step: 'done' }
   fireEvent.click(screen.getByRole('button', { name: 'Check now' }))

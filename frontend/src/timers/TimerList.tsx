@@ -39,7 +39,7 @@ export function TimerButton({ timers, now }: ButtonProps) {
     ? `Next: ${next.note || 'Reminder'} · in ${formatLeft(next.at! - now)}`
     : 'Reminders on this board'
   return (
-    <div className="surface-chrome p-1">
+    <>
       <Button
         variant={open ? 'secondary' : 'ghost'}
         size="sm"
@@ -61,7 +61,8 @@ export function TimerButton({ timers, now }: ButtonProps) {
           </span>
         )}
       </Button>
-    </div>
+      <span className="bg-border mx-1 h-4 w-px" />
+    </>
   )
 }
 
@@ -95,7 +96,7 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
     <section
       role="dialog"
       aria-label="Reminders"
-      className="surface-chrome absolute top-16 right-4 z-10 flex max-h-[calc(100dvh-8rem)] w-80 flex-col"
+      className="surface-chrome absolute top-16 right-4 max-sm:top-29 z-10 flex max-h-[calc(100dvh-8rem)] w-80 flex-col"
     >
       <header className="flex items-center gap-2 border-b py-1 pr-1 pl-3">
         <h2 className="flex-1 text-body font-medium">Reminders</h2>

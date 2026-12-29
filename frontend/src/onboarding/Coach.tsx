@@ -91,7 +91,7 @@ function hintsFor(item: Exclude<Item, 'tracker'>): Hint[] {
 }
 
 function place(target: HTMLElement | null): CSSProperties {
-  // Without a control to point at, the hint sits just above About, in sight but clear of the
+  // Without a control to point at, the hint sits just above Help, in sight but clear of the
   // board's middle where the person clicks and of the toolbar's popovers.
   if (!target) return { bottom: 72, left: 16 }
   const box = target.getBoundingClientRect()

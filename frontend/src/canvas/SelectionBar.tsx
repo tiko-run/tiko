@@ -298,7 +298,7 @@ export function SelectionBar({
       ref={bar}
       role="toolbar"
       aria-label="Selection"
-      className="surface-chrome absolute z-10 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 p-1"
+      className="surface-chrome shadow-float absolute z-10 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 p-1"
       // A canvas narrower than the bar wraps it instead of pushing controls off screen.
       style={{ left, top, maxWidth: laidOut ? box.width - 2 * EDGE : undefined }}
     >
@@ -674,7 +674,7 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
       ref={bar}
       role="toolbar"
       aria-label="Selection"
-      className="surface-chrome absolute z-10 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 p-1"
+      className="surface-chrome shadow-float absolute z-10 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 p-1"
       style={{ left, top, maxWidth: laidOut ? box.width - 2 * EDGE : undefined }}
     >
       <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-xs whitespace-nowrap">

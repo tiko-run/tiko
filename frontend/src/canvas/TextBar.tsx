@@ -54,7 +54,7 @@ export function TextBar({ session, nameOf }: Props) {
       onMouseDown={(event) => {
         if (event.currentTarget.contains(event.target as Node)) event.preventDefault()
       }}
-      className="surface-chrome nokey absolute z-10 flex w-max -translate-x-1/2 items-center gap-0.5 p-1"
+      className="surface-chrome shadow-float nokey absolute z-10 flex w-max -translate-x-1/2 items-center gap-0.5 p-1"
       style={{ left, top, maxWidth: laidOut ? box.width - 16 : undefined }}
     >
       <span className="text-muted-foreground flex px-2">

@@ -11,8 +11,7 @@ import { NewPassword } from '@/auth/NewPassword'
 import { SignIn } from '@/auth/SignIn'
 import { SettingsDialog } from '@/settings/SettingsDialog'
 import { PrefixDialog } from '@/canvas/PrefixDialog'
-import { AboutButton } from '@/board/AboutButton'
-import { GettingStarted } from '@/onboarding/GettingStarted'
+import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
 import { UpdatedNotice } from '@/board/UpdateProgress'
 import { FocusCapsule } from '@/focus/FocusCapsule'
@@ -265,9 +264,8 @@ export default function App() {
       )}
       {signedIn && focusVisible && <FocusCapsule />}
       {signedIn && (
-        <div className="absolute bottom-4 left-4 z-10 flex items-end gap-2">
-          <AboutButton admin={serverAdmin} />
-          <GettingStarted demo={!!auth.data?.me?.demo_expires_at} />
+        <div className="absolute bottom-4 left-4 z-10 max-sm:bottom-20">
+          <HelpButton admin={serverAdmin} demo={!!auth.data?.me?.demo_expires_at} />
         </div>
       )}
       {signedIn && <UpdatedNotice />}

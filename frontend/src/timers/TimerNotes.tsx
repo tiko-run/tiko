@@ -22,7 +22,7 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
   return (
     <section
       aria-label="Reminders that went off"
-      className="absolute top-16 right-4 z-10 flex w-72 flex-col gap-2"
+      className="absolute top-16 right-4 max-sm:top-29 z-10 flex w-72 flex-col gap-2"
     >
       {missed > 0 && (
         <div className="surface-chrome flex items-center gap-2 py-1 pr-1 pl-3 text-ui">

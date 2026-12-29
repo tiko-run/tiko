@@ -21,7 +21,7 @@ export const cn = createCn({
     classGroups: {
       'font-size': [{ text: TEXT_ROLES }],
       rounded: [{ rounded: ['tag', 'control', 'surface', 'dialog'] }],
-      shadow: [{ shadow: ['raised', 'chrome', 'overlay', 'lifted'] }],
+      shadow: [{ shadow: ['raised', 'chrome', 'float', 'overlay', 'lifted'] }],
     },
   },
 })
