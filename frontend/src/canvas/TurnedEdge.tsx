@@ -208,7 +208,7 @@ function TurnedEdgeView(props: EdgeProps) {
       {
         path,
         color: css.getPropertyValue('--xy-edge-stroke'),
-        head: css.getPropertyValue('--xy-edge-stroke-default') || '#b1b1b7',
+        head: css.getPropertyValue('--xy-edge-stroke-default'),
         width,
         dashes: dashes || null,
         html: held,
