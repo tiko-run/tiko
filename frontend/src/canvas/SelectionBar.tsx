@@ -71,7 +71,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/ui/number-field'
 import { Slider } from '@/components/ui/slider'
 import { ReactionPicker } from '@/canvas/nodes/Reactions'
 import type { ReactionId } from '@/canvas/reactions'
@@ -459,13 +459,18 @@ export function SelectionBar({
           <PopoverContent
             side={side}
             sideOffset={8}
-            className="w-60 gap-2 p-2"
+            className="w-auto gap-2 p-2"
             onPointerLeave={() => onPreview(null)}
           >
             <div className="flex items-center gap-1">
-              <FontInput
+              <NumberField
+                aria-label="Text size in pixels"
+                name="text size"
+                placeholder="Mixed"
+                min={FONT_MIN}
+                max={FONT_MAX}
                 value={fonts.length === 1 ? fonts[0] : undefined}
-                onPick={(font) => pick({ font })}
+                onChange={(font) => pick({ font })}
               />
               <Divider />
               <Button
@@ -597,30 +602,6 @@ const SIDES: Record<TextAlign, { label: string; Icon: LucideIcon }> = {
   left: { label: 'Text left', Icon: AlignLeft },
   center: { label: 'Text centered', Icon: AlignCenter },
   right: { label: 'Text right', Icon: AlignRight },
-}
-
-/** A size typed as a number: taken as soon as it is one the board can hold. */
-function FontInput({ value, onPick }: { value?: number; onPick: (font: number) => void }) {
-  // Null while what is typed is what the selection has.
-  const [draft, setDraft] = useState<string | null>(null)
-  return (
-    <Input
-      type="number"
-      min={FONT_MIN}
-      max={FONT_MAX}
-      aria-label="Text size in pixels"
-      placeholder="Mixed"
-      className="h-8 w-16 text-ui tabular-nums"
-      value={draft ?? value ?? ''}
-      onChange={(event) => {
-        setDraft(event.target.value)
-        const next = Number(event.target.value)
-        if (Number.isInteger(next) && next >= FONT_MIN && next <= FONT_MAX) onPick(next)
-      }}
-      onBlur={() => setDraft(null)}
-      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-    />
-  )
 }
 
 const KIT = {

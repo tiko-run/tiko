@@ -3,6 +3,7 @@ import { ChevronLeft, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { addView, storeView } from '@/api/planning'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -185,10 +186,9 @@ function FilterPicker({
                   key={option.value}
                   className="hover:bg-accent flex items-center gap-2 rounded-control px-2 py-1"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={chosen.includes(option.value)}
-                    onChange={() => onChange(toggleFilter(content, key, option.value))}
+                    onCheckedChange={() => onChange(toggleFilter(content, key, option.value))}
                   />
                   <span className="truncate">{option.label}</span>
                 </label>

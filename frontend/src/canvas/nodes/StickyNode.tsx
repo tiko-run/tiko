@@ -66,7 +66,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
         {data.stack && <Pile color={data.color} opacity={data.opacity} />}
         <div
           ref={box}
-          data-align={data.align}
+          data-text-align={data.align}
           title={data.stack && !boardReadOnly ? 'Drag to take a note' : undefined}
           className={cn(
             'lifts relative h-full w-full rounded-md p-3 leading-[1.35]',

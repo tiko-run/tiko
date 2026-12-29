@@ -6,10 +6,12 @@ type Option = { value: string; label: string; icon?: ReactNode }
 
 type Props = Omit<ComponentProps<typeof RadioGroupPrimitive.Root>, 'children'> & {
   options: Option[]
+  /** As wide as its place, the choices sharing it. */
+  fill?: boolean
 }
 
 /** A few choices side by side, one of them on: the plate slides to it. Radio buttons underneath. */
-export function Segmented({ options, value, className, ...props }: Props) {
+export function Segmented({ options, value, fill, className, ...props }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const plate = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
@@ -33,6 +35,7 @@ export function Segmented({ options, value, className, ...props }: Props) {
       value={value}
       className={cn(
         'bg-foreground/7 relative inline-flex shrink-0 rounded-lg p-0.5 data-disabled:opacity-50',
+        fill && 'flex w-full',
         className,
       )}
       {...props}
@@ -47,7 +50,10 @@ export function Segmented({ options, value, className, ...props }: Props) {
           key={option}
           value={option}
           aria-label={label}
-          className="text-muted-foreground hover:text-foreground data-[state=checked]:text-foreground relative z-1 flex h-7 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none [&_svg]:size-4"
+          className={cn(
+            'text-muted-foreground hover:text-foreground data-[state=checked]:text-foreground relative z-1 flex h-7 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none [&_svg]:size-4',
+            fill && 'flex-auto justify-center px-1.5',
+          )}
         >
           {icon}
           {label}

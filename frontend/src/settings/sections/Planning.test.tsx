@@ -281,10 +281,10 @@ test('a late answer to a rename does not bring an archived field back', async ()
 test('a day off is added and removed', async () => {
   const fetchMock = show('member', true)
   await openTab('Days off')
-  fireEvent.change(await screen.findByLabelText('New day off'), {
-    target: { value: '2026-11-04' },
-  })
-  fireEvent.click(within(screen.getByRole('group', { name: 'Days off' })).getByText('Add'))
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-02T12:00:00') })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add days' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Wednesday, November 4, 2026' }))
+  vi.useRealTimers()
   expect(await screen.findByText('Wed Nov 4, 2026')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/planning/days-off',

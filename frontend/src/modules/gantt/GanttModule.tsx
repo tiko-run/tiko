@@ -24,6 +24,7 @@ import { toast } from 'sonner'
 import { getRelations, type Relations, type Task } from '@/api/tasks'
 import { useReadOnly } from '@/canvas/readonly'
 import { taskRef, TasksContext } from '@/canvas/tasks-context'
+import { DayFields } from '@/calendar/DayFields'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -39,8 +40,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { GanttAdd } from '@/modules/gantt/GanttAdd'
 import { GanttBar } from '@/modules/gantt/GanttBar'
@@ -1893,32 +1892,19 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
           Dates
         </Button>
       </PopoverTrigger>
-      <PopoverContent side={side} className="w-64 p-3">
+      <PopoverContent side={side} className="w-66 p-3">
         <form onSubmit={submit} className="flex flex-col gap-2">
-          {(['start', 'end'] as const).map((field) => (
-            <div key={field} className="flex flex-col gap-1">
-              <Label htmlFor={`gantt-${field}`} className="text-ui capitalize">
-                {field}
-              </Label>
-              <Input
-                id={`gantt-${field}`}
-                type="date"
-                value={draft[field]}
-                onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-              />
-            </div>
-          ))}
+          <DayFields value={draft} onChange={setDraft} />
           {!valid && (
             <p role="alert" className="text-destructive text-ui">
               The end must be after the start, at most 3 years apart.
             </p>
           )}
-          <Button type="submit" size="sm" disabled={!valid}>
+          <Button type="submit" disabled={!valid}>
             Apply
           </Button>
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={!fitted}
             title="Dates and scale that show every bar and milestone"

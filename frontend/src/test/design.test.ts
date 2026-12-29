@@ -21,6 +21,10 @@ const RULES: [RegExp, string][] = [
   ],
   [/\bduration-(\d+|\[)/, 'duration-(--motion-fast) and its neighbors'],
   [/\b(bg|text|border)-[a-z]+-\d{2,3}\b|#[0-9a-f]{6}\b/i, 'a color of the theme'],
+  [
+    /\btype="(date|time|datetime-local|month|week|number|range|color|checkbox|radio)"|<(select|datalist|progress|meter)\b/,
+    "a control of ours, not the browser's: DateInput, DayGrid, NumberField, Select, Slider, Checkbox",
+  ],
   [/from ['"]cn['"]/, "cn from '@/lib/utils', which knows the text roles"],
 ]
 

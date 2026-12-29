@@ -56,7 +56,7 @@ export function DatesPopover({ settings: { range }, onRange, side, iconOnly }: P
           {!iconOnly && 'Dates'}
         </Button>
       </PopoverTrigger>
-      <PopoverContent side={side} className="w-64 p-3">
+      <PopoverContent side={side} className="w-66 p-3">
         <form onSubmit={submit} className="flex flex-col gap-2">
           <div role="group" aria-label="From this week" className="flex gap-1">
             {PRESETS.map((weeks) => (
@@ -78,7 +78,7 @@ export function DatesPopover({ settings: { range }, onRange, side, iconOnly }: P
               The end must be after the start, at most a year apart.
             </p>
           )}
-          <Button type="submit" size="sm" disabled={!valid}>
+          <Button type="submit" disabled={!valid}>
             Apply
           </Button>
         </form>

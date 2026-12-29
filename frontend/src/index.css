@@ -135,6 +135,10 @@
   --status-new-dot: oklch(0.7 0.01 255);
   --status-progress-dot: oklch(0.62 0.16 250);
   --status-done-dot: oklch(0.66 0.15 150);
+  /* Lightness and chroma of a plan's stages; each type brings its hue. */
+  --stage-fill: 0.93 0.05;
+  --stage-ink: 0.38 0.09;
+  --stage-edge: 0.85 0.06;
   --status-new: oklch(0.93 0.006 260);
   --status-new-foreground: oklch(0.42 0.01 260);
   --status-progress: oklch(0.93 0.04 255);
@@ -257,12 +261,15 @@
   --sticky-green: oklch(0.4 0.045 155);
   --sticky-foreground: oklch(0.94 0.01 80);
   --sticky-link: oklch(0.83 0.08 250);
-  --status-new: oklch(0.93 0.006 260);
-  --status-new-foreground: oklch(0.42 0.01 260);
-  --status-progress: oklch(0.93 0.04 255);
-  --status-progress-foreground: oklch(0.45 0.13 255);
-  --status-done: oklch(0.93 0.06 150);
-  --status-done-foreground: oklch(0.42 0.11 150);
+  --status-new: oklch(0.39 0.012 255);
+  --status-new-foreground: oklch(0.88 0.008 255);
+  --status-progress: oklch(0.41 0.09 255);
+  --status-progress-foreground: oklch(0.91 0.04 255);
+  --status-done: oklch(0.4 0.07 150);
+  --status-done-foreground: oklch(0.91 0.06 150);
+  --stage-fill: 0.4 0.06;
+  --stage-ink: 0.91 0.04;
+  --stage-edge: 0.5 0.07;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -441,16 +448,6 @@
 /* A wait worth a word: an answer that comes at once must not blink "Loading…" first. */
 .late {
   animation: overlay-fade var(--motion-fast) 400ms backwards;
-}
-
-/* The browser's own steppers never match the fields they sit in. */
-input[type='number'] {
-  appearance: textfield;
-}
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
 }
 
 /* Legal pages: markdown rendered by scripts/prerender.js, served without JS. */
@@ -853,23 +850,24 @@ input[type='number']::-webkit-outer-spin-button {
   max-height: 100%;
   text-align: center;
 }
-/* The side of the text, where a person picked one. A field does not take it from its parent. */
-[data-align='left'] {
+/* The side of the text, where a person picked one; not `data-align`, which popovers have too.
+   A field does not take it from its parent. */
+[data-text-align='left'] {
   text-align: left;
 }
-[data-align='center'] {
+[data-text-align='center'] {
   text-align: center;
 }
-[data-align='right'] {
+[data-text-align='right'] {
   text-align: right;
 }
-[data-align] textarea {
+[data-text-align] textarea {
   text-align: inherit;
 }
-.shape-text[data-align='left'] > div {
+.shape-text[data-text-align='left'] > div {
   justify-content: flex-start;
 }
-.shape-text[data-align='right'] > div {
+.shape-text[data-text-align='right'] > div {
   justify-content: flex-end;
 }
 /* Lists in a text, shown and edited alike. */
@@ -879,7 +877,7 @@ input[type='number']::-webkit-outer-spin-button {
   text-align: start;
 }
 .shape-text .text-list,
-[data-align] .text-list {
+[data-text-align] .text-list {
   width: fit-content;
   margin-inline: auto;
 }

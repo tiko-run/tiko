@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Segmented } from '@/components/ui/segmented'
 import { Textarea } from '@/components/ui/textarea'
 import type { TaskLink } from '@/canvas/tasks-context'
 import type { TimerData } from '@/canvas/types'
@@ -41,42 +42,13 @@ type Props = {
   onDelete: () => void
 }
 
-type Choice<T> = { value: T; label: string }
-
-function Segmented<T>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: Choice<T>[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div role="group" aria-label={label} className="bg-muted flex gap-0.5 rounded-md p-0.5">
-      {options.map((option) => (
-        <Button
-          key={option.label}
-          type="button"
-          size="xs"
-          variant={option.value === value ? 'outline' : 'ghost'}
-          aria-pressed={option.value === value}
-          className={cn('flex-1 font-normal', option.value === value && 'bg-card shadow-raised')}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </Button>
-      ))}
-    </div>
-  )
-}
-
-const MODES: Choice<'time' | 'status'>[] = [
+const MODES = [
   { value: 'time', label: 'At a time' },
   { value: 'status', label: 'When the status changes' },
 ]
+// A choice needs a value, and a reminder that goes off once has none.
+const ONCE = 'once'
+const REPEAT_OPTIONS = REPEATS.map(({ value, label }) => ({ value: value ?? ONCE, label }))
 
 /** Popover content of a timer: what it waits for and when it goes off. */
 export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
@@ -130,7 +102,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
             ? `Done. Was set for ${formatDue(at, now)}.`
             : `Goes off ${formatDue(at, now)} · in ${formatLeftLong(at - now)}${series}.`
 
-  const setMode = (mode: 'time' | 'status') => {
+  const setMode = (mode: string) => {
     if (mode === 'status' && task) onChange(watchStatus(data, task, task.status))
     if (mode === 'time' && watch) onChange(setDue(data, now + DEFAULT_MS))
   }
@@ -150,10 +122,11 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
       />
       {(task || watch) && (
         <Segmented
-          label="Goes off"
+          fill
+          aria-label="Goes off"
           options={MODES}
           value={watch ? 'status' : 'time'}
-          onChange={setMode}
+          onValueChange={setMode}
         />
       )}
       {!watch && (
@@ -205,10 +178,13 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
             </div>
           )}
           <Segmented
-            label="Repeat"
-            options={REPEATS}
-            value={data.repeat}
-            onChange={(value) => onChange(setRepeat(data, value))}
+            fill
+            aria-label="Repeat"
+            options={REPEAT_OPTIONS}
+            value={data.repeat ?? ONCE}
+            onValueChange={(value) =>
+              onChange(setRepeat(data, REPEATS.find((r) => r.value === value)?.value))
+            }
           />
         </form>
       )}

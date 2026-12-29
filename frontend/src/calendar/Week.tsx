@@ -41,9 +41,9 @@ const FILL = {
 
 // A stripe takes the ink of its status: the fill alone is too pale at this height.
 const STRIPE = {
-  new: 'bg-status-new-foreground/50 dark:bg-status-new/70',
-  indeterminate: 'bg-status-progress-foreground/60 dark:bg-status-progress',
-  done: 'bg-status-done-foreground/60 dark:bg-status-done',
+  new: 'bg-status-new-dot',
+  indeterminate: 'bg-status-progress-dot',
+  done: 'bg-status-done-dot',
 }
 
 /** Seven days with the tasks that cross them. */

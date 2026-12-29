@@ -30,10 +30,12 @@ import {
   type SavedView,
   type StageType,
 } from '@/api/planning'
+import { DayFields } from '@/calendar/DayFields'
+import { DayGrid } from '@/components/DayGrid'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { formatDate, parseDay } from '@/modules/gantt/timeline'
+import { formatDate, formatDay, parseDay, type Day } from '@/modules/gantt/timeline'
 import { offDates } from '@/modules/gantt/timeoff'
 import { cn } from '@/lib/utils'
 import { splitOptions } from '@/modules/gantt/fields'
@@ -569,7 +571,6 @@ function Views({ views }: { views: SavedView[] }) {
 /** Holidays and other days nobody works: shaded and not counted on working-day Gantts. */
 function DaysOff({ dates }: { dates: string[] }) {
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState('')
   const save = useMutation({
     mutationFn: (next: string[]) => setDaysOff(next),
     onSuccess: (saved) => {
@@ -578,13 +579,13 @@ function DaysOff({ dates }: { dates: string[] }) {
         (was) => was && { ...was, daysOff: saved.dates },
       )
       void queryClient.invalidateQueries({ queryKey: ['workload'] })
-      setDraft('')
     },
     onError: toastError,
   })
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (draft && !dates.includes(draft)) save.mutate([...dates, draft])
+  const chosen = dates.map(parseDay)
+  const toggle = (day: Day) => {
+    const iso = formatDay(day)
+    save.mutate(dates.includes(iso) ? dates.filter((d) => d !== iso) : [...dates, iso].sort())
   }
   return (
     <Listing
@@ -616,18 +617,17 @@ function DaysOff({ dates }: { dates: string[] }) {
             </span>
           ))}
           {dates.length === 0 && <span className="text-muted-foreground mr-1">None</span>}
-          <form onSubmit={submit} className="flex items-center gap-1">
-            <Input
-              type="date"
-              aria-label="New day off"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              className="h-7 w-36 text-caption"
-            />
-            <Button type="submit" size="xs" variant="outline" disabled={!draft || save.isPending}>
-              Add
-            </Button>
-          </form>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button size="xs" variant="ghost">
+                <Plus className="size-3" />
+                Add days
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-60 p-2">
+              <DayGrid label="Days off" chosen={chosen} disabled={save.isPending} onPick={toggle} />
+            </PopoverContent>
+          </Popover>
         </div>
       </Panel>
     </Listing>
@@ -683,43 +683,30 @@ function TimeOffList({ person }: { person: Person }) {
           </button>
         </span>
       ))}
-      {person.off.length === 0 && !adding && <span className="text-muted-foreground">None</span>}
-      {adding ? (
-        <form onSubmit={submit} className="flex items-center gap-1">
-          <Input
-            type="date"
-            aria-label={`${person.name} is away from`}
-            value={span.start}
-            onChange={(event) => setSpan({ ...span, start: event.target.value })}
-            className="h-7 w-36 text-caption"
-          />
-          <span className="text-muted-foreground">–</span>
-          <Input
-            type="date"
-            aria-label={`${person.name} is away until`}
-            value={span.end}
-            min={span.start || undefined}
-            onChange={(event) => setSpan({ ...span, end: event.target.value })}
-            className="h-7 w-36 text-caption"
-          />
-          <Button type="submit" size="xs" variant="outline" disabled={!valid || add.isPending}>
-            Add
+      {person.off.length === 0 && <span className="text-muted-foreground">None</span>}
+      <Popover open={adding} onOpenChange={setAdding}>
+        <PopoverTrigger asChild>
+          <Button size="xs" variant="ghost" aria-label={`Add time off for ${person.name}`}>
+            <Plus className="size-3" />
+            Time off
           </Button>
-          <Button type="button" size="xs" variant="ghost" onClick={() => setAdding(false)}>
-            Cancel
-          </Button>
-        </form>
-      ) : (
-        <Button
-          size="xs"
-          variant="ghost"
-          aria-label={`Add time off for ${person.name}`}
-          onClick={() => setAdding(true)}
-        >
-          <Plus className="size-3" />
-          Time off
-        </Button>
-      )}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-66 p-3">
+          <form onSubmit={submit} className="flex flex-col gap-2">
+            <DayFields
+              value={span}
+              onChange={setSpan}
+              labels={{
+                start: `${person.name} is away from`,
+                end: `${person.name} is away until`,
+              }}
+            />
+            <Button type="submit" disabled={!valid || add.isPending}>
+              Add
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }

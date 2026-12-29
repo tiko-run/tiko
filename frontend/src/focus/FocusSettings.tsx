@@ -1,6 +1,8 @@
-import { Minus, Plus, RotateCcw, SkipForward, Volume1, X } from 'lucide-react'
+import { Plus, RotateCcw, SkipForward, Volume1, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { NumberField } from '@/components/ui/number-field'
+import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { askNotify, notifyPermission, type NotifyPermission } from './alerts'
 import type * as library from './library'
@@ -13,36 +15,21 @@ type Length = keyof typeof LIMITS
 
 function Stepper({ field, label, unit }: { field: Length; label: string; unit?: string }) {
   const { settings } = useFocus()
-  const value = settings[field]
   const [min, max] = LIMITS[field]
   const id = useId()
   return (
     <div className="flex min-h-7 items-center justify-between gap-2">
-      <span id={id}>{label}</span>
-      <div role="group" aria-labelledby={id} className="flex h-7 items-center rounded-md border">
-        <button
-          type="button"
-          aria-label={`Less ${label.toLowerCase()}`}
-          disabled={value <= min}
-          onClick={() => updateSettings({ [field]: value - 1 })}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground grid h-full w-6 place-items-center rounded-l-md disabled:opacity-40"
-        >
-          <Minus className="size-3" strokeWidth={1.75} />
-        </button>
-        <span className="w-14 text-center font-mono text-caption tabular-nums" aria-live="polite">
-          {value}
-          {unit && ` ${unit}`}
-        </span>
-        <button
-          type="button"
-          aria-label={`More ${label.toLowerCase()}`}
-          disabled={value >= max}
-          onClick={() => updateSettings({ [field]: value + 1 })}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground grid h-full w-6 place-items-center rounded-r-md disabled:opacity-40"
-        >
-          <Plus className="size-3" strokeWidth={1.75} />
-        </button>
-      </div>
+      <label htmlFor={id}>{label}</label>
+      <NumberField
+        id={id}
+        name={label.toLowerCase()}
+        unit={unit}
+        min={min}
+        max={max}
+        value={settings[field]}
+        onChange={(value) => updateSettings({ [field]: value })}
+        className="h-7"
+      />
     </div>
   )
 }
@@ -220,18 +207,15 @@ function MusicTab() {
         }}
       />
       <div className="bg-border h-px" />
-      <label className="text-muted-foreground flex items-center gap-2">
+      <div className="text-muted-foreground flex items-center gap-2">
         <Volume1 className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="sr-only">Volume</span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={Math.round(player.volume * 100)}
-          onChange={(event) => music.setVolume(Number(event.target.value) / 100)}
-          className="accent-muted-foreground h-4 flex-1"
+        <Slider
+          aria-label="Volume"
+          value={[Math.round(player.volume * 100)]}
+          onValueChange={([volume]) => music.setVolume(volume / 100)}
+          className="h-4 flex-1"
         />
-      </label>
+      </div>
       <Toggle
         label="Pause music on breaks"
         checked={player.pauseOnBreaks}

@@ -21,9 +21,7 @@ export function PlanDays({ days, onPlan }: Props) {
       aria-label="Days"
       className="mt-2.5 flex flex-col gap-2 border-t pt-2.5"
     >
-      <div className="flex gap-2">
-        <DayFields value={draft} onChange={setDraft} />
-      </div>
+      <DayFields value={draft} onChange={setDraft} floating />
       {!valid && (
         <p role="alert" className="text-destructive text-ui">
           The end must be after the start.

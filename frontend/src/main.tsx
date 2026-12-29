@@ -4,6 +4,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { trackInputModality } from '@/lib/input-modality'
 import { initTheme } from '@/lib/theme'
+import { Tooltips } from '@/components/Tooltips'
 import { Toaster } from '@/components/ui/sonner'
 import './index.css'
 
@@ -20,6 +21,7 @@ const app = (
     <QueryClientProvider client={queryClient}>
       <App />
       <Toaster />
+      <Tooltips />
     </QueryClientProvider>
   </StrictMode>
 )

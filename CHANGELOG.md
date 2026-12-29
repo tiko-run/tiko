@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - tiko has a new, quieter look: cool greys, softer shadows instead of outlines, a dot for the status on a card, and color left to your statuses and notes. In the dark theme sticky notes are deep instead of bright. Menus open out of the button you pressed, and the tool in hand is easy to see.
 - Settings are sorted by whose they are: **You**, **Workspace** and **Server**. Your password is in **Profile**, every tracker you can connect is one row in **Connections** (was My tracker), what people may do is next to them in **People and access**, and **Planning** has a tab for each list.
+- Pick days in a calendar that looks the same in every browser, or type them the way you say them: "jan 5", "tomorrow". One calendar sets both the first and the last day of a Gantt, a Calendar or someone's time off, and days off are added with a click each.
+- Plans are easy on the eyes in the dark theme: bars and stages are deep instead of bright.
 - Boards open out of their picture on Home and fold back into it.
 - The board answers your hand: a card lifts when you pick it up, a new one flies to its place, and a Gantt or a Calendar opens out of its block. With reduced motion on in your system, nothing moves.
 - More room for the board: five blocks around it instead of nine. Reminders and sync share one, **Help** holds what to try first, updates and the links that were in About, and the zoom shows its value in one row.
