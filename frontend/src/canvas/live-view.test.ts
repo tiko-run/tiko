@@ -3,7 +3,8 @@ import { createLiveView, SETTLE_MS } from '@/canvas/live-view'
 
 // The part of xyflow's store a pan touches, over a real board element.
 function board(node: { dragging?: boolean } = {}) {
-  document.body.innerHTML = '<div class="react-flow"><div class="react-flow__viewport"></div></div>'
+  document.body.innerHTML =
+    '<div class="react-flow"><div class="react-flow__viewport"></div><div class="react-flow__nodesselection"></div></div>'
   const drawn = document.querySelector<HTMLElement>('.react-flow__viewport')!
   let state = {
     domNode: document.querySelector('.react-flow'),
@@ -45,6 +46,9 @@ test('a swipe moves the drawn board on each step and the store once it stops', (
     live.move({ x, y: 0, zoom: 1 })
     expect(drawn.style.transform).toBe(`translate(${x}px,0px) scale(1)`)
     expect(live.get()).toEqual([x, 0, 1])
+    // The frame around several picked elements goes along.
+    const frame = document.querySelector<HTMLElement>('.react-flow__nodesselection')
+    expect(frame?.style.transform).toBe(drawn.style.transform)
   }
   expect(setState).not.toHaveBeenCalled()
   vi.advanceTimersByTime(SETTLE_MS)
@@ -65,6 +69,21 @@ test('a shield covers the elements in a swipe and is gone before a press', () =>
   }
   vi.advanceTimersByTime(20)
   expect(covers()).toBe(false)
+})
+
+test('a press on the shield reaches what is under it', () => {
+  const { live, drawn } = board()
+  const heard: string[] = []
+  for (const type of ['pointerdown', 'mousedown', 'click'])
+    drawn.addEventListener(type, () => heard.push(type))
+  document.elementFromPoint = () => drawn
+  swipe()
+  live.move({ x: 5, y: 0, zoom: 1 })
+  const shield = document.querySelector('.swipe-shield')!
+  for (const type of ['pointerdown', 'mousedown'])
+    shield.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+  document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  expect(heard).toEqual(['pointerdown', 'mousedown', 'click'])
 })
 
 test('a press right after a swipe finds the store up to date', () => {

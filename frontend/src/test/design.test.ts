@@ -30,7 +30,6 @@ const RULES: [RegExp, string][] = [
     /MenuPrimitive\.Sub|MenuSub\b/,
     'MenuPages: a second page of the same menu, not a menu beside it',
   ],
-  [/\bwindow\.(alert|confirm|prompt)\(/, 'Confirm, or toastUndo for what can be put back'],
   [/from ['"]cn['"]/, "cn from '@/lib/utils', which knows the text roles"],
 ]
 
@@ -106,4 +105,22 @@ test('the colors in DESIGN.md are the ones in index.css', () => {
   expect(said(dark).length).toBeGreaterThan(8)
   expect(wrong(light, block(':root {'))).toEqual([])
   expect(wrong(dark, block('.dark {'))).toEqual([])
+})
+
+// Bare or through window, in components and in helpers.
+const DIALOG = /(?<![\w.$])(?:(?:window|globalThis|self)\.)?(?:alert|confirm|prompt)\(/
+
+test('nothing opens a dialog of the browser', () => {
+  for (const call of ['alert(x)', 'if (confirm("Sure?"))', 'window.prompt("Name")'])
+    expect(call).toMatch(DIALOG)
+  for (const call of ['menu.confirm(x)', 'onConfirm()', 'toConfirm(x)'])
+    expect(call).not.toMatch(DIALOG)
+  const helpers = Object.entries(
+    import.meta.glob<string>('../**/*.ts', { query: '?raw', import: 'default', eager: true }),
+  ).filter(([file]) => !file.includes('.test.'))
+  const found = [...files, ...helpers].filter(([, text]) => DIALOG.test(text))
+  expect(
+    found.map(([file]) => file),
+    'use Confirm, or toastUndo for what can be put back',
+  ).toEqual([])
 })

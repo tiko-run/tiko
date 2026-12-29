@@ -9,6 +9,34 @@ export const SETTLE_MS = 120
 const SHIELD_MS = 60
 const TREMBLE_PX = 6
 
+/**
+ * A press that comes while the shield is still up belongs to what is under it. The browser has
+ * aimed it already, so it is handed on, and so is the click that follows.
+ */
+function handOn(shield: HTMLElement) {
+  let under: Element | null = null
+  const pass = (event: MouseEvent, copy: MouseEvent) => {
+    event.stopPropagation()
+    under?.dispatchEvent(copy)
+  }
+  shield.addEventListener('pointerdown', (event) => {
+    shield.style.pointerEvents = 'none'
+    under = document.elementFromPoint(event.clientX, event.clientY)
+    pass(event, new PointerEvent('pointerdown', event))
+  })
+  shield.addEventListener('mousedown', (event) => {
+    pass(event, new MouseEvent('mousedown', event))
+    const click = (after: MouseEvent) => {
+      const at = document.elementFromPoint(after.clientX, after.clientY)
+      if (at && under?.contains(at)) pass(after, new MouseEvent('click', after))
+    }
+    window.addEventListener('click', click, { capture: true, once: true })
+    // A drag may end with no click at all; the next one is then not of this press.
+    const forget = () => window.removeEventListener('click', click, true)
+    window.addEventListener('mouseup', () => setTimeout(forget), { capture: true, once: true })
+  })
+}
+
 type Store = ReturnType<typeof useStoreApi<AppNode, AppEdge>>
 
 /**
@@ -39,8 +67,14 @@ export function createLiveView(store: Store) {
     shield.style.pointerEvents = 'none'
   }
   lift()
+  handOn(shield)
   let shieldTimer: ReturnType<typeof setTimeout> | undefined
-  let layers: { board: HTMLElement; dots: SVGPatternElement | null } | null = null
+  // The frame around several picked elements is not inside the board but follows it on its own.
+  let layers: {
+    board: HTMLElement
+    frame: HTMLElement | null
+    dots: SVGPatternElement | null
+  } | null = null
   let picked: { nodes: AppNode[] | null; any: boolean } = { nodes: null, any: false }
   // Grips are drawn from the store's zoom, so with something picked it has to follow.
   const anyPicked = () => {
@@ -69,9 +103,13 @@ export function createLiveView(store: Store) {
       const root = store.getState().domNode
       const board = root?.querySelector<HTMLElement>('.react-flow__viewport')
       if (!board) return flush()
-      layers = { board, dots: root?.querySelector('.react-flow__background pattern') ?? null }
+      layers = {
+        board,
+        frame: root?.querySelector<HTMLElement>('.react-flow__nodesselection') ?? null,
+        dots: root?.querySelector('.react-flow__background pattern') ?? null,
+      }
     }
-    const { board, dots } = layers
+    const { board, frame, dots } = layers
     // Not under a hand that drags the board: the press belongs to what it is on.
     if (!store.getState().paneDragging) {
       shield.style.pointerEvents = 'auto'
@@ -80,6 +118,7 @@ export function createLiveView(store: Store) {
     }
     const [x, y, zoom] = view
     board.style.transform = `translate(${x}px,${y}px) scale(${zoom})`
+    if (frame) frame.style.transform = board.style.transform
     if (!dots) return
     if (PAINTED) {
       // The grid of 16 (Canvas.tsx), the way xyflow draws it.
