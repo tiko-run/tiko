@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Menus stay in one place: folders, shapes and other Gantts open as a second page instead of a menu beside the menu, and the theme is one row of icons. A board has the same menu on Home and when it is open, so you can star it, copy it or put it in a folder without leaving it.
 - Take back more by mistake: deleting a folder, removing a sticker or someone's time off has an **Undo**. Turning a public link off, passing a board to a new owner, taking access away and deleting a vote ask first.
 - Right click on an empty spot adds shapes and stickers too.
-- Plans are easy on the eyes in the dark theme: bars and stages are deep instead of bright.
+- Plans are easy on the eyes in the dark theme: bars and stages are deep instead of bright. Board pictures on Home follow the theme too, and a Calendar looks like one there.
 - Boards open out of their picture on Home and fold back into it.
 - The board answers your hand: a card lifts when you pick it up, a new one flies to its place, and a Gantt or a Calendar opens out of its block. With reduced motion on in your system, nothing moves.
 - More room for the board: five blocks around it instead of nine. Reminders and sync share one, **Help** holds what to try first, updates and the links that were in About, and the zoom shows its value in one row.

@@ -47,6 +47,7 @@ import { useFocusVisible } from '@/focus/store'
 import { openFromPicture } from '@/lib/board-transition'
 import { boardHref } from '@/lib/navigation'
 import { formatShortcut, useShortcut } from '@/lib/shortcuts'
+import { useTheme } from '@/lib/theme'
 import { relativeTime } from '@/lib/time'
 import { useFlip } from '@/lib/useFlip'
 import { cn } from '@/lib/utils'
@@ -560,6 +561,7 @@ function BoardName({ board }: { board: BoardSummary }) {
 function Preview({ board }: { board: BoardSummary }) {
   // A board of only reminders or arrow ends has nothing to draw; the server then answers 404.
   const [failed, setFailed] = useState(false)
+  const { resolved } = useTheme()
   if (board.preview == null || failed) {
     return (
       <span className="text-muted-foreground/50 flex size-full items-center justify-center text-initial font-semibold select-none">
@@ -569,7 +571,7 @@ function Preview({ board }: { board: BoardSummary }) {
   }
   return (
     <img
-      src={previewUrl(board)}
+      src={previewUrl(board, resolved)}
       alt=""
       loading="lazy"
       decoding="async"

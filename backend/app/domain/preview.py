@@ -1,7 +1,7 @@
 """A small SVG picture of a board, drawn from its document alone.
 
-Nothing outside the document is read, so no task title or tracker name can get in. The picture
-is shown through `<img>` on both themes, so it uses colors that read on light and dark alike.
+Nothing outside the document is read, so no task title or tracker name can get in. One picture
+is drawn and kept, in the colors of the light theme; `in_dark` recolors it as it is served.
 """
 
 import re
@@ -26,7 +26,7 @@ from app.domain.sources import readable_key
 
 WIDTH, HEIGHT = 320, 200
 # Raised whenever the picture changes for the same board, so kept and cached pictures are redrawn.
-DRAWING = 5
+DRAWING = 6
 # Board units around the content, so nothing touches the card's edge.
 MARGIN = 40
 # The largest elements win past this: a huge board stays small and quick to draw (SC-005).
@@ -36,10 +36,14 @@ MAX_LINES, MAX_CHARS = 4, 40
 # Text smaller than this on the picture is noise and bytes: elements are drawn without it.
 MIN_TEXT_PX = 2
 GANTT_HEADER, GANTT_ROW = 48, 34
+CALENDAR_HEADER, CALENDAR_WEEKS = 64, 5
 
 LINE = "#81878f"
 INK = "#1c1f24"
 ACCENT = "#3280dd"
+# What lies on the board: cards, code blocks and modules, with the edge around them.
+CARD = "#ffffff"
+EDGE = "#d9dde2"
 STICKY = {
     "yellow": "#f5ecc6",
     "orange": "#ffe4ca",
@@ -48,6 +52,23 @@ STICKY = {
     "blue": "#cef1ff",
     "green": "#d5f5da",
 }
+# The same colors in the dark theme, as `index.css` of the web app has them.
+DARK = {
+    LINE: "#949ba6",
+    INK: "#efebe4",
+    ACCENT: "#5f9ff0",
+    CARD: "#24282d",
+    EDGE: "#3f454d",
+    STICKY["yellow"]: "#584c2c",
+    STICKY["orange"]: "#62422d",
+    STICKY["pink"]: "#5f3c44",
+    STICKY["violet"]: "#4c425f",
+    STICKY["blue"]: "#314b5e",
+    STICKY["green"]: "#344f3d",
+}
+# Inside a tag only: words of a note may look like an attribute, but no ">" follows them, as it
+# is escaped there.
+_PAINT = re.compile(r"(fill|stroke)='(#[0-9a-f]{6})'(?=[^<>]*>)")
 FONT = "system-ui, sans-serif"
 SLANT, CAP = 0.2, 0.12
 # Sizes the web app gives an element that has none stored; a frame or shape without one is
@@ -149,7 +170,7 @@ def _gantt(node: ModuleNode, x: float, y: float, w: float, h: float) -> list[str
     content = node.data.content
     out = [
         f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}' rx='6'"
-        f" fill='{LINE}' fill-opacity='.08' stroke='{LINE}'/>"
+        f" fill='{CARD}' stroke='{EDGE}'/>"
     ]
     try:
         start = date.fromisoformat(content["start"])
@@ -180,6 +201,19 @@ def _gantt(node: ModuleNode, x: float, y: float, w: float, h: float) -> list[str
     return out
 
 
+def _calendar(x: float, y: float, w: float, h: float) -> list[str]:
+    """An empty month: its tasks come from cards and trackers, which the picture does not read."""
+    top = min(y + CALENDAR_HEADER, y + h)
+    day, week = w / 7, (y + h - top) / CALENDAR_WEEKS
+    grid = [f"M{_n(x + day * i)} {_n(top)}V{_n(y + h)}" for i in range(1, 7)]
+    grid += [f"M{_n(x)} {_n(top + week * i)}H{_n(x + w)}" for i in range(CALENDAR_WEEKS)]
+    return [
+        f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}' rx='6'"
+        f" fill='{CARD}' stroke='{EDGE}'/>",
+        f"<path d='{''.join(grid)}' fill='none' stroke='{EDGE}'/>",
+    ]
+
+
 def _lines_svg(
     lines: list[str], x: float, y: float, size: int, color: str, mono: bool = False
 ) -> str:
@@ -205,7 +239,7 @@ def _node(node: Node, box: Box, words: bool) -> list[str]:
         fill = f"fill='{color}' fill-opacity='.6'" if color else f"fill='{LINE}' fill-opacity='.08'"
         out = [
             f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}' rx='6'"
-            f" {fill} stroke='{LINE}'/>"
+            f" {fill} stroke='{EDGE}'/>"
         ]
         if words and node.data.title.strip():
             out.append(
@@ -247,7 +281,7 @@ def _node(node: Node, box: Box, words: bool) -> list[str]:
     if isinstance(node, CodeNode):
         out = [
             f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}' rx='6'"
-            f" fill='{LINE}' fill-opacity='.08' stroke='{LINE}'/>"
+            f" fill='{CARD}' stroke='{EDGE}'/>"
         ]
         if words and node.data.title:
             out.append(
@@ -258,15 +292,16 @@ def _node(node: Node, box: Box, words: bool) -> list[str]:
             out.append(_lines_svg(_lines(node.data.text), x + 10, y + CODE_HEAD, 13, LINE, True))
         return out
     if isinstance(node, ImageNode):
-        # The picture's own colour; its bytes stay out of a drawing made from the document.
+        # The picture's own colour, the same in both themes, so not an attribute `in_dark` reads;
+        # its bytes stay out of a drawing made from the document.
         return [
             f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}'"
-            f" fill='{node.data.color}'/>"
+            f" style='fill:{node.data.color}'/>"
         ]
     if isinstance(node, TaskCardNode):
         card = (
             f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}' rx='6'"
-            f" fill='{LINE}' fill-opacity='.08' stroke='{LINE}'/>"
+            f" fill='{CARD}' stroke='{EDGE}'/>"
         )
         # An id that means nothing to people, as a CalDAV key is, leaves the card bare.
         if not words or not readable_key(node.data.source):
@@ -278,6 +313,8 @@ def _node(node: Node, box: Box, words: bool) -> list[str]:
         ]
     if isinstance(node, ModuleNode) and node.data.kind == "gantt":
         return _gantt(node, x, y, w, h)
+    if isinstance(node, ModuleNode) and node.data.kind == "calendar":
+        return _calendar(x, y, w, h)
     if isinstance(node, ModuleNode):
         return [
             f"<rect x='{_n(x)}' y='{_n(y)}' width='{_n(w)}' height='{_n(h)}' rx='6'"
@@ -354,6 +391,11 @@ def _draw(doc: BoardDoc, boxes: dict[str, Box], cap: int, text: bool) -> str | N
         f"<style>*{{vector-effect:non-scaling-stroke}}</style>"
         f"{''.join(frames)}{edge_group}{''.join(rest)}</svg>"
     )
+
+
+def in_dark(svg: str) -> str:
+    """The picture in the colors of the dark theme."""
+    return _PAINT.sub(lambda m: f"{m[1]}='{DARK.get(m[2], m[2])}'", svg)
 
 
 def preview_tag(version: int) -> str:

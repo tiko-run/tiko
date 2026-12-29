@@ -157,7 +157,7 @@ test('the grid shows previews, a placeholder for an empty board, and the list lo
   )
   const images = document.querySelectorAll('img')
   expect([...images].map((image) => image.getAttribute('src'))).toEqual([
-    '/api/boards/b1/preview?v=7',
+    '/api/boards/b1/preview?v=7&theme=light',
   ])
   expect(images[0]).toHaveAttribute('loading', 'lazy')
   expect(screen.getByText('E')).toBeInTheDocument()
