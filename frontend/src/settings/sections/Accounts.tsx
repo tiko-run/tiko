@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { toastError } from '@/lib/toast'
 import { LinkBox, lastSeen, type Link } from '@/settings/sections/People'
-import { SectionHeader } from '@/settings/sections/Section'
+import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const ACCOUNTS = ['accounts']
 
@@ -52,7 +52,7 @@ function AccountRow({
   })
   const self = account.id === me.id
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className={account.disabled ? 'text-muted-foreground truncate' : 'truncate'}>
           <span className="font-medium">{account.name}</span>
@@ -100,24 +100,24 @@ export function Accounts({ me }: { me: Me }) {
   const accounts = useQuery({ queryKey: ACCOUNTS, queryFn: listAccounts })
   const [link, setLink] = useState<Link | null>(null)
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
         title="Accounts"
         description="Everyone who can sign in to this server. A disabled account cannot sign in; a reset link sets a new password."
       />
       {link && <LinkBox link={link} onDone={() => setLink(null)} />}
-      {accounts.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {accounts.isPending && <p className="late text-muted-foreground text-ui">Loading…</p>}
       {accounts.isError && (
         <Alert variant="destructive">
           <AlertDescription>{accounts.error.message}</AlertDescription>
         </Alert>
       )}
       {accounts.isSuccess && (
-        <ul className="divide-y">
+        <PanelList>
           {accounts.data.accounts.map((account) => (
             <AccountRow key={account.id} account={account} me={me} onLink={setLink} />
           ))}
-        </ul>
+        </PanelList>
       )}
     </div>
   )

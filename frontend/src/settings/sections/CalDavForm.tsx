@@ -47,7 +47,7 @@ function ListSwitches() {
     onSuccess: (next) => queryClient.setQueryData(['caldav', 'lists'], next),
     onError: toastError,
   })
-  if (lists.isPending) return <p className="text-muted-foreground text-ui">Loading lists…</p>
+  if (lists.isPending) return <p className="late text-muted-foreground text-ui">Loading lists…</p>
   if (lists.isError) return <p className="text-destructive text-ui">{lists.error.message}</p>
   const toggle = (list: TaskList, shown: boolean) => {
     const hidden = lists.data.filter((l) => (l.id === list.id ? !shown : !l.shown)).map((l) => l.id)
@@ -197,7 +197,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
 
 export function CalDavForm() {
   const account = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
-  if (account.isPending) return <p className="text-muted-foreground">Loading…</p>
+  if (account.isPending) return <p className="late text-muted-foreground text-ui">Loading…</p>
   if (account.isError) return <p className="text-destructive text-ui">{account.error.message}</p>
   // Keyed by the stored account, so the fields follow a removal or a new connection.
   return (

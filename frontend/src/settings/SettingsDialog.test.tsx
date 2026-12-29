@@ -82,22 +82,22 @@ test('opens on Profile and renames me', async () => {
 test('keeps the section in the URL and drops it on close', async () => {
   mockApi()
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Security' }))
-  expect(await screen.findByLabelText('Current password')).toBeInTheDocument()
-  expect(new URL(window.location.href).searchParams.get('settings')).toBe('security')
-  expect(screen.getByRole('button', { name: 'Security' })).toHaveAttribute('aria-current', 'page')
+  fireEvent.click(await screen.findByRole('button', { name: 'Appearance' }))
+  expect(await screen.findByLabelText('Dark')).toBeInTheDocument()
+  expect(new URL(window.location.href).searchParams.get('settings')).toBe('preferences')
+  expect(screen.getByRole('button', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page')
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(new URL(window.location.href).searchParams.has('settings')).toBe(false)
 })
 
-test('a member gets Stages and people of the workspace and opens Profile instead of the rest', async () => {
+test('a member gets Planning of the workspace and opens Profile instead of the rest', async () => {
   mockApi({}, { ...admin, role: 'member', server_admin: false })
   show('task-source')
   expect(await screen.findByLabelText('Name')).toBeInTheDocument()
   const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-  expect(nav).toHaveTextContent('Stages and people')
-  for (const hidden of ['Task source', 'People', 'Sharing', 'Server', 'Privacy', 'Accounts']) {
+  expect(nav).toHaveTextContent('Planning')
+  for (const hidden of ['Tracker', 'People and access', 'Server', 'Privacy', 'Accounts']) {
     expect(nav).not.toHaveTextContent(hidden)
   }
 })
@@ -107,7 +107,7 @@ test('a workspace admin gets the workspace group and no server group', async () 
   show('accounts')
   expect(await screen.findByLabelText('Name')).toBeInTheDocument()
   const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-  for (const shown of ['Workspace', 'Task source', 'People', 'Sharing']) {
+  for (const shown of ['Workspace', 'Tracker', 'People and access', 'Webhooks']) {
     expect(nav).toHaveTextContent(shown)
   }
   for (const hidden of ['Server', 'Privacy', 'Accounts']) {
@@ -119,7 +119,7 @@ test('the server admin gets Privacy and Accounts under Server', async () => {
   mockApi()
   show()
   const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-  expect(nav).toHaveTextContent(/Account.*Workspace.*Server/)
+  expect(nav).toHaveTextContent(/You.*Workspace.*Server/)
   expect(screen.getByRole('button', { name: 'Privacy' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Accounts' })).toBeInTheDocument()
 })
@@ -155,13 +155,12 @@ test('switches the theme at once', async () => {
 test('saves the refresh interval of the task source', async () => {
   const fetchMock = mockApi()
   show('task-source')
-  const field = await screen.findByLabelText(/Refresh every/)
-  fireEvent.change(field, { target: { value: '90' } })
+  fireEvent.click(await screen.findByRole('radio', { name: '1 min' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   await waitFor(() =>
     expect(callTo(fetchMock, '/api/settings')).toEqual({
       method: 'PUT',
-      body: { provider: 'demo', refresh_interval_s: 90 },
+      body: { provider: 'demo', refresh_interval_s: 60 },
     }),
   )
 })
@@ -177,16 +176,16 @@ test('shows the tracker set by the server as read-only', async () => {
       }),
   })
   show('task-source')
-  expect(await screen.findByLabelText('Base URL')).toBeDisabled()
+  expect(await screen.findByLabelText('Jira address')).toBeDisabled()
   expect(screen.getByText('JIRA_BASE_URL')).toBeInTheDocument()
   expect(screen.getByText('TIKO_TRACKER')).toBeInTheDocument()
-  expect(screen.getByLabelText('Demo tasks (DEMO-1 to DEMO-12)')).toBeDisabled()
+  expect(screen.getByRole('radio', { name: 'Demo tasks' })).toBeDisabled()
 })
 
 test('an admin switches public links off for the instance', async () => {
   const fetchMock = mockApi()
   show('sharing')
-  const toggle = await screen.findByRole('switch', { name: 'Board owners can make a public link' })
+  const toggle = await screen.findByRole('switch', { name: 'Make public links to their boards' })
   await waitFor(() => expect(toggle).toBeChecked())
   fireEvent.click(toggle)
   await waitFor(() =>
@@ -198,7 +197,7 @@ test('an admin switches public links off for the instance', async () => {
   await waitFor(() => expect(toggle).not.toBeChecked())
 })
 
-test('a demo visitor gets no Profile, Security or My tracker, and plans in their own lists', async () => {
+test('a demo visitor gets no Profile, Connections or API keys, and plans in their own lists', async () => {
   const visitor = {
     id: 'u9',
     username: '~0a1b2c3d4e5f',
@@ -211,9 +210,9 @@ test('a demo visitor gets no Profile, Security or My tracker, and plans in their
   mockApi({}, visitor)
   show()
   const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-  expect(nav).toHaveTextContent('Preferences')
-  expect(nav).toHaveTextContent('Stages and people')
-  for (const hidden of ['Profile', 'Security', 'My tracker', 'API keys']) {
+  expect(nav).toHaveTextContent('Appearance')
+  expect(nav).toHaveTextContent('Planning')
+  for (const hidden of ['Profile', 'Connections', 'API keys']) {
     expect(nav).not.toHaveTextContent(hidden)
   }
 })
@@ -222,7 +221,7 @@ test('a member gets API keys among their own sections', async () => {
   mockApi({}, { ...admin, role: 'member', server_admin: false })
   show()
   const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-  expect(nav).toHaveTextContent(/Security.*API keys.*Preferences/)
+  expect(nav).toHaveTextContent(/Profile.*Appearance.*Connections.*API keys/)
 })
 
 test('a demo instance offers API keys to nobody, its admin included', async () => {
@@ -230,7 +229,7 @@ test('a demo instance offers API keys to nobody, its admin included', async () =
   show('api-keys')
   expect(await screen.findByLabelText('Name')).toBeInTheDocument()
   const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-  expect(nav).toHaveTextContent('Security')
+  expect(nav).toHaveTextContent('Profile')
   expect(nav).not.toHaveTextContent('API keys')
 })
 
@@ -246,7 +245,7 @@ test('an admin switches API keys on and sees how many are in use', async () => {
   })
   show('sharing')
   const toggle = await screen.findByRole('switch', {
-    name: 'Let people make API keys for scripts and AI agents',
+    name: 'Make API keys',
   })
   expect(await screen.findByText(/3 keys in use\./)).toBeInTheDocument()
   fireEvent.click(toggle)
@@ -284,7 +283,7 @@ test('a changed password says how many API keys stay active', async () => {
       }),
   })
   show('security')
-  expect(await screen.findByText(/This also ends your API keys\./)).toBeInTheDocument()
+  expect(await screen.findByText(/ends your API keys\./)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Current password'), {
     target: { value: 'old-password' },
   })

@@ -40,12 +40,12 @@ function itemsOf(report: ImportResult, tasks: Record<string, Task>): Item[] {
         ? {
             key,
             text: `${count(n, 'task', 'tasks')} from ${name} ${n === 1 ? 'shows what it was' : 'show what they were'} at export. ${n === 1 ? 'It goes' : 'They go'} live once this tiko is connected to ${name}.`,
-            action: { label: 'Task source', section: 'task-source' },
+            action: { label: 'Tracker', section: 'task-source' },
           }
         : {
             key,
             text: `${count(n, 'task', 'tasks')} from ${name} ${n === 1 ? 'waits' : 'wait'} for your ${name} ${credentialName(source)}.`,
-            action: { label: 'My tracker', section: 'tracker' },
+            action: { label: 'Connections', section: 'tracker' },
           },
     )
   }

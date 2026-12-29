@@ -71,7 +71,7 @@ export function CalDavPicker({
   if (shown.length === 0)
     return (
       <p className="text-muted-foreground p-1 text-ui">
-        No task lists are switched on in Settings → My tracker.
+        No task lists are switched on in Settings → Connections.
       </p>
     )
 

@@ -43,7 +43,7 @@ test('says what moved and what still needs a hand', () => {
   render(<ImportReport report={report} tasks={tasks} onClose={() => {}} />)
   expect(screen.getByText('2 cards · 1 sticky · 3 arrows')).toBeTruthy()
   expect(screen.getByText(/2 tasks from Jira show what they were at export/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Task source' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Tracker' })).toBeTruthy()
   expect(screen.getByText(/HEIC is not supported/)).toBeTruthy()
 })
 

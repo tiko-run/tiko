@@ -45,8 +45,8 @@ When it does not, the card shows the task as it was at export, its title and sta
 
 | The card says | Opens |
 |---|---|
-| "Jira is not connected here" | **Settings → Task source** |
-| "Connect your GitHub token" | **Settings → My tracker** |
+| "Jira is not connected here" | **Settings → Tracker** |
+| "Connect your GitHub token" | **Settings → Connections** |
 
 Once the tracker is connected, the cards go live by themselves; nothing has to be imported again.
 

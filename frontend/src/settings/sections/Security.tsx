@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toastError } from '@/lib/toast'
-import { Group, SectionHeader } from '@/settings/sections/Section'
-import { openSettings } from '@/settings/store'
+import { Fold, Group, Item } from '@/settings/sections/Section'
+import { openSettings, useSettingsSection } from '@/settings/store'
 
 // A changed password keeps the person's API keys, so the toast says how many still work.
 async function liveKeys() {
@@ -69,13 +69,11 @@ function PasswordForm({ username }: { username: string }) {
           maxLength={1024}
           required
         />
-        <p className="text-muted-foreground text-ui">
-          At least 10 characters. Your other devices are signed out.
-        </p>
+        <p className="text-muted-foreground text-ui">At least 10 characters.</p>
       </div>
       {change.isError && <p className="text-destructive text-ui">{change.error.message}</p>}
       <div>
-        <Button type="submit" size="sm" disabled={change.isPending}>
+        <Button type="submit" disabled={change.isPending}>
           Change password
         </Button>
       </div>
@@ -83,7 +81,10 @@ function PasswordForm({ username }: { username: string }) {
   )
 }
 
-export function Security({ me }: { me: Me }) {
+/** How the person signs in, a part of Profile. */
+export function SignIn({ me }: { me: Me }) {
+  // A link to the password, from the commands for one, comes to it opened.
+  const [changing, setChanging] = useState(useSettingsSection() === 'security')
   // A reload drops every cached board and task along with the session.
   const everywhere = useMutation({
     mutationFn: signOutEverywhere,
@@ -91,25 +92,28 @@ export function Security({ me }: { me: Me }) {
     onError: toastError,
   })
   return (
-    <div className="flex flex-col gap-5">
-      <SectionHeader title="Security" description="Your password and where you are signed in." />
-      <PasswordForm username={me.username} />
-      <Group title="Sessions">
-        <p className="text-muted-foreground text-ui">
-          A sign-in lasts 30 days in each browser. Lost a device? Sign out of all of them, this one
-          included. This also ends your API keys.
-        </p>
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => everywhere.mutate()}
-            disabled={everywhere.isPending}
-          >
-            Sign out everywhere
-          </Button>
-        </div>
-      </Group>
-    </div>
+    <Group title="Sign-in">
+      <Fold
+        title="Password"
+        hint="A new one signs out your other devices."
+        label="Change"
+        open={changing}
+        onOpen={setChanging}
+      >
+        <PasswordForm username={me.username} />
+      </Fold>
+      <Item
+        title="Sessions"
+        hint="A sign-in lasts 30 days in each browser. Signing out everywhere includes this one and ends your API keys."
+      >
+        <Button
+          variant="outline"
+          onClick={() => everywhere.mutate()}
+          disabled={everywhere.isPending}
+        >
+          Sign out everywhere
+        </Button>
+      </Item>
+    </Group>
   )
 }

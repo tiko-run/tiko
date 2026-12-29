@@ -65,7 +65,7 @@ export function PrefixDialog() {
               openSettings('tracker')
             }}
           >
-            Settings → My tracker
+            Settings → Connections
           </button>
           .
         </p>

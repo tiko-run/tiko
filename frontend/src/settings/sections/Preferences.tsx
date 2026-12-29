@@ -1,20 +1,13 @@
+import { Monitor, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { readPasteAs, writePasteAs, type PasteAs } from '@/canvas/paste'
 import { useWheel, writeWheel, type Wheel } from '@/canvas/wheel'
-import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Segmented } from '@/components/ui/segmented'
+import { Switch } from '@/components/ui/switch'
+import { setFocusVisible, useFocusVisible } from '@/focus/store'
 import { readOpenIn, writeOpenIn, type OpenIn } from '@/lib/task-links'
 import { useTheme, type Theme } from '@/lib/theme'
-import { Group, SectionHeader } from '@/settings/sections/Section'
-
-function Choice({ value, id, label }: { value: string; id: string; label: string }) {
-  return (
-    <div className="flex items-center gap-2">
-      <RadioGroupItem value={value} id={id} />
-      <Label htmlFor={id}>{label}</Label>
-    </div>
-  )
-}
+import { Group, Item, Panel, SectionHeader } from '@/settings/sections/Section'
 
 // Kept in this browser, not on the server, like the other view preferences.
 export function Preferences() {
@@ -22,58 +15,76 @@ export function Preferences() {
   const [pasteAs, setPasteAs] = useState<PasteAs>(readPasteAs)
   const [openIn, setOpenIn] = useState<OpenIn>(readOpenIn)
   const wheel = useWheel()
+  const focus = useFocusVisible()
   return (
-    <div className="flex flex-col gap-5">
-      <SectionHeader
-        title="Preferences"
-        description="How tiko looks and behaves in this browser."
-      />
-      <Group title="Theme">
-        <RadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
-          <Choice value="light" id="theme-light" label="Light" />
-          <Choice value="dark" id="theme-dark" label="Dark" />
-          <Choice value="system" id="theme-system" label="Same as the system" />
-        </RadioGroup>
-      </Group>
-      <Group title="Mouse wheel">
-        <RadioGroup value={wheel} onValueChange={(next) => writeWheel(next as Wheel)}>
-          <Choice value="auto" id="wheel-auto" label="Zoom with a mouse, scroll with a trackpad" />
-          <Choice value="zoom" id="wheel-zoom" label="Always zoom" />
-          <Choice value="scroll" id="wheel-scroll" label="Always scroll" />
-        </RadioGroup>
-        <p className="text-muted-foreground text-ui">
-          A pinch and Ctrl + wheel always zoom, Shift + wheel scrolls sideways. If your mouse
-          scrolls instead of zooming, pick Always zoom.
-        </p>
-      </Group>
-      <Group title="Paste text as">
-        <RadioGroup
-          value={pasteAs}
-          onValueChange={(next) => {
-            setPasteAs(next as PasteAs)
-            writePasteAs(next as PasteAs)
-          }}
+    <div className="flex flex-col gap-6">
+      <SectionHeader title="Appearance" description="Kept in this browser." />
+      <Panel>
+        <Item title="Theme" id="set-theme">
+          <Segmented
+            aria-labelledby="set-theme"
+            value={theme}
+            onValueChange={(value) => setTheme(value as Theme)}
+            options={[
+              { value: 'light', label: 'Light', icon: <Sun strokeWidth={1.75} /> },
+              { value: 'dark', label: 'Dark', icon: <Moon strokeWidth={1.75} /> },
+              { value: 'system', label: 'System', icon: <Monitor strokeWidth={1.75} /> },
+            ]}
+          />
+        </Item>
+      </Panel>
+      <Group title="On the board">
+        <Item
+          title="Mouse wheel"
+          id="set-wheel"
+          hint="Auto zooms with a mouse and scrolls with a trackpad. A pinch always zooms."
         >
-          <Choice value="text" id="paste-text" label="Text" />
-          <Choice value="sticky" id="paste-sticky" label="Sticky note" />
-        </RadioGroup>
-        <p className="text-muted-foreground text-ui">Task keys and links always become cards.</p>
-      </Group>
-      <Group title="Open task links in">
-        <RadioGroup
-          value={openIn}
-          onValueChange={(next) => {
-            setOpenIn(next as OpenIn)
-            writeOpenIn(next as OpenIn)
-          }}
+          <Segmented
+            aria-labelledby="set-wheel"
+            value={wheel}
+            onValueChange={(next) => writeWheel(next as Wheel)}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'zoom', label: 'Zoom' },
+              { value: 'scroll', label: 'Scroll' },
+            ]}
+          />
+        </Item>
+        <Item title="Paste text as" id="set-paste" hint="Task keys and links always become cards.">
+          <Segmented
+            aria-labelledby="set-paste"
+            value={pasteAs}
+            onValueChange={(next) => {
+              setPasteAs(next as PasteAs)
+              writePasteAs(next as PasteAs)
+            }}
+            options={[
+              { value: 'text', label: 'Text' },
+              { value: 'sticky', label: 'Sticky note' },
+            ]}
+          />
+        </Item>
+        <Item
+          title="Open task links in"
+          id="set-links"
+          hint="Cmd or Ctrl and a click always opens a new tab."
         >
-          <Choice value="new" id="links-new" label="A new tab" />
-          <Choice value="same" id="links-same" label="This tab" />
-        </RadioGroup>
-        <p className="text-muted-foreground text-ui">
-          Links on cards, in the mini-card and in the Gantt. Cmd or Ctrl + click still opens a new
-          tab.
-        </p>
+          <Segmented
+            aria-labelledby="set-links"
+            value={openIn}
+            onValueChange={(next) => {
+              setOpenIn(next as OpenIn)
+              writeOpenIn(next as OpenIn)
+            }}
+            options={[
+              { value: 'new', label: 'New tab' },
+              { value: 'same', label: 'This tab' },
+            ]}
+          />
+        </Item>
+        <Item title="Focus timer" htmlFor="set-focus" hint="A pomodoro with music at the top.">
+          <Switch id="set-focus" checked={focus} onCheckedChange={setFocusVisible} />
+        </Item>
       </Group>
     </div>
   )

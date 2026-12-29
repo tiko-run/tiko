@@ -1,14 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { getPrivacy, savePrivacy } from '@/api/privacy'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { toastError } from '@/lib/toast'
-import { Group, SectionHeader } from '@/settings/sections/Section'
+import { Item, Panel, SectionHeader } from '@/settings/sections/Section'
 import { Scroller } from '@/components/Scroller'
 
 const USAGE_STATS_GUIDE = 'https://docs.tiko.run/privacy/'
+
+function ServerNote({ name }: { name: string }) {
+  return (
+    <>
+      Set by the server with <code className="font-mono">{name}</code>.
+    </>
+  )
+}
+
+function GuideLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      className="text-primary underline-offset-2 hover:underline"
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {children}
+    </a>
+  )
+}
 
 export function Privacy() {
   const queryClient = useQueryClient()
@@ -22,81 +42,68 @@ export function Privacy() {
   const locked = privacy.data?.locked.includes('usage_stats') ?? false
   const errorsLocked = privacy.data?.locked.includes('error_reports') ?? false
   return (
-    <div className="flex flex-col gap-5">
-      <SectionHeader title="Privacy" description="What this tiko sends about itself." />
-      <Group title="Usage stats">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="usage-stats">Send daily usage counts</Label>
+    <div className="flex flex-col gap-6">
+      <SectionHeader
+        title="Privacy"
+        description="What this server sends about itself. Never names, board contents, tasks or addresses."
+      />
+      <Panel>
+        <Item
+          title="Send daily usage counts"
+          htmlFor="usage-stats"
+          hint={
+            locked ? (
+              <ServerNote name="TIKO_USAGE_STATS" />
+            ) : (
+              <>
+                The version, how tiko runs, the kinds of trackers, and people and boards as ranges.{' '}
+                <GuideLink href={USAGE_STATS_GUIDE}>Every field</GuideLink>
+              </>
+            )
+          }
+        >
+          <Button variant="ghost" onClick={() => setShown((open) => !open)}>
+            {shown ? 'Hide what is sent' : 'Show what is sent'}
+          </Button>
           <Switch
             id="usage-stats"
             checked={privacy.data?.usage_stats ?? false}
             disabled={!privacy.data || locked || save.isPending}
             onCheckedChange={(on) => save.mutate({ usage_stats: on })}
           />
-        </div>
-        <p className="text-muted-foreground text-ui">
-          Once a day: the version, how tiko runs, the kinds of trackers and the number of people and
-          boards as ranges. No names, board contents, tasks or addresses. It shows us how many
-          instances run and what to support first.{' '}
-          <a
-            className="text-foreground underline underline-offset-2"
-            href={USAGE_STATS_GUIDE}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Every field
-          </a>
-        </p>
-        {locked && (
-          <p className="text-muted-foreground text-ui">
-            Set by the server with <code className="font-mono text-caption">TIKO_USAGE_STATS</code>.
-          </p>
-        )}
-        <div>
-          <Button variant="outline" size="sm" onClick={() => setShown((open) => !open)}>
-            {shown ? 'Hide what is sent' : 'Show what is sent'}
-          </Button>
-        </div>
+        </Item>
         {shown && privacy.data && (
-          <Scroller className="bg-muted rounded-md">
-            <pre aria-label="Next ping" className="p-3 font-mono text-caption">
+          <Scroller>
+            <pre aria-label="Next ping" className="font-mono text-caption">
               {JSON.stringify(privacy.data.next_ping, null, 2)}
             </pre>
           </Scroller>
         )}
-      </Group>
-      {privacy.data?.error_reports_available && (
-        <Group title="Error reports">
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="error-reports">Send error reports</Label>
+        {privacy.data?.error_reports_available && (
+          <Item
+            title="Send error reports"
+            htmlFor="error-reports"
+            hint={
+              errorsLocked ? (
+                <ServerNote name="TIKO_ERROR_REPORTS" />
+              ) : (
+                <>
+                  When something breaks: the error type, the lines of tiko's code and the version.
+                  Open pages follow after a reload.{' '}
+                  <GuideLink href={USAGE_STATS_GUIDE + '#error-reports'}>What is sent</GuideLink>
+                </>
+              )
+            }
+          >
             <Switch
               id="error-reports"
               checked={privacy.data.error_reports}
               disabled={errorsLocked || save.isPending}
               onCheckedChange={(on) => save.mutate({ error_reports: on })}
             />
-          </div>
-          <p className="text-muted-foreground text-ui">
-            When something breaks: the error type, the lines of tiko's code it came through and the
-            version. No error text, addresses, people or board contents. Open pages start or stop
-            sending after a reload.{' '}
-            <a
-              className="text-foreground underline underline-offset-2"
-              href={USAGE_STATS_GUIDE + '#error-reports'}
-              target="_blank"
-              rel="noreferrer"
-            >
-              What is sent
-            </a>
-          </p>
-          {errorsLocked && (
-            <p className="text-muted-foreground text-ui">
-              Set by the server with{' '}
-              <code className="font-mono text-caption">TIKO_ERROR_REPORTS</code>.
-            </p>
-          )}
-        </Group>
-      )}
+          </Item>
+        )}
+      </Panel>
     </div>
   )
 }

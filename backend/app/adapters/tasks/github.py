@@ -517,7 +517,7 @@ class PersonalGitHub:
     @property
     def source_note(self) -> str | None:
         if self._clock() < self._rejected_until:
-            return "GitHub rejected your token. Enter a new one in Settings → My tracker"
+            return "GitHub rejected your token. Enter a new one in Settings → Connections"
         return self._own.source_note
 
     def _reader(self) -> GitHubReader:

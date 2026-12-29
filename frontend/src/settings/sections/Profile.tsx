@@ -4,8 +4,8 @@ import { toast } from 'sonner'
 import { updateMe, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { SectionHeader } from '@/settings/sections/Section'
+import { Item, Panel, SectionHeader } from '@/settings/sections/Section'
+import { SignIn } from '@/settings/sections/Security'
 
 export function Profile({ me }: { me: Me }) {
   const queryClient = useQueryClient()
@@ -29,41 +29,45 @@ export function Profile({ me }: { me: Me }) {
   }
   const changed = name.trim() !== me.name || username.trim() !== me.username
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
-      <SectionHeader title="Profile" description="How other people see you in tiko." />
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="account-name">Name</Label>
-        <Input
-          id="account-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={64}
-          required
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="account-username">Username</Label>
-        <Input
-          id="account-username"
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          minLength={3}
-          maxLength={32}
-          required
-        />
-        <p className="text-muted-foreground text-ui">
-          You sign in with it. Letters, digits, dot, dash and underscore.
-        </p>
-      </div>
-      {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
-      <div>
-        <Button type="submit" size="sm" disabled={save.isPending || !changed}>
+    <div className="flex flex-col gap-6">
+      <SectionHeader title="Profile" />
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Panel>
+          <Item title="Name" htmlFor="account-name" hint="How other people see you.">
+            <Input
+              id="account-name"
+              className="bg-card w-64"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={64}
+              required
+            />
+          </Item>
+          <Item
+            title="Username"
+            htmlFor="account-username"
+            hint="You sign in with it. Letters, digits, dot, dash and underscore."
+          >
+            <Input
+              id="account-username"
+              className="bg-card w-64"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              minLength={3}
+              maxLength={32}
+              required
+            />
+          </Item>
+        </Panel>
+        {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
+        <Button type="submit" className="self-end" disabled={save.isPending || !changed}>
           Save profile
         </Button>
-      </div>
-    </form>
+      </form>
+      <SignIn me={me} />
+    </div>
   )
 }

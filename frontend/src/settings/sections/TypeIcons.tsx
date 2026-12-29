@@ -84,11 +84,10 @@ export function TypeIcons({ settings }: { settings: Settings }) {
     Object.fromEntries(Object.entries(icons).filter(([k]) => k !== key))
 
   return (
-    <Group title="Task type icons">
-      <p className="text-muted-foreground text-ui">
-        Cards and Gantt rows show a task type with this icon, such as your own Hypothesis or
-        Initiative. Type the name as your tracker shows it; case does not matter.
-      </p>
+    <Group
+      title="Task type icons"
+      hint="For types of your own, such as Hypothesis. Type the name as your tracker shows it; case does not matter."
+    >
       {Object.keys(icons).length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {Object.entries(icons)

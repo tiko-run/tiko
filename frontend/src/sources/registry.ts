@@ -4,8 +4,10 @@ import jiraMark from '@/sources/marks/jira.svg'
 import linearMarkDark from '@/sources/marks/linear-dark.svg'
 import linearMark from '@/sources/marks/linear.svg'
 
-/** What a person connects in My tracker when the tracker is read with one token of their own. */
+/** What a person connects in Connections when the tracker is read with one token of their own. */
 type TokenForm = {
+  /** Under its name in the list, before anything is connected. */
+  short: string
   /** The field's label: "GitHub token". */
   label: string
   /** What the token gives, said above the field. */
@@ -53,12 +55,11 @@ const SOURCES: Record<string, Source> = {
     keyPattern: { prefix: `${GITHUB_REPO}#`, number: '[1-9]\\d*' },
     linkPattern: `https?://(www\\.)?github\\.com/${GITHUB_REPO}/(issues|pull)/[1-9]\\d*([/?#]\\S*)?`,
     token: {
+      short: 'Public issues and pull requests work without it',
       label: 'GitHub token',
       intro:
-        'With your own token you see issues and pull requests of private repositories it can read, ' +
-        'and your GitHub cards refresh on your own request limit. Other people on a board see a ' +
-        'private task only with a token of their own. A fine-grained token needs the repositories ' +
-        'picked and read-only access to Issues and Pull requests.',
+        'It adds private repositories and your own request limit. Read-only access to Issues and Pull requests ' +
+        'is enough.',
       none: 'No token yet. Public issues and pull requests work without one.',
       guide: 'https://docs.tiko.run/github-issues/#your-own-token',
       guideLabel: 'Which token to create',
@@ -81,6 +82,7 @@ const SOURCES: Record<string, Source> = {
     keyPattern: { prefix: '[a-z0-9][a-z0-9-]*/[A-Z][A-Z0-9_]*-', number: '[1-9]\\d*' },
     linkPattern: `https?://linear\\.app/[A-Za-z0-9-]+/issue/${LINEAR_ID}([/?#]\\S*)?`,
     token: {
+      short: 'Issues of your Linear workspace, with your API key',
       label: 'Linear API key',
       intro:
         'With your own API key your Linear issues become live cards, read with what your key ' +
@@ -143,7 +145,7 @@ export const OWN_LINK_PATTERNS = Object.values(SOURCES).flatMap((s) =>
   s.linkPattern ? [s.linkPattern] : [],
 )
 
-/** The trackers a person connects with one token of their own, in the order My tracker lists them. */
+/** The trackers a person connects with one token of their own, in the order Connections lists them. */
 export const TOKEN_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
   s.token ? [{ id, name: s.name, ...s.token }] : [],
 )

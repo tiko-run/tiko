@@ -63,16 +63,17 @@ test('says demo tasks need no token', async () => {
 test('leads an admin from demo tasks to where Jira is chosen, and tells others who to ask', async () => {
   const demo = { provider: 'demo', base_url: null, tokens: { jira: 'none', github: 'none' } }
   show(demo)
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Task source' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Tracker' }))
   expect(new URLSearchParams(window.location.search).get('settings')).toBe('task-source')
   cleanup()
   show(demo, { ...me, role: 'member' })
   expect(await screen.findByText(/ask an admin/)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Open Task source' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Open Tracker' })).toBeNull()
 })
 
 test('asks to enter a token again after the URL changed', async () => {
   show({ ...jira, tokens: { ...jira.tokens, jira: 'unreadable' } })
+  // Its form is open at once: the token is what the person came for.
   expect(await screen.findByText(/no longer works here/)).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Remove token' })).toBeVisible())
 })
@@ -83,6 +84,7 @@ test('saves and removes my GitHub token on any instance', async () => {
     base_url: null,
     tokens: { jira: 'none', github: 'none' },
   })
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect GitHub' }))
   expect(await screen.findByText(/Public issues and pull requests work without one/)).toBeVisible()
   expect(screen.getByRole('link', { name: 'Which token to create' })).toHaveAttribute(
     'href',
@@ -125,6 +127,7 @@ test('on Jira Cloud asks for my e-mail next to the API token', async () => {
 
 test('saves my Linear key and says who it signs in as', async () => {
   const fetchMock = show({ provider: 'demo', base_url: null, tokens: { linear: 'none' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect Linear' }))
   expect(await screen.findByText(/Linear cards show only their keys/)).toBeVisible()
   expect(screen.getByRole('link', { name: 'How to create a key' })).toHaveAttribute(
     'href',
@@ -169,6 +172,6 @@ test('lists remembered key prefixes, switches and removes them', async () => {
       'true',
     ),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Forget CORE' }))
   await waitFor(() => expect(screen.queryByText('Key prefixes')).toBeNull())
 })

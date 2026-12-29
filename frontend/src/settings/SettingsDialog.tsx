@@ -5,12 +5,10 @@ import {
   ChartGantt,
   IdCard,
   KeyRound,
-  KeySquare,
-  Link2,
   Plug,
   ShieldCheck,
   ListTodo,
-  SlidersHorizontal,
+  Palette,
   UserRound,
   Users,
   Webhook,
@@ -35,8 +33,6 @@ import { Planning } from '@/settings/sections/Planning'
 import { Preferences } from '@/settings/sections/Preferences'
 import { Privacy } from '@/settings/sections/Privacy'
 import { Profile } from '@/settings/sections/Profile'
-import { Security } from '@/settings/sections/Security'
-import { Sharing } from '@/settings/sections/Sharing'
 import { TaskSource } from '@/settings/sections/TaskSource'
 import { Webhooks } from '@/settings/sections/Webhooks'
 import { openSettings, useSettingsSection, type Section } from '@/settings/store'
@@ -67,18 +63,17 @@ const WORKSPACE_ONLY = new Set<Section>([
 
 const GROUPS: { title: string; entries: Entry[] }[] = [
   {
-    title: 'Account',
+    title: 'You',
     entries: [
       { id: 'profile', label: 'Profile', Icon: UserRound, render: (me) => <Profile me={me} /> },
-      { id: 'security', label: 'Security', Icon: KeyRound, render: (me) => <Security me={me} /> },
-      { id: 'api-keys', label: 'API keys', Icon: KeySquare, render: () => <ApiKeys /> },
       {
         id: 'preferences',
-        label: 'Preferences',
-        Icon: SlidersHorizontal,
+        label: 'Appearance',
+        Icon: Palette,
         render: () => <Preferences />,
       },
-      { id: 'tracker', label: 'My tracker', Icon: Plug, render: (me) => <MyTracker me={me} /> },
+      { id: 'tracker', label: 'Connections', Icon: Plug, render: (me) => <MyTracker me={me} /> },
+      { id: 'api-keys', label: 'API keys', Icon: KeyRound, render: () => <ApiKeys /> },
     ],
   },
   {
@@ -86,19 +81,24 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
     entries: [
       {
         id: 'task-source',
-        label: 'Task source',
+        label: 'Tracker',
         Icon: ListTodo,
         render: () => <TaskSource />,
         need: 'admin',
       },
       {
         id: 'people',
-        label: 'People',
+        label: 'People and access',
         Icon: Users,
         render: (me) => <People me={me} />,
         need: 'admin',
       },
-      { id: 'sharing', label: 'Sharing', Icon: Link2, render: () => <Sharing />, need: 'admin' },
+      {
+        id: 'planning',
+        label: 'Planning',
+        Icon: ChartGantt,
+        render: (me) => <Planning me={me} />,
+      },
       {
         id: 'webhooks',
         label: 'Webhooks',
@@ -106,24 +106,11 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
         render: () => <Webhooks />,
         need: 'admin',
       },
-      {
-        id: 'planning',
-        label: 'Stages and people',
-        Icon: ChartGantt,
-        render: (me) => <Planning me={me} />,
-      },
     ],
   },
   {
     title: 'Server',
     entries: [
-      {
-        id: 'privacy',
-        label: 'Privacy',
-        Icon: ShieldCheck,
-        render: () => <Privacy />,
-        need: 'server',
-      },
       {
         id: 'accounts',
         label: 'Accounts',
@@ -131,9 +118,19 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
         render: (me) => <Accounts me={me} />,
         need: 'server',
       },
+      {
+        id: 'privacy',
+        label: 'Privacy',
+        Icon: ShieldCheck,
+        render: () => <Privacy />,
+        need: 'server',
+      },
     ],
   },
 ]
+
+// Sections that became a part of another: their links and shortcuts still lead to the right place.
+const MOVED: Partial<Record<Section, Section>> = { security: 'profile', sharing: 'people' }
 
 function allowed(entry: Entry, me: Me) {
   if (entry.need === 'admin') return me.role === 'admin'
@@ -182,9 +179,10 @@ function Nav({
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onPick(id)}
                 className={cn(
-                  'flex h-8 items-center gap-2 rounded-md px-2 text-left text-body outline-none',
-                  'hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring',
-                  active && 'bg-accent font-medium',
+                  'flex h-8 items-center gap-2 rounded-md border border-transparent px-2 text-left text-ui outline-none',
+                  !active && 'hover:bg-foreground/5',
+                  'focus-visible:ring-1 focus-visible:ring-ring',
+                  active && 'bg-card shadow-chrome border-(--edge) font-medium',
                   narrow && 'h-11',
                 )}
               >
@@ -220,7 +218,7 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
   })).filter((group) => group.entries.length > 0)
   const entries = groups.flatMap((group) => group.entries)
   // A section the person cannot use, such as an admin one in a shared link, opens Profile.
-  const entry = entries.find((item) => item.id === section) ?? entries[0]
+  const entry = entries.find((item) => item.id === (MOVED[section] ?? section)) ?? entries[0]
   const pick = (id: Section) => {
     openSettings(id)
     setListShown(false)
@@ -240,7 +238,7 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
   return (
     <>
       {!narrow && (
-        <aside className="bg-muted/40 flex w-52 shrink-0 flex-col gap-4 border-r pt-4">
+        <aside className="bg-tray flex w-54 shrink-0 flex-col gap-3 pt-4">
           <DialogTitle className="flex h-8 items-center px-5 text-title font-semibold">
             Settings
           </DialogTitle>
@@ -260,10 +258,9 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
             <DialogTitle className="sr-only">Settings</DialogTitle>
           </div>
         )}
-        {/* Equal side gutters wide enough for the close button, so actions end on one edge. */}
-        <div className="w-full px-14 pt-4 pb-10 text-body max-[719px]:px-4">
+        <div className="w-full px-8 pt-4 pb-10 text-ui max-[719px]:px-4">
           {/* Keyed so a section's unsaved fields start fresh when the person changes. */}
-          <div key={`${me.id}:${entry.id}`}>{entry.render(me)}</div>
+          <div key={`${me.id}:${section}`}>{entry.render(me)}</div>
         </div>
       </Scroller>
     </>
@@ -282,7 +279,7 @@ export function SettingsDialog() {
         // Focus stays on the window, so no ring lands on the first section on open.
         onOpenAutoFocus={(event) => event.preventDefault()}
         className={cn(
-          'flex h-[min(640px,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-[880px]',
+          'flex h-[min(660px,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-[920px]',
           'max-[719px]:h-dvh max-[719px]:max-w-none max-[719px]:rounded-none',
         )}
       >

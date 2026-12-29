@@ -71,7 +71,7 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
   'pull request': GitPullRequest,
 }
 
-/** The instance's own icons by lowercased type name, from Settings → Task source. */
+/** The instance's own icons by lowercased type name, from Settings → Tracker. */
 export const TypeIconsContext = createContext<Record<string, string>>({})
 
 // Own keys only: a type or a saved icon named like `constructor` must not find Object's.

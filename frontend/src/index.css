@@ -438,6 +438,11 @@
   }
 }
 
+/* A wait worth a word: an answer that comes at once must not blink "Loading…" first. */
+.late {
+  animation: overlay-fade var(--motion-fast) 400ms backwards;
+}
+
 /* The browser's own steppers never match the fields they sit in. */
 input[type='number'] {
   appearance: textfield;

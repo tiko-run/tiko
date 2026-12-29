@@ -26,11 +26,11 @@ tiko supports Jira Data Center and Server 8.14 and later. It uses your own perso
 
 3. In Jira, open your profile → **Personal Access Tokens** → **Create token**.
 
-4. In tiko, an admin opens **Settings → Task source** (main menu or `⌘,`), chooses the Jira provider and enters the base URL (`https://jira.example.com`).
+4. In tiko, an admin opens **Settings → Tracker** (main menu or `⌘,`), chooses the Jira provider and enters the base URL (`https://jira.example.com`).
 
-   Whoever deploys tiko can set both instead with `TIKO_TRACKER=jira` and `JIRA_BASE_URL` in the environment; Task source then shows them read-only.
+   Whoever deploys tiko can set both instead with `TIKO_TRACKER=jira` and `JIRA_BASE_URL` in the environment; Tracker then shows them read-only.
 
-5. Each person, the admin included, opens **Settings → My tracker**, pastes their own token and presses **Test connection**.
+5. Each person, the admin included, opens **Settings → Connections**, pastes their own token and presses **Test connection**.
 
 </Steps>
 
@@ -57,11 +57,11 @@ A card shows the task's start and due dates when Jira has them.
 
 - **Due date** is Jira's own Due date.
 - **Start date:** Jira has no start field of its own, so tiko reads the first filled field named Start date or Target start. Projects that keep the start in different fields both work without setup.
-- **Another field name:** if your site keeps the start in a field with another name, an admin picks that field in **Settings → Task source → Start date field**.
+- **Another field name:** if your site keeps the start in a field with another name, an admin picks that field in **Settings → Tracker → Start date field**.
 
 ## Links that count as children
 
-Some sites tie a goal to its parts with a link, such as "is parent of", instead of Epic Link or Parent Link. An admin picks such link types in **Settings → Task source → Links that count as children**, each direction in Jira's own words. When a task is added to a Gantt, tasks linked to it that way come with its child issues and land under it; a direction left unpicked stays an ordinary link. Jira Cloud works the same way.
+Some sites tie a goal to its parts with a link, such as "is parent of", instead of Epic Link or Parent Link. An admin picks such link types in **Settings → Tracker → Links that count as children**, each direction in Jira's own words. When a task is added to a Gantt, tasks linked to it that way come with its child issues and land under it; a direction left unpicked stays an ordinary link. Jira Cloud works the same way.
 
 ## Other trackers
 

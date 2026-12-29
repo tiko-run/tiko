@@ -50,7 +50,7 @@ MISS_S = 600
 # The person's workspace and teams are read again after this long.
 VIEWER_S = 3600
 DEFAULT_RETRY_AFTER_S = 60
-REJECTED = "Linear rejected your key. Enter a new one in Settings → My tracker."
+REJECTED = "Linear rejected your key. Enter a new one in Settings → Connections."
 
 _ISSUE_FIELDS = """
   id identifier title url updatedAt priority priorityLabel dueDate estimate trashed

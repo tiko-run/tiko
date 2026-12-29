@@ -30,7 +30,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { copyLink } from '@/lib/copy'
 import { shortDate } from '@/lib/time'
 import { toastError } from '@/lib/toast'
-import { SectionHeader } from '@/settings/sections/Section'
+import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const API_KEYS = ['api-keys']
 
@@ -334,7 +334,7 @@ function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKey; onRevoke: (key: ApiKey) 
       ? 'All boards'
       : `${apiKey.boards.length} ${apiKey.boards.length === 1 ? 'board' : 'boards'}`
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{apiKey.name}</span>
         <span className="text-muted-foreground truncate text-caption">
@@ -356,13 +356,13 @@ export function ApiKeys() {
   const [token, setToken] = useState<string | null>(null)
   const [revoking, setRevoking] = useState<ApiKey | null>(null)
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
         title="API keys"
-        description="A key lets your scripts and your own AI agent read your boards, and with write access add to them, rename them and restyle what is on them. What the agent reads leaves tiko through that agent."
+        description="For your scripts and your own AI agent. A key sees the boards you see; what an agent reads leaves tiko through it."
         action={
           keys.data?.enabled && (
-            <Button size="sm" onClick={() => setCreating(true)}>
+            <Button onClick={() => setCreating(true)}>
               <Plus strokeWidth={1.75} />
               New key
             </Button>
@@ -370,7 +370,7 @@ export function ApiKeys() {
         }
       />
       {token && <TokenBox token={token} onDone={() => setToken(null)} />}
-      {keys.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {keys.isPending && <p className="late text-muted-foreground text-ui">Loading…</p>}
       {keys.isError && (
         <Alert variant="destructive">
           <AlertDescription>{keys.error.message}</AlertDescription>
@@ -385,11 +385,11 @@ export function ApiKeys() {
             <p className="text-muted-foreground text-ui">No keys yet.</p>
           )}
           {keys.data.keys.length > 0 && (
-            <ul className="divide-y">
+            <PanelList>
               {keys.data.keys.map((item) => (
                 <KeyRow key={item.id} apiKey={item} onRevoke={setRevoking} />
               ))}
-            </ul>
+            </PanelList>
           )}
         </>
       )}

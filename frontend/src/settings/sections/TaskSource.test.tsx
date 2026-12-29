@@ -59,7 +59,7 @@ test('the chosen start field is shown by its name and saved with the form', asyn
 
 test('a new Jira URL hides the field until it is saved', async () => {
   show()
-  const url = await screen.findByLabelText('Base URL')
+  const url = await screen.findByLabelText('Jira address')
   fireEvent.change(url, { target: { value: 'https://other.example.com' } })
   expect(screen.queryByText('Start date field')).not.toBeInTheDocument()
 })

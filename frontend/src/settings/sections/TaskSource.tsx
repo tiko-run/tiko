@@ -20,17 +20,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { SectionHeader } from '@/settings/sections/Section'
+import { Segmented } from '@/components/ui/segmented'
+import { Group, Item, Panel, SectionHeader } from '@/settings/sections/Section'
 import { TypeIcons } from '@/settings/sections/TypeIcons'
 import { openSettings } from '@/settings/store'
 
 function ServerNote({ name }: { name: string }) {
   return (
-    <p className="text-muted-foreground text-ui">
-      Set by the server with <code className="font-mono text-caption">{name}</code>.
-    </p>
+    <>
+      Set by the server with <code className="font-mono">{name}</code>.
+    </>
   )
 }
 
@@ -51,14 +50,21 @@ function StartField({
   const fields = useQuery({ queryKey: ['jira-date-fields', site], queryFn: getJiraDateFields })
   const chosen = fields.data?.find((field) => field.id === value)
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label id="start-field-label">Start date field</Label>
+    <Item
+      id="start-field-label"
+      title="Start date field"
+      hint={
+        <>
+          Auto takes the first filled Start date or Target start.
+          {fields.isError && ' Connect your own token in Connections to pick another field.'}
+        </>
+      }
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            size="sm"
-            className="w-fit"
+            className="max-w-64"
             aria-labelledby="start-field-label start-field-value"
           >
             <span id="start-field-value">{value ? (chosen?.name ?? value) : 'Auto'}</span>
@@ -88,12 +94,7 @@ function StartField({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="text-muted-foreground text-ui">
-        Auto takes the first filled field named Start date or Target start, so projects that use
-        either work. Due dates always come from Due date.
-        {fields.isError && ' Connect your own token in My tracker to pick another field.'}
-      </p>
-    </div>
+    </Item>
   )
 }
 
@@ -111,14 +112,21 @@ function ChildLinks({
   const names = new Map(types.data?.map((type) => [type.id, type.name]))
   const shown = value.map((id) => names.get(id) ?? id).join(', ')
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label id="child-links-label">Links that count as children</Label>
+    <Item
+      id="child-links-label"
+      title="Links that count as children"
+      hint={
+        <>
+          A task linked this way comes under its task on a Gantt.
+          {types.isError && ' Connect your own token in Connections to pick link types.'}
+        </>
+      }
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            size="sm"
-            className="w-fit max-w-full"
+            className="max-w-64"
             aria-labelledby="child-links-label child-links-value"
           >
             <span id="child-links-value" className="truncate">
@@ -157,13 +165,12 @@ function ChildLinks({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="text-muted-foreground text-ui">
-        A task linked this way comes under its task when it is added to a Gantt, like a child issue.
-        {types.isError && ' Connect your own token in My tracker to pick link types.'}
-      </p>
-    </div>
+    </Item>
   )
 }
+
+// The usual steps, and the stored one when it is none of them.
+const INTERVALS = [30, 60, 120, 300]
 
 function TaskSourceForm({ settings }: { settings: Settings }) {
   const providerLocked = settings.locked.includes('provider')
@@ -177,6 +184,8 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
   // A field belongs to the site it was read from: shown for the saved URL only.
   const sameSite =
     provider === 'jira' && !!settings.jira.base_url && baseUrl.trim() === settings.jira.base_url
+
+  const intervals = [...new Set([...INTERVALS, settings.refresh_interval_s])].sort((a, b) => a - b)
 
   const save = useMutation({
     mutationFn: () =>
@@ -205,74 +214,96 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium">Source</legend>
-        <RadioGroup
-          value={provider}
-          onValueChange={(value) => setProvider(value as Settings['provider'])}
-          disabled={providerLocked}
+    <form onSubmit={submit} className="flex flex-col gap-6">
+      <Panel>
+        <Item
+          id="provider-label"
+          title="Source"
+          hint={
+            providerLocked ? (
+              <ServerNote name="TIKO_TRACKER" />
+            ) : (
+              'Demo tasks are DEMO-1 to DEMO-12. Jira is Cloud, Data Center or Server.'
+            )
+          }
         >
-          <div className="flex items-center gap-2">
-            <RadioGroupItem value="demo" id="provider-demo" />
-            <Label htmlFor="provider-demo">Demo tasks (DEMO-1 to DEMO-12)</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <RadioGroupItem value="jira" id="provider-jira" />
-            <Label htmlFor="provider-jira">Jira Cloud, Data Center or Server</Label>
-          </div>
-        </RadioGroup>
-        {providerLocked && <ServerNote name="TIKO_TRACKER" />}
-      </fieldset>
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="refresh-interval">Refresh every, seconds</Label>
-        <Input
-          id="refresh-interval"
-          type="number"
-          min={30}
-          max={300}
-          step={5}
-          required
-          value={intervalS}
-          onChange={(event) => setIntervalS(event.target.value)}
-          className="w-28"
-        />
-        <p className="text-muted-foreground text-ui">
-          30 to 300. One request to Jira per open board each time.
-        </p>
-      </div>
-
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-medium">Jira</legend>
-        {!settings.secret_key_configured && (
-          <Alert>
-            <AlertDescription>
-              Set TIKO_SECRET_KEY in .env and restart tiko so people can store their tokens.
-            </AlertDescription>
-          </Alert>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="jira-url">Base URL</Label>
-          <Input
-            id="jira-url"
-            type="url"
-            value={baseUrl}
-            onChange={(event) => setBaseUrl(event.target.value)}
-            placeholder="https://jira.example.com"
-            autoComplete="off"
-            spellCheck={false}
-            readOnly={urlLocked}
-            disabled={urlLocked}
+          <Segmented
+            aria-labelledby="provider-label"
+            value={provider}
+            onValueChange={(value) => setProvider(value as Settings['provider'])}
+            disabled={providerLocked}
+            options={[
+              { value: 'demo', label: 'Demo tasks' },
+              { value: 'jira', label: 'Jira' },
+            ]}
           />
-          {urlLocked && <ServerNote name="JIRA_BASE_URL" />}
-          {settings.jira.kind && baseUrl.trim() === settings.jira.base_url && (
-            <p className="text-muted-foreground text-ui">
-              {settings.jira.kind === 'cloud' ? 'Jira Cloud' : 'Jira Data Center or Server'}, as the
-              site reports.
-            </p>
-          )}
-        </div>
+        </Item>
+        {provider === 'jira' && (
+          <Item
+            title="Jira address"
+            htmlFor="jira-url"
+            hint={
+              urlLocked ? (
+                <ServerNote name="JIRA_BASE_URL" />
+              ) : settings.jira.kind && baseUrl.trim() === settings.jira.base_url ? (
+                `${settings.jira.kind === 'cloud' ? 'Jira Cloud' : 'Jira Data Center or Server'}, as the site reports.`
+              ) : (
+                'Another address asks everyone to enter their token again.'
+              )
+            }
+          >
+            <Input
+              id="jira-url"
+              type="url"
+              className="bg-card w-72"
+              value={baseUrl}
+              onChange={(event) => setBaseUrl(event.target.value)}
+              placeholder="https://jira.example.com"
+              autoComplete="off"
+              spellCheck={false}
+              readOnly={urlLocked}
+              disabled={urlLocked}
+            />
+          </Item>
+        )}
+        <Item
+          id="refresh-label"
+          title="Refresh every"
+          hint="One request to Jira per open board each time."
+        >
+          <Segmented
+            aria-labelledby="refresh-label"
+            value={intervalS}
+            onValueChange={setIntervalS}
+            options={intervals.map((seconds) => ({
+              value: String(seconds),
+              label: seconds % 60 ? `${seconds} s` : `${seconds / 60} min`,
+            }))}
+          />
+        </Item>
+      </Panel>
+      {!settings.secret_key_configured && (
+        <Alert>
+          <AlertDescription>
+            Set TIKO_SECRET_KEY in .env and restart tiko so people can store their tokens.
+          </AlertDescription>
+        </Alert>
+      )}
+      {sameSite && (
+        <Group title="How tasks are read">
+          <StartField
+            site={settings.jira.base_url ?? ''}
+            value={startField}
+            onChange={setStartField}
+          />
+          <ChildLinks
+            site={settings.jira.base_url ?? ''}
+            value={childLinks}
+            onChange={setChildLinks}
+          />
+        </Group>
+      )}
+      {provider === 'jira' && (
         <p className="text-muted-foreground text-ui">
           Each person connects their own token in{' '}
           <button
@@ -280,37 +311,20 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
             className="text-primary hover:underline"
             onClick={() => openSettings('tracker')}
           >
-            My tracker
+            Connections
           </button>
-          , so cards show what their own Jira access allows. Moving to another URL asks everyone to
-          enter their token again.
+          , so cards show what their own Jira access allows.
         </p>
-        {sameSite && (
-          <StartField
-            site={settings.jira.base_url ?? ''}
-            value={startField}
-            onChange={setStartField}
-          />
-        )}
-        {sameSite && (
-          <ChildLinks
-            site={settings.jira.base_url ?? ''}
-            value={childLinks}
-            onChange={setChildLinks}
-          />
-        )}
-      </fieldset>
+      )}
 
       {save.isError && (
         <Alert variant="destructive">
           <AlertDescription>{save.error.message}</AlertDescription>
         </Alert>
       )}
-      <div>
-        <Button type="submit" size="sm" disabled={save.isPending}>
-          Save settings
-        </Button>
-      </div>
+      <Button type="submit" className="self-end" disabled={save.isPending}>
+        Save settings
+      </Button>
     </form>
   )
 }
@@ -318,12 +332,12 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
 export function TaskSource() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings })
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
-        title="Task source"
-        description="Where cards get their task data, for everyone on this tiko."
+        title="Tracker"
+        description="Where cards get their tasks, for everyone on this tiko."
       />
-      {settings.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {settings.isPending && <p className="late text-muted-foreground text-ui">Loading…</p>}
       {settings.isError && (
         <Alert variant="destructive">
           <AlertDescription>{settings.error.message}</AlertDescription>

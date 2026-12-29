@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { shortDate } from '@/lib/time'
 import { toastError } from '@/lib/toast'
 import { TokenBox } from '@/settings/sections/ApiKeys'
-import { SectionHeader } from '@/settings/sections/Section'
+import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const WEBHOOKS = ['webhooks']
 const GUIDE = 'https://docs.tiko.run/webhooks/'
@@ -106,11 +106,11 @@ function HookRow({
   })
   const busy = pause.isPending || secret.isPending || remove.isPending
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3">
+    <li className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <button
           type="button"
-          className="min-w-0 flex-1 truncate text-left font-medium"
+          className="min-w-0 flex-1 truncate text-left text-ui font-medium"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -188,10 +188,10 @@ export function Webhooks() {
     if (name.trim()) make.mutate()
   }
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <SectionHeader
         title="Webhooks"
-        description="A script or a spreadsheet sends the workspace's people and their teams here, and the list in Stages and people follows. Name and teams then change only where they are sent from."
+        description="A script or a spreadsheet sends the workspace's people and their teams here, and the people in Planning follow."
       />
       <p className="text-muted-foreground text-ui">
         What to send and a ready script for a spreadsheet are in the{' '}
@@ -202,11 +202,11 @@ export function Webhooks() {
       </p>
       {secret && <TokenBox token={secret} what="secret" onDone={done} />}
       {(hooks.data?.length ?? 0) > 0 && (
-        <ul className="flex flex-col gap-2">
+        <PanelList>
           {hooks.data!.map((hook) => (
             <HookRow key={hook.id} hook={hook} onSecret={setSecret} held={held} hold={hold} />
           ))}
-        </ul>
+        </PanelList>
       )}
       <form onSubmit={submit} className="flex items-center gap-2">
         <Input
