@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider, useViewport } from '@xyflow/react'
 import { useEffect, useState } from 'react'
-import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import {
   isMouseWheel,
   readWheel,
+  scrollsInside,
   sidewaysDelta,
+  useSwipeOwner,
   useWheel,
   useWheelMode,
   wheelAction,
@@ -33,10 +35,10 @@ describe('wheel preference', () => {
   })
 
   test('Shift + wheel goes sideways from either axis, lines and pages counted as pixels', () => {
-    expect(sidewaysDelta({ deltaX: 0, deltaY: 100, deltaMode: 0 })).toBe(50)
-    expect(sidewaysDelta({ deltaX: -100, deltaY: 0, deltaMode: 0 })).toBe(-50)
-    expect(sidewaysDelta({ deltaX: 0, deltaY: 3, deltaMode: 1 })).toBe(30)
-    expect(sidewaysDelta({ deltaX: 0, deltaY: 1, deltaMode: 2 })).toBe(window.innerWidth / 2)
+    expect(sidewaysDelta({ deltaX: 0, deltaY: 100, deltaMode: 0 })).toBe(100)
+    expect(sidewaysDelta({ deltaX: -100, deltaY: 0, deltaMode: 0 })).toBe(-100)
+    expect(sidewaysDelta({ deltaX: 0, deltaY: 3, deltaMode: 1 })).toBe(60)
+    expect(sidewaysDelta({ deltaX: 0, deltaY: 1, deltaMode: 2 })).toBe(window.innerWidth)
   })
 })
 
@@ -137,7 +139,7 @@ describe('board wheel', () => {
     const [x, y, zoom] = (view() ?? '').split(' ').map(Number)
     expect(zoom).toBeGreaterThan(1)
     fireEvent.wheel(pane, { deltaY: 100, shiftKey: true })
-    expect(view()).toBe(`${x - 50} ${y} ${zoom.toFixed(2)}`)
+    expect(view()).toBe(`${x - 100} ${y} ${zoom.toFixed(2)}`)
   })
 
   test('Zoom: the wheel over a nowheel area leaves the board alone', () => {
@@ -149,5 +151,60 @@ describe('board wheel', () => {
     fireEvent.wheel(field, { deltaY: -100 })
     fireEvent.wheel(field, { deltaY: 100, shiftKey: true })
     expect(view()).toBe('0 0 1.00')
+  })
+})
+
+describe('whose swipe it is', () => {
+  // jsdom lays nothing out: a list of 300 in a window of 100.
+  const list = () => {
+    const at = screen.getByTestId('list')
+    Object.defineProperties(at, { scrollHeight: { value: 300 }, clientHeight: { value: 100 } })
+    return at
+  }
+
+  function Surface({ onPan }: { onPan: () => void }) {
+    const [element, setElement] = useState<HTMLDivElement | null>(null)
+    useSwipeOwner(element)
+    return (
+      <div ref={setElement}>
+        <div className="react-flow__pane" data-testid="pane" onWheel={onPan} />
+        <div className="nowheel" data-testid="filters" />
+        <div className="nowheel" data-testid="list" style={{ overflowY: 'auto' }} />
+      </div>
+    )
+  }
+
+  // Each event a moment after the one before; `later` starts a new swipe.
+  let now = 0
+  const swipe = (at: Element, { later = false, ...init }: WheelEventInit & { later?: boolean }) => {
+    now += later ? 1000 : 10
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
+    Object.defineProperty(event, 'timeStamp', { value: now })
+    act(() => void at.dispatchEvent(event))
+  }
+
+  test('a block with nothing to scroll leaves the swipe to the board', () => {
+    const onPan = vi.fn()
+    render(<Surface onPan={onPan} />)
+    swipe(screen.getByTestId('filters'), { deltaY: 10, later: true })
+    expect(onPan).toHaveBeenCalledOnce()
+  })
+
+  test('a swipe from the board goes on over a list, a new one scrolls the list', () => {
+    const onPan = vi.fn()
+    render(<Surface onPan={onPan} />)
+    swipe(screen.getByTestId('pane'), { deltaY: 10, later: true })
+    swipe(list(), { deltaY: 10 })
+    expect(onPan).toHaveBeenCalledTimes(2)
+    swipe(screen.getByTestId('list'), { deltaY: 10, later: true })
+    expect(onPan).toHaveBeenCalledTimes(2)
+  })
+
+  test('a list at its end or swiped across has nothing to scroll', () => {
+    render(<Surface onPan={() => {}} />)
+    const at = list()
+    expect(scrollsInside(at, { deltaX: 0, deltaY: 10 })).toBe(true)
+    expect(scrollsInside(at, { deltaX: 0, deltaY: -10 })).toBe(false)
+    expect(scrollsInside(at, { deltaX: 10, deltaY: 0 })).toBe(false)
   })
 })

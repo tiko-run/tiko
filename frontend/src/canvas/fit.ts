@@ -18,6 +18,26 @@ export function fitFontSize(fits: (size: number) => boolean, max = STICKY_FONT):
   return Math.floor(low / STEP) * STEP
 }
 
+const fitted = new WeakMap<object, number>()
+
+/** Keeps the size a note's text was fitted to, for its light version (nodes/far.tsx). */
+export const rememberFit = (data: object, size: number) => void fitted.set(data, size)
+
+/** The size a note's text was fitted to, or a guess by its length before the note was measured. */
+export function fitOf(data: { text: string; font?: number }, width: number, height: number) {
+  const known = fitted.get(data)
+  if (known) return known
+  // Half an em a letter and the note's own line height and padding; a line break ends a line early.
+  const fits = (size: number) => {
+    const letters = Math.max(1, Math.floor((width - 24) / (size * 0.5)))
+    const lines = data.text
+      .split('\n')
+      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / letters)), 0)
+    return lines * size * 1.35 <= height - 24
+  }
+  return fitFontSize(fits, data.font ?? STICKY_FONT)
+}
+
 /** Whether an edit would push a field past `limit`, counting the selection it replaces. */
 export function wouldExceed(
   field: { value: string; selectionStart: number | null; selectionEnd: number | null },

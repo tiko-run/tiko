@@ -31,6 +31,7 @@ import {
   AlignRight,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLiveTransform } from '@/canvas/live-view'
 import {
   fillChoices,
   fillCss,
@@ -108,6 +109,7 @@ type Box = {
 
 // The box around the nodes on screen, with the size of the canvas; a string, so it compares by value.
 function useScreenBox(ids: string[]): Box | null {
+  const [tx, ty, zoom] = useLiveTransform()
   const key = useStore((s) => {
     let left = Infinity
     let top = Infinity
@@ -131,7 +133,6 @@ function useScreenBox(ids: string[]): Box | null {
       bottom = Math.max(bottom, y + height)
     }
     if (left === Infinity) return ''
-    const [tx, ty, zoom] = s.transform
     return [
       left * zoom + tx,
       top * zoom + ty,

@@ -4,7 +4,7 @@ import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { Ban } from 'lucide-react'
 import { memo, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
-import { fitFontSize, STICKY_FONT, STICKY_MAX_CHARS, wouldExceed } from '@/canvas/fit'
+import { fitFontSize, rememberFit, STICKY_FONT, STICKY_MAX_CHARS, wouldExceed } from '@/canvas/fit'
 import { faded } from '@/canvas/selection-props'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
@@ -41,7 +41,8 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
     }, largest)
     root.style.fontSize = `${size}px`
     setFontSize(size)
-  }, [largest])
+    rememberFit(data, size)
+  }, [largest, data])
 
   // Bold text is wider, so it takes another fit.
   useLayoutEffect(fit, [fit, data.text, data.markdown, data.bold, width, height])

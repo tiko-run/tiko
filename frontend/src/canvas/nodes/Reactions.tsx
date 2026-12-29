@@ -1,7 +1,7 @@
-import { useOnViewportChange } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { SmilePlus, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useViewportStart } from '@/canvas/viewport-start'
 import { stickerUrl } from '@/api/stickers'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { REACTIONS, reactionsOf, reactors, useReactions, type ReactionId } from '@/canvas/reactions'
@@ -59,7 +59,7 @@ export function ReactionPicker({ onPick }: { onPick: (id: ReactionId) => void })
 export function Reactions({ id, data }: { id: string; data: Record<string, unknown> }) {
   const { me, react } = useReactions()
   const [picking, setPicking] = useState(false)
-  useOnViewportChange({ onStart: () => setPicking(false) })
+  useViewportStart(picking, () => setPicking(false))
   const given = reactionsOf(data)
   if (!given.length && !react) return null
   return (
@@ -170,7 +170,7 @@ function WhoReacted({
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState(false)
   const timer = useRef(0)
-  useOnViewportChange({ onStart: () => setOpen(false) })
+  useViewportStart(open, () => setOpen(false))
   useEffect(() => () => window.clearTimeout(timer.current), [])
   // A guest of a public link sees counts only.
   if (!names) return children

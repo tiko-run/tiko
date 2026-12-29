@@ -569,6 +569,19 @@
   opacity: 1;
 }
 
+/* Far off screen (canvas/detail.ts); xyflow sets the visibility of a node inline. */
+.react-flow [data-away],
+.react-flow [data-away] * {
+  visibility: hidden !important;
+}
+
+/* Over the board in a swipe (canvas/live-view.ts), above any element's own z-index. */
+.swipe-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 10000;
+}
+
 /* One cursor on the board, as in Figma and Miro: the arrow over the board, its elements and
    arrows, a hand only with the hand tool and while dragging. React Flow's pointing hand on the
    board and open hand on elements, beside the arrow on buttons, flickered on every move. */
