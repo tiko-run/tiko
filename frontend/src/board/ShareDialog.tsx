@@ -236,14 +236,10 @@ function AddPeople({
           )}
           {matches.map((person) => (
             <li key={person.id}>
-              <button
-                type="button"
-                onClick={() => share.mutate(person)}
-                className="hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left outline-none"
-              >
+              <Button variant="row" size="row" type="button" onClick={() => share.mutate(person)}>
                 <span className="font-medium">{person.name}</span>
                 <span className="text-muted-foreground text-caption">{person.username}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

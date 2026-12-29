@@ -57,16 +57,17 @@ export function PrefixDialog() {
         </label>
         <p className="text-muted-foreground text-ui">
           Change a remembered choice in{' '}
-          <button
+          <Button
+            variant="link"
+            size="inline"
             type="button"
-            className="hover:text-foreground underline underline-offset-3"
             onClick={() => {
               cancel()
               openSettings('tracker')
             }}
           >
             Settings → Connections
-          </button>
+          </Button>
           .
         </p>
       </DialogContent>

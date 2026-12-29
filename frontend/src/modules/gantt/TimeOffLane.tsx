@@ -303,14 +303,16 @@ function WhoIsAway({
       />
       <div role="listbox" aria-label="People" className="flex flex-col">
         {matches.map((person) => (
-          <button
+          <Button
+            variant="row"
+            size="row"
             key={person.id}
             type="button"
             role="option"
             aria-selected={false}
             disabled={saving}
             onClick={() => void pick(person)}
-            className="hover:bg-accent flex items-baseline gap-2 rounded-control px-2 py-1 text-left"
+            className="items-baseline"
           >
             {person.name}
             {person.teams.length > 0 && (
@@ -318,7 +320,7 @@ function WhoIsAway({
                 {person.teams.join(', ')}
               </span>
             )}
-          </button>
+          </Button>
         ))}
         {matches.length === 0 && (
           <p className="text-muted-foreground px-2 py-1 text-caption">

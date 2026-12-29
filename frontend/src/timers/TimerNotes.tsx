@@ -38,9 +38,11 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
       )}
       {fired.slice(0, SHOWN).map((timer) => (
         <div key={timer.id} className="surface-chrome flex flex-col gap-1.5 p-2 text-ui">
-          <button
+          <Button
+            variant="row"
+            size="row"
             type="button"
-            className="flex items-center gap-2 text-left"
+            className="p-0 hover:bg-transparent"
             onClick={() => onOpen(timer.id)}
           >
             <span
@@ -60,7 +62,7 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
                   .join(' · ')}
               </span>
             </span>
-          </button>
+          </Button>
           <div className="flex gap-1 pl-8">
             <Button size="xs" onClick={() => onDone(timer.id)}>
               Done

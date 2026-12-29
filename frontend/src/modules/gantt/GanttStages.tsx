@@ -701,14 +701,16 @@ function StageForm({
           </button>
         ))}
         {!adding && (
-          <button
+          <Button
+            variant="outline"
+            size="xs"
             type="button"
             onClick={() => setAdding(true)}
-            className="text-muted-foreground hover:text-foreground rounded-control border border-dashed px-2 py-0.5 text-caption"
+            className="text-muted-foreground border-dashed bg-transparent font-normal"
           >
             <Plus className="mr-0.5 inline size-3" />
             New type
-          </button>
+          </Button>
         )}
       </div>
       {adding && (
@@ -815,7 +817,9 @@ function FlagField({
       <div role="group" aria-label="Stage status" className="flex items-center gap-1">
         <span className="text-muted-foreground mr-1 text-caption">Status</span>
         {KINDS.map((option) => (
-          <button
+          <Button
+            variant="outline"
+            size="xs"
             key={option.label}
             type="button"
             aria-pressed={kind === option.kind}
@@ -828,14 +832,14 @@ function FlagField({
             // Keeps the field's focus, so its blur does not write the old kind first.
             onPointerDown={(event) => event.preventDefault()}
             className={cn(
-              'hover:bg-accent flex items-center gap-1 rounded-control border px-2 py-0.5 text-caption',
+              'font-normal',
               kind === option.kind && 'border-primary bg-accent font-medium',
             )}
           >
             {option.kind === 'risk' && <TriangleAlert className="text-warning size-3" />}
             {option.kind === 'blocker' && <OctagonAlert className="text-destructive size-3" />}
             {option.label}
-          </button>
+          </Button>
         ))}
       </div>
       {kind && (

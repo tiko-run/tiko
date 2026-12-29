@@ -8,6 +8,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useContext, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { Task } from '@/api/tasks'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -269,15 +270,16 @@ function RowAction({
   onClick: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
-    <button
+    <Button
+      variant="quiet"
+      size="icon-2xs"
       type="button"
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="text-muted-foreground hover:text-foreground rounded-sm p-0.5"
     >
       <Icon className="size-3.5" />
-    </button>
+    </Button>
   )
 }
 

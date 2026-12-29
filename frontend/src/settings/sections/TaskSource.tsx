@@ -306,13 +306,14 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
       {provider === 'jira' && (
         <p className="text-muted-foreground text-ui">
           Each person connects their own token in{' '}
-          <button
+          <Button
+            variant="link"
+            size="inline"
             type="button"
-            className="text-primary hover:underline"
             onClick={() => openSettings('tracker')}
           >
             Connections
-          </button>
+          </Button>
           , so cards show what their own Jira access allows.
         </p>
       )}

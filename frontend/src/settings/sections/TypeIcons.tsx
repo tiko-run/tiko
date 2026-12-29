@@ -40,7 +40,9 @@ function IconPicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="grid w-auto grid-cols-6 gap-1 p-2">
         {Object.entries(ICONS).map(([name, Each]) => (
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             key={name}
             type="button"
             aria-label={name}
@@ -49,13 +51,10 @@ function IconPicker({
               onPick(name)
               setOpen(false)
             }}
-            className={cn(
-              'hover:bg-muted flex size-8 items-center justify-center rounded-md',
-              name === value && 'bg-muted ring-primary ring-1',
-            )}
+            className={cn(name === value && 'bg-muted ring-primary ring-1')}
           >
             <Each className="size-4" strokeWidth={1.75} />
-          </button>
+          </Button>
         ))}
       </PopoverContent>
     </Popover>

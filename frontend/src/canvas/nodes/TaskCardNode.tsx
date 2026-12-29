@@ -1,4 +1,5 @@
 import { useOnViewportChange, type NodeProps } from '@xyflow/react'
+import { Button } from '@/components/ui/button'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useArrival } from '@/canvas/arrive'
@@ -117,23 +118,27 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
               </>
             )}
             {notConnected && (
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
-                className="text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+                className="text-muted-foreground hover:text-foreground"
                 onClick={() => openSettings('task-source')}
               >
                 {sourceName(task.source)} is not connected here
-              </button>
+              </Button>
             )}
             {noToken && (
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
-                className="text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+                className="text-muted-foreground hover:text-foreground text-left"
                 onClick={() => openSettings('tracker')}
               >
                 Connect your {sourceName(task.source)} {credentialName(task.source)} to see this
                 task
-              </button>
+              </Button>
             )}
             {task && !missing && (
               <>

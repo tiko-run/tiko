@@ -47,9 +47,6 @@ function GitHubIcon(props: ComponentProps<'svg'>) {
   )
 }
 
-const ROW =
-  'hover:bg-accent flex items-center gap-2 rounded-md px-2 py-1.5 text-ui [&_svg]:size-4 [&_svg]:shrink-0'
-
 function AboutLink({
   href,
   icon,
@@ -60,10 +57,12 @@ function AboutLink({
   children: ReactNode
 }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={ROW}>
-      {icon}
-      {children}
-    </a>
+    <Button variant="row" size="row" asChild>
+      <a href={href} target="_blank" rel="noreferrer">
+        {icon}
+        {children}
+      </a>
+    </Button>
   )
 }
 
@@ -231,9 +230,11 @@ export function HelpButton({ admin = false, demo = false, flat = false }: HelpPr
             An infinite canvas for your tasks: live cards from your tracker, arranged the way you
             think. Open source, self-hosted, no ads or analytics trackers.
           </p>
-          <button
+          <Button
+            variant="row"
+            size="row"
             type="button"
-            className={cn(ROW, '-mx-2 text-left')}
+            className="-mx-2 w-auto"
             onClick={() => {
               setOpen(false)
               void startTour(queryClient)
@@ -241,16 +242,18 @@ export function HelpButton({ admin = false, demo = false, flat = false }: HelpPr
           >
             <Compass strokeWidth={1.75} />
             Take the tour
-          </button>
+          </Button>
           {!started.shown && (
-            <button
+            <Button
+              variant="row"
+              size="row"
               type="button"
-              className={cn(ROW, '-mx-2 -mt-3 text-left')}
+              className="-mx-2 -mt-3 w-auto"
               onClick={() => saveOnboarding(queryClient, { hidden: false })}
             >
               <ListChecks strokeWidth={1.75} />
               Getting started
-            </button>
+            </Button>
           )}
           <nav className="-mx-2 flex flex-col" aria-label="tiko links">
             <AboutLink href={REPO} icon={<GitHubIcon />}>

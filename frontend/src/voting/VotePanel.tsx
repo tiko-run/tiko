@@ -45,12 +45,14 @@ function Progress({ round }: { round: Round }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="link"
+          size="inline"
           type="button"
-          className="text-muted-foreground hover:text-foreground text-xs underline decoration-dotted underline-offset-2"
+          className="text-muted-foreground hover:text-foreground text-xs"
         >
           {text}
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto max-w-56 min-w-36 gap-0 p-1.5 text-xs">
         <p className="text-muted-foreground px-1.5 pb-1">

@@ -13,6 +13,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   useCallback,
   useDeferredValue,
@@ -357,16 +358,18 @@ function PaletteBody({
           >
             <span className="text-muted-foreground">{MARKERS[chip.field]}</span>
             {chip.value}
-            <button
+            <Button
+              variant="quiet"
+              size="icon-2xs"
               type="button"
               // Tab picks a suggested value in the palette, so it never stops on chips.
               tabIndex={-1}
               aria-label={`Remove ${FIELD_TITLES[chip.field].toLowerCase()} ${chip.value}`}
-              className="text-muted-foreground hover:text-foreground rounded-sm p-0.5"
+              className="size-4"
               onClick={() => removeChip(at)}
             >
               <X className="size-3" strokeWidth={2} />
-            </button>
+            </Button>
           </span>
         ))}
         <input
@@ -502,15 +505,17 @@ function PaletteBody({
           <Kbd>Esc</Kbd> Close
         </span>
         {onSelectAll && view.targets.length > 0 && (
-          <button
+          <Button
+            variant="quiet"
+            size="xs"
             type="button"
-            className="hover:text-foreground ml-auto flex items-center gap-1 rounded-sm"
+            className="ml-auto font-normal"
             onMouseDown={(event) => event.preventDefault()}
             onClick={selectAll}
           >
             Select all {view.targets.length}
             <Kbd>{formatShortcut('selectMatches')[0].join('')}</Kbd>
-          </button>
+          </Button>
         )}
       </div>
     </>

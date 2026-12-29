@@ -1,4 +1,5 @@
 import { dateOf, dayName, dueCounts, monthName, monthsOf, weekday, weeksOf } from '@/calendar/grid'
+import { Button } from '@/components/ui/button'
 import type { Period } from '@/calendar/grid'
 import { minWeek, type Density } from '@/calendar/density'
 import { Week } from '@/calendar/Week'
@@ -51,13 +52,15 @@ export function Months({ period, width, height, onMonth, ...week }: Props) {
           className="bg-card min-w-0 px-1"
         >
           <h4 className="flex items-center" style={{ height: TITLE }}>
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
               type="button"
-              className="hover:text-primary px-1 text-xs font-semibold"
+              className="w-fit px-1 font-semibold"
               onClick={() => onMonth(month.first)}
             >
               {monthName(month.first)}
-            </button>
+            </Button>
           </h4>
           {weeksOf(month).map((first) =>
             density === 'heat' ? (

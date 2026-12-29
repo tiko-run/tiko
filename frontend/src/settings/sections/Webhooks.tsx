@@ -108,14 +108,16 @@ function HookRow({
   return (
     <li className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <button
+        <Button
+          variant="link"
+          size="inline"
           type="button"
-          className="min-w-0 flex-1 truncate text-left text-ui font-medium"
+          className="text-foreground min-w-0 flex-1 truncate text-left text-ui font-medium"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           {hook.name}
-        </button>
+        </Button>
         {hook.paused && <Badge variant="outline">Paused</Badge>}
         <Button
           size="icon"

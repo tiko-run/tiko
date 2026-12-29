@@ -1,4 +1,5 @@
 import type { Task } from '@/api/tasks'
+import { Button } from '@/components/ui/button'
 import type { CalendarEdit } from '@/calendar/edit'
 import { keepOpenWhileSuggesting } from '@/canvas/JqlInput'
 import { keepOpenWhileAsking } from '@/canvas/prefixQuestion'
@@ -38,10 +39,12 @@ export function AddTask({ adding: { day, at }, edit, undated, onClose }: Props) 
             <ul className="max-h-48 overflow-y-auto">
               {undated.map((task) => (
                 <li key={taskRef(task)}>
-                  <button
+                  <Button
+                    variant="row"
+                    size="row"
                     type="button"
                     aria-label={`${shortKey(task.source, task.key, task.type_name)} ${task.summary}`}
-                    className="hover:bg-accent flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-ui"
+                    className="px-1"
                     onClick={() => {
                       edit.onPlan(task, { start: day, end: day })
                       onClose()
@@ -52,7 +55,7 @@ export function AddTask({ adding: { day, at }, edit, undated, onClose }: Props) 
                       {shortKey(task.source, task.key, task.type_name)}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{task.summary}</span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

@@ -410,6 +410,10 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* The few buttons that draw themselves get the same thin focus line as the rest. */
+  button:focus-visible {
+    outline: 1px solid var(--ring);
+  }
   /* Opaque, so the highlights of two wrapped lines do not overlap into a darker band. */
   ::selection {
     background: color-mix(in oklch, var(--primary) 25%, var(--background));

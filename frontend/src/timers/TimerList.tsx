@@ -125,9 +125,11 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
                 const Icon = ICONS[timer.state]
                 return (
                   <li key={timer.id} className="hover:bg-accent group/row rounded-md">
-                    <button
+                    <Button
+                      variant="row"
+                      size="row"
                       type="button"
-                      className="flex w-full items-center gap-2 px-1 py-1.5 text-left"
+                      className="px-1 py-1.5 hover:bg-transparent"
                       onClick={() => onOpen(timer.id)}
                     >
                       <span
@@ -151,7 +153,7 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
                             .join(' · ')}
                         </span>
                       </span>
-                    </button>
+                    </Button>
                     {timer.state === 'fired' && (
                       <div className="flex gap-1 pb-1.5 pl-9">
                         <Button size="xs" onClick={() => onDone(timer.id)}>

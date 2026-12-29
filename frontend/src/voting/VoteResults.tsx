@@ -172,16 +172,18 @@ function Past({
     <ul className="flex flex-col">
       {past.map((round) => (
         <li key={round.id}>
-          <button
+          <Button
+            variant="row"
+            size="row"
             type="button"
-            className="hover:bg-accent flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+            className="items-baseline"
             onClick={() => onPick(round.id)}
           >
             <span className="flex-1 truncate">{round.name}</span>
             <span className="text-muted-foreground shrink-0 text-xs">
               {dateFormat.format(new Date(round.started_at))} · {round.voted_count} voted
             </span>
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -211,10 +213,12 @@ function Ranking({
           const here = exists(row.element)
           return (
             <li key={row.element}>
-              <button
+              <Button
+                variant="row"
+                size="row"
                 type="button"
                 disabled={!here}
-                className="hover:bg-accent flex w-full flex-col gap-1 rounded-md px-2 py-1.5 text-left disabled:hover:bg-transparent"
+                className="flex-col items-stretch gap-1 disabled:hover:bg-transparent"
                 onClick={() => onFly(row.element)}
               >
                 <span className="flex items-baseline gap-2 text-sm">
@@ -240,7 +244,7 @@ function Ranking({
                       .join(', ')}
                   </span>
                 )}
-              </button>
+              </Button>
             </li>
           )
         })}

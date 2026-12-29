@@ -606,15 +606,17 @@ function DaysOff({ dates }: { dates: string[] }) {
               className="bg-muted flex items-center gap-0.5 rounded-full py-0.5 pr-0.5 pl-2 tabular-nums"
             >
               {formatDate(parseDay(iso), true)}
-              <button
+              <Button
+                variant="quiet"
+                size="icon-2xs"
                 type="button"
                 aria-label={`Remove day off ${iso}`}
                 disabled={save.isPending}
                 onClick={() => save.mutate(dates.filter((d) => d !== iso))}
-                className="text-muted-foreground hover:text-foreground rounded-full p-0.5"
+                className="size-4 rounded-full"
               >
                 <X className="size-3" />
-              </button>
+              </Button>
             </span>
           ))}
           {dates.length === 0 && <span className="text-muted-foreground mr-1">None</span>}
@@ -678,15 +680,17 @@ function TimeOffList({ person }: { person: Person }) {
           className="bg-muted flex items-center gap-0.5 rounded-full py-0.5 pr-0.5 pl-2 tabular-nums"
         >
           {offDates(off)}
-          <button
+          <Button
+            variant="quiet"
+            size="icon-2xs"
             type="button"
             aria-label={`Remove time off ${offDates(off)} of ${person.name}`}
             disabled={remove.isPending}
             onClick={() => remove.mutate(off)}
-            className="text-muted-foreground hover:text-foreground rounded-full p-0.5"
+            className="size-4 rounded-full"
           >
             <X className="size-3" />
-          </button>
+          </Button>
         </span>
       ))}
       {person.off.length === 0 && <span className="text-muted-foreground">None</span>}

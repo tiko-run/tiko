@@ -18,6 +18,10 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
         link: 'text-primary underline-offset-4 hover:underline',
+        // Small helpers beside something else: a cross on a chip, a way back.
+        quiet: 'text-muted-foreground hover:bg-foreground/7 hover:text-foreground',
+        // One of a list in a popover or a panel; what it holds lays itself out.
+        row: 'hover:bg-accent aria-current:bg-accent aria-selected:bg-accent active:not-aria-[haspopup]:translate-y-0',
       },
       size: {
         default:
@@ -31,6 +35,11 @@ const buttonVariants = cva(
         'icon-sm':
           'size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg',
         'icon-lg': 'size-9',
+        'icon-2xs':
+          "relative size-5 rounded-control after:absolute after:-inset-0.5 [&_svg:not([class*='size-'])]:size-3",
+        row: 'min-h-7 w-full justify-start gap-2 px-2 py-1 rounded-md text-left text-ui font-normal whitespace-normal',
+        // Inside a sentence: the size and weight of the words around it.
+        inline: 'inline rounded-sm border-0 text-[length:inherit] font-[inherit] whitespace-normal',
       },
     },
     defaultVariants: {

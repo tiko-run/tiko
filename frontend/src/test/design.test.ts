@@ -46,3 +46,37 @@ test('every text role of the theme is known to cn, and keeps a color beside it',
   expect(cn('text-ui text-muted-foreground')).toBe('text-ui text-muted-foreground')
   expect(cn('text-ui', 'text-caption')).toBe('text-caption')
 })
+
+// These draw a thing of their own: a day, a bar, a color, a vote, a place in the navigation. A
+// button that is only a button, a row, a cross or a link is `Button`.
+const OWN_BUTTONS = [
+  'calendar/Months',
+  'calendar/TaskChip',
+  'calendar/Week',
+  'canvas/SelectionBar',
+  'canvas/StickerPicker',
+  'canvas/nodes/Reactions',
+  'components/DayGrid',
+  'components/ui/number-field',
+  'focus/FocusCapsule',
+  'home/Side',
+  'modules/gantt/GanttColumns',
+  'modules/gantt/GanttLabel',
+  'modules/gantt/GanttModule',
+  'modules/gantt/GanttSort',
+  'modules/gantt/GanttStages',
+  'modules/gantt/Links',
+  'modules/gantt/Milestone',
+  'modules/gantt/TimeOffLane',
+  'settings/SettingsDialog',
+  'settings/sections/Planning',
+  'settings/sections/Section',
+  'voting/VoteControl',
+]
+
+test('a plain button is Button, not one styled by hand', () => {
+  const raw = files.filter(([, text]) => /<button\b/.test(text))
+  expect(raw.map(([file]) => file.replace('../', '').replace('.tsx', '')).sort()).toEqual(
+    [...OWN_BUTTONS].sort(),
+  )
+})

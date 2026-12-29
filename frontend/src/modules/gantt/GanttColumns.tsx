@@ -395,13 +395,14 @@ function ColumnPicker({
                   .map((f) => {
                     const shown = columns.includes(f.id)
                     return (
-                      <button
+                      <Button
+                        variant="row"
+                        size="row"
                         key={f.id}
                         type="button"
                         aria-pressed={shown}
                         disabled={!shown && full}
                         onClick={() => onChange(toggleColumn(content, f.id))}
-                        className="hover:bg-accent flex items-center gap-2 rounded-control px-2 py-1 text-left disabled:opacity-50"
                       >
                         <Check className={cn('size-3.5 shrink-0', !shown && 'invisible')} />
                         <span className="min-w-0 flex-1 truncate">{f.name}</span>
@@ -410,7 +411,7 @@ function ColumnPicker({
                             {sourceName(f.source ?? '')}
                           </span>
                         )}
-                      </button>
+                      </Button>
                     )
                   })}
               </div>
@@ -605,19 +606,21 @@ function FromTracker({
         {found.data?.map((f) => {
           const have = added.some((a) => a.source === picked && a.tracker_field === f.id)
           return (
-            <button
+            <Button
+              variant="row"
+              size="row"
               key={f.id}
               type="button"
               disabled={have || full}
               onClick={() => void add(f.id)}
-              className="hover:bg-accent flex flex-col rounded-control px-2 py-1 text-left disabled:opacity-50"
+              className="flex-col items-start gap-0"
             >
               <span className="truncate">{f.name}</span>
               <span className="text-muted-foreground truncate text-label">
                 {have ? 'Already a field' : `${f.type} · ${f.id}`}
                 {!have && f.project ? ` · project ${f.project}` : ''}
               </span>
-            </button>
+            </Button>
           )
         })}
         {found.data?.length === 0 && (

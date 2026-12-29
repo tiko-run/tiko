@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
 import {
   Clock,
   Flag,
@@ -126,15 +127,17 @@ function Cell({
         />
       </button>
       {onRemove && (
-        <button
+        <Button
+          variant="outline"
+          size="icon-2xs"
           type="button"
           title="Remove from the workspace's stickers"
           aria-label={`Remove ${name} from the workspace's stickers`}
           onClick={onRemove}
-          className="bg-card absolute -top-1 -right-1 hidden rounded-full border p-0.5 shadow-raised group-focus-within:block group-hover:block"
+          className="bg-card absolute -top-1 -right-1 hidden rounded-full shadow-raised group-focus-within:flex group-hover:flex"
         >
           <X className="size-3" />
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -268,7 +271,9 @@ export function StickerPicker({
         {!text && (
           <div role="tablist" className="flex justify-between border-b px-2 py-1">
             {TABS.map(({ name, Icon }) => (
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 key={name}
                 type="button"
                 role="tab"
@@ -276,15 +281,10 @@ export function StickerPicker({
                 aria-label={name}
                 aria-selected={tab === name}
                 onClick={() => setTab(name)}
-                className={cn(
-                  'grid size-8 place-items-center rounded-md',
-                  tab === name
-                    ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:bg-accent',
-                )}
+                className={cn(tab === name ? 'bg-secondary' : 'text-muted-foreground')}
               >
                 <Icon className="size-4" strokeWidth={1.75} />
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -297,13 +297,14 @@ export function StickerPicker({
           ) : showPack && pack.isError ? (
             <Note>
               The workspace's stickers did not load.{' '}
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
-                className="text-primary underline-offset-2 hover:underline"
                 onClick={() => void pack.refetch()}
               >
                 Try again
-              </button>
+              </Button>
             </Note>
           ) : showPack && packed.length === 0 ? (
             <Note>

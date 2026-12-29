@@ -1,4 +1,5 @@
 import { useOnViewportChange } from '@xyflow/react'
+import { Button } from '@/components/ui/button'
 import { SmilePlus, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { stickerUrl } from '@/api/stickers'
@@ -236,13 +237,15 @@ function WhoReacted({
           ))}
         </ul>
         {more > 0 && (
-          <button
+          <Button
+            variant="row"
+            size="row"
             type="button"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground mt-0.5 rounded-md px-1.5 py-1 text-left"
+            className="text-muted-foreground mt-0.5 px-1.5 text-xs"
             onClick={() => setAll(true)}
           >
             and {more} more
-          </button>
+          </Button>
         )}
       </PopoverContent>
     </Popover>

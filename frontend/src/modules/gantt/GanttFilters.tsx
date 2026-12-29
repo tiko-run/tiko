@@ -61,19 +61,21 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
           {planning.views.map((view) => {
             const on = view === current
             return (
-              <button
+              <Button
+                variant="outline"
+                size="xs"
                 key={view.id}
                 type="button"
                 aria-pressed={on}
                 title={on ? 'Show every task' : `Show ${view.name}`}
                 onClick={() => onChange(withFilters(content, on ? {} : view.filters))}
                 className={cn(
-                  'bg-card hover:bg-accent shrink-0 rounded-full border px-2.5 leading-5',
+                  'bg-card rounded-full font-normal',
                   on && 'border-primary text-primary bg-accent',
                 )}
               >
                 {view.name}
-              </button>
+              </Button>
             )
           })}
           <span className="bg-border mx-1 h-4 w-px shrink-0" />
@@ -91,19 +93,20 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
             onChange={onChange}
             start={key}
           >
-            <button type="button" className="hover:underline">
+            <Button variant="link" size="inline" type="button" className="text-foreground">
               <span className="text-muted-foreground">{nameOf(key)}:</span>{' '}
               {filters[key].map((value) => labelOf(key, value)).join(', ')}
-            </button>
+            </Button>
           </FilterPicker>
-          <button
+          <Button
+            variant="quiet"
+            size="icon-2xs"
             type="button"
             aria-label={`Remove the ${nameOf(key)} filter`}
             onClick={() => onChange(withFilters(content, without(filters, key)))}
-            className="text-muted-foreground hover:text-foreground px-1"
           >
             <X className="size-3" />
-          </button>
+          </Button>
         </span>
       ))}
       <FilterPicker content={content} planning={planning} taskOf={taskOf} onChange={onChange}>
@@ -147,28 +150,30 @@ function FilterPicker({
           <div role="group" aria-label="Filter by" className="flex flex-col">
             <div className="px-2 py-1 font-semibold">Filter by</div>
             {choices.map((choice) => (
-              <button
+              <Button
+                variant="row"
+                size="row"
                 key={choice.id}
                 type="button"
                 onClick={() => setKey(choice.id)}
-                className="hover:bg-accent rounded-control px-2 py-1 text-left"
               >
                 {choice.name}
-              </button>
+              </Button>
             ))}
           </div>
         ) : (
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-1 font-semibold">
               {!start && (
-                <button
+                <Button
+                  variant="quiet"
+                  size="icon-2xs"
                   type="button"
                   aria-label="Back to fields"
                   onClick={() => setKey(null)}
-                  className="text-muted-foreground hover:text-foreground"
                 >
                   <ChevronLeft className="size-4" />
-                </button>
+                </Button>
               )}
               <span className="px-1 py-1">{choices.find((c) => c.id === key)?.name}</span>
             </div>

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import { addPerson, storePerson, type Person } from '@/api/planning'
@@ -104,14 +105,15 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
             )}
           >
             {p.name}
-            <button
+            <Button
+              variant="quiet"
+              size="icon-2xs"
               type="button"
               aria-label={`Remove ${p.name}`}
               onClick={() => onRemove(p.id)}
-              className="text-muted-foreground hover:text-foreground px-1.5"
             >
               <X className="size-3" />
-            </button>
+            </Button>
           </span>
         ))}
         {chosen.length === 0 && (
@@ -135,7 +137,9 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
       {!full && shown.length > 0 && (
         <div role="listbox" aria-label="People to add" className="flex flex-col">
           {shown.map((choice, i) => (
-            <button
+            <Button
+              variant="row"
+              size="row"
               key={choice.kind === 'person' ? choice.person.id : `${choice.kind}:${choice.name}`}
               type="button"
               role="option"
@@ -143,10 +147,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
               // Keeps the field focused, so the list stays open for the next pick.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void pick(choice)}
-              className={cn(
-                'hover:bg-accent flex items-center gap-2 rounded-control px-1.5 py-1 text-left text-ui',
-                i === 0 && 'bg-accent',
-              )}
+              className={cn('px-1.5', i === 0 && 'bg-accent')}
             >
               {choice.kind === 'new' ? (
                 <span>+ Add “{choice.name}” to people</span>
@@ -160,7 +161,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
                   </span>
                 </>
               )}
-            </button>
+            </Button>
           ))}
         </div>
       )}
