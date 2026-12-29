@@ -25,7 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Find your way on Home in one place: your boards, the ones shared with you, stars, folders, the trash and Settings are in one column at the left. Boards fill a wide screen, the view and sorting are under **View**, and **Import** is under the arrow next to **New board**.
 - Read whole task titles in an expanded Gantt: the task column opens twice as wide until you set your own width.
 - The top of the screen is free for your board: the focus timer is off until you turn on **Focus timer** in the main menu. If you have used it before, it stays where it was.
-- Get to your real tasks sooner: **Connect your tracker** is the first thing in **Getting started**, and on demo tasks **My tracker** leads an admin to where Jira is chosen.
+- Get to your real tasks sooner: **Connect your tracker** is the first thing in **Getting started**, and on demo tasks **Connections** leads an admin to where Jira is chosen.
 
 ## [2026.12.3] - 2026-12-25
 

@@ -34,7 +34,7 @@ Dark theme (a cool graphite, never near-black; surfaces step up in lightness: ca
 - `--card` `oklch(0.275 0.01 255)`, `--popover` `oklch(0.31 0.011 255)`, `--muted` `oklch(0.32 0.011 255)`, `--border` `oklch(0.36 0.012 255)`
 - `--foreground` `oklch(0.927 0.004 255)`, `--muted-foreground` `oklch(0.71 0.012 255)`
 - `--action` `oklch(0.927 0.004 255)`, `--primary` `oklch(0.7 0.14 255)`, `--accent` `oklch(0.345 0.013 255)`, `--destructive` `oklch(0.702 0.164 26)`
-- Sticky notes: a deep set of the same hues, `L 0.4`, with light text, so a note does not glare at night. Status fills of plan bars stay light in both themes
+- Sticky notes: a deep set of the same hues, `L 0.4`, with light text, so a note does not glare at night. Plan bars and stages are deep there too, with light text
 
 ## Typography
 - Text and UI: IBM Plex Sans (`@fontsource-variable/ibm-plex-sans`), 13px base on the canvas, 14px in panels.
