@@ -3,7 +3,8 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
 import { PAINTED, SAFARI } from '@/canvas/paint/enabled'
-import type { AppEdge, AppNode } from '@/canvas/types'
+import { turnedBounds } from '@/canvas/turn'
+import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 
 // At 20% and below text is under 3 screen pixels: elements are drawn as blocks.
 export const FAR_ZOOM = 0.2
@@ -52,14 +53,19 @@ export function createDetail(store: Store, live: LiveView) {
     const node = store.getState().nodeLookup.get(id)
     if (!node) return null
     const [tx, ty, zoom] = live.get()
-    const { x, y } = node.internals.positionAbsolute
-    const left = x * zoom + tx
-    const top = y * zoom + ty
+    const flat = {
+      ...node.internals.positionAbsolute,
+      width: node.measured.width ?? node.width ?? 0,
+      height: node.measured.height ?? node.height ?? 0,
+    }
+    const box = turnedBounds(flat, (node.data as Turned | undefined)?.rotation ?? 0)
+    const left = box.x * zoom + tx
+    const top = box.y * zoom + ty
     return {
       left,
       top,
-      right: left + (node.measured.width ?? node.width ?? 0) * zoom,
-      bottom: top + (node.measured.height ?? node.height ?? 0) * zoom,
+      right: left + box.width * zoom,
+      bottom: top + box.height * zoom,
     }
   }
 

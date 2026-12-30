@@ -128,7 +128,7 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
               if (!playing) setLoadedWidth(step)
               uploads?.forget(id)
               // One shown before, and loaded at a second try, changes nothing else here.
-              stage?.retry()
+              stage?.retry(id)
             }}
             onError={() =>
               setFailure((was) => ({ src, count: was?.src === src ? was.count + 1 : 1 }))

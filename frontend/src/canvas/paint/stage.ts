@@ -210,6 +210,15 @@ export function createStage(store: Store, live: LiveView) {
   /** A box is drawn or elements are in hand: guides and marks beside the elements are HTML. */
   const handsOn = () => carried !== null || store.getState().userSelectionActive
 
+  /** Its box is empty and its picture is the one to see. */
+  const onCanvas = (item: Item) =>
+    !item.live &&
+    !item.up &&
+    !item.big &&
+    !item.cannot &&
+    item.view !== null &&
+    item.taken === item.version
+
   /**
    * While something moves the browser has only what can be seen in HTML to go over: a plan moves
    * on with the board, and the empty boxes of all that is drawn are hidden (index.css).
@@ -225,11 +234,7 @@ export function createStage(store: Store, live: LiveView) {
         const item = items.get(id)
         const drawn =
           !!item &&
-          !item.live &&
-          !item.up &&
-          !item.big &&
-          !!item.view &&
-          item.taken === item.version &&
+          onCanvas(item) &&
           !MARKED.test(nodeLookup.get(id)?.internals.userNode.className ?? '') &&
           // What others have picked is HTML over the pictures.
           !box.querySelector(':scope > .presence-outline')
@@ -555,12 +560,10 @@ export function createStage(store: Store, live: LiveView) {
       const { view } = item
       if (!view) continue
       const at = nodeLookup.get(item.id)?.internals
-      const current = item.taken === item.version
       ring(item)
-      view.visible =
-        Boolean(at) &&
-        !item.up &&
-        (item.floor || (!item.live && !item.cannot && !item.big && current))
+      view.visible = Boolean(at) && !item.up && (item.floor || onCanvas(item))
+      // Not left to the next look over the boxes: until then it would be in neither place.
+      if (skipped && !onCanvas(item)) wrapperOf(item.id)?.removeAttribute('data-drawn')
       if (item.floor && item.sprite) item.sprite.visible = skipped !== null
       if (!at) continue
       view.alpha = carried?.alphas.get(item.id) ?? fade.node(at.userNode.className)
@@ -572,7 +575,12 @@ export function createStage(store: Store, live: LiveView) {
         changed.push(arrow.redraw)
       }
       if (!arrow.g) continue
+      const seen = arrow.g.visible
       arrow.g.visible = !arrow.html && !arrow.up
+      if (skipped && seen && !arrow.g.visible)
+        skipped
+          .querySelector(`.react-flow__edge[data-id="${CSS.escape(id)}"]`)
+          ?.parentElement?.removeAttribute('data-drawn')
       arrow.g.alpha = fade.arrow(edgeLookup.get(id)?.className)
     }
     const order = layers.map((layer) => layer.id).filter(viewOf)
@@ -1026,8 +1034,16 @@ export function createStage(store: Store, live: LiveView) {
       pointedAt = performance.now()
       if (!asleep()) hover(id)
     },
-    /** An element has become what it should look like. */
-    retry: wakeAll,
+    /** An element has become what it should look like; with `id`, also one that was no picture. */
+    retry(id?: string) {
+      const item = id === undefined ? undefined : items.get(id)
+      if (item?.cannot) {
+        item.cannot = false
+        item.taken = null
+        misplaced = true
+      }
+      wakeAll()
+    },
     isHovered: (id: string) => hovered === id,
 
     shiftOf,
