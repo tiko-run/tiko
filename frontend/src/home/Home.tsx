@@ -67,8 +67,7 @@ import { useFolders, usePlace, useStar, useTrash } from './organize'
 import { BOARD_DRAG, Side, type Counts } from './Side'
 import { Trash } from './Trash'
 import { useAttention } from './useAttention'
-import { TimerNotes } from '@/timers/TimerNotes'
-import { useElsewhereNotes } from '@/timers/useElsewhereNotes'
+import { ElsewhereNotes } from '@/timers/ElsewhereNotes'
 import { Scroller } from '@/components/Scroller'
 
 const SORTS: { value: Sort; label: string }[] = [
@@ -439,18 +438,14 @@ export function Home({ boards, others }: Props) {
           </div>
         </div>
       </div>
-      {attention.ready && !(place === 'all' && any && attention.block) && <Notes />}
+      {/* Where the block is not there to show them, what goes off comes as a note. */}
+      {attention.ready && !(place === 'all' && any && attention.block) && <ElsewhereNotes />}
       {sharing && (
         <ShareDialog board={sharing} open onOpenChange={(open) => !open && setSharing(null)} />
       )}
       <TrashBoardDialog board={deleting} onOpenChange={(open) => !open && setDeleting(null)} />
     </Scroller>
   )
-}
-
-/** Where the block is not there to show them, what goes off comes as a note, as on a board. */
-function Notes() {
-  return <TimerNotes notes={useElsewhereNotes(null)} />
 }
 
 type Menu = {

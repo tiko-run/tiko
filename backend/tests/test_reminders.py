@@ -9,6 +9,7 @@ import pytest
 from app.adapters.storage import reminder_index
 from app.domain.accounts import Person
 from app.domain.batch import Batch, NewElement
+from app.domain.boards import BoardDoc
 from app.domain.reminders import moved_to
 from app.domain.tasks import Task
 from app.domain.workspaces import in_workspace
@@ -247,8 +248,10 @@ def state(due: str | None, snoozed: str | None = None, done: bool = False) -> di
     return {"due_at": due, "snoozed_until": snoozed, "done": done}
 
 
-def mark(world, who: str, board_id: str, *changes: tuple[str, dict, dict]):
-    body = {"changes": [{"id": i, "expect": was, "to": to} for i, was, to in changes]}
+def mark(world, who: str, board_id: str, *changes: tuple[str, dict, dict], repeat=None):
+    body = {
+        "changes": [{"id": i, "repeat": repeat, "expect": was, "to": to} for i, was, to in changes]
+    }
     return world.clients[who].patch(f"/api/boards/{board_id}/reminders", json=body)
 
 
@@ -306,7 +309,8 @@ def test_a_repeating_reminder_moves_on_once(world):
     was = state(listed["due_at"])
     to = state((datetime.fromisoformat(listed["due_at"]) + timedelta(days=1)).isoformat())
     for _ in range(2):
-        assert mark(world, "ann", board_id, ("daily", was, to)).json()["changed"] == ["daily"]
+        done = mark(world, "ann", board_id, ("daily", was, to), repeat="daily")
+        assert done.json()["changed"] == ["daily"]
     node = world.clients["ann"].get(f"/api/boards/{board_id}").json()["doc"]["nodes"][0]
     due = datetime.fromisoformat(node["data"]["dueAt"])
     assert abs(due - NOW - timedelta(days=1, minutes=-5)) < timedelta(milliseconds=2)
@@ -457,3 +461,21 @@ def test_one_put_off_without_a_set_time_is_listed_too(world):
     assert odd["due_at"] is None
     was = state(None, odd["snoozed_until"])
     assert mark(world, "ann", board_id, ("odd", was, state(None, None, True))).json()["changed"]
+
+
+def test_a_next_time_of_another_rule_is_not_written(world):
+    board_id = board(world, nodes=[timer("t", repeat="weekly")])
+    listed = next(r for r in mine(world, "ann", limit=500)["fired"] if r["board"]["id"] == board_id)
+    was, tomorrow = state(listed["due_at"]), state((NOW + timedelta(days=1)).isoformat())
+    answer = mark(world, "ann", board_id, ("t", was, tomorrow), repeat="daily").json()
+    assert answer == {"changed": [], "skipped": {"t": "changed"}}
+
+
+def test_who_left_before_the_save_sets_nothing(world):
+    db = world.app.state.boards._db
+    board_id = board(world)
+    with in_workspace(db.default_workspace):
+        doc = BoardDoc.model_validate({"nodes": [timer("late")], "edges": []})
+        # Carl was removed from the workspace by an earlier test; the account is still there.
+        world.app.state.boards.save(board_id, 1, doc, made={"late": world.ids["carl"]})
+    assert fired(world, "ann", board_id, limit=500) == ["late"]

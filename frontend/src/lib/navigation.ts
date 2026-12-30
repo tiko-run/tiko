@@ -66,6 +66,12 @@ export function goTo(
   window.dispatchEvent(new Event(NAVIGATED))
 }
 
+/** Opens a board at an element from any page; a public link's page is left for good. */
+export function openAt(board: string, element: string) {
+  if (window.location.pathname === '/') goTo(board, { element })
+  else window.location.assign(boardHref(board, element))
+}
+
 /** Swaps a public link's page for the board itself, in place, so Back does not return to it. */
 export function leavePublicLink(board: string) {
   window.history.replaceState(null, '', boardHref(board, readElement()))

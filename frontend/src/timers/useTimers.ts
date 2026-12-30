@@ -66,6 +66,14 @@ export function useTimers(nodes: AppNode[], { board, tasks, onOpen, onChange }: 
   const firedRef = useRef(fired)
   // One try each: a tab that could not sound then must not sound for it later.
   const rung = useRef(new Set<string>())
+  const ticked = useRef(openedAt)
+  const wokeAt = useRef(0)
+
+  // Before the alerts below: they ask whether the clock has just jumped.
+  useEffect(() => {
+    if (now - ticked.current > SLEPT_MS) wokeAt.current = now
+    ticked.current = now
+  }, [now])
 
   useEffect(() => {
     onOpenRef.current = onOpen
@@ -79,7 +87,9 @@ export function useTimers(nodes: AppNode[], { board, tasks, onOpen, onChange }: 
     // The computer slept through these: they have their notes, a burst of alerts helps nobody.
     const live = firedRef.current.filter((t) => t.at >= openedAt && !rung.current.has(key(t)))
     for (const t of live) rung.current.add(key(t))
-    const slept = live.filter((t) => Date.now() - t.at > SLEPT_MS && !t.watch)
+    const slept = live.filter(
+      (t) => t.at <= wokeAt.current || (Date.now() - t.at > SLEPT_MS && !t.watch),
+    )
     claim(slept.map(key), () => {})
     ring(
       live

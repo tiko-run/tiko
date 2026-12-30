@@ -83,7 +83,7 @@ export function markOf(r: MyReminder, how: 'done' | number, now: number): Remind
     done: !!d.done,
   })
   const next = how === 'done' ? finish(data, now) : snooze(data, how)
-  return { id: r.id, expect: state(data), to: state(next) }
+  return { id: r.id, repeat: r.repeat, expect: state(data), to: state(next) }
 }
 
 export function reminderTitle({ note, watch, holder }: MyReminder) {

@@ -4,7 +4,7 @@ import { checkReminders, listReminders, type MyReminder } from '@/api/reminders'
 import { getSettings } from '@/api/settings'
 import { primeAudio } from '@/focus/alerts'
 import { FRESH_MS, REMINDERS, reminderTitle } from '@/home/reminders'
-import { boardInAddress, goTo } from '@/lib/navigation'
+import { boardInAddress, openAt } from '@/lib/navigation'
 import { ring } from './alerts'
 import { keyOf, wentOff } from './elsewhere'
 import { onTabs, tellTabs, useLeadTab } from './tabs'
@@ -113,7 +113,7 @@ function alertOf(reminders: MyReminder[]) {
       tag: `${r.board.id}:${r.id}`,
       title: reminderTitle(r),
       body: `On ${r.board.name} · ${formatClock(Date.parse(r.at))}`,
-      open: () => goTo(r.board.id, { element: r.id }),
+      open: () => openAt(r.board.id, r.id),
     })),
   )
 }

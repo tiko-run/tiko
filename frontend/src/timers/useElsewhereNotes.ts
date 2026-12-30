@@ -1,6 +1,6 @@
 import { reminderTitle } from '@/home/reminders'
 import { useMarkReminders } from '@/home/useMarkReminders'
-import { goTo } from '@/lib/navigation'
+import { openAt } from '@/lib/navigation'
 import { keyOf, useElsewhere } from './elsewhere'
 import { formatClock } from './time'
 import type { Note } from './TimerNotes'
@@ -12,7 +12,7 @@ export function useElsewhereNotes(board: string | null): Note[] {
     key: keyOf(r),
     title: reminderTitle(r),
     detail: `${r.board.name} · Went off at ${formatClock(Date.parse(r.at))}`,
-    open: () => goTo(r.board.id, { element: r.id }),
+    open: () => openAt(r.board.id, r.id),
     done: () => mark([r], 'done'),
     snooze: (at) => mark([r], at),
   }))

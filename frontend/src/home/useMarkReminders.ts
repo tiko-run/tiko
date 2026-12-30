@@ -45,7 +45,7 @@ export function useMarkReminders(): MarkReminders {
       const undo = async () => {
         const back = marks
           .filter((mark) => changed.includes(mark.id))
-          .map(({ id, expect, to }) => ({ id, expect: to, to: expect }))
+          .map(({ expect, to, ...rest }) => ({ ...rest, expect: to, to: expect }))
         try {
           const { skipped } = await markReminders(board.id, back)
           const left = Object.keys(skipped).length

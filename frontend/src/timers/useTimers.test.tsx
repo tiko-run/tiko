@@ -107,3 +107,12 @@ test('a status timer goes off when the refresh shows a new status', () => {
     watch: { changedTo: 'Done' },
   })
 })
+
+test('what came due while the computer slept is quiet, also just before it woke', () => {
+  const nodes = [timer('t', '2026-10-07T08:59:30.000Z')]
+  renderHook(() => useTimers(nodes, quiet))
+  act(() => vi.advanceTimersByTime(2000))
+  vi.setSystemTime(NOW + 3600_000)
+  act(() => vi.advanceTimersByTime(2000))
+  expect(shown).toHaveLength(0)
+})

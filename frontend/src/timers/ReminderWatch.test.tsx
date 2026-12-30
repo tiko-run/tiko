@@ -221,3 +221,23 @@ test('a list of another account sets nothing off, and the tab asks who it is now
   expect(shown).toHaveLength(0)
   expect(asked).toHaveBeenCalledWith({ queryKey: ['auth'] })
 })
+
+test('a burst longer than any list rings once across tabs', async () => {
+  withLocks()
+  const sound = vi.spyOn(focus, 'canChime').mockReturnValue(true)
+  const chime = vi.spyOn(focus, 'chime').mockImplementation(() => {})
+  const many = Array.from({ length: 500 }, (_, i) => ({
+    key: `k${i}`,
+    tag: `k${i}`,
+    title: 'Ping',
+    body: '',
+    open: () => {},
+  }))
+  ring(many)
+  ring(many)
+  await later(10)
+  expect(chime).toHaveBeenCalledTimes(1)
+  expect(shown).toHaveLength(500)
+  sound.mockRestore()
+  chime.mockRestore()
+})

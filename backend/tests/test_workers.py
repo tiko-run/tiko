@@ -236,7 +236,7 @@ def test_reminders_of_a_board_open_in_the_other_process_are_fresh_and_can_be_fin
 
         assert listed() == ["t"]
         was = {"due_at": due.isoformat(), "snoozed_until": None, "done": False}
-        change = {"id": "t", "expect": was, "to": {**was, "done": True}}
+        change = {"id": "t", "repeat": None, "expect": was, "to": {**was, "done": True}}
         url = f"/api/boards/{board_id}/reminders"
         assert admin.patch(url, json={"changes": [change]}).json()["changed"] == ["t"]
         assert listed() == []

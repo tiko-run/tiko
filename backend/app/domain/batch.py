@@ -407,6 +407,8 @@ class ReminderMark(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(max_length=100)
+    # The rule the browser worked the next time out by.
+    repeat: Repeat | None
     expect: ReminderState
     to: ReminderState
 
@@ -847,6 +849,9 @@ class _Plan:
                 continue
             now = _reminder_state(node["data"])
             wanted = _moments(mark.to)
+            if node["data"].get("repeat") != mark.repeat:
+                self.applied.skipped[mark.id] = "changed"
+                continue
             if now == _moments(mark.expect):
                 data = {
                     k: v

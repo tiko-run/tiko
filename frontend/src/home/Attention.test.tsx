@@ -208,11 +208,13 @@ test('Done takes the row away at once, and Undo asks for the way back', async ()
   expect(marked).toEqual([
     {
       path: '/api/boards/b1/reminders',
-      changes: [{ id: 'ask', expect: was, to: { ...was, done: true } }],
+      changes: [{ id: 'ask', repeat: null, expect: was, to: { ...was, done: true } }],
     },
   ])
   await act(async () => vi.mocked(toastUndo).mock.calls[0][1]())
-  expect(marked[1].changes).toEqual([{ id: 'ask', expect: { ...was, done: true }, to: was }])
+  expect(marked[1].changes).toEqual([
+    { id: 'ask', repeat: null, expect: { ...was, done: true }, to: was },
+  ])
 })
 
 test('Later puts it off to the moment picked', async () => {

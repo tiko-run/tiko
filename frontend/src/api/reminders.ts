@@ -49,7 +49,13 @@ export function checkReminders() {
 
 export type ReminderState = { due_at: string | null; snoozed_until: string | null; done: boolean }
 /** A reminder takes `to` only while it still is as `expect` says. */
-export type ReminderMark = { id: string; expect: ReminderState; to: ReminderState }
+export type ReminderMark = {
+  id: string
+  /** The rule its next time was worked out by. */
+  repeat: MyReminder['repeat']
+  expect: ReminderState
+  to: ReminderState
+}
 
 const markedSchema = z.object({
   changed: z.array(z.string()),

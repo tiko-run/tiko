@@ -42,14 +42,14 @@ Session of the web app, not the public API. A reminder is named by board and id.
 Done, Later…, "Done all" and their Undo. Needs edit rights: 403 for a viewer, 404 without access or in the trash.
 
 ```json
-{ "changes": [ { "id": "n1",
+{ "changes": [ { "id": "n1", "repeat": null,
   "expect": { "due_at": "2026-12-30T09:00:00Z", "snoozed_until": null, "done": false },
   "to": { "due_at": "2026-12-30T09:00:00Z", "snoozed_until": null, "done": true } } ] }
 ```
 
 - 1 to 500 changes. Every field of `expect` and `to` is given.
 - A reminder takes `to` only while it is as `expect` says, compared to the millisecond. One that is already as `to` says counts as changed, so a second click does nothing twice. Undo swaps the two.
-- The browser works out the next time of a repeating reminder.
+- The browser works out the next time of a repeating reminder, and `repeat` names the rule it used: under another rule by now, the reminder is `changed`.
 - Answer: `{"changed": ["n1"], "skipped": {"n2": "gone", "n3": "changed"}}`. It is saved before the answer.
 
 ## `POST /api/me/reminders/check`

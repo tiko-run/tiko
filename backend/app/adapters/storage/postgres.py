@@ -371,8 +371,9 @@ _REMINDER_COLUMNS = ("note", "due_at", "snoozed_until", "repeat", "done", "watch
 _UPSERT_REMINDER = (
     f"INSERT INTO board_reminders AS r (workspace_id, board_id, reminder_id, set_by,"
     f" {', '.join(_REMINDER_COLUMNS)})"
-    # Someone whose account is gone by now sets nothing.
-    " VALUES (%s, %s, %s, (SELECT id FROM users WHERE id = %s),"
+    # Someone who left the workspace before the save sets nothing.
+    " VALUES (%s, %s, %s, (SELECT user_id FROM memberships WHERE user_id = %s"
+    " AND workspace_id = %s),"
     " %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)"
     " ON CONFLICT (board_id, reminder_id) DO UPDATE SET removed_at = NULL,"
     f" {', '.join(f'{c} = excluded.{c}' for c in _REMINDER_COLUMNS)}"
@@ -409,6 +410,7 @@ def index_reminders(
                     board_id,
                     r.id,
                     (made or {}).get(r.id),
+                    ws,
                     r.note,
                     r.due_at,
                     r.snoozed_until,
