@@ -463,6 +463,9 @@ class LiveDoc:
         self._relocked: set[str] = set()
         # From the start: a tab back from offline may write before a new room's first check.
         self._lock_watch = self._watch_locks()
+        # Elements added since the last `take_added`.
+        self._added: set[str] = set()
+        self._added_watch = self._watch_added()
         # Validated models by id, each next to the stored value it was made from.
         self._node_models: dict[str, tuple[Any, Any]] = {}
         self._edge_models: dict[str, tuple[Any, Any]] = {}
@@ -642,6 +645,19 @@ class LiveDoc:
     def relocked(self) -> frozenset[str]:
         """Elements whose lock was written since the last repair."""
         return frozenset(self._relocked)
+
+    def take_added(self) -> set[str]:
+        added = set(self._added)
+        self._added.clear()
+        return added
+
+    def _watch_added(self) -> Any:
+        added = self._added
+
+        def note(event: Any) -> None:
+            added.update(k for k, change in event.keys.items() if change["action"] == "add")
+
+        return self._nodes.observe(note)
 
     def _watch_locks(self) -> Any:
         # Holds the set and not the document, as the watchers below do.

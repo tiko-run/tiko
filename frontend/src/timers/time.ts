@@ -6,6 +6,7 @@ const DAY = 24 * HOUR
 const UNIT: Record<string, number> = { d: DAY, h: HOUR, m: MINUTE }
 // A date without a time goes off at the start of a working day.
 const DEFAULT_TIME: [number, number] = [10, 0]
+const EVENING: [number, number] = [18, 0]
 
 const DURATION = /^(?:in )?((?:\d+ ?(?:d|h|min|m) ?)+|\d+)$/
 const DURATION_PART = /(\d+) ?(d|h|min|m)/g
@@ -85,6 +86,27 @@ function parseDay(text: string, now: number): Day | undefined {
     return date && { date }
   }
   return undefined
+}
+
+/** The moment of an ISO day and a typed clock ("9:30"); undefined when either cannot be read. */
+export function momentOf(date: string, clock: string) {
+  const [, hours, minutes] = CLOCK.exec(clock.trim())?.map(Number) ?? []
+  const [year, month, day] = ISO_DATE.exec(date)?.slice(1).map(Number) ?? []
+  if (hours === undefined || year === undefined || hours > 23 || minutes > 59) return undefined
+  return new Date(year, month - 1, day, hours, minutes).getTime()
+}
+
+/** When people usually put a thing off to; an evening that has begun is left out. */
+export function usualMoments(now: number) {
+  const today = new Date(now)
+  const at = (days: number, [hours, minutes]: [number, number]) =>
+    shift(today, days).setHours(hours, minutes, 0, 0)
+  const toMonday = (8 - today.getDay()) % 7 || 7
+  return [
+    { label: 'This evening', at: at(0, EVENING) },
+    { label: 'Tomorrow morning', at: at(1, DEFAULT_TIME) },
+    { label: 'Next week', at: at(toMonday, DEFAULT_TIME) },
+  ].filter((moment) => moment.at > now)
 }
 
 function shift(date: Date, days: number) {

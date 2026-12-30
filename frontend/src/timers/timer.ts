@@ -57,12 +57,18 @@ export function watchStatus(data: TimerData, task: TaskLink, status: string): Ti
   return { ...rest, dueAt: null, watch: { key, ...(source && { source }), status } }
 }
 
+/** The status a task went to from the one waited on; `moved_to` on the server says the same. */
+export function movedTo(waited: string, task: Pick<Task, 'state' | 'status_name'> | undefined) {
+  if (!task || task.state !== 'ok' || !task.status_name) return null
+  return task.status_name === waited ? null : task.status_name
+}
+
 /** The status timer goes off now if the board sees the task in another status. */
 export function checkStatus(data: TimerData, task: Task | undefined, now: number) {
   const watch = data.watch
-  if (!watch || data.done || data.dueAt || !task || task.state !== 'ok') return null
-  if (task.status_name === watch.status) return null
-  return { ...data, dueAt: iso(now), watch: { ...watch, changedTo: task.status_name } }
+  if (!watch || data.done || data.dueAt) return null
+  const changedTo = movedTo(watch.status, task)
+  return changedTo ? { ...data, dueAt: iso(now), watch: { ...watch, changedTo } } : null
 }
 
 /** True when a status timer still waits: the board then keeps polling in a background tab. */
@@ -94,9 +100,10 @@ export function nextRepeat(dueAt: number, repeat: TimerRepeat, now: number) {
   return next.getTime()
 }
 
-export function snooze(data: TimerData, ms: number, now: number): TimerData {
+/** Goes off again at this moment; the set time stays, so a repeating timer keeps its series. */
+export function snooze(data: TimerData, at: number): TimerData {
   const { done: _done, ...rest } = data
-  return { ...rest, snoozedUntil: iso(now + ms) }
+  return { ...rest, snoozedUntil: iso(at) }
 }
 
 /** Done: a repeating timer moves on to its next time, any other one stops. */

@@ -572,9 +572,10 @@ def create(app: FastAPI) -> TikoMCP:
         id: Annotated[str | None, _ID] = None,
     ) -> dict[str, Any]:
         """Sets a reminder on a board: at a moment, or when a task on the board changes status.
-        It rings in tiko for whoever has the board open, with a sound and a browser
-        notification; nothing reaches the person when no tiko tab is open, so say so instead
-        of promising a message. A status change is noticed only while the board is open."""
+        It is the reminder of the person this key belongs to: it rings on any page of tiko they
+        have open, with a sound and a browser notification, waits on their Home, and also rings
+        for others who have the board open. Nothing reaches the person when no tiko tab is
+        open, so say so instead of promising a message."""
         fields = {
             "note": note,
             "at": at,

@@ -5,6 +5,7 @@ import type { Task } from '@/api/tasks'
 import { trackersOf } from '@/calendar/groups'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
 import { CardSources } from '@/canvas/Toolbar'
+import { nameHolder } from '@/timers/holder'
 import { describeWatch } from '@/timers/timer'
 
 const ID = '6X7rM8997g3RQmvh'
@@ -93,6 +94,7 @@ test('the id of a task is in no text about it', () => {
     container.textContent,
     describeWatch({ key: ID, source: 'todoist', status: 'To do' }),
     describeWatch({ key: ID, source: 'todoist', status: 'To do', changedTo: 'Done' }),
+    nameHolder({ type: 'task_card', data: { key: ID, source: 'todoist' } }, () => undefined),
     JSON.stringify(trackersOf([task, { ...task, key: `j` }])),
   ].join()
   expect(words).not.toContain(ID.slice(0, -1))

@@ -26,7 +26,7 @@ function timer(id: string, dueAt: string, parentId?: string): AppNode {
   }
 }
 
-const quiet = { tasks: {}, onOpen: () => {}, onChange: () => {} }
+const quiet = { board: 'b1', tasks: {}, onOpen: () => {}, onChange: () => {} }
 
 const card: AppNode = {
   id: 'a',
@@ -106,4 +106,13 @@ test('a status timer goes off when the refresh shows a new status', () => {
     dueAt: new Date(NOW).toISOString(),
     watch: { changedTo: 'Done' },
   })
+})
+
+test('what came due while the computer slept is quiet, also just before it woke', () => {
+  const nodes = [timer('t', '2026-10-07T08:59:30.000Z')]
+  renderHook(() => useTimers(nodes, quiet))
+  act(() => vi.advanceTimersByTime(2000))
+  vi.setSystemTime(NOW + 3600_000)
+  act(() => vi.advanceTimersByTime(2000))
+  expect(shown).toHaveLength(0)
 })

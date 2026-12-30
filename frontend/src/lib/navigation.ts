@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 const NAVIGATED = 'tiko:navigate'
 
 /** The board named in the address, or null for Home. */
-function readBoard(): string | null {
+export function boardInAddress(): string | null {
   return new URLSearchParams(window.location.search).get('board')
 }
 
@@ -27,7 +27,7 @@ function subscribe(onChange: () => void) {
 
 /** The board in the address, kept in step with Back and Forward; null on Home and in prerender. */
 export function useAddressBoard(): string | null {
-  return useSyncExternalStore(subscribe, readBoard, () => null)
+  return useSyncExternalStore(subscribe, boardInAddress, () => null)
 }
 
 /** Whether the board was just made and its name should open for typing. */
@@ -64,6 +64,12 @@ export function goTo(
   if (replace) window.history.replaceState(null, '', url)
   else window.history.pushState(null, '', url)
   window.dispatchEvent(new Event(NAVIGATED))
+}
+
+/** Opens a board at an element from any page; a public link's page is left for good. */
+export function openAt(board: string, element: string) {
+  if (window.location.pathname === '/') goTo(board, { element })
+  else window.location.assign(boardHref(board, element))
 }
 
 /** Swaps a public link's page for the board itself, in place, so Back does not return to it. */

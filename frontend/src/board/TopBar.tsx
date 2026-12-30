@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { getVotes, votesKey } from '@/api/votes'
 import { OPEN_VOTES_EVENT } from '@/voting/useVoting'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { getAuthStatus, signOut } from '@/api/auth'
 import { canEdit, copiesKey, listCopies, type BoardSummary } from '@/api/boards'
@@ -68,6 +68,7 @@ import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
 import { openSettings } from '@/settings/store'
 import { useDuplicateBoard, useNewBoard } from '@/home/actions'
+import { readBeforeHome } from '@/home/reminders'
 import { useFolders, usePlace, useStar } from '@/home/organize'
 import { clearRename, goTo } from '@/lib/navigation'
 import { topOverlay } from '@/lib/overlays'
@@ -111,6 +112,13 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   const { theme, setTheme } = useTheme()
   const focusVisible = useFocusVisible()
   const newBoard = useNewBoard()
+  const queryClient = useQueryClient()
+  const goHome = async (board: string) => {
+    const from = window.location.href
+    await readBeforeHome(queryClient, board)
+    // The person may have gone somewhere else meanwhile.
+    if (window.location.href === from) foldIntoPicture(board)
+  }
   const folders = useFolders()
   const star = useStar()
   const placeBoard = usePlace()
@@ -240,7 +248,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             group: 'Commands' as const,
             Icon: House,
             keywords: 'all boards list',
-            run: () => foldIntoPicture(current.id),
+            run: () => goHome(current.id),
           },
         ]
       : []),
@@ -394,7 +402,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           size="icon"
           aria-label="Home"
           title="Home"
-          onClick={() => foldIntoPicture(current.id)}
+          onClick={() => goHome(current.id)}
         >
           <House className="size-[18px]" strokeWidth={1.75} />
         </Button>
