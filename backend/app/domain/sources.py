@@ -228,8 +228,10 @@ SOURCES: dict[str, Source] = {
                 assignee=NotYet(500),
                 priority=Works(),
                 labels=Works(),
-                start=Works("The task's date, when it also has a deadline."),
-                due=Works("The deadline, or the task's date when it has none."),
+                start=Works(
+                    "The task's date, when a deadline follows it. A repeating task has no start."
+                ),
+                due=Works("The deadline; without one, or when the task repeats, its date."),
                 children=NotYet(500),
                 links=No("Todoist does not link tasks to each other."),
                 fields=NotYet(500),

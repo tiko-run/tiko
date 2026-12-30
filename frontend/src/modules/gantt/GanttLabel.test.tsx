@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
+import type { ComponentProps } from 'react'
 import { expect, test, vi } from 'vitest'
 import { ReadOnlyContext } from '@/canvas/readonly'
 import { GanttLabel } from '@/modules/gantt/GanttLabel'
 import type { Row } from '@/modules/gantt/rows'
 import { BoardSourcesContext } from '@/sources/board-sources'
+
+type Props = ComponentProps<typeof GanttLabel>
 
 const row: Row = {
   id: 'r1',
@@ -15,7 +18,7 @@ const row: Row = {
   end: '2026-10-09',
 }
 
-function renderLabel(mixed: boolean, readOnly = false) {
+function renderLabel(mixed: boolean, readOnly = false, more: Partial<Props> = {}) {
   const noop = vi.fn()
   render(
     <ReactFlowProvider>
@@ -32,6 +35,7 @@ function renderLabel(mixed: boolean, readOnly = false) {
             onMenu={noop}
             onAddChild={noop}
             onPress={noop}
+            {...more}
           />
         </BoardSourcesContext.Provider>
       </ReadOnlyContext.Provider>
@@ -69,4 +73,13 @@ test('a viewer opens the task from its key, an editor does not', () => {
 test('an editor keeps the key as text', () => {
   renderLabel(false)
   expect(screen.queryByRole('link', { name: 'DEMO-1' })).toBeNull()
+})
+
+test('a row whose key means nothing is named by its title', () => {
+  const key = '6Task00000000001'
+  const task = { source: 'todoist', key, summary: 'Buy milk', type_name: 'Home', state: 'ok' }
+  const todoist = { ...row, key, source: 'todoist' }
+  renderLabel(false, false, { row: todoist, task: task as Props['task'] })
+  expect(screen.getByRole('button', { name: 'More for Buy milk' })).toBeTruthy()
+  expect(document.body.innerHTML).not.toContain(key)
 })

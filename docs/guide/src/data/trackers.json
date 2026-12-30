@@ -339,11 +339,11 @@
         },
         "start": {
           "answer": "works",
-          "text": "The task's date, when it also has a deadline."
+          "text": "The task's date, when a deadline follows it. A repeating task has no start."
         },
         "due": {
           "answer": "works",
-          "text": "The deadline, or the task's date when it has none."
+          "text": "The deadline; without one, or when the task repeats, its date."
         },
         "children": {
           "answer": "not_yet",

@@ -8,7 +8,8 @@ import { isKnownSource, sourceMark, sourceName } from '@/sources/registry'
 /** The small logo of the tracker a task comes from. */
 export function SourceMark({ source, className }: { source: string; className?: string }) {
   const mark = sourceMark(source)
-  const size = cn('inline-block shrink-0', mark?.markAlone ? 'size-4' : 'size-3.5', className)
+  // The bigger mark takes the room of the others, so nothing moves around it.
+  const size = cn('inline-block shrink-0', mark?.markAlone ? '-m-px size-4' : 'size-3.5', className)
   if (mark?.mark) {
     const name = sourceName(source)
     if (!mark.markDark) return <img src={mark.mark} alt={name} title={name} className={size} />

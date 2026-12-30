@@ -198,6 +198,20 @@ def test_a_task_nobody_asks_about_is_forgotten(ann, fake, clock):
     assert set(ann._known) == set(keys[:1])
 
 
+def test_a_slow_list_leaves_time_for_the_tasks_it_left_out(ann, fake, clock):
+    [key] = board(fake, 1)
+    ann.poll([key])
+    fake.items[key]["checked"] = True
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.now += 6 if request.url.path.endswith("/tasks") else 0
+        return fake(request)
+
+    ann._api._client = httpx.Client(transport=httpx.MockTransport(slow))
+    clock.now += 30
+    assert states(ann.poll([key])) == {key: "Done"}
+
+
 def test_a_slow_todoist_does_not_hold_the_refresh(ann, fake, clock):
     keys = board(fake, 20)
     for key in keys:
@@ -318,6 +332,33 @@ def test_a_rate_limit_waits_as_long_as_todoist_asks(clock):
     assert len(asked) == 1
 
 
+@pytest.mark.parametrize("body", [{"error_extra": ["odd"]}, {"error_extra": None}, ["odd"], None])
+def test_a_rate_limit_without_a_readable_wait(clock, body):
+    def limited(request: httpx.Request) -> httpx.Response:
+        clock.now += 10
+        return httpx.Response(429, json=body)
+
+    ann = TodoistReaders(httpx.Client(transport=httpx.MockTransport(limited)), clock).of("a", TOKEN)
+    with pytest.raises(TrackerRateLimited) as error:
+        ann.poll([tid(1)])
+    assert error.value.retry_after == 60
+    # The wait counts from the answer, not from the request.
+    clock.now += 50
+    with pytest.raises(TrackerRateLimited) as error:
+        ann.poll([tid(1)])
+    assert error.value.retry_after == 10
+
+
+def test_two_boards_with_nameless_projects_read_the_names_once(ann, fake, clock):
+    fake.items[tid(1)] |= {"project_id": "6Unknown00000001"}
+    fake.items[tid(2)] |= {"project_id": "6Unknown00000002"}
+    for _ in range(4):
+        ann.poll([tid(1)])
+        ann.poll([tid(2)])
+        clock.now += 30
+    assert len(fake.asked("/projects")) == 2
+
+
 def test_names_are_read_hourly_and_never_hold_a_task_back(ann, fake, clock):
     fake.items[tid(1)] |= {"section_id": SECTION}
     fake.items[tid(2)] |= {"project_id": "6Unknown00000001"}
@@ -380,6 +421,10 @@ def test_the_api_adds_more_completed_tasks_than_one_turn_reads(fake):
     cards = [{"kind": "card", "ref": f"todoist:{k}"} for k in keys]
     added = key.post(f"/api/v1/boards/{board_id}/elements", json={"elements": cards})
     assert added.status_code in (200, 201), added.json()
+    long = f"https://app.todoist.com/app/task/{'%D0%BC' * 300}-{keys[0]}"
+    cards = [{"kind": "card", "ref": long}]
+    again = key.post(f"/api/v1/boards/{board_id}/elements", json={"elements": cards})
+    assert again.status_code in (200, 201), again.json()
     cards = [{"kind": "card", "ref": f"todoist:{tid(999)}"}]
     missing = key.post(f"/api/v1/boards/{board_id}/elements", json={"elements": cards})
     assert missing.json()["error"]["code"] == "task_not_found"

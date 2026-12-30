@@ -180,6 +180,20 @@ test.each([
   ],
   [{ note: ' ', holder: { type: 'sticky', data: {} } }, 'A sticky note'],
   [{ note: '', holder: { type: 'task_card', data: { key: 'DEMO-1' } } }, 'DEMO-1'],
+  [
+    {
+      note: '',
+      watch: { key: '6Task00000000001', source: 'todoist', status: 'To do', changedTo: 'Done' },
+    },
+    'The task moved to Done',
+  ],
+  [
+    {
+      note: '',
+      holder: { type: 'task_card', data: { key: '6Task00000000001', source: 'todoist' } },
+    },
+    'A task',
+  ],
   [{ note: '' }, 'Reminder'],
 ])('a row is named by what is known: %o', (extra, title) => {
   expect(reminderTitle(reminder('x', 0, extra))).toBe(title)

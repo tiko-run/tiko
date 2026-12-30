@@ -37,6 +37,9 @@ _TODOIST_LINK_RE = re.compile(
     rf"^https?://(?:app\.)?todoist\.com/app/task/(?:[^/?#]*-)?({_TODOIST_ID})(?:[/?#].*)?$"
 )
 
+# A Todoist link carries the task's name, percent-encoded.
+MAX_REF = 4000
+
 SOURCE_PATTERN = r"^[a-z][a-z0-9_]{0,39}$"
 
 StatusCategory = Literal["new", "indeterminate", "done"]

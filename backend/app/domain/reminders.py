@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 # What a reminder attaches to; a frame only contains it (`attach.ts`).
 HOLDERS = {"task_card", "sticky", "shape", "text", "code", "image", "module"}
-_NAMES = ("key", "kind", "title")
+_NAMES = ("key", "source", "kind", "title")
 
 
 class IndexedReminder(NamedTuple):
@@ -46,7 +46,8 @@ class ReminderBoard(BaseModel):
 
 class ReminderHolder(BaseModel):
     type: str
-    # Only what names it: the key of a card, the kind and title of a module.
+    # Only what names it: the key and tracker of a card, the kind and title of a
+    # module.
     data: dict[str, str]
 
 

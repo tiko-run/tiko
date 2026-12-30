@@ -2428,7 +2428,7 @@
           "ref": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 4000,
                 "type": "string"
               },
               {
@@ -3563,7 +3563,7 @@
           "task": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 4000,
                 "type": "string"
               },
               {

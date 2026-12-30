@@ -68,6 +68,11 @@ export function without(data: MyReminders, gone: MyReminder[]): MyReminders {
   }
 }
 
+/** As its board has it. */
+function watchOf({ source, changedTo, ...watch }: NonNullable<MyReminder['watch']>) {
+  return { ...watch, source: source ?? undefined, changedTo: changedTo ?? undefined }
+}
+
 /** The change of one reminder, worked out by the same rules as on its board. */
 export function markOf(r: MyReminder, how: 'done' | number, now: number): ReminderMark {
   const data: TimerData = {
@@ -75,7 +80,7 @@ export function markOf(r: MyReminder, how: 'done' | number, now: number): Remind
     dueAt: r.due_at,
     ...(r.snoozed_until && { snoozedUntil: r.snoozed_until }),
     ...(r.repeat && { repeat: r.repeat }),
-    ...(r.watch && { watch: { ...r.watch, changedTo: r.watch.changedTo ?? undefined } }),
+    ...(r.watch && { watch: watchOf(r.watch) }),
   }
   const state = (d: TimerData): ReminderState => ({
     due_at: d.dueAt ?? null,
@@ -88,7 +93,7 @@ export function markOf(r: MyReminder, how: 'done' | number, now: number): Remind
 
 export function reminderTitle({ note, watch, holder }: MyReminder) {
   if (note.trim()) return note
-  if (watch) return describeWatch({ ...watch, changedTo: watch.changedTo ?? undefined })
+  if (watch) return describeWatch(watchOf(watch))
   const label = holder && nameHolder(holder, (kind) => kind)
   return label ? label[0].toUpperCase() + label.slice(1) : 'Reminder'
 }

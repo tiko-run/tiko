@@ -64,7 +64,7 @@ function SourceTokenForm({ tracker, source }: { tracker: Tracker; source: TokenS
     onSuccess: (next) => {
       setToken('')
       changed(next)
-      toast.success('Token saved')
+      toast.success(next.connected_as ? `Connected as ${next.connected_as}` : 'Token saved')
     },
   })
   const remove = useMutation({

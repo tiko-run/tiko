@@ -17,7 +17,7 @@ import type { Row } from '@/modules/gantt/rows'
 import { INDENT } from '@/modules/gantt/drag'
 import { cn } from '@/lib/utils'
 import { BoardSourcesContext } from '@/sources/board-sources'
-import { credentialName, keyInText, shortKey, sourceName } from '@/sources/registry'
+import { credentialName, isOpaqueKey, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 import { useReadOnly } from '@/canvas/readonly'
@@ -90,7 +90,11 @@ export function GanttLabel({
   }
 
   const done = task?.status_category === 'done'
-  const name = row.key ? keyInText(row.source, row.key) : row.title || 'row'
+  // Rows of one tracker without readable keys are told apart by their titles.
+  const name =
+    row.key && !isOpaqueKey(task?.source ?? row.source)
+      ? row.key
+      : task?.summary || (row.key ? 'Task' : row.title || 'row')
   return (
     <div
       onPointerDown={down}

@@ -176,10 +176,12 @@ class TodoistApi:
             raise TodoistRejected(REJECTED)
         if status == 429:
             told = response.headers.get("retry-after", "")
-            extra = (body.get("error_extra") or {}) if isinstance(body, dict) else {}
+            extra = body.get("error_extra") if isinstance(body, dict) else None
+            extra = extra if isinstance(extra, dict) else {}
             wait = int(told) if told.isdigit() else extra.get("retry_after")
             wait = wait if isinstance(wait, int) and wait > 0 else DEFAULT_RETRY_AFTER_S
-            self._blocked_until = now + wait
+            # From the answer on: the request itself may have taken a while.
+            self._blocked_until = self._clock() + wait
             self._limited(wait)
         if status in refusals:
             return None
@@ -295,7 +297,9 @@ class TodoistProvider:
     def _learn_names(self, items: list[dict]) -> None:
         ids = {i.get(field) for i in items for field in ("project_id", "section_id")} - {None}
         now = self._clock()
-        if now < self._names_until and ids <= self._names.keys() | self._nameless:
+        if now >= self._names_until:
+            self._nameless.clear()
+        elif ids <= self._names.keys() | self._nameless:
             return
         if not ids or now < self._names_failed + RETRY_S:
             return
@@ -306,7 +310,8 @@ class TodoistProvider:
             self._names_failed = now
             return
         self._names_until = now + NAMES_S
-        self._nameless = ids - self._names.keys()
+        # Added to: another board of the person may have nameless projects of its own.
+        self._nameless |= ids - self._names.keys()
 
     def _task(self, key: str, known: _Known) -> Task:
         item = known.item or {}
@@ -424,7 +429,8 @@ class TodoistProvider:
             for start in range(0, len(asked), PAGE):
                 self._list(asked[start : start + PAGE])
             if stale:
-                self._check_missing([k for k in stale if not wanted[k].listed], now)
+                # Their time starts here: a slow list must not use it up.
+                self._check_missing([k for k in stale if not wanted[k].listed], self._clock())
                 self._learn_names([known.item for known in wanted.values() if known.item])
             self._waiting = sum(not (k.listed or k.answered) for k in wanted.values())
             return [task for key in keys if (task := self._answer(key))]
