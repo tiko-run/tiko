@@ -14,7 +14,11 @@ import {
   type Connection,
   type NodeChange,
   type NodeDimensionChange,
+  type EdgeMouseHandler,
   type OnConnectEnd,
+  type OnConnectStart,
+  type OnMoveEnd,
+  type OnNodeDrag,
   type XYPosition,
   type OnBeforeDelete,
   useStoreApi,
@@ -27,6 +31,7 @@ import { paintedView, useStage } from '@/canvas/paint/PaintedNode'
 import { StageContext } from '@/canvas/paint/stage'
 import { useTask } from '@/canvas/tasks-context'
 import { viewportStarted } from '@/canvas/viewport-start'
+import { sameList, useSteady } from '@/canvas/useSteady'
 import { useCommands } from '@/search/commands'
 import {
   useCallback,
@@ -73,6 +78,7 @@ import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
 import { selectionActions } from '@/canvas/actions'
 import { DetailContext, FAR_ZOOM, useBoardDetail } from '@/canvas/detail'
 import {
+  asGone,
   asHidden,
   hiddenIds,
   hiddenWithEdges,
@@ -538,12 +544,15 @@ export function BoardCanvas({
         current.map((e) => (e.selected && gone.edges.has(e.id) ? { ...e, selected: false } : e)),
       )
   }, [nodes, edges, gone, setNodes, setEdges])
+  // xyflow goes over the whole board for a new list, and most steps of a drag change no arrow.
+  const [keepArrows] = useState(sameList<AppEdge>)
   const shown = useMemo(() => {
     const painted =
       preview === null
         ? moving
         : moving.map((n) => (n.selected && !lockOf(n) ? withStyle(n, preview) : n))
     const standing = copying ? withStandIns(painted, dragFrom) : painted
+    const arrows = copying ? edgesToStandIns(labels.shown, standing) : labels.shown
     const raised = raiseAnchors(
       standing.map((n) =>
         asHidden(
@@ -551,10 +560,9 @@ export function BoardCanvas({
           gone.nodes.has(sourceId(n.id)),
         ),
       ),
-      (copying ? edgesToStandIns(labels.shown, standing) : labels.shown).map((e) =>
-        gone.edges.has(e.id) ? { ...e, hidden: true } : e,
-      ),
+      gone.edges.size ? arrows.map((e) => (gone.edges.has(e.id) ? asGone(e) : e)) : arrows,
     )
+    raised.edges = keepArrows(raised.edges)
     if (!flashId && !hits && !locked) return raised
     const inVote = new Set(votingRound?.elements)
     return {
@@ -587,6 +595,7 @@ export function BoardCanvas({
     fixed,
     votingRound,
     gone,
+    keepArrows,
   ])
 
   // What the others see of this person: what is selected, and nodes on their way while dragged.
@@ -1727,6 +1736,63 @@ export function BoardCanvas({
     [setNodes, getNodes, getEdges],
   )
 
+  const steady = useSteady<{
+    onConnectStart: OnConnectStart
+    onNodeDragStart: OnNodeDrag<AppNode>
+    onNodeDragStop: OnNodeDrag<AppNode>
+    onPaneClick: (event: ReactMouseEvent) => void
+    onPaneContextMenu: (event: ReactMouseEvent | MouseEvent) => void
+    onEdgeContextMenu: EdgeMouseHandler<AppEdge>
+    onSelectionContextMenu: () => void
+    onEdgeDoubleClick: EdgeMouseHandler<AppEdge>
+    onMoveEnd: OnMoveEnd
+  }>({
+    onConnectStart: (event) => {
+      setConnecting(true)
+      const { clientX, clientY } = 'touches' in event ? event.touches[0] : event
+      connectFrom.current = { x: clientX, y: clientY }
+    },
+    onNodeDragStart: (event, __, dragged) => {
+      // As in Miro: Alt when the drag starts makes it a copy, and it may be let go after.
+      const copy = event.altKey && !readOnly
+      const from = copy ? new Map(dragged.map((n) => [n.id, n.position])) : null
+      dragFromNow.current = from
+      setDragFrom(from)
+    },
+    onNodeDragStop: (_, __, dragged) => {
+      const ids = dragged.map((n) => n.id)
+      const from = dragFromNow.current
+      dragFromNow.current = null
+      setDragFrom(null)
+      if (from) dropCopies(ids, from)
+      else dropNodes(ids)
+    },
+    onPaneClick: (event) => {
+      // By touch nothing was hovered first.
+      const arrow =
+        tool === 'select' &&
+        stage?.arrowAt(screenToFlowPosition({ x: event.clientX, y: event.clientY }), ARROW_REACH)
+      if (arrow) selectOnly(arrow, 'edge')
+      else place(event)
+    },
+    onPaneContextMenu: (event) =>
+      !readOnly && setMenuTarget({ kind: 'pane', point: { x: event.clientX, y: event.clientY } }),
+    onEdgeContextMenu: (_, edge) => {
+      if (readOnly) return
+      if (!edge.selected) selectOnly(edge.id, 'edge')
+      setMenuTarget({ kind: 'selection' })
+    },
+    onSelectionContextMenu: () => !readOnly && setMenuTarget({ kind: 'selection' }),
+    onEdgeDoubleClick: (event, edge) => {
+      if (flow.getViewport().zoom <= FAR_ZOOM) onNodeDoubleClick(event)
+      else labels.edit(edge.id)
+    },
+    onMoveEnd: (_, viewport) => {
+      boardView.flush()
+      saveViewport(board.id, viewport)
+    },
+  })
+
   const surface = (
     <div
       ref={setSurfaceEl}
@@ -1809,67 +1875,19 @@ export function BoardCanvas({
     >
       <LabelEditing.Provider value={labels.editingValue}>
         <ReactFlow
+          {...steady}
           nodes={shown.nodes}
           edges={shown.edges}
           onNodesChange={onNodesChangeShown}
           onEdgesChange={onEdgesChangeShown}
           onSelectionEnd={touch.onSelectionEnd}
           onConnect={onConnect}
-          onConnectStart={(event) => {
-            setConnecting(true)
-            const { clientX, clientY } = 'touches' in event ? event.touches[0] : event
-            connectFrom.current = { x: clientX, y: clientY }
-          }}
           onConnectEnd={onConnectEnd}
-          onNodeDragStart={(event, __, dragged) => {
-            // As in Miro: Alt when the drag starts makes it a copy, and it may be let go after.
-            const copy = event.altKey && !readOnly
-            const from = copy ? new Map(dragged.map((n) => [n.id, n.position])) : null
-            dragFromNow.current = from
-            setDragFrom(from)
-          }}
-          onNodeDragStop={(_, __, dragged) => {
-            const ids = dragged.map((n) => n.id)
-            const from = dragFromNow.current
-            dragFromNow.current = null
-            setDragFrom(null)
-            if (from) dropCopies(ids, from)
-            else dropNodes(ids)
-          }}
           onBeforeDelete={onBeforeDelete}
-          onPaneClick={(event) => {
-            // By touch nothing was hovered first.
-            const arrow =
-              tool === 'select' &&
-              stage?.arrowAt(
-                screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-                ARROW_REACH,
-              )
-            if (arrow) selectOnly(arrow, 'edge')
-            else place(event)
-          }}
-          onPaneContextMenu={(event) =>
-            !readOnly &&
-            setMenuTarget({ kind: 'pane', point: { x: event.clientX, y: event.clientY } })
-          }
           onNodeContextMenu={onNodeContextMenu}
-          onEdgeContextMenu={(_, edge) => {
-            if (readOnly) return
-            if (!edge.selected) selectOnly(edge.id, 'edge')
-            setMenuTarget({ kind: 'selection' })
-          }}
-          onSelectionContextMenu={() => !readOnly && setMenuTarget({ kind: 'selection' })}
           onNodeClick={onNodeClick}
           onNodeDoubleClick={onNodeDoubleClick}
-          onEdgeDoubleClick={(event, edge) => {
-            if (flow.getViewport().zoom <= FAR_ZOOM) onNodeDoubleClick(event)
-            else labels.edit(edge.id)
-          }}
           onMoveStart={viewportStarted}
-          onMoveEnd={(_, viewport) => {
-            boardView.flush()
-            saveViewport(board.id, viewport)
-          }}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           defaultEdgeOptions={defaultEdgeOptions}
