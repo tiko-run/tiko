@@ -129,7 +129,7 @@ const SOURCES: Record<string, Source> = {
       label: 'Todoist API token',
       intro:
         'With your own token your Todoist tasks become live cards. The token could change your tasks; ' +
-        'tiko only reads them. Other people on a board see only a link.',
+        'tiko only reads them. Other people on a board see a task only if their own token can.',
       none: 'No token yet. Todoist cards show only a link until you connect one.',
       guide: 'https://docs.tiko.run/todoist/#your-api-token',
       guideLabel: 'Where to find the token',

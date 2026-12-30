@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.
+- What you search for in a tracker no longer appears in the server's log.
 
 ## [2026.12.3] - 2026-12-25
 

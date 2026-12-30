@@ -1,6 +1,6 @@
 # Feature Specification: Todoist
 
-**Status**: Ready for G2, 2026-12-30. Architecture and EGM reviews applied.
+**Status**: G2 approved 2026-12-30. Architecture and EGM reviews applied.
 
 **Input**: Issue [#88](https://github.com/tiko-run/tiko/issues/88). The first tracker added by the [support sheet](../073-tracker-sheet/spec.md): its answers, its bench and the shared scenarios say when it is done. Builds on [spec 053](../053-linear/spec.md) (a person's own token, a query tab) and [spec 040](../040-caldav/spec.md) (tasks whose id says nothing to people).
 
@@ -104,6 +104,7 @@ What another person's task answers was not tried: it needs a second account. Dec
 - `today`, `#Work & 7 days` and `search: word` in the Todoist tab are filters, a link is a task.
 - The task id is in no text tiko writes on the screen; a link a person pasted stays as typed.
 - The token is in no answer, no log line and no request to another host.
+- A filter is part of the request's address, and httpx logs addresses: the log keeps no text after `?`, for any tracker.
 
 ## Testing
 
