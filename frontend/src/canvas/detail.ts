@@ -83,7 +83,7 @@ export function createDetail(store: Store, live: LiveView) {
   }
 
   /** Marks what is far away for index.css. On the elements themselves: React has no part in it. */
-  const skipFar = (reveal = false) => {
+  const skipFar = (reveal = false, moving = reveal) => {
     marked = live.get()
     // Drawn by the GPU, elements leave empty boxes, and only Safari minds them: over the canvas
     // each takes a layer of its own, and with 2000 any change of the page takes 50 ms.
@@ -94,7 +94,10 @@ export function createDetail(store: Store, live: LiveView) {
         element.toggleAttribute('data-away', away)
     }
     for (const element of domNode?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [])
-      mark(element, !within(element.dataset.id ?? '', SHOWN))
+      // On the move the boxes of what is drawn are out of the way already (canvas/paint/stage.ts).
+      if (!(PAINTED && moving && element.hasAttribute('data-drawn')))
+        mark(element, !within(element.dataset.id ?? '', SHOWN))
+    if (PAINTED && moving) return
     for (const element of domNode?.querySelectorAll<SVGElement>('.react-flow__edge') ?? []) {
       const edge = edgeLookup.get(element.dataset.id ?? '')
       const from = edge && spanOf(edge.source)
@@ -150,7 +153,7 @@ export function createDetail(store: Store, live: LiveView) {
       return wakeIn(PAN_EVERY_MS - (now - drawnAt))
     // In a frame of its own: together with new elements it would not fit in one.
     if (moving && strayed()) {
-      skipFar()
+      skipFar(false, true)
       return wake()
     }
     if (!moving) skipFar()

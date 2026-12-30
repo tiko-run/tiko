@@ -1,3 +1,5 @@
+import { SAFARI } from '@/canvas/paint/enabled'
+
 /**
  * A picture of an element taken from its own HTML: the browser has laid it out already, so
  * what is read here is where each box, icon and piece of a line is, and how it looks.
@@ -360,7 +362,8 @@ export function paint(
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.ceil(width * scale))
   canvas.height = Math.max(1, Math.ceil(height * scale))
-  const g = canvas.getContext('2d')
+  // Safari hands a canvas over from its own memory much faster than from the GPU's.
+  const g = canvas.getContext('2d', { willReadFrequently: SAFARI })
   if (!g) return canvas
   g.scale(scale, scale)
   g.translate(-left, -top)

@@ -2,6 +2,7 @@ import type { useStoreApi } from '@xyflow/react'
 import type { Application, Container, Graphics, Sprite, WebGLRenderer } from 'pixi.js'
 import { createContext } from 'react'
 import { flushSync } from 'react-dom'
+import { FAR_ZOOM } from '@/canvas/detail'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
 import { flatten } from '@/canvas/edge-label'
 import type { Shifts } from '@/canvas/paint/carry'
@@ -76,6 +77,11 @@ type Arrow = ArrowLook & {
 const SLICE = 48
 // A small picture every element keeps, so nothing comes into view empty or as a grey bar.
 const SMALL = 0.5
+// How many far ones are read at a time.
+const TOGETHER = 24
+// With no hand on the board a long frame is not seen, and the rest is ready sooner.
+const QUIET_AFTER_MS = 400
+const QUIET_MS = 24
 // Screens around the visible one that are painted sharp ahead of a swipe.
 const AHEAD = 0.5
 const STILL_MS = 7
@@ -124,6 +130,7 @@ export function createStage(store: Store, live: LiveView) {
   let frame = 0
   let movedAt = -Infinity
   let zoomedAt = -Infinity
+  let pointedAt = -Infinity
   let zoom = live.get()[2]
   let hovered: string | null = null
   /** What the pointer is over; while the board moves under it, nothing wakes. */
@@ -132,6 +139,9 @@ export function createStage(store: Store, live: LiveView) {
   let failed = false
   let lookedAt = -Infinity
   let misplaced = true
+  /** All have to be looked over: the board moved or changed. Otherwise only those that did. */
+  let wide = true
+  const changedItems = new Set<Item>()
   let bent = false
   let shownFrom = 0
   let skippedAt = -Infinity
@@ -159,6 +169,11 @@ export function createStage(store: Store, live: LiveView) {
 
   const wake = () => {
     if (!frame && app && !stopped) frame = requestAnimationFrame(step)
+  }
+
+  const wakeAll = () => {
+    wide = true
+    wake()
   }
 
   const shiftOf = (id: string) => carried?.shifts.get(id) ?? STAYS
@@ -189,59 +204,64 @@ export function createStage(store: Store, live: LiveView) {
     )
   }
 
-  const nearPoint = (at: Point | null) => {
-    if (!at) return false
-    const { width, height } = store.getState()
-    const [tx, ty, z] = live.get()
-    const [x, y] = [at.x * z + tx, at.y * z + ty]
-    return x > -width / 2 && x < width * 1.5 && y > -height / 2 && y < height * 1.5
-  }
-
+  /** The boxes of what is drawn are left out of the page, and the canvas shows frames' titles. */
   let skipped: HTMLElement | null = null
   let focused: HTMLElement | null = null
   /** A box is drawn or elements are in hand: guides and marks beside the elements are HTML. */
   const handsOn = () => carried !== null || store.getState().userSelectionActive
 
-  /** While something moves the browser skips the HTML layer, unless a thing in it can be seen. */
+  /**
+   * While something moves the browser has only what can be seen in HTML to go over: a plan moves
+   * on with the board, and the empty boxes of all that is drawn are hidden (index.css).
+   */
   const skipHtml = (moving: boolean) => {
-    const { domNode, nodes } = store.getState()
-    const layer = domNode?.querySelector<HTMLElement>(
-      handsOn() ? '.react-flow__nodes' : '.react-flow__viewport',
-    )
-    const active = document.activeElement
-    const inside = active instanceof HTMLElement && layer?.contains(active) ? active : null
-    const skip =
-      moving &&
-      !!layer &&
-      // An arrow in hand, or words on one, are HTML too.
-      ![...arrows.values()].some((arrow) => arrow.html || arrow.up || nearPoint(arrow.label)) &&
-      // Something is typed in; an element that is only focused gets its focus back.
-      (!inside || inside.matches('.react-flow__node')) &&
-      // What others have picked is HTML over the pictures.
-      !layer.querySelector('.presence-outline') &&
-      !nodes.some((node) => {
-        const item = items.get(node.id)
-        const empty =
-          item && !item.live && !item.up && !item.big && item.view && item.taken === item.version
-        return (!empty || MARKED.test(node.className ?? '')) && near(node.id, 0.5)
-      })
-    if (skipped && (!skip || skipped !== layer)) {
-      skipped.style.contentVisibility = ''
-      skipped = null
-      misplaced = true
+    const { domNode, nodeLookup } = store.getState()
+    const layer = moving
+      ? (domNode?.querySelector<HTMLElement>('.react-flow__viewport') ?? null)
+      : null
+    if (layer) {
+      for (const box of layer.querySelectorAll<HTMLElement>('.react-flow__node')) {
+        const id = box.dataset.id ?? ''
+        const item = items.get(id)
+        const drawn =
+          !!item &&
+          !item.live &&
+          !item.up &&
+          !item.big &&
+          !!item.view &&
+          item.taken === item.version &&
+          !MARKED.test(nodeLookup.get(id)?.internals.userNode.className ?? '') &&
+          // What others have picked is HTML over the pictures.
+          !box.querySelector(':scope > .presence-outline')
+        if (drawn !== box.hasAttribute('data-drawn')) box.toggleAttribute('data-drawn', drawn)
+      }
+      for (const edge of layer.querySelectorAll('.react-flow__edge')) {
+        const arrow = arrows.get(edge.getAttribute('data-id') ?? '')
+        const drawn = Boolean(arrow?.g && !arrow.html && !arrow.up)
+        const svg = edge.parentElement
+        if (drawn !== svg?.hasAttribute('data-drawn')) svg?.toggleAttribute('data-drawn', drawn)
+      }
+    }
+    if (skipped === layer) return
+    misplaced = true
+    if (skipped) {
+      skipped.classList.remove('drawn-away')
       if (focused?.isConnected && document.activeElement === document.body)
         focused.focus({ preventScroll: true })
       focused = null
     }
-    if (skip && !skipped) {
-      focused = inside
-      layer.style.contentVisibility = 'hidden'
-      skipped = layer
-      misplaced = true
+    if (layer) {
+      const active = document.activeElement
+      focused = active instanceof HTMLElement && layer.contains(active) ? active : null
+      layer.classList.add('drawn-away')
     }
+    skipped = layer
   }
 
-  const underway = () => performance.now() - Math.max(movedAt, zoomedAt) < SETTLE_MS && !handsOn()
+  /** Nothing wakes under the pointer: the board moves, or is too far to use what an element has. */
+  const asleep = () =>
+    live.get()[2] <= FAR_ZOOM ||
+    (performance.now() - Math.max(movedAt, zoomedAt) < SETTLE_MS && !handsOn())
 
   const hover = (id: string | null) => {
     if (hovered === id) return
@@ -251,10 +271,25 @@ export function createStage(store: Store, live: LiveView) {
     if (id) items.get(id)?.redraw()
   }
 
-  const wrapperOf = (id: string) =>
-    store
-      .getState()
-      .domNode?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
+  let wrappers = new Map<string, HTMLElement>()
+  const wrapperOf = (id: string) => {
+    const known = wrappers.get(id)
+    if (known?.isConnected) return known
+    const all = store.getState().domNode?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []
+    wrappers = new Map([...all].map((box) => [box.dataset.id ?? '', box]))
+    return wrappers.get(id)
+  }
+
+  /** Shows what is hidden far from the screen (canvas/detail.ts) for as long as it is read. */
+  const shownFor = (ids: string[], read: () => void) => {
+    const away = ids.flatMap((id) => {
+      const wrapper = wrapperOf(id)
+      return wrapper?.hasAttribute('data-away') ? [wrapper] : []
+    })
+    away.forEach((wrapper) => wrapper.removeAttribute('data-away'))
+    read()
+    away.forEach((wrapper) => wrapper.setAttribute('data-away', ''))
+  }
 
   const drop = (item: Item) => {
     item.sprite?.texture.destroy(true)
@@ -317,13 +352,20 @@ export function createStage(store: Store, live: LiveView) {
   const later = (what: HTMLImageElement | Animation, done: Promise<unknown>) => {
     if (asked.has(what)) return
     asked.add(what)
-    void done
-      .catch(() => {})
-      .then(() => {
+    void done.then(
+      () => {
         if (what instanceof HTMLImageElement) decoded.add(what)
         else asked.delete(what)
-        wake()
-      })
+        wakeAll()
+      },
+      // An image that does not load has its element say so, and that is HTML. An animation that
+      // was called off is over.
+      () => {
+        if (what instanceof HTMLImageElement) return
+        asked.delete(what)
+        wakeAll()
+      },
+    )
   }
 
   /** Whether the HTML is there as it will stay: arrived, and with its images. */
@@ -346,18 +388,7 @@ export function createStage(store: Store, live: LiveView) {
     const node = store.getState().nodeLookup.get(item.id)
     const { width, height } = node?.measured ?? {}
     if (!wrapper || !width || !height) return null
-    // Hidden far from the screen (canvas/detail.ts), it has nothing to read.
-    const away = wrapper.hasAttribute('data-away')
-    if (away) wrapper.removeAttribute('data-away')
-    try {
-      return readShown(item, wrapper, width, height)
-    } finally {
-      if (away) wrapper.setAttribute('data-away', '')
-    }
-  }
-
-  const readShown = (item: Item, wrapper: HTMLElement, width: number, height: number) => {
-    const node = store.getState().nodeLookup.get(item.id)
+    if (wrapper.hasAttribute('data-away')) return null
     // Laid out anew and not measured yet: xyflow tells of the size next, and that wakes this again.
     if (Math.abs(wrapper.offsetWidth - width) >= 1 || Math.abs(wrapper.offsetHeight - height) >= 1)
       return null
@@ -419,12 +450,29 @@ export function createStage(store: Store, live: LiveView) {
       item.taken = item.filled = null
       item.redraw()
     }
-    wake()
+    wakeAll()
   }
+
+  const isHtml = (id: string) => {
+    const item = items.get(id)
+    if (item) return !item.floor && (item.live || item.cannot || item.big)
+    return arrows.get(id)?.html ?? true
+  }
+
+  let order: { nodes: AppNode[]; edges: AppEdge[]; lines: number; layers: Layer[] } | null = null
+  /** Goes up when an arrow gets another line. */
+  let lines = 0
 
   /** Everything on the board in the order it is seen, the lowest first. */
   const layersNow = () => {
     const { nodeLookup, nodes, edges } = store.getState()
+    const same =
+      order?.nodes === nodes && order.edges === edges && order.lines === lines && !carried
+    if (order && same) {
+      // Something only woke or went to sleep: the order and the places are as they were.
+      for (const layer of order.layers) layer.html = isHtml(layer.id)
+      return order.layers
+    }
     const found: { key: number; layer: Layer }[] = []
     const levelOf = (id: string) => {
       const node = nodeLookup.get(id)
@@ -435,20 +483,28 @@ export function createStage(store: Store, live: LiveView) {
       if (!arrow?.line.length) return
       // As xyflow levels an arrow: its own and that of an end inside a frame.
       const z = (edge.zIndex ?? 0) + Math.max(levelOf(edge.source), levelOf(edge.target))
-      const layer = { id: edge.id, box: lineBox(arrow.line), line: arrow.line, html: arrow.html }
+      const layer = {
+        id: edge.id,
+        box: lineBox(arrow.line),
+        line: arrow.line,
+        html: isHtml(edge.id),
+      }
       found.push({ key: z * 1e5 + i, layer })
     })
     nodes.forEach((node, i) => {
       const at = nodeLookup.get(node.id)
       if (!at || node.hidden) return
-      const item = items.get(node.id)
       const { x, y } = whereIs(node.id, at.internals.positionAbsolute)
       const flat = { x, y, width: at.measured.width ?? 0, height: at.measured.height ?? 0 }
       const box = turnedBounds(flat, (node.data as Turned).rotation ?? 0)
-      const html = item ? !item.floor && (item.live || item.cannot || item.big) : true
-      found.push({ key: at.internals.z * 1e5 + 5e4 + i, layer: { id: node.id, box, html } })
+      found.push({
+        key: at.internals.z * 1e5 + 5e4 + i,
+        layer: { id: node.id, box, html: isHtml(node.id) },
+      })
     })
-    return found.sort((a, b) => a.key - b.key).map(({ layer }) => layer)
+    const layers = found.sort((a, b) => a.key - b.key).map(({ layer }) => layer)
+    order = carried ? null : { nodes, edges, lines, layers }
+    return layers
   }
 
   const viewOf = (id: string) => items.get(id)?.view ?? arrows.get(id)?.g ?? null
@@ -501,7 +557,10 @@ export function createStage(store: Store, live: LiveView) {
       const at = nodeLookup.get(item.id)?.internals
       const current = item.taken === item.version
       ring(item)
-      view.visible = Boolean(at) && !item.up && (item.floor || (!item.live && !item.big && current))
+      view.visible =
+        Boolean(at) &&
+        !item.up &&
+        (item.floor || (!item.live && !item.cannot && !item.big && current))
       if (item.floor && item.sprite) item.sprite.visible = skipped !== null
       if (!at) continue
       view.alpha = carried?.alphas.get(item.id) ?? fade.node(at.userNode.className)
@@ -707,12 +766,13 @@ export function createStage(store: Store, live: LiveView) {
     }
     if (several() !== packDrawn) repack()
     const until = now + (moving || carrying ? MOVING_MS : STILL_MS)
+    const quiet = now - Math.max(movedAt, zoomedAt, pointedAt) > QUIET_AFTER_MS
     let more = false
     const [x, y, z] = live.get()
     const look = (!moving && !carrying) || now - lookedAt > LOOK_EVERY_MS
     const busy = moving || zooming || handsOn()
     // An element that only woke under the pointer would keep the HTML in the way.
-    const rests = underway() ? null : pointed
+    const rests = asleep() ? null : pointed
     if (rests !== hovered) flushSync(() => hover(rests))
     if (busy ? now - skippedAt > LOOK_EVERY_MS : skipped) {
       skippedAt = now
@@ -721,12 +781,13 @@ export function createStage(store: Store, live: LiveView) {
     if (!zooming && look) {
       lookedAt = now
       const sharp = z * devicePixelRatio
-      const due = [...items.values()].filter((i) => !i.cannot && !i.live)
+      const due = wide ? [...items.values()] : [...changedItems]
       const seen: Item[] = []
       const ahead: Item[] = []
       const rest: Item[] = []
       for (const item of due)
-        (near(item.id, 0) ? seen : near(item.id, AHEAD) ? ahead : rest).push(item)
+        if (!item.cannot && !item.live)
+          (near(item.id, 0) ? seen : near(item.id, AHEAD) ? ahead : rest).push(item)
       const visit = (item: Item, scale: number) => {
         const fresh = item.taken !== item.version
         // Reading the HTML while the board moves would lay it out in every frame.
@@ -742,25 +803,35 @@ export function createStage(store: Store, live: LiveView) {
         const size = big ? SMALL : scale
         if (fresh || (item.scale !== size && !(size === SMALL && item.scale > SMALL)))
           dress(item, size)
-        if (fresh || big !== item.big) waiting.push(item)
+        if (fresh || big !== item.big) {
+          waiting.push(item)
+          misplaced = true
+        }
         item.big = big
       }
-      const run = (list: Item[], scale: number) => {
+      const run = (list: Item[], scale: number, end = until) => {
         for (const item of list) {
-          if (performance.now() > until) {
+          if (performance.now() > end) {
             more = true
             return
           }
           visit(item, scale)
         }
       }
-      for (const item of items.values())
+      for (const item of due)
         if (item.floor && item.live && item.view && item.filled !== item.version) refill(item)
       run(seen, sharp)
       const seenDone = !more
       if (!more) run(ahead, sharp)
       if (!more && !moving && !carrying) {
-        run(rest, SMALL)
+        // Together: each one shown by itself is a layout of the page.
+        const next = rest.filter((item) => item.taken !== item.version).slice(0, TOGETHER)
+        shownFor(
+          next.map((item) => item.id),
+          () => run(next, SMALL, quiet ? now + QUIET_MS : until),
+        )
+        if (next.length === TOGETHER) more = true
+        else run(rest, SMALL)
         // Sharp pictures of what is far away go, the small ones stay.
         for (const item of rest) {
           if (more || performance.now() > until) break
@@ -772,8 +843,17 @@ export function createStage(store: Store, live: LiveView) {
         const done = waiting.splice(0)
         flushSync(() => done.forEach((item) => item.redraw()))
       }
-      for (const { id, view } of items.values()) if (view) view.renderable = near(id, 1.5)
-      misplaced = true
+      if (wide) {
+        for (const { id, view } of items.values()) if (view) view.renderable = near(id, 1.5)
+        misplaced = true
+      }
+      if (!more) {
+        wide = false
+        changedItems.clear()
+        // Not ready to be read yet: looked at again with whatever comes next.
+        for (const item of due)
+          if (item.taken !== item.version && !item.live && !item.cannot) changedItems.add(item)
+      }
     } else more = true
     // Lines that follow what is in hand change nothing else.
     if (bent && !misplaced) drawArrows()
@@ -828,7 +908,7 @@ export function createStage(store: Store, live: LiveView) {
         if (next === zoom) movedAt = performance.now()
         else zoomedAt = performance.now()
         zoom = next
-        wake()
+        wakeAll()
       })
       const stopStore = store.subscribe((now, was) => {
         if (now.width !== was.width || now.height !== was.height)
@@ -840,14 +920,14 @@ export function createStage(store: Store, live: LiveView) {
         )
           return
         if (now.nodes !== was.nodes || now.edges !== was.edges) misplaced = true
-        wake()
+        wakeAll()
       })
       // The board may have changed its size while PixiJS was loading.
       const now = store.getState()
       if (now.width !== width || now.height !== height) made.renderer.resize(now.width, now.height)
       document.fonts.addEventListener('loadingdone', again)
       readyListeners.forEach((listener) => listener())
-      wake()
+      wakeAll()
       return () => {
         stopLive()
         stopStore()
@@ -884,11 +964,18 @@ export function createStage(store: Store, live: LiveView) {
       }
       if (item.live !== live || item.taken !== version || item.picked !== picked) {
         item.live = live
+        changedItems.add(item)
         item.picked = picked
         misplaced = true
         wake()
       }
-      const empty = !live && !item.up && !item.big && item.taken === version && item.view !== null
+      const empty =
+        !live &&
+        !item.up &&
+        !item.cannot &&
+        !item.big &&
+        item.taken === version &&
+        item.view !== null
       return {
         empty,
         size: item.size,
@@ -923,20 +1010,24 @@ export function createStage(store: Store, live: LiveView) {
           ring: null,
           scale: 0,
         })
-      wake()
+      wakeAll()
       return () => {
         const item = items.get(id)
-        if (item) drop(item)
+        if (item) {
+          drop(item)
+          changedItems.delete(item)
+        }
         items.delete(id)
-        wake()
+        wakeAll()
       }
     },
     hover(id: string | null) {
       pointed = id
-      if (!underway()) hover(id)
+      pointedAt = performance.now()
+      if (!asleep()) hover(id)
     },
     /** An element has become what it should look like. */
-    retry: wake,
+    retry: wakeAll,
     isHovered: (id: string) => hovered === id,
 
     shiftOf,
@@ -1020,12 +1111,13 @@ export function createStage(store: Store, live: LiveView) {
         if (shifts.has(arrow.source) || shifts.has(arrow.target)) arrow.redraw()
       }
       misplaced = true
-      wake()
+      wakeAll()
     },
 
     arrow(id: string, look: ArrowLook, redraw: () => void) {
       const had = arrows.get(id)
       const line = had?.path === look.path ? had.line : flatten(look.path).points
+      if (line !== had?.line) lines++
       if (had) Object.assign(had, look, { line, redraw, boxed: undefined })
       else arrows.set(id, { ...look, line, redraw, g: null, drawn: '', up: false })
       if (had?.g && carried && !look.html) bent = true
@@ -1035,6 +1127,7 @@ export function createStage(store: Store, live: LiveView) {
     dropArrow(id: string) {
       arrows.get(id)?.g?.destroy()
       arrows.delete(id)
+      lines++
       misplaced = true
       stacked = ''
       wake()
@@ -1058,6 +1151,7 @@ export function createStage(store: Store, live: LiveView) {
       return found
     },
     hoverArrow(id: string | null) {
+      pointedAt = performance.now()
       if (hoveredArrow === id) return
       const was = hoveredArrow
       hoveredArrow = id

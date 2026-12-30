@@ -1,3 +1,4 @@
+import { useStoreApi } from '@xyflow/react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { CodeLanguage } from '@/canvas/code/languages'
 
@@ -32,7 +33,10 @@ export function useHighlighter(language: CodeLanguage) {
   return ready
 }
 
-const folds = new Map<string, boolean>()
+type Board = ReturnType<typeof useStoreApi>['getState']
+// By board: a copy of a board has the same ids in it. xyflow wraps its store anew for each
+// element, and only what is inside is one for the board.
+const folds = new WeakMap<Board, Map<string, boolean>>()
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -40,14 +44,19 @@ const subscribe = (listener: () => void) => {
 }
 
 /** A viewer may unfold a block for themselves: kept here, for the element comes and goes. */
-export const useOwnFold = (id: string) => useSyncExternalStore(subscribe, () => folds.get(id))
-export function setOwnFold(id: string, collapsed: boolean) {
-  folds.set(id, collapsed)
-  listeners.forEach((listener) => listener())
+export function useOwnFold(id: string) {
+  const board = useStoreApi().getState
+  const own = useSyncExternalStore(subscribe, () => folds.get(board)?.get(id))
+  const setOwn = (collapsed: boolean) => {
+    folds.set(board, new Map(folds.get(board)).set(id, collapsed))
+    listeners.forEach((listener) => listener())
+  }
+  return [own, setOwn] as const
 }
 
 /** What else a code block looks like depends on, besides its data. */
 export function useCodeLook(id: string, language: CodeLanguage) {
   const ready = useHighlighter(language)
-  return `${useOwnFold(id)} ${ready?.language}`
+  const [own] = useOwnFold(id)
+  return `${own} ${ready?.language}`
 }

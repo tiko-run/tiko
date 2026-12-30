@@ -22,7 +22,7 @@ import { indent } from '@/canvas/code/indent'
 import { followMarks } from '@/canvas/code/marks'
 import { CODE_MAX_CHARS, LANGUAGE_NAMES, type CodeLanguage } from '@/canvas/code/languages'
 import type { Token } from '@/canvas/code/highlight'
-import { setOwnFold, useHighlighter, useOwnFold } from '@/canvas/code/shown'
+import { useHighlighter, useOwnFold } from '@/canvas/code/shown'
 import { LanguagePicker } from '@/canvas/code/LanguagePicker'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
@@ -164,7 +164,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
     () => setEditing(false),
   )
   const [copied, setCopied] = useState(false)
-  const kept = useOwnFold(id)
+  const [kept, setOwnFold] = useOwnFold(id)
   const ownFold = readOnly ? kept : undefined
   const collapsed = !editing && (ownFold ?? data.collapsed ?? false)
   const shown = editing ? draft : data.text
@@ -199,7 +199,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
     [],
   )
   const fold = () => {
-    if (readOnly) setOwnFold(id, !collapsed)
+    if (readOnly) setOwnFold(!collapsed)
     else updateNodeData(id, { collapsed: !collapsed })
   }
   const copy = () => {
