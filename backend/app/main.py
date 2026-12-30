@@ -25,7 +25,7 @@ from app.adapters.releases.github import GitHubReleaseFeed
 from app.adapters.secrets.fernet import FernetSecretBox, NullSecretBox
 from app.adapters.stats.http import HttpStatsSender
 from app.adapters.stickers.lottie import LottieStickers
-from app.adapters.storage import copy_sqlite, demo_split, gantt_split
+from app.adapters.storage import copy_sqlite, demo_split, gantt_split, reminder_index
 from app.adapters.storage import postgres as storage
 from app.adapters.storage.update_backups import DumpUpdateBackups
 from app.adapters.tasks.caldav import CalDavReaders, Resolver, resolve_host
@@ -63,6 +63,7 @@ from app.domain.ports import (
 )
 from app.domain.public import PICTURE_WINDOW_S, PublicLinks
 from app.domain.refresh import RefreshService
+from app.domain.reminders import Reminders
 from app.domain.sessions import Sessions, iso
 from app.domain.settings import (
     JiraCredentials,
@@ -316,6 +317,7 @@ def create_app(
         demo_split.move_once(db)
     # Before any room opens: a tab must never meet a Gantt kept as one value.
     gantt_split.split_once(db)
+    reminder_index.index_once(db)
     users = storage.UserRepo(db)
     member_repo = storage.MemberRepo(db)
     app.state.boards = storage.BoardRepo(db)
@@ -330,6 +332,7 @@ def create_app(
         else None
     )
     app.state.live = workers or rooms
+    app.state.reminders = Reminders(storage.ReminderRepo(db), member_repo, app.state.live)
     attempts = app.state.attempts = storage.Attempts(db)
     app.state.api_keys = ApiKeys(
         storage.ApiKeyRepo(db),

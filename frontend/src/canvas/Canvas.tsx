@@ -2050,6 +2050,7 @@ export function BoardCanvas({
                               </div>
                             ) : (
                               <BoardTimers
+                                board={board.id}
                                 nodes={nodes}
                                 tasks={tasks}
                                 onOpen={openTimer}

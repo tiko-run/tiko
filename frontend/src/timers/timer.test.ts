@@ -1,3 +1,4 @@
+import cases from './moved-to.fixtures.json'
 import { describe, expect, it } from 'vitest'
 import type { Task } from '@/api/tasks'
 import {
@@ -13,6 +14,7 @@ import {
   timerState,
   waitsForStatus,
   watchStatus,
+  movedTo,
 } from './timer'
 
 const NOW = Date.parse('2026-10-07T08:00:00.000Z')
@@ -31,16 +33,16 @@ describe('timer', () => {
     expect(timerState(timer, NOW + 30 * MIN)).toBe('fired')
   })
 
-  it('snoozes from now and keeps the set time', () => {
+  it('snoozes until a moment and keeps the set time', () => {
     const fired = newTimer(NOW)
-    const later = snooze(fired, 10 * MIN, NOW + 31 * MIN)
+    const later = snooze(fired, NOW + 41 * MIN)
     expect(goesOffAt(later)).toBe(NOW + 41 * MIN)
     expect(later.dueAt).toBe(fired.dueAt)
     expect(timerState(later, NOW + 35 * MIN)).toBe('running')
   })
 
   it('a new time clears the snooze and done', () => {
-    const done = finish(snooze(newTimer(NOW), MIN, NOW), NOW)
+    const done = finish(snooze(newTimer(NOW), NOW + MIN), NOW)
     expect(timerState(done, NOW)).toBe('done')
     const again = setDue(done, NOW + 5 * MIN)
     expect(again).toEqual({ note: '', dueAt: '2026-10-07T08:05:00.000Z' })
@@ -109,5 +111,11 @@ describe('status timer', () => {
   it('a time set later turns it back into a clock timer', () => {
     const timer = setDue(watchStatus(newTimer(NOW), { key: 'DEMO-1' }, 'In Review'), NOW + MIN)
     expect(timer).not.toHaveProperty('watch')
+  })
+})
+
+describe('movedTo', () => {
+  it.each(cases)('$name', ({ waited, task, moved }) => {
+    expect(movedTo(waited, (task as Task | null) ?? undefined)).toBe(moved)
   })
 })

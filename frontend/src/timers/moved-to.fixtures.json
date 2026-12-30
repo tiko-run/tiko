@@ -1,0 +1,62 @@
+[
+  {
+    "name": "still there",
+    "waited": "In Review",
+    "task": {
+      "state": "ok",
+      "status_name": "In Review"
+    },
+    "moved": null
+  },
+  {
+    "name": "moved on",
+    "waited": "In Review",
+    "task": {
+      "state": "ok",
+      "status_name": "Done"
+    },
+    "moved": "Done"
+  },
+  {
+    "name": "case counts as a change",
+    "waited": "done",
+    "task": {
+      "state": "ok",
+      "status_name": "Done"
+    },
+    "moved": "Done"
+  },
+  {
+    "name": "empty status",
+    "waited": "In Review",
+    "task": {
+      "state": "ok",
+      "status_name": ""
+    },
+    "moved": null
+  },
+  {
+    "name": "task not found",
+    "waited": "In Review",
+    "task": {
+      "state": "not_found",
+      "status_name": "Done"
+    },
+    "moved": null
+  },
+  {
+    "name": "no token",
+    "waited": "In Review",
+    "task": {
+      "state": "no_token",
+      "status_name": "Done"
+    },
+    "moved": null
+  },
+  {
+    "name": "no answer",
+    "waited": "In Review",
+    "task": null,
+    "moved": null
+  }
+]

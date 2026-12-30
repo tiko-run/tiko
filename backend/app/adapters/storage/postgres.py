@@ -4,7 +4,7 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -27,6 +27,7 @@ from app.domain.boards import (
     BoardDoc,
     BoardRecord,
     BoardRow,
+    TimerWatch,
     TrashRow,
     image_files,
     planned_stages,
@@ -47,6 +48,7 @@ from app.domain.planning import (
     StageType,
     TimeOff,
 )
+from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
 from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
@@ -363,6 +365,65 @@ def _index_stages(conn: psycopg.Connection, ws: str, board_id: str, doc: BoardDo
         )
 
 
+# How long a reminder that left its board remembers who set it, for an undo.
+_REMINDER_KEPT = timedelta(days=30)
+_REMINDER_COLUMNS = ("note", "due_at", "snoozed_until", "repeat", "done", "watch", "holder")
+_UPSERT_REMINDER = (
+    f"INSERT INTO board_reminders AS r (workspace_id, board_id, reminder_id, set_by,"
+    f" {', '.join(_REMINDER_COLUMNS)})"
+    # Someone who left the workspace before the save sets nothing.
+    " VALUES (%s, %s, %s, (SELECT user_id FROM memberships WHERE user_id = %s"
+    " AND workspace_id = %s),"
+    " %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)"
+    " ON CONFLICT (board_id, reminder_id) DO UPDATE SET removed_at = NULL,"
+    f" {', '.join(f'{c} = excluded.{c}' for c in _REMINDER_COLUMNS)}"
+    f" WHERE r.removed_at IS NOT NULL OR ({', '.join(f'r.{c}' for c in _REMINDER_COLUMNS)})"
+    f" IS DISTINCT FROM ({', '.join(f'excluded.{c}' for c in _REMINDER_COLUMNS)})"
+)
+
+
+def index_reminders(
+    conn: psycopg.Connection,
+    ws: str,
+    board_id: str,
+    doc: BoardDoc,
+    made: Mapping[str, str] | None = None,
+) -> None:
+    """Who set a reminder is written with its first row and never again."""
+    reminders = board_reminders(doc)
+    now = datetime.now(UTC)
+    conn.execute(
+        "UPDATE board_reminders SET removed_at = %s"
+        " WHERE board_id = %s AND removed_at IS NULL AND NOT reminder_id = ANY(%s)",
+        (now, board_id, [r.id for r in reminders]),
+    )
+    conn.execute(
+        "DELETE FROM board_reminders WHERE board_id = %s AND removed_at < %s",
+        (board_id, now - _REMINDER_KEPT),
+    )
+    if reminders:
+        conn.cursor().executemany(
+            _UPSERT_REMINDER,
+            [
+                (
+                    ws,
+                    board_id,
+                    r.id,
+                    (made or {}).get(r.id),
+                    ws,
+                    r.note,
+                    r.due_at,
+                    r.snoozed_until,
+                    r.repeat,
+                    r.done,
+                    json.dumps(r.watch) if r.watch else None,
+                    json.dumps(r.holder) if r.holder else None,
+                )
+                for r in reminders
+            ],
+        )
+
+
 def _doc(doc: BoardDoc) -> str:
     return doc.model_dump_json(exclude_none=True)
 
@@ -449,6 +510,7 @@ class PgBoardRepo(_Repo):
             (self._ws, board_id, owner_id),
         )
         _index_stages(conn, self._ws, board_id, doc)
+        index_reminders(conn, self._ws, board_id, doc)
         _index_files(conn, self._ws, board_id, doc)
         # Someone who made a board of their own needs no welcome board later.
         conn.execute(
@@ -505,7 +567,13 @@ class PgBoardRepo(_Repo):
         )
         return record, row["ydoc"]
 
-    def save_live(self, board_id: str, doc: BoardDoc, ydoc: bytes) -> int:
+    def save_live(
+        self,
+        board_id: str,
+        doc: BoardDoc,
+        ydoc: bytes,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         with self._tx() as conn:
             row = conn.execute(
                 "UPDATE boards b SET doc = %s::jsonb, ydoc = %s, version = version + 1,"
@@ -514,6 +582,7 @@ class PgBoardRepo(_Repo):
             ).fetchone()
             if row is not None:
                 _index_stages(conn, self._ws, board_id, doc)
+                index_reminders(conn, self._ws, board_id, doc, made)
                 _index_files(conn, self._ws, board_id, doc)
         if row is None:
             raise NotFound("board not found")
@@ -553,7 +622,14 @@ class PgBoardRepo(_Repo):
         if exists is None:
             raise NotFound("board not found")
 
-    def save(self, board_id: str, version: int, doc: BoardDoc, ydoc: bytes | None = None) -> int:
+    def save(
+        self,
+        board_id: str,
+        version: int,
+        doc: BoardDoc,
+        ydoc: bytes | None = None,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         with self._tx() as conn:
             cursor = conn.execute(
                 "UPDATE boards b SET doc = %s::jsonb, ydoc = %s, version = version + 1,"
@@ -568,6 +644,7 @@ class PgBoardRepo(_Repo):
                     raise NotFound("board not found")
                 raise VersionConflict("board was changed elsewhere; reload it")
             _index_stages(conn, self._ws, board_id, doc)
+            index_reminders(conn, self._ws, board_id, doc, made)
             _index_files(conn, self._ws, board_id, doc)
         return version + 1
 
@@ -1099,6 +1176,94 @@ class PgPlanningStageRepo(_Repo):
         ]
 
 
+# The reminders `r` of a person on boards `b` they may edit, as effective_role decides.
+_MINE = (
+    "FROM board_reminders r JOIN boards b ON b.id = r.board_id"
+    " LEFT JOIN board_members m ON m.board_id = b.id AND m.user_id = %(user)s"
+    " WHERE r.removed_at IS NULL AND NOT r.done"
+    " AND (r.set_by = %(user)s OR (r.set_by IS NULL AND m.role = 'owner'))"
+    f" AND {_ALIVE} AND (%(admin)s OR m.role IN ('owner', 'editor')"
+    " OR (b.everyone_role = 'editor' AND NOT %(demo)s))"
+)
+
+
+def _exact(column: str) -> str:
+    """A moment to the fraction, as the board holds it; the loader keeps whole seconds."""
+    return f"""to_char({column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')"""
+
+
+class PgReminderRepo(_Repo):
+    @staticmethod
+    def _who(person: Person) -> dict[str, object]:
+        return {
+            "user": person.id,
+            "admin": person.role == "admin",
+            "demo": bool(person.demo_expires_at),
+        }
+
+    def waiting(self, person: Person) -> list[WaitingReminder]:
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"SELECT r.board_id, r.reminder_id, r.watch {_MINE}"
+                " AND r.watch IS NOT NULL AND r.due_at IS NULL AND r.snoozed_until IS NULL"
+                " ORDER BY r.board_id, r.reminder_id",
+                self._who(person),
+            ).fetchall()
+        return [
+            WaitingReminder(
+                r["board_id"], r["reminder_id"], TimerWatch.model_validate_json(r["watch"])
+            )
+            for r in rows
+        ]
+
+    def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
+        params = {**self._who(person), "now": now, "until": until, "limit": limit}
+        mine = (
+            "SELECT r.board_id, r.reminder_id, r.note, r.repeat, r.watch, r.holder,"
+            f" {_exact('r.due_at')} AS due_at, {_exact('r.snoozed_until')} AS snoozed_until,"
+            " b.name AS board_name, coalesce(r.snoozed_until, r.due_at) AS at"
+            f" {_MINE}"
+        )
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"WITH mine AS ({mine}), named AS (SELECT *, CASE WHEN at IS NULL THEN 'watching'"
+                " WHEN at <= %(now)s THEN 'fired' WHEN at < %(until)s THEN 'today' END AS part"
+                " FROM mine), ranked AS (SELECT *, count(*) OVER (PARTITION BY part) AS total,"
+                " row_number() OVER (PARTITION BY part ORDER BY"
+                " CASE WHEN part = 'fired' THEN at END DESC,"
+                " CASE WHEN part = 'today' THEN at END, board_id, reminder_id) AS place"
+                " FROM named WHERE part IS NOT NULL)"
+                f" SELECT *, {_exact('at')} AS moment FROM ranked"
+                " WHERE place <= %(limit)s ORDER BY part, place",
+                params,
+            ).fetchall()
+        lists: dict[str, list[MyReminder]] = {"fired": [], "today": []}
+        totals = {"fired": 0, "today": 0, "watching": 0}
+        for r in rows:
+            totals[r["part"]] = r["total"]
+            if r["part"] in lists:
+                lists[r["part"]].append(
+                    MyReminder.model_validate(
+                        {
+                            **{k: r[k] for k in ("note", "due_at", "snoozed_until", "repeat")},
+                            "at": r["moment"],
+                            "id": r["reminder_id"],
+                            "board": {"id": r["board_id"], "name": r["board_name"]},
+                            "watch": json.loads(r["watch"]) if r["watch"] else None,
+                            "holder": json.loads(r["holder"]) if r["holder"] else None,
+                        }
+                    )
+                )
+        return MyReminders(
+            person=person.id,
+            fired=lists["fired"],
+            fired_total=totals["fired"],
+            today=lists["today"],
+            today_total=totals["today"],
+            watching=totals["watching"],
+        )
+
+
 class PgPlanningViewRepo(_Repo):
     def all(self) -> list[SavedView]:
         with self._tx() as conn:
@@ -1566,6 +1731,8 @@ class PgUserRepo(_Repo):
                 "key_prefix_choices",
             ):
                 conn.execute(f"DELETE FROM {table} WHERE user_id = %s", (user_id,))
+            # Nobody else would see them: from now on they are the board owner's.
+            conn.execute("UPDATE board_reminders SET set_by = NULL WHERE set_by = %s", (user_id,))
             conn.execute(
                 "DELETE FROM memberships WHERE workspace_id = %s AND user_id = %s", (ws, user_id)
             )
@@ -2611,6 +2778,7 @@ ServerSettingsRepo = PgServerSettingsRepo
 PlanningTypeRepo = PgPlanningTypeRepo
 PlanningFieldRepo = PgPlanningFieldRepo
 PlanningStageRepo = PgPlanningStageRepo
+ReminderRepo = PgReminderRepo
 PlanningViewRepo = PgPlanningViewRepo
 PlanningPeopleRepo = PgPlanningPeopleRepo
 UsageCounts = PgUsageCounts

@@ -97,6 +97,43 @@ class RefreshService:
             keys = _stale(keys, snapshots, max_age_s)
         # The instance's own tracker is reported even while the board has none of its tasks.
         keys.setdefault(default_source, [])
+        return self.poll(keys, interval_s, snapshots, providers, owner, tokens_before, tokens_now)
+
+    def fresh(
+        self,
+        refs: list[str],
+        interval_s: int,
+        snapshots: SnapshotRepo,
+        providers: dict[str, TaskProvider],
+        owner: str,
+        tokens_before: dict[str, str | None],
+        tokens_now: Callable[[], dict[str, str | None]],
+    ) -> dict[str, Task]:
+        """Tasks by ref, whatever board they are on. What a board's poll has just read is not
+        asked for again; a task its tracker did not answer for is left out."""
+        keys: dict[str, list[str]] = {}
+        for ref in refs:
+            source_id, key = split_ref(ref)
+            keys.setdefault(source_id, []).append(key)
+        # Half the pace of the caller: its own last answer never counts as fresh.
+        stale = _stale(keys, snapshots, interval_s / 2)
+        asked = {task_ref(source, key) for source, found in stale.items() for key in found}
+        known = snapshots.get_many([ref for ref in refs if ref not in asked])
+        tasks, _ = self.poll(
+            stale, interval_s, snapshots, providers, owner, tokens_before, tokens_now
+        )
+        return {**known, **tasks}
+
+    def poll(
+        self,
+        keys: dict[str, list[str]],
+        interval_s: int,
+        snapshots: SnapshotRepo,
+        providers: dict[str, TaskProvider],
+        owner: str = "",
+        tokens_before: dict[str, str | None] | None = None,
+        tokens_now: Callable[[], dict[str, str | None]] = dict,
+    ) -> tuple[dict[str, Task], list[SourceStatus]]:
         tasks: list[Task] = []
         statuses: list[SourceStatus] = []
         with self._lock:

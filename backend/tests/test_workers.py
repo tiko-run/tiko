@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -214,6 +215,33 @@ def test_an_api_write_reaches_a_tab_of_a_board_open_in_the_other_process(instanc
         refused = key.post(url, json={"ids": ["by-a-person"]})
         assert refused.status_code == 409
         assert refused.json()["error"]["code"] == "not_api_element"
+
+
+@pytest.mark.shared_rows
+def test_reminders_of_a_board_open_in_the_other_process_are_fresh_and_can_be_finished(instance):
+    admin = instance.sign_in(0)
+    board_id = instance.board(admin, 1)
+    due = datetime.now(UTC) - timedelta(minutes=5)
+    with instance.socket(1, board_id, admin.cookies["tiko_session"]) as conn:
+        tab = Tab(_Socket(conn))
+        node = {"id": "t", "type": "timer", "position": {"x": 0, "y": 0}}
+        tab.add({**node, "data": {"note": "Ask QA", "dueAt": due.isoformat()}})
+        tab.ids()
+
+        def listed() -> list[str]:
+            # `left` has the other process save first; its own save would come seconds later.
+            query = {"until": datetime.now(UTC).isoformat(), "left": board_id}
+            found = admin.get("/api/me/reminders", params=query).json()["fired"]
+            return [r["id"] for r in found if r["board"]["id"] == board_id]
+
+        assert listed() == ["t"]
+        was = {"due_at": due.isoformat(), "snoozed_until": None, "done": False}
+        change = {"id": "t", "repeat": None, "expect": was, "to": {**was, "done": True}}
+        url = f"/api/boards/{board_id}/reminders"
+        assert admin.patch(url, json={"changes": [change]}).json()["changed"] == ["t"]
+        assert listed() == []
+        tab.sync()
+        assert tab.live.read()[0]["t"]["data"]["done"] is True
 
 
 @pytest.mark.shared_rows

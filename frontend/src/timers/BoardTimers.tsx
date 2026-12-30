@@ -3,13 +3,16 @@ import type { Task } from '@/api/tasks'
 import type { AppNode, TimerData } from '@/canvas/types'
 import { useNow } from './clock'
 import { useTimerPanelOpen } from './panel'
-import { finish, snooze } from './timer'
+import { formatClock } from './time'
+import { describeWatch, finish, snooze } from './timer'
 import { TimerButton, TimerPanel } from './TimerList'
 import { TimerNotes } from './TimerNotes'
+import { useElsewhereNotes } from './useElsewhereNotes'
 import { useTimers } from './useTimers'
 import { topOverlay } from '@/lib/overlays'
 
 type Props = {
+  board: string
   nodes: AppNode[]
   tasks: Record<string, Task>
   onOpen: (id: string) => void
@@ -19,12 +22,31 @@ type Props = {
 }
 
 // Its own component, so the once-a-second tick re-renders only the timer UI, not the board.
-export function BoardTimers({ nodes, tasks, onOpen, onChange, children }: Props) {
+export function BoardTimers({ board, nodes, tasks, onOpen, onChange, children }: Props) {
   const now = useNow()
-  const { timers, fired, missed, dismissMissed } = useTimers(nodes, { tasks, onOpen, onChange })
+  const { timers, fired, missed, dismissMissed } = useTimers(nodes, {
+    board,
+    tasks,
+    onOpen,
+    onChange,
+  })
   const panelOpen = useTimerPanelOpen()
   const onDone = (id: string) => onChange(id, (data) => finish(data, Date.now()))
-  const onSnooze = (id: string, ms: number) => onChange(id, (data) => snooze(data, ms, Date.now()))
+  const onSnooze = (id: string, at: number) => onChange(id, (data) => snooze(data, at))
+  const elsewhere = useElsewhereNotes(board)
+  const own = fired.map((timer) => ({
+    key: timer.id,
+    title: timer.note || 'Reminder',
+    detail: [
+      timer.holder && `On ${timer.holder}`,
+      timer.watch ? describeWatch(timer.watch) : `Went off at ${formatClock(timer.at)}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    open: () => onOpen(timer.id),
+    done: () => onDone(timer.id),
+    snooze: (at: number) => onSnooze(timer.id, at),
+  }))
 
   return (
     <>
@@ -39,12 +61,10 @@ export function BoardTimers({ nodes, tasks, onOpen, onChange, children }: Props)
         <TimerPanel timers={timers} now={now} onOpen={onOpen} onDone={onDone} onSnooze={onSnooze} />
       ) : (
         <TimerNotes
-          fired={fired}
+          // Of other boards first: they came just now, and nothing else here speaks of them.
+          notes={[...elsewhere, ...own]}
           missed={missed}
           onDismissMissed={dismissMissed}
-          onOpen={onOpen}
-          onDone={onDone}
-          onSnooze={onSnooze}
         />
       )}
     </>

@@ -170,6 +170,9 @@ class Room:
         # tie the room and the document into a cycle that the collector may free on any thread.
         room = weakref.ref(self)
         self._subscription = live.doc.observe(lambda event: room()._on_update(event))
+        # Who put each new element here: only a reminder keeps it, beside the board (spec 074).
+        self._made: dict[str, str] = {}
+        live.take_added()
         # Who edited since the last check: told when the check had to drop their rows.
         self._editors: set[Connection] = set()
 
@@ -256,6 +259,13 @@ class Room:
             message = _presence_message(gone)
             for other in self.connections:
                 other.push(message)
+        if (
+            (self.connections or self.guests)
+            and connection.can_edit
+            and self._dirty_since is not None
+        ):
+            # Their Home reads the saved board, whoever stays on this one.
+            asyncio.get_running_loop().create_task(self.save())
         self._left()
 
     def receive(self, connection: Connection, data: bytes) -> None:
@@ -273,6 +283,8 @@ class Room:
                     handle_sync_message(data[1:], self.live.doc)
                 finally:
                     self._sender = None
+                for node_id in self.live.take_added():
+                    self._made.setdefault(node_id, connection.person.id)
                 source = f"an update from user {connection.person.id}"
                 note_mass_delete(self.board_id, before, self.live.node_count(), source)
         elif data[0] == YMessageType.AWARENESS:
@@ -379,27 +391,31 @@ class Room:
             self._dirty_since = None
             state_only, self._state_only = self._state_only, False
             doc, state = self.last, self.live.state()
+            made, self._made = self._made, {}
             LIVE_NODES.observe(len(doc.nodes))
             started = time.perf_counter()
             try:
                 with in_workspace(self.workspace):
-                    await self._store(state_only, doc, state)
+                    await self._store(state_only, doc, state, made)
             except NotFound:
                 self.close(ACCESS_CHANGED)
             except Exception:
                 log.exception("live board %s was not saved", self.board_id)
+                self._made = {**self._made, **made}
                 self._state_only = state_only and self._dirty_since is None
                 self._dirty_since = asyncio.get_running_loop().time()
                 self._plan_save()
             finally:
                 LIVE_SAVE.observe(time.perf_counter() - started)
 
-    async def _store(self, state_only: bool, doc: BoardDoc, state: bytes) -> None:
+    async def _store(
+        self, state_only: bool, doc: BoardDoc, state: bytes, made: dict[str, str]
+    ) -> None:
         if state_only:
             await anyio.to_thread.run_sync(self._rooms.boards.keep_live_state, self.board_id, state)
         else:
             self.version = await anyio.to_thread.run_sync(
-                self._rooms.boards.save_live, self.board_id, doc, state
+                self._rooms.boards.save_live, self.board_id, doc, state, made
             )
 
     async def put(self, version: int, doc: BoardDoc) -> int:
@@ -408,6 +424,7 @@ class Room:
         self.last = self.last.model_copy(update={"viewport": doc.viewport})
         before = self.live.node_count()
         self.live.apply_json(doc)
+        self.live.take_added()
         note_mass_delete(self.board_id, before, self.live.node_count(), "a REST save")
         # A save even when nothing differs, so the caller gets a new version as it always did.
         self._dirty_since = self._dirty_since or asyncio.get_running_loop().time()
@@ -441,6 +458,8 @@ class Room:
                         continue
                 # From here to the write nothing awaits, so no update from a tab lands between.
                 self.live.write(planned, kept, current=(nodes, edges))
+                self.live.take_added()
+                self._made.update(_made_by(batch, applied))
                 self.check()
                 # Saved before the answer, so a read right after it sees the change.
                 await self.save()
@@ -503,6 +522,7 @@ class Room:
             if self._moved(nodes, edges):
                 continue
             self.live.write(*from_board(found.doc), current=(nodes, edges))
+            self.live.take_added()
             self.check(hold=False)
             await self.save()
             return Applied()
@@ -527,6 +547,10 @@ class Room:
         self._subscription = self.live = None
 
 
+def _made_by(batch: Batch, applied: Applied) -> dict[str, str]:
+    return dict.fromkeys(applied.created, batch.by) if batch.by else {}
+
+
 def _presence_message(states: dict[int, tuple[int, str]]) -> bytes:
     encoder = Encoder()
     encoder.write_var_uint(len(states))
@@ -543,6 +567,8 @@ _KEEPALIVE = _presence_message({})
 KEEPALIVE_S = 15.0
 # Copies saved for one call before the board holds still long enough to change it.
 _COPY_TRIES = 3
+# A list that waits for a board's save goes without it after this long.
+SETTLE_S = 2.0
 
 
 class LiveRooms:
@@ -698,6 +724,8 @@ class LiveRooms:
             planned, kept, applied = plan(nodes, edges, batch, locked)
             if batch.dry:
                 return _dry(applied, planned, kept)
+            if (batch.marks or batch.fires) and not applied.marked:
+                return applied
             if applied.overwrote:
                 if self.copies is None:
                     raise RuntimeError("people's work cannot change without a place for copies")
@@ -709,7 +737,7 @@ class LiveRooms:
                     copy_id = self.copies.add(board_id, now, batch.by, "key")
             live.write(planned, kept, current=(nodes, edges))
             doc, _ = live.repair(record.doc, locked)
-            self.boards.save(board_id, record.version, doc, live.state())
+            self.boards.save(board_id, record.version, doc, live.state(), _made_by(batch, applied))
             if applied.overwrote and self.copies is not None:
                 left = written(planned, kept, applied.overwrote)
                 self.copies.note_written(board_id, copy_id, left)
@@ -740,6 +768,21 @@ class LiveRooms:
             # Read from the votes themselves: a room just opened may not hold its lock yet.
             locked = await anyio.to_thread.run_sync(self._locked_now, board_id)
         return await room.apply(batch, locked)
+
+    def settle(self, board_id: str) -> None:
+        loop = self._loop
+        if loop is None or not loop.is_running() or board_id not in self._rooms:
+            return
+
+        async def run() -> None:
+            room = self._rooms.get(board_id)
+            if room is not None:
+                await room.save()
+
+        try:
+            asyncio.run_coroutine_threadsafe(run(), loop).result(SETTLE_S)
+        except TimeoutError:
+            log.warning("live board %s is still being saved; a list goes without it", board_id)
 
     async def _put(self, board_id: str, version: int, doc: BoardDoc) -> int:
         room = await self._room(board_id)
