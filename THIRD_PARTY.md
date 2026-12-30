@@ -27,6 +27,7 @@
 | shadcn/ui, cn | MIT | Components, theme, class merging |
 | Radix UI | MIT | Accessible primitives for shadcn |
 | lucide-react | ISC | Icons |
+| PixiJS | MIT | Draws the board's elements at rest with WebGL2, loaded with a board only when that is on |
 | lexical, @lexical/history, @lexical/link, @lexical/list, @lexical/rich-text, @lexical/utils | MIT | Editor for formatted text on the board |
 | Octicons `mark-github` (inlined SVG path) | MIT | GitHub icon in the About panel |
 | Jira icon (`frontend/src/sources/marks/jira.svg`, from `@atlaskit/logo` 23.3.1) | Apache-2.0 for the file; the mark is a trademark of Atlassian, used unchanged under its [trademark guidelines](https://www.atlassian.com/legal/trademark) | Marks tasks that come from Jira |

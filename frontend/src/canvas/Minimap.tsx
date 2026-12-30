@@ -6,8 +6,9 @@ import {
   type InternalNode,
   type ReactFlowState,
 } from '@xyflow/react'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useLiveTransform } from '@/canvas/live-view'
+import { StageContext } from '@/canvas/paint/stage'
 import { reducedMotion } from '@/canvas/fly'
 import { fillCss, fillOf } from '@/canvas/selection-props'
 import type { AppNode } from '@/canvas/types'
@@ -67,13 +68,16 @@ const CLICK_PX = 3
 
 type Drawing = { bounds: Rect; scale: number }
 
-function boxOf(node: InternalNode<AppNode>): Rect | null {
+type ShiftOf = (id: string) => { x: number; y: number }
+
+function boxOf(node: InternalNode<AppNode>, shiftOf?: ShiftOf): Rect | null {
   const user = node.internals.userNode
   const width = user.measured?.width ?? user.width ?? user.initialWidth
   const height = user.measured?.height ?? user.height ?? user.initialHeight
   if (user.hidden || !width || !height) return null
   const { x, y } = node.internals.positionAbsolute
-  return { x, y, width, height }
+  const by = shiftOf?.(node.id)
+  return { x: x + (by?.x ?? 0), y: y + (by?.y ?? 0), width, height }
 }
 
 // Canvas takes colors, not CSS variables: each `var(--name)` is read from the page.
@@ -90,14 +94,18 @@ function resolver(element: Element) {
 }
 
 /** Draws every element on the canvas and says where the drawing sits on the board. */
-function paint(canvas: HTMLCanvasElement, nodes: Iterable<InternalNode<AppNode>>): Drawing | null {
+function paint(
+  canvas: HTMLCanvasElement,
+  nodes: Iterable<InternalNode<AppNode>>,
+  shiftOf?: ShiftOf,
+): Drawing | null {
   const items: { box: Rect; node: AppNode }[] = []
   for (const node of nodes) {
     const user = node.internals.userNode
     const look = minimapLook(user)
     // What draws nothing must not stretch the map: an anchor far out would shrink the rest.
     if (look.fill === 'transparent' && look.stroke === 'transparent') continue
-    const box = boxOf(node)
+    const box = boxOf(node, shiftOf)
     if (box) items.push({ box, node: user })
   }
   const bounds = boundsOf(items.map((item) => item.box))
@@ -147,6 +155,7 @@ export function Minimap({ onFits }: { onFits?: (fits: boolean) => void }) {
   const flow = useReactFlow()
   const store = useStoreApi<AppNode>()
   const theme = useTheme().resolved
+  const stage = useContext(StageContext)
   const nodes = useStore(nodesOf)
   const [x, y, zoom] = useLiveTransform()
   const view: View = { x, y, zoom, width: useStore(widthOf), height: useStore(heightOf) }
@@ -156,17 +165,25 @@ export function Minimap({ onFits }: { onFits?: (fits: boolean) => void }) {
 
   useEffect(() => {
     const draw = () => {
+      timer = undefined
       last.current = performance.now()
-      if (canvas.current) setDrawing(paint(canvas.current, store.getState().nodeLookup.values()))
+      if (canvas.current)
+        setDrawing(paint(canvas.current, store.getState().nodeLookup.values(), stage?.shiftOf))
     }
-    const wait = last.current + REDRAW_MS - performance.now()
-    if (wait <= 0) {
-      draw()
-      return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const soon = () => {
+      if (timer) return
+      const wait = last.current + REDRAW_MS - performance.now()
+      if (wait <= 0) draw()
+      else timer = setTimeout(draw, wait)
     }
-    const timer = setTimeout(draw, wait)
-    return () => clearTimeout(timer)
-  }, [nodes, theme, store])
+    soon()
+    const stop = stage?.onCarry(soon)
+    return () => {
+      stop?.()
+      clearTimeout(timer)
+    }
+  }, [nodes, theme, store, stage])
 
   const seen = {
     x: -view.x / view.zoom,

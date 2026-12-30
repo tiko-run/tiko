@@ -1,5 +1,6 @@
-import { useStore, type NodeProps } from '@xyflow/react'
+import type { NodeProps } from '@xyflow/react'
 import { createContext, useContext, type ComponentType } from 'react'
+import { useLiveZoom } from '@/canvas/live-view'
 import { Avatar } from '@/live/Avatar'
 import type { PresenceUser } from '@/live/presence'
 
@@ -16,7 +17,7 @@ const SHOWN = 3
  */
 function PresenceRing({ users }: { users: PresenceUser[] }) {
   // Avatars keep their size at any zoom; the outline scales with the node like its own ring.
-  const zoom = useStore((state) => state.transform[2])
+  const zoom = useLiveZoom((now) => now)
   const rest = users.length - SHOWN
   return (
     <span

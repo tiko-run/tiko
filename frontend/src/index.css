@@ -575,6 +575,24 @@
   visibility: hidden !important;
 }
 
+/* Pictures of the elements at rest (canvas/paint), under what is still HTML. */
+.board-paint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Several picked elements are pictures with an outline; those that stay HTML look the same. */
+.several-selected .board-paint ~ .react-flow__viewport .react-flow__resize-control {
+  display: none;
+}
+
+/* A frame in hand: its fill is on the canvas still, under what lies in it. */
+.over-its-fill .frame-fill {
+  visibility: hidden;
+}
+
 /* Over the board in a swipe (canvas/live-view.ts), above any element's own z-index. */
 .swipe-shield {
   position: absolute;

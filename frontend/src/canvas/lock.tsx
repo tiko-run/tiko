@@ -1,6 +1,7 @@
 import { useContext, type ComponentType } from 'react'
-import { useStore, type NodeProps } from '@xyflow/react'
+import type { NodeProps } from '@xyflow/react'
 import { Lock } from 'lucide-react'
+import { useLiveZoom } from '@/canvas/live-view'
 import { LockedContext, ReadOnlyContext } from '@/canvas/readonly'
 import type { AppNode, Lockable } from '@/canvas/types'
 import { cn } from '@/lib/utils'
@@ -69,7 +70,7 @@ export function asLocked(node: AppNode, keeps = false, held = false): AppNode {
 /** A small lock on the corner while the pointer is over the element: why a drag does not move it. */
 function LockBadge({ inside }: { inside: boolean }) {
   // Readable when zoomed out; in steps, so a zoom does not redraw every locked element per frame.
-  const scale = useStore((state) => Math.max(1, Math.ceil(2 / state.transform[2]) / 2))
+  const scale = useLiveZoom((zoom) => Math.max(1, Math.ceil(2 / zoom) / 2))
   return (
     <span
       aria-hidden
