@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { CanvasContextMenu } from '@/canvas/CanvasContextMenu'
 
@@ -33,7 +33,20 @@ test('a board that becomes editable is not built anew', () => {
   // The connection is lost while the menu is open.
   rerender(menu(true))
   expect(screen.queryByRole('menu')).toBeNull()
+  // Back again, nothing opens by itself.
+  rerender(menu(false))
+  expect(screen.queryByRole('menu')).toBeNull()
   expect(screen.getByTestId('pane')).toBe(pane)
+})
+
+test('the box for a task card does not come back with the connection', async () => {
+  const { rerender } = render(menu(false))
+  fireEvent.contextMenu(screen.getByTestId('pane'))
+  fireEvent.click(screen.getByRole('menuitem', { name: /Task card/ }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  rerender(menu(true))
+  rerender(menu(false))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
 test("a board one can only view has the browser's own menu", () => {

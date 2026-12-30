@@ -102,6 +102,13 @@ export function CanvasContextMenu({
   // Screen point where "Task card" opens its input; the card lands there too.
   const [cardAt, setCardAt] = useState<XYPosition | null>(null)
   const [stickerAt, setStickerAt] = useState<XYPosition | null>(null)
+  const [open, setOpen] = useState(false)
+  // What was open is over with the right to edit: it must not come back by itself.
+  if (disabled && (open || cardAt || stickerAt)) {
+    setOpen(false)
+    setCardAt(null)
+    setStickerAt(null)
+  }
   const { later, onCloseAutoFocus } = useAfterClose()
   // Pictures land where the menu was opened.
   const imagesAt = useRef<XYPosition | null>(null)
@@ -121,7 +128,7 @@ export function CanvasContextMenu({
   return (
     <>
       {!disabled && images.input}
-      <ContextMenu>
+      <ContextMenu open={open} onOpenChange={setOpen}>
         <ContextMenuTrigger
           asChild
           disabled={disabled}
@@ -206,7 +213,7 @@ export function CanvasContextMenu({
           </ContextMenuContent>
         )}
       </ContextMenu>
-      {stickerAt && !disabled && (
+      {stickerAt && (
         <div className="fixed size-0" style={{ left: stickerAt.x, top: stickerAt.y }}>
           <StickerPicker
             open
@@ -217,10 +224,7 @@ export function CanvasContextMenu({
           </StickerPicker>
         </div>
       )}
-      <Popover
-        open={cardAt !== null && !disabled}
-        onOpenChange={(open) => !open && setCardAt(null)}
-      >
+      <Popover open={cardAt !== null} onOpenChange={(open) => !open && setCardAt(null)}>
         <PopoverAnchor
           className="fixed size-0"
           style={{ left: cardAt?.x ?? 0, top: cardAt?.y ?? 0 }}
