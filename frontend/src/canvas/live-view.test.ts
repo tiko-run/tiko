@@ -4,7 +4,7 @@ import { createLiveView, SETTLE_MS } from '@/canvas/live-view'
 // The part of xyflow's store a pan touches, over a real board element.
 function board(node: { dragging?: boolean } = {}) {
   document.body.innerHTML =
-    '<div class="react-flow"><div class="react-flow__viewport"></div><div class="react-flow__nodesselection"></div></div>'
+    '<div class="react-flow"><div class="react-flow__viewport"></div><div class="react-flow__nodesselection" style="transform: translate(0px,0px) scale(1) translate(40px,70px)"></div></div>'
   const drawn = document.querySelector<HTMLElement>('.react-flow__viewport')!
   let state = {
     domNode: document.querySelector('.react-flow'),
@@ -46,9 +46,9 @@ test('a swipe moves the drawn board on each step and the store once it stops', (
     live.move({ x, y: 0, zoom: 1 })
     expect(drawn.style.transform).toBe(`translate(${x}px,0px) scale(1)`)
     expect(live.get()).toEqual([x, 0, 1])
-    // The frame around several picked elements goes along.
+    // The frame around several picked elements goes along, and stays around them.
     const frame = document.querySelector<HTMLElement>('.react-flow__nodesselection')
-    expect(frame?.style.transform).toBe(drawn.style.transform)
+    expect(frame?.style.transform).toBe(`${drawn.style.transform} translate(40px,70px)`)
   }
   expect(setState).not.toHaveBeenCalled()
   vi.advanceTimersByTime(SETTLE_MS)
