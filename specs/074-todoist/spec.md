@@ -1,6 +1,6 @@
 # Feature Specification: Todoist
 
-**Status**: Ready for G2, 2026-12-30. Architecture and design reviews applied.
+**Status**: Ready for G2, 2026-12-30. Architecture and EGM reviews applied.
 
 **Input**: Issue [#88](https://github.com/tiko-run/tiko/issues/88). The first tracker added by the [support sheet](../073-tracker-sheet/spec.md): its answers, its bench and the shared scenarios say when it is done. Builds on [spec 053](../053-linear/spec.md) (a person's own token, a query tab) and [spec 040](../040-caldav/spec.md) (tasks whose id says nothing to people).
 
@@ -44,7 +44,7 @@ What another person's task answers was not tried: it needs a second account. Dec
 
 1. **The connection is personal.** A person pastes their API token from Todoist, Settings → Integrations → Developer, in tiko under Settings → Connections. Saving checks it and answers with their name. It works on every tiko, is stored encrypted and goes to `api.todoist.com` only. Todoist has no read-only personal token, so the form says that tiko only reads. A demo visitor cannot connect one.
 2. **A task is added by its link or from the Todoist tab.** A link is `app.todoist.com/app/task/<name>-<id>`, with or without the name, on any instance. The API and MCP also take `todoist:<id>`.
-3. **The id is shown nowhere**: not on the card, in the mini-card, in search, in a Gantt or in the calendar. The card shows the project instead, as a CalDAV card shows its list.
+3. **The id is shown nowhere**: not on the card, in the mini-card, in search, in a Gantt, in the calendar or in a reminder. The card shows the project instead, as a CalDAV card shows its list.
 4. **Status is "To do" or "Done".** Todoist knows only open and completed. The section is a row of the mini-card: it may be a column like "Doing" or a topic like "Groceries", and tiko cannot tell which.
 5. **Dates.**
    - A deadline and a date: the deadline is `due`, the date is `start`. A Gantt bar runs from the day the work is planned to the day it must be done, and the card is late by the deadline.
@@ -55,23 +55,23 @@ What another person's task answers was not tried: it needs a second account. Dec
 6. **Priority** reads P1, P2 or P3, as in Todoist; P4 is its default and shows nothing. The API counts the other way round: its 4 is P1.
 7. **The title is plain text.** Todoist keeps Markdown in it; tiko drops the marks and keeps the words of a link.
 8. **The mini-card** also has labels as chips without color, and rows for the section, "Repeats: Yes" and what Decision 5 names. No assignee row: see the sheet.
-9. **The Todoist tab** takes a filter in Todoist's own language, with `#Work & 7 days` as the hint. Whatever is not all links is a filter. It runs once, on Enter, and adds up to 50 tasks, saying when more match; there is no count while typing and no suggestion, since a half-typed filter is an error. When Todoist refuses a filter, tiko names the word if Todoist did, and says that `search: word` looks for words. A comma is refused with "one filter at a time".
+9. **The Todoist tab** takes a filter in Todoist's own language, with `#Work & 7 days` as the hint. Whatever is not all links is a filter. It runs once, on Enter, and adds up to 50 tasks, saying when more match; there is no count while typing and no suggestion, since a half-typed filter is an error. When Todoist refuses a filter, tiko says so and that `search: word` looks for words. A comma is refused with "one filter at a time".
 10. **Others.** A teammate without a token sees "Task", the link and how to connect. A guest sees "Task" and the link.
 
 ### Reading
 
-11. **A task that is missing from the list is asked for by itself.** Completed reads Done, open stays open, and any refusal reads "not found".
+11. **A task that is missing from the list is asked for by itself.** Completed reads Done, open stays open, and `400`, `403` or `404` reads "not found". Every other failure follows Decision 13.
     - Every id stays in the list request, and what the list says replaces what a single request said. So a reopened task is back at once and nothing has to be asked again soon: a missing task is asked once, then hourly.
     - Order: tasks that just left the list, then those never read, then the hourly ones.
-12. **Pace.** A person's reader asks at most every 25 seconds, for the tasks that are due among all their open boards; a task new to it is asked for at once. One list request per 200 tasks, up to 20 single requests in a turn, and no more than 300 single requests in 15 minutes. Until a task was read, its card keeps what it last showed; while some wait, the sync list says how many are still being checked.
+12. **Pace.** Each refresh asks for the cards of its own board. A task read less than 25 seconds ago is served from memory; a new one is asked for at once. One list request per 200 tasks, and up to 20 single requests per person in 25 seconds, over all their boards. Until a task was read, its card keeps what it last showed; while some wait, the sync list says how many are still being checked.
 13. **Failures.**
     - `429` and no network: the cards keep their last data, the sync list says so, and tiko waits as long as Todoist asks.
     - `401`: the sync list says Todoist rejected the token and where to enter a new one; the cards keep their last data.
-    - A task that cannot be read is skipped until its next turn; what was read before it is kept.
-    - tiko checks the form of an id before sending it. If the list is refused all the same, its tasks are asked one by one in that turn, and the refused one stays out of later lists.
-14. **Names** of projects and sections are read once an hour, two requests, and again when an unknown one appears. Without its name a project shows as "Task" and a section row is left out.
+    - A single task that cannot be read is skipped until its next turn; what was read before it is kept.
+    - tiko checks the form of an id before sending it. If a list is refused all the same, tiko halves it until the refused id is found. That id reads "not found" and stays out of later lists.
+14. **Names** of projects and sections are read once an hour, two requests, and once more when a task names a new one; one still unknown then waits for the hour. Without its name a project shows as "Task" and a section row is left out.
 15. **Read only, by construction.** The adapter can only send `GET`. It follows no redirects, takes only the name from `GET /user`, and trusts a single answer only when its id is the one asked.
-16. **The mark** is Todoist's logomark from its brand assets, unchanged: in color on light, white on dark, 16px or more and without a frame. Where a place in tiko cannot give it that, it shows the neutral icon. The guide says that tiko is not created by, affiliated with, or supported by Todoist.
+16. **The mark** is Todoist's logomark from its brand assets, unchanged: in color on light, white on dark, without a frame. tiko draws marks at 14px today; this one is drawn at 16px everywhere. The guide says that tiko is not created by, affiliated with, or supported by Todoist.
 
 ### Support sheet
 
@@ -80,7 +80,7 @@ What another person's task answers was not tried: it needs a second account. Dec
 | `search` | by query |
 | `priority`, `labels`, `due` | works |
 | `start` | works: the date, when the task also has a deadline |
-| `assignee`, `children` | not yet: one issue. An assignee costs a request per shared project, sub-tasks one per parent, and completed sub-tasks are not in it |
+| `assignee`, `children` | not yet, one issue filed before step 1. An assignee costs a request per shared project, sub-tasks one per parent, and completed sub-tasks are not in it |
 | `fields` | not yet, the same issue: project and section |
 | `prefixes` | no: a task's id is long and means nothing to people |
 | `links` | no: Todoist does not link tasks to each other |
@@ -89,20 +89,20 @@ What another person's task answers was not tried: it needs a second account. Dec
 ### Shared code
 
 17. No new port, dependency or ENV. What was written for one tracker by name becomes a property of a tracker:
-    - "its id means nothing to people" in the web registry, instead of `caldav` by name in the mini-card, search and the calendar. Without it every Todoist task would be a project of its own in the calendar;
+    - "its id means nothing to people" in the web registry, instead of `caldav` by name in the mini-card, search and the calendar. Reminders and the Gantt's stage, column and move texts, which print the raw key today, use the card's short name too, which also helps CalDAV. Without it every Todoist task would be a project of its own in the calendar;
     - "its query has its own language" in the web registry: the field of such a tab takes anything as a query and offers no JQL.
 18. The texts of the API and MCP that name what each tracker searches by name Todoist too. Usage stats do not count it yet, as CalDAV.
 
 ## Requirements
 
 - The bench passes every core scenario of spec 073 and every `Works` above.
-- When up to 20 tasks were completed since the last turn, all of them read Done in the next one; more take one turn for every 20. None reads "not found" in between.
+- When up to 20 tasks were completed since the last refresh, all of them read Done in the next one; more take one refresh for every 20. None reads "not found" in between.
 - A deleted task reads "not found", a reopened one is open again, a completed recurring one stays open with its next date.
-- A board of 300 open tasks costs two task requests in a turn once names are known.
-- Two boards opened seconds apart both get their cards.
+- A board of 300 open tasks costs two task requests per refresh once names are known.
+- Two boards opened seconds apart both get their cards, and both go on showing changes.
 - One id Todoist refuses, or one failing single request, does not stop the other cards.
 - `today`, `#Work & 7 days` and `search: word` in the Todoist tab are filters, a link is a task.
-- The task id is in no text on the screen.
+- The task id is in no text tiko writes on the screen; a link a person pasted stays as typed.
 - The token is in no answer, no log line and no request to another host.
 
 ## Testing
