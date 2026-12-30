@@ -1,6 +1,7 @@
 """Made-up Linear GraphQL answers for httpx.MockTransport."""
 
 import json
+import re
 
 import httpx
 
@@ -29,6 +30,11 @@ def issue(identifier: str, **fields) -> dict:
     } | fields
 
 
+def asked(issue: dict, query: str) -> dict:
+    """The issue with only the fields the query names, as GraphQL answers."""
+    return {name: value for name, value in issue.items() if re.search(rf"\b{name}\b", query)}
+
+
 class FakeLinear:
     """Answers the queries tiko sends for one workspace, to requests with `keys`."""
 
@@ -37,6 +43,8 @@ class FakeLinear:
         # An old identifier of an issue that moved to another team: Linear still opens it.
         self.moved: dict[str, str] = {}
         self.keys = {KEY}
+        # The issues a key sees when it does not see them all.
+        self.visible: dict[str, set[str]] = {}
         self.headers: dict[str, str] = {}
         self.status: int | None = None
         self.requests: list[httpx.Request] = []
@@ -50,9 +58,11 @@ class FakeLinear:
         self.teams = ["ENG"]
         self.team_page = 250
 
-    def _page(self, ids: list[str], variables: dict) -> dict:
+    def _page(self, ids: list[str], variables: dict, issues: dict[str, dict]) -> dict:
         first = variables.get("first") or 50
-        nodes = [self.issues[i] for i in ids if i in self.issues]
+        title = (variables.get("filter") or {}).get("title") or {}
+        words = title.get("containsIgnoreCase", "").lower()
+        nodes = [issues[i] for i in ids if i in issues and words in self.issues[i]["title"].lower()]
         return {"nodes": nodes[:first], "pageInfo": {"hasNextPage": len(nodes) > first}}
 
     def _answer(self, body: dict, status: int = 200) -> httpx.Response:
@@ -70,6 +80,8 @@ class FakeLinear:
             return httpx.Response(401, json={"errors": [error]})
         body = json.loads(request.content)
         query, variables = body["query"], body.get("variables") or {}
+        sees = self.visible.get(request.headers["authorization"], set(self.issues))
+        issues = {i: asked(found, query) for i, found in self.issues.items() if i in sees}
         if "viewer" in query:
             org = {"name": "Acme", "urlKey": WORKSPACE, "previousUrlKeys": ["acme-old"]}
             return self._answer({"data": {"viewer": {"name": "Ada Lovelace"}, "organization": org}})
@@ -88,7 +100,9 @@ class FakeLinear:
                     "extensions": {"code": "INPUT_ERROR"},
                 }
                 return self._answer({"errors": [error], "data": None})
-            return self._answer({"data": {"customView": {"issues": self._page(ids, variables)}}})
+            return self._answer(
+                {"data": {"customView": {"issues": self._page(ids, variables, issues)}}}
+            )
         if "filter: $filter" in query:
             self.filters.append(variables["filter"])
             if self.reject_filter:
@@ -97,7 +111,7 @@ class FakeLinear:
                     "extensions": {"code": "INVALID_INPUT"},
                 }
                 return self._answer({"errors": [error], "data": None})
-            return self._answer({"data": {"issues": self._page(list(self.issues), variables)}})
+            return self._answer({"data": {"issues": self._page(list(issues), variables, issues)}})
         if "workflowStates(" in query or "projects(" in query or "issueLabels(" in query:
             names = {
                 "workflowStates": ["In Progress", "In Review"],
@@ -117,9 +131,7 @@ class FakeLinear:
         if "issues(" in query and "parent: {id:" in query:
             wanted = set(variables["ids"])
             found = [
-                i
-                for i in self.issues.values()
-                if (i.get("parent") or {}).get("identifier") in wanted
+                i for i in issues.values() if (i.get("parent") or {}).get("identifier") in wanted
             ]
             # The cursor is just where the next page starts.
             start = int(variables.get("after") or 0)
@@ -128,11 +140,11 @@ class FakeLinear:
             page = {"nodes": found[start:end], "pageInfo": info}
             return self._answer({"data": {"issues": page}})
         if "issues(" in query:
-            found = [self.issues[i] for i in variables["ids"] if i in self.issues]
+            found = [issues[i] for i in variables["ids"] if i in issues]
             return self._answer({"data": {"issues": {"nodes": found}}})
         wanted = self.moved.get(variables["id"], variables["id"])
-        if wanted in self.issues:
-            return self._answer({"data": {"issue": self.issues[wanted]}})
+        if wanted in issues:
+            return self._answer({"data": {"issue": issues[wanted]}})
         error = {
             "message": "Entity not found: Issue",
             "extensions": {"code": "INPUT_ERROR", "statusCode": 400},
