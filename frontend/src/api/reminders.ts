@@ -11,7 +11,12 @@ const reminderSchema = z.object({
   snoozed_until: z.string().nullable(),
   repeat: z.enum(['daily', 'weekdays', 'weekly']).nullable(),
   watch: z
-    .object({ key: z.string(), status: z.string(), changedTo: z.string().nullish() })
+    .object({
+      key: z.string(),
+      source: z.string().nullish(),
+      status: z.string(),
+      changedTo: z.string().nullish(),
+    })
     .nullable(),
   holder: z.object({ type: z.string(), data: z.record(z.string(), z.string()) }).nullable(),
 })

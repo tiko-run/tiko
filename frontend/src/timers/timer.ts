@@ -1,3 +1,4 @@
+import { isOpaqueKey } from '@/sources/registry'
 import type { Task } from '@/api/tasks'
 import type { TaskLink } from '@/canvas/tasks-context'
 import type { TimerData, TimerRepeat } from '@/canvas/types'
@@ -81,9 +82,10 @@ export function waitsForStatus(nodes: { type?: string; data: unknown }[]) {
 
 /** What a status timer waits for or saw. */
 export function describeWatch(watch: NonNullable<TimerData['watch']>) {
+  const opaque = isOpaqueKey(watch.source)
   return watch.changedTo
-    ? `${watch.key} moved to ${watch.changedTo}`
-    : `when ${watch.key} leaves ${watch.status}`
+    ? `${opaque ? 'The task' : watch.key} moved to ${watch.changedTo}`
+    : `when ${opaque ? 'the task' : watch.key} leaves ${watch.status}`
 }
 
 /** The first time of the series after now, counting from the set time. */

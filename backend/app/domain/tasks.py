@@ -30,6 +30,16 @@ _LINEAR_LINK_RE = re.compile(
     rf"^https?://linear\.app/({_WORKSPACE})/issue/({_IDENTIFIER})(?:[/?#].*)?$", re.IGNORECASE
 )
 
+TODOIST = "todoist"
+_TODOIST_ID = r"[0-9A-Za-z]{16}"
+# The task's name may stand before its id: `/app/task/buy-milk-6X7rM8997g3RQmvh`.
+_TODOIST_LINK_RE = re.compile(
+    rf"^https?://(?:app\.)?todoist\.com/app/task/(?:[^/?#]*-)?({_TODOIST_ID})(?:[/?#].*)?$"
+)
+
+# A Todoist link carries the task's name, percent-encoded.
+MAX_REF = 4000
+
 SOURCE_PATTERN = r"^[a-z][a-z0-9_]{0,39}$"
 
 StatusCategory = Literal["new", "indeterminate", "done"]
@@ -143,6 +153,20 @@ def linear_key(ref: str) -> str | None:
 def linear_url(key: str) -> str:
     workspace, _, identifier = key.partition("/")
     return f"https://linear.app/{workspace}/issue/{identifier}"
+
+
+def valid_todoist_id(key: str) -> bool:
+    return re.fullmatch(_TODOIST_ID, key) is not None
+
+
+def todoist_key(ref: str) -> str | None:
+    """The id in a link to a Todoist task; None for anything else."""
+    match = _TODOIST_LINK_RE.match(ref.strip())
+    return match.group(1) if match else None
+
+
+def todoist_url(key: str) -> str:
+    return f"https://app.todoist.com/app/task/{key}"
 
 
 def now_iso() -> str:

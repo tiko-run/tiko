@@ -585,7 +585,13 @@ def test_my_github_token(team, private):
         "base_url": None,
         "kind": None,
         "email": None,
-        "tokens": {"jira": "none", "caldav": "none", "github": "set", "linear": "none"},
+        "tokens": {
+            "jira": "none",
+            "caldav": "none",
+            "github": "set",
+            "linear": "none",
+            "todoist": "none",
+        },
         "connected_as": saved.json()["connected_as"],
     }
     assert saved.json()["connected_as"]

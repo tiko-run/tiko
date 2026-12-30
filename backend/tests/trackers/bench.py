@@ -268,6 +268,9 @@ class Bench:
         texts = [r.text for r in self.responses]
         texts += [value for r in self.responses for value in r.headers.values()]
         texts += self.log.lines
+        # Nor does the log keep what a person searched for or the title of a task.
+        words = re.compile(r"\W+|%20".join(SECRET.split()))
+        assert not [line for line in self.log.lines if words.search(line)], "a title is in the log"
         for login in self.logins():
             for secret in (login.secret, login.header.rpartition(" ")[2]):
                 assert not [t for t in texts if secret in t], "a credential got out"

@@ -176,6 +176,7 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 |---|---|
 | `jira` | JQL |
 | `linear` | The JQL of [Linear queries](../linear/#many-issues-by-a-query), or a saved view link. Linear gives no count past one page: then `total` counts what came back and `more` is true |
+| `todoist` | A [Todoist filter](../todoist/#many-tasks-by-a-filter), without a comma. Open tasks only, with no count past one page, as for Linear. In the next release |
 | `caldav` | Words of the title |
 | `demo` | Quoted words, as the card tool does |
 

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Put your own plans next to your team's work: connect **Todoist** with your API token in Settings → Connections, then paste a link or add a whole week with a filter like `#Work & 7 days`. Cards turn to Done by themselves, and tiko never changes your tasks. API v1 and AI agents read them too. See [Todoist](https://docs.tiko.run/todoist/).
 - Your reminders reach you on any board: one that goes off rings on whatever page of tiko you have open, once however many tabs there are, with a note that opens its board. Reminders on a task's status work while their board is closed too. What went off while tiko was closed waits on Home without a sound. See [Reminders](https://docs.tiko.run/focus-and-reminders/#when-it-goes-off).
 - Put a reminder off to when you can act on it: **Later…** offers this evening, tomorrow morning, next week, or any day and time you pick, on Home and on the board. See [Reminders](https://docs.tiko.run/focus-and-reminders/#when-it-goes-off).
 - See what you asked to be reminded of without opening every board: Home lists your reminders that went off and those due later today, from all your boards, and a click opens the board at the reminder. Finish one, put it off or clear a whole board's at once right there, with an **Undo**. On a shared board only the ones you set are yours; those set before this version go to the board's owner. See [Home](https://docs.tiko.run/home/#needs-attention).
@@ -36,6 +37,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.
+- What you search for in a tracker no longer appears in the server's log.
 
 ## [2026.12.3] - 2026-12-25
 

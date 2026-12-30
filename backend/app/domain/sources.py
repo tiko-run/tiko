@@ -21,6 +21,7 @@ from app.domain.tasks import (
     KEY_RE,
     LINEAR,
     LINEAR_KEY_RE,
+    TODOIST,
     NotConnected,
     Task,
     github_key,
@@ -28,6 +29,9 @@ from app.domain.tasks import (
     linear_key,
     linear_url,
     parse_ref,
+    todoist_key,
+    todoist_url,
+    valid_todoist_id,
     valid_uid,
 )
 
@@ -206,6 +210,32 @@ SOURCES: dict[str, Source] = {
                 links=NotYet(490),
                 fields=NotYet(491),
                 guests=No("Reading Linear takes a personal key, and a guest has none."),
+            ),
+        ),
+        Source(
+            id=TODOIST,
+            name="Todoist",
+            valid=valid_todoist_id,
+            own_ref=todoist_key,
+            guest_link=lambda key, _: todoist_url(key),
+            credential=TODOIST,
+            token_url="https://api.todoist.com",
+            usage=None,
+            readable_key=False,
+            support=Support(
+                search=Search(by="query"),
+                prefixes=No("A task's id is long and means nothing to people."),
+                assignee=NotYet(500),
+                priority=Works(),
+                labels=Works(),
+                start=Works(
+                    "The task's date, when a deadline follows it. A repeating task has no start."
+                ),
+                due=Works("The deadline; without one, or when the task repeats, its date."),
+                children=NotYet(500),
+                links=No("Todoist does not link tasks to each other."),
+                fields=NotYet(500),
+                guests=No("Reading Todoist takes a personal token, and a guest has none."),
             ),
         ),
     )

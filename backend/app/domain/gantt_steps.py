@@ -25,6 +25,7 @@ from app.domain.modules.gantt import (
     Title,
     Value,
 )
+from app.domain.tasks import MAX_REF
 
 # `date` is also a step's field: a milestone's day.
 date_ = date
@@ -121,7 +122,7 @@ class Step(BaseModel):
     id: ItemId | None = None
     title: Title | None = None
     # A task by key or link; the route resolves it to `Resolved` before the plan.
-    task: str | None = Field(default=None, max_length=500)
+    task: str | None = Field(default=None, max_length=MAX_REF)
     parent: str | None = Field(default=None, max_length=40)
     # A sibling to land after; null for first under the parent, left out for last.
     after: str | None = Field(default=None, max_length=40)

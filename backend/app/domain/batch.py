@@ -40,6 +40,7 @@ from app.domain.gantt_move import GanttMove, MoveResult, move_rows
 from app.domain.live import held, out_of_sight, repaired
 from app.domain.marks import read_marks
 from app.domain.modules import validate_module
+from app.domain.tasks import MAX_REF
 
 Stored = dict[str, dict[str, Any]]
 
@@ -209,7 +210,7 @@ class NewElement(_Styled):
     color: str | None = Field(default=None, max_length=20)
     shape: ShapeKind | None = None
     # A card: a key or a link, as the card tool takes it.
-    ref: str | None = Field(default=None, max_length=500)
+    ref: str | None = Field(default=None, max_length=MAX_REF)
     from_: str | None = Field(default=None, alias="from", max_length=100)
     to: str | None = Field(default=None, max_length=100)
     # An arrow's words; empty or left out for none.

@@ -50,6 +50,7 @@
       "id": "jira",
       "name": "Jira",
       "connects": true,
+      "readable_key": true,
       "support": {
         "search": {
           "answer": "works",
@@ -102,6 +103,7 @@
       "id": "demo",
       "name": "the demo tracker",
       "connects": false,
+      "readable_key": true,
       "support": {
         "search": {
           "answer": "works",
@@ -154,6 +156,7 @@
       "id": "caldav",
       "name": "CalDAV",
       "connects": true,
+      "readable_key": false,
       "support": {
         "search": {
           "answer": "works",
@@ -206,6 +209,7 @@
       "id": "github",
       "name": "GitHub",
       "connects": true,
+      "readable_key": true,
       "support": {
         "search": {
           "answer": "not_yet",
@@ -257,6 +261,7 @@
       "id": "linear",
       "name": "Linear",
       "connects": true,
+      "readable_key": true,
       "support": {
         "search": {
           "answer": "works",
@@ -302,6 +307,59 @@
         "guests": {
           "answer": "no",
           "text": "Reading Linear takes a personal key, and a guest has none."
+        }
+      }
+    },
+    {
+      "id": "todoist",
+      "name": "Todoist",
+      "connects": true,
+      "readable_key": false,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "query"
+        },
+        "prefixes": {
+          "answer": "no",
+          "text": "A task's id is long and means nothing to people."
+        },
+        "assignee": {
+          "answer": "not_yet",
+          "issue": 500
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "works",
+          "text": ""
+        },
+        "start": {
+          "answer": "works",
+          "text": "The task's date, when a deadline follows it. A repeating task has no start."
+        },
+        "due": {
+          "answer": "works",
+          "text": "The deadline; without one, or when the task repeats, its date."
+        },
+        "children": {
+          "answer": "not_yet",
+          "issue": 500
+        },
+        "links": {
+          "answer": "no",
+          "text": "Todoist does not link tasks to each other."
+        },
+        "fields": {
+          "answer": "not_yet",
+          "issue": 500
+        },
+        "guests": {
+          "answer": "no",
+          "text": "Reading Todoist takes a personal token, and a guest has none."
         }
       }
     }

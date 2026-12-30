@@ -12,6 +12,7 @@ from socketserver import ThreadingMixIn
 from typing import Any
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
+import httpx
 from fastapi import Request, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -206,6 +207,18 @@ class _HidePublicLinks(logging.Filter):
         return True
 
 
+class _HideQueries(logging.Filter):
+    """httpx logs the address of every request. What follows `?` may be what a person searches
+    for in their tracker."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                a.copy_with(query=None) if isinstance(a, httpx.URL) else a for a in record.args
+            )
+        return True
+
+
 def setup_logging(level: str) -> None:
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
@@ -215,6 +228,9 @@ def setup_logging(level: str) -> None:
     errors = logging.getLogger("uvicorn.error")
     if not any(isinstance(known, _HidePublicLinks) for known in errors.filters):
         errors.addFilter(_HidePublicLinks())
+    outgoing = logging.getLogger("httpx")
+    if not any(isinstance(known, _HideQueries) for known in outgoing.filters):
+        outgoing.addFilter(_HideQueries())
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):

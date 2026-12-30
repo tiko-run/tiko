@@ -35,6 +35,7 @@ from app.adapters.tasks.jira_cloud import JiraCloudProvider
 from app.adapters.tasks.jira_dc import JiraDateFields, JiraDcProvider, JiraPrefixes
 from app.adapters.tasks.jira_kind import find_kind
 from app.adapters.tasks.linear import LinearReaders
+from app.adapters.tasks.todoist import TodoistReaders
 from app.adapters.updater.http import HttpUpdater, ensure_token
 from app.api import mcp, v1
 from app.api.errors import register_error_handlers
@@ -72,7 +73,7 @@ from app.domain.settings import (
     normalize_base_url,
 )
 from app.domain.stickers import Stickers
-from app.domain.tasks import GITHUB, LINEAR
+from app.domain.tasks import GITHUB, LINEAR, TODOIST
 from app.domain.updates import OneClickUpdate, UpdateService
 from app.domain.upgrade import adopt_orphans, bootstrap_admin
 from app.domain.usage import Deploy, HostOs, Privacy
@@ -183,6 +184,7 @@ def create_app(
     github_transport: httpx.BaseTransport | None = None,
     caldav_transport: httpx.BaseTransport | None = None,
     linear_transport: httpx.BaseTransport | None = None,
+    todoist_transport: httpx.BaseTransport | None = None,
     caldav_resolver: Resolver | None = None,
     release_feed: ReleaseFeed | None = None,
     updater: Updater | None = None,
@@ -496,10 +498,16 @@ def create_app(
         timeout=httpx.Timeout(15.0, connect=5.0), transport=linear_transport
     )
     app.state.linear_readers = LinearReaders(linear_client, clock)
+    # Nor does Todoist: the token may do everything with the account.
+    todoist_client = httpx.Client(
+        timeout=httpx.Timeout(15.0, connect=5.0), transport=todoist_transport
+    )
+    app.state.todoist_readers = TodoistReaders(todoist_client, clock)
     # Who a token signs in as, asked before it is stored; by tracker.
     app.state.token_checks = {
         GITHUB: app.state.github_readers.login,
         LINEAR: app.state.linear_readers.login,
+        TODOIST: app.state.todoist_readers.login,
     }
     # The reader of public repositories: guests and people without a token of their own.
     app.state.github = app.state.github_readers.shared

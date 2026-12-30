@@ -6,13 +6,14 @@ import { afterEach, expect, test, vi } from 'vitest'
 import sheets from '../../../docs/guide/src/data/trackers.json?raw'
 import { CardSources } from '@/canvas/Toolbar'
 import { MyTracker } from '@/settings/sections/MyTracker'
-import { isKnownSource, prefixNoun, sourceLabel, sourceMark } from '@/sources/registry'
+import { isKnownSource, isOpaqueKey, prefixNoun, sourceLabel, sourceMark } from '@/sources/registry'
 
 type Answer = { answer: string; by?: string }
 type Tracker = {
   id: string
   name: string
   connects: boolean
+  readable_key: boolean
   support: { search: Answer; prefixes: Answer }
 }
 
@@ -51,9 +52,10 @@ const me = {
 }
 
 test('the web app knows every tracker by the name of its support sheet', () => {
-  for (const { id, name, support } of trackers) {
+  for (const { id, name, support, readable_key } of trackers) {
     expect(isKnownSource(id), `${id} is missing in sources/registry.ts`).toBe(true)
     expect(sourceMark(id)?.name).toBe(name)
+    expect(isOpaqueKey(id), `whether the key of ${id} may be shown`).toBe(!readable_key)
     const by = works(support.search) ? support.search.by : undefined
     expect(sourceMark(id)?.search?.by, `how ${id} is searched`).toBe(by)
     if (id !== 'demo') expect(prefixNoun(id) !== 'a prefix', id).toBe(works(support.prefixes))

@@ -156,7 +156,10 @@ def test_what_is_listed_and_in_what_order(world):
     assert [r["id"] for r in listed["fired"]] == ["new", "old"]
     assert [r["id"] for r in listed["today"]] == ["soon", "put-off", "later"]
     assert (listed["fired_total"], listed["today_total"], listed["watching"]) == (2, 3, 1)
-    assert listed["fired"][0]["holder"] == {"type": "task_card", "data": {"key": "DEMO-1"}}
+    assert listed["fired"][0]["holder"] == {
+        "type": "task_card",
+        "data": {"key": "DEMO-1", "source": "demo"},
+    }
     assert listed["fired"][0]["board"] == {"id": board_id, "name": "Team board"}
     # To the fraction: an action names the moment it saw.
     at = datetime.fromisoformat(listed["fired"][0]["due_at"])

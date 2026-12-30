@@ -23,7 +23,7 @@ import { Fold, Group, Item, Panel, SectionHeader } from '@/settings/sections/Sec
 import { openSettings } from '@/settings/store'
 import { didOnboarding } from '@/onboarding/done'
 import { SourceMark } from '@/sources/SourceMark'
-import { PREFIX_SOURCES, TOKEN_SOURCES, sourceLabel } from '@/sources/registry'
+import { PREFIX_SOURCES, TOKEN_SOURCES, sourceLabel, sourceMark } from '@/sources/registry'
 
 const ATLASSIAN_TOKENS = 'https://id.atlassian.com/manage-profile/security/api-tokens'
 
@@ -64,7 +64,7 @@ function SourceTokenForm({ tracker, source }: { tracker: Tracker; source: TokenS
     onSuccess: (next) => {
       setToken('')
       changed(next)
-      toast.success('Token saved')
+      toast.success(next.connected_as ? `Connected as ${next.connected_as}` : 'Token saved')
     },
   })
   const remove = useMutation({
@@ -307,6 +307,7 @@ export function MyTracker({ me }: { me: Me }) {
     onOpen: (next: boolean) => setOpen(next ? id : null),
     label: set ? 'Manage' : 'Connect',
     mark: <SourceMark source={id} />,
+    markAlone: sourceMark(id)?.markAlone,
   })
   const connected = (state: string | undefined) => (state === 'set' ? 'Connected' : undefined)
   return (

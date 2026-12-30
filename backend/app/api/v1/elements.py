@@ -1,6 +1,7 @@
 import re
 import uuid
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, date, datetime
 from typing import Literal
 
@@ -67,14 +68,15 @@ from app.domain.gantt_steps import (
     Resolved,
     Step,
 )
-from app.domain.ports import KnowsRelations
+from app.domain.ports import KnowsRelations, TaskProvider
 from app.domain.related_tasks import find_related
 from app.domain.sources import SOURCES, route_ref, valid_key
 from app.domain.tasks import Task, task_ref
 
 router = APIRouter(prefix="/boards", tags=["writing"], dependencies=[Depends(write_budget)])
 
-# A card named by its tracker outright: CalDAV tasks have neither a short key nor a link.
+# A card named by its tracker outright: CalDAV tasks have neither a short key nor a link, and a
+# Todoist id means nothing by itself.
 _EXPLICIT = re.compile(rf"^({'|'.join(SOURCES)}):(.+)$")
 _RANK = {"new": 0, "indeterminate": 1, "done": 2}
 
@@ -672,7 +674,7 @@ def _tasks(
     polled: dict[tuple[str, str], Task] = {}
     for source in {card.source for card in cards}:
         keys = sorted({c.key for c in cards if c.source == source})
-        tasks = {task.key: task for task in providers[source].poll(keys)}
+        tasks = _read(providers[source], keys)
         missing = [k for k in keys if k not in tasks or tasks[k].state == "not_found"]
         if missing:
             where = ""
@@ -686,6 +688,18 @@ def _tasks(
         snapshots.put_many(list(tasks.values()))
         polled |= {(source, k): t for k, t in tasks.items()}
     return [(card, polled[(card.source, card.key)]) for card in cards]
+
+
+def _read(provider: TaskProvider, keys: list[str]) -> dict[str, Task]:
+    """The tasks by key. A tracker that paces itself leaves out what it has not read yet: that is
+    not a missing task, so it is asked for by itself; a missing one stays out."""
+    tasks = {task.key: task for task in provider.poll(keys)}
+    for key in keys:
+        if key not in tasks:
+            with suppress(TaskNotFound):
+                # Under the key asked for, whatever the tracker calls it now.
+                tasks[key] = provider.resolve(key).model_copy(update={"key": key})
+    return tasks
 
 
 def _not_past(moments: list[datetime | None]) -> None:
@@ -745,7 +759,7 @@ def _status_now(source: str, key: str, request: Request) -> str:
     provider = deps.providers(request).get(source)
     if provider is None:
         raise InvalidRef(f"This tiko does not read {source}; give status.")
-    found = [t for t in provider.poll([key]) if t.state == "ok"]
+    found = [t for t in _read(provider, [key]).values() if t.state == "ok"]
     if not found:
         raise TaskNotFound(f"{source} has no task {key} that you can read.")
     deps.snapshots(request).put_many(found)
