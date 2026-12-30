@@ -73,6 +73,8 @@ export function createLiveView(store: Store) {
   let layers: {
     board: HTMLElement
     frame: HTMLElement | null
+    /** Where the frame is on the board: xyflow puts it after the place of the board itself. */
+    framed: string
     dots: SVGPatternElement | null
   } | null = null
   let picked: { nodes: AppNode[] | null; any: boolean } = { nodes: null, any: false }
@@ -105,13 +107,15 @@ export function createLiveView(store: Store) {
       const root = store.getState().domNode
       const board = root?.querySelector<HTMLElement>('.react-flow__viewport')
       if (!board) return flush()
+      const frame = root?.querySelector<HTMLElement>('.react-flow__nodesselection') ?? null
       layers = {
         board,
-        frame: root?.querySelector<HTMLElement>('.react-flow__nodesselection') ?? null,
+        frame,
+        framed: /scale\([^)]*\)(.*)$/.exec(frame?.style.transform ?? '')?.[1] ?? '',
         dots: root?.querySelector('.react-flow__background pattern') ?? null,
       }
     }
-    const { board, frame, dots } = layers
+    const { board, frame, framed, dots } = layers
     // Not under a hand that drags the board: the press belongs to what it is on.
     if (!store.getState().paneDragging) {
       shield.style.pointerEvents = 'auto'
@@ -120,7 +124,7 @@ export function createLiveView(store: Store) {
     }
     const [x, y, zoom] = view
     board.style.transform = `translate(${x}px,${y}px) scale(${zoom})`
-    if (frame) frame.style.transform = board.style.transform
+    if (frame) frame.style.transform = board.style.transform + framed
     if (!dots) return
     if (PAINTED) {
       // The grid of 16 (Canvas.tsx), the way xyflow draws it.
