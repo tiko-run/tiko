@@ -38,7 +38,7 @@
 7. **Overdue is never hidden.** When a day has more tasks than fit, overdue ones take the first places, then those that end soonest, and the rest are behind "+N", which opens the day.
 8. **Trackers and projects can be switched off.** A list under "Projects" shows each tracker with its projects and how many tasks each has. A project is what the key already says: a Jira project, a GitHub repository, a Linear team. CalDAV is one line without its lists: what is switched off is saved on a shared board, and the name of a personal list must not end up there. Done tasks have a switch of their own.
 9. **Tasks without dates are offered where a day is picked**. The form that opens on a day lists them under the field, and one click puts a task on that day. There is no separate list. "Projects" says how many tasks are not shown for want of dates.
-10. **Settings and position.** The view, own dates, "Only on the due day" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day or a month opened by a click: it covers the kept view until Back or another view. On a view-only board a person can change the settings and the position for themselves, not the tasks or their days. My day keeps its settings with the person's account, so another computer shows the same.
+10. **Settings and position.** The view, own dates, "Only on the due day" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day or a month opened by a click: it covers the kept view until Back or another view. On a view-only board a person can change the settings and the position for themselves, not the tasks or their days. My day keeps its settings with the person's account: closing it, reloading the page or another computer changes nothing in the view, own dates and what is switched off. The day or week that was open is there again when My day is opened again in the same tab; a reload or a new day starts from today.
 11. **Controls stand still.** Changing the view, the date or a filter never moves or resizes a control. One that does nothing in a view is dimmed in place.
 12. **My day is a sheet from the bottom**, 74% of the window high, over the dimmed board, and on Home. `D`, a button or a command opens it when no dialog and no expanded module is open; `D`, Esc or a click outside closes it while it is the top layer.
 13. **My day has three widgets to start with**, in one layout for everybody.
@@ -46,7 +46,7 @@
     - Needs attention on the left: my reminders that went off (spec 074), then overdue, then due within two days and not started.
     - The calendar, opening on this week.
     - "Show on board" on a task's mini-card moves to its card when the open board has it.
-14. **My day asks the trackers only while it is open**, at the instance's refresh interval, with the back-off cards already use. A failing tracker leaves the others alone and is named in the panel. Above the limit of tasks per tracker the panel says that more exist.
+14. **My day asks the trackers only while it is open**, at the instance's refresh interval, with the back-off cards already use. A failing tracker leaves the others alone. One place in the header says so: a single one by name, more of them by their number, and a click lists each with what went wrong, how old its tasks are and what helps, such as connecting it again. Above the limit of tasks per tracker the panel says that more exist.
 15. **Room for what comes next, nothing built for it.** The calendar places what it draws by its days alone, so meetings can stand next to tasks later; for now it draws only tasks. The week and day views leave their top part to whole-day items, so hours can go under them when meetings arrive.
 16. **My day is built to grow into the place where a person sees how things stand.** More widgets come later, so the frame is right from the start: a widget is declared in one registry and knows nothing of the others, of the sheet or of where it stands; the layout is data; widgets share one answer instead of each asking. The same content can open on a full page without a change to any widget. [contracts/my-day.md](contracts/my-day.md) is what a new widget has to answer.
 17. **The frame has only what the three widgets use.** No moving, hiding or adding of widgets, no full page, no widgets from others. The layout is not stored while nobody can change it.
@@ -102,8 +102,11 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 5. **Given** no tracker connected, **Then** My day says so and links to Settings → My tracker.
 6. **Given** My day is closed, **Then** it sends no requests.
 7. **Given** a guest of a public link, **Then** there is no My day.
-8. **Given** a view picked in My day's calendar, **When** the person signs in on another computer, **Then** My day opens in that view.
-9. **Given** one widget fails, **Then** the other two work and its cell says so.
+8. **Given** a view, own dates and a project switched off, **When** My day is closed and opened again, **Then** all of it is as it was left, with no moment of the defaults.
+9. **Given** three trackers that do not answer, **Then** the header says three, and a click lists each with its reason and the age of its tasks.
+10. **Given** `D` pressed again while My day is still opening, **Then** it turns back from where it is, without a jump.
+11. **Given** a view picked in My day's calendar, **When** the person signs in on another computer, **Then** My day opens in that view.
+12. **Given** one widget fails, **Then** the other two work and its cell says so.
 
 ### Edge Cases
 
