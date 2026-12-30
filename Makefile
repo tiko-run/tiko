@@ -1,4 +1,4 @@
-.PHONY: help up down backup logs dev-db dev-api dev-web test lint fmt check openapi smoke release clean-clone render-validate audit licenses
+.PHONY: help up down backup logs dev-db dev-api dev-web test lint fmt check openapi trackers smoke release clean-clone render-validate audit licenses
 
 # The ports of this checkout's stack: a worktree set up by scripts/worktree-setup.sh has its own.
 # Digits only: Compose also takes a quoted value and a comment after it.
@@ -58,6 +58,11 @@ openapi:  ## write the API v1 schema for the guide's reference to docs/guide/ope
 	cd backend && PYTHONPATH=. uv run -q python ../scripts/openapi.py > ../docs/guide/openapi.json.tmp \
 		&& mv ../docs/guide/openapi.json.tmp ../docs/guide/openapi.json \
 		|| { rm -f ../docs/guide/openapi.json.tmp; exit 1; }
+
+trackers:  ## write what works with each tracker for the guide's table to docs/guide/src/data/trackers.json
+	cd backend && PYTHONPATH=. uv run -q python ../scripts/trackers.py > ../docs/guide/src/data/trackers.json.tmp \
+		&& mv ../docs/guide/src/data/trackers.json.tmp ../docs/guide/src/data/trackers.json \
+		|| { rm -f ../docs/guide/src/data/trackers.json.tmp; exit 1; }
 
 smoke:  ## main scenario against a running stack (make up first)
 	docker compose exec -T -e SMOKE_PASSWORD -e SMOKE_FIRST_PASSWORD api python - < scripts/smoke.py

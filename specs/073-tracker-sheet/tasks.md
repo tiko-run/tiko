@@ -32,8 +32,8 @@ One branch, `feat/tracker-sheet`, one PR.
 
 ## Phase 3: Step `tracker-guide`
 
-- [ ] T015 `make trackers`, the JSON and its freshness test
-- [ ] T016 Table and checklist on the Task trackers page, seen in light and dark, at 390px and wide
-- [ ] T017 Card tool tabs and prefix choices from the registry; the registry test
-- [ ] T018 Card tool and Connections looked at in a browser, before and after
-- [ ] T019 `make check`, `make smoke`, the web image builds, the reviewer subagent on the diff, PR
+- [x] T015 `make trackers`, the JSON and its freshness test
+- [x] T016 Table and checklist on the Task trackers page, seen in light and dark, at 390px and wide
+- [x] T017 Card tool tabs and prefix choices from the registry; the registry test
+- [x] T018 Card tool and Connections looked at in a browser, before and after
+- [x] T019 `make check`, `make smoke`, the web image builds, the reviewer subagent on the diff, PR
