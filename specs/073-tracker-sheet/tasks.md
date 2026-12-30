@@ -21,14 +21,14 @@ One branch, `feat/tracker-sheet`, one PR.
 
 ## Phase 2: Step `tracker-contract`
 
-- [ ] T007 `clock` in `create_app`; `Bench` base and the demo bench, core scenarios running on it
-- [ ] T008 [P] Jira Data Center and Cloud benches; labels, requested fields only, agreed queries and a second Cloud login in the fakes
-- [ ] T009 [P] GitHub bench; a private repository for the guest scenario, a redirect test for its client
-- [ ] T010 [P] Linear bench; relations, requested fields only, the agreed filter and access per key in the fake
-- [ ] T011 [P] CalDAV bench; an attendee, a second user, error and rate limit answers in the fake
-- [ ] T012 Capability scenarios, one per field of `Support`; the absent side for `NotYet` and `No`, tested on a made-up sheet too; every provider method is named by a port
-- [ ] T013 Fix or file what the suite finds; remove tests it repeats
-- [ ] T014 Proof: break one capability, one `NotYet`, one port and, per bench, one requested field by hand, show each fails, put them back
+- [x] T007 `clock` in `create_app`; `Bench` base and the demo bench, core scenarios running on it
+- [x] T008 [P] Jira Data Center and Cloud benches; labels, requested fields only, agreed queries and a second Cloud login in the fakes
+- [x] T009 [P] GitHub bench; a private repository for the guest scenario, a redirect test for its client
+- [x] T010 [P] Linear bench; relations, requested fields only, the agreed filter and access per key in the fake
+- [x] T011 [P] CalDAV bench; an attendee and a second user in the fake
+- [x] T012 Capability scenarios, one per field of `Support`; the absent side for `NotYet` and `No`, tested on a made-up sheet too; every provider method is named by a port
+- [x] T013 Fix or file what the suite finds; remove tests it repeats
+- [x] T014 Proof: break one capability, one `NotYet`, one port and, per bench, one requested field by hand, show each fails, put them back
 
 ## Phase 3: Step `tracker-guide`
 

@@ -32,9 +32,11 @@ The list the MCP tool offers and `openapi.json` must come out byte for byte the 
 ## Contract suite, `backend/tests/trackers/`
 
 - `bench.py`: the `Bench` base and its switches (spec Decision 11).
-- One file per bench: `jira_dc.py`, `jira_cloud.py`, `github.py`, `linear.py`, `caldav.py`, `demo.py`. Each builds the app through `create_app` with a fake transport and two signed-in people, each with a valid credential, and connects them through the real settings routes.
-- `test_core.py` and `test_capabilities.py`, parametrized over the benches. `BENCHES` must cover every id in `SOURCES`, `jira` twice.
-- Every public method of a provider from `deps.providers` is named by a port or listed with a reason.
+- One file per tracker: `jira.py` with both benches, `github.py`, `linear.py`, `caldav.py`, `demo.py`. Each builds the app through `create_app` with a fake transport and two signed-in people, each with a valid credential, and connects them through the real settings routes.
+- `test_core.py` and `test_capabilities.py`, parametrized over the benches. `BENCHES` in `benches.py` must cover every id in `SOURCES`, `jira` twice.
+- Every public method of a provider from `deps.providers` is named by a port or listed with a reason. A port of one tracker names methods for that tracker only: `set_status` of the demo must not cover for `set_status` of Linear.
+- Rate limit, error, no network and a refused credential are switches of the bench, in front of every fake. Read calls, hosts and leaks are checked after every scenario, not in one of their own.
+- No route looks up a CalDAV task by its id, so there the lookup asks the reader the request gets.
 - Capability scenarios are registered by field name; a field of `Support` without one fails.
 - **Reading through the app.** A request's providers come from `deps.providers`, wrappers included. The bench reaches them by HTTP where a route exists (`/api/tasks/resolve`, board refresh, `/api/v1` search and relations, the planning field list, the public board) and asserts on JSON. Dates, priority and labels are read from `/api/tasks/*` and the board refresh: v1 search does not carry them. The absent side of `search` calls the provider itself (spec Decision 6).
 - **Clock.** `create_app` gives readers no clock. It gains one optional `clock` argument, passed to the GitHub, Linear and CalDAV readers; `settle()` moves it. Benches refresh through the board route, which has no cache window; the window of v1 compares real time and stays with its own tests. Jira's caches of fields, vocabulary and prefixes run on real time too: a bench does not change those within a test. One step of `settle()` stays under the hour after which an idle reader is dropped.
@@ -42,8 +44,8 @@ The list the MCP tool offers and `openapi.json` must come out byte for byte the 
   - Jira, both: labels; only the requested `fields`; one query that finds a task and one that finds none; Cloud takes a second login.
   - GitHub: nothing for sub-issues, dependencies and field values, which have endpoints of their own (#488, #489).
   - Linear: relations; only the fields named in the query; the agreed filter applied; issues only one key can see.
-  - CalDAV: an attendee; a second user; rate limit and error answers.
-  - All: the error answer repeats the credential. GitHub's client is the only one that follows redirects by itself; it gets one redirect test in `test_github.py`.
+  - CalDAV: an attendee; a second user.
+  - GitHub's client is the only one that follows redirects by itself; it gets one redirect test in `test_github.py`.
 - Existing tracker tests stay. A test that a shared scenario repeats word for word is removed in its own commit.
 
 ## Guide and web app
