@@ -33,6 +33,7 @@ from app.domain.boards import (
     planned_stages,
 )
 from app.domain.copies import Copy, CopyInfo, Latest, Written
+from app.domain.day import Widgets
 from app.domain.errors import NotFound, UsernameTaken, VersionConflict, VoteClosed
 from app.domain.files import Picture, Served, StoredFile
 from app.domain.folders import Folder
@@ -1004,6 +1005,33 @@ class PgPrefixChoiceRepo(_Repo):
             )
 
 
+class PgDayRepo(_Repo):
+    def get(self, user_id: str) -> Widgets:
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT widgets FROM person_day WHERE user_id = %s", (user_id,)
+            ).fetchone()
+        return json.loads(row["widgets"]) if row else {}
+
+    def change(self, user_id: str, change: Callable[[Widgets], Widgets]) -> Widgets:
+        with self._tx() as conn:
+            # The row is there before it is locked, so two first changes wait for each other too.
+            conn.execute(
+                "INSERT INTO person_day (workspace_id, user_id, widgets) VALUES (%s, %s, '{}')"
+                " ON CONFLICT (workspace_id, user_id) DO NOTHING",
+                (self._ws, user_id),
+            )
+            row = conn.execute(
+                "SELECT widgets FROM person_day WHERE user_id = %s FOR UPDATE", (user_id,)
+            ).fetchone()
+            after = change(json.loads(row["widgets"]))
+            conn.execute(
+                "UPDATE person_day SET widgets = %s::jsonb WHERE user_id = %s",
+                (json.dumps(after), user_id),
+            )
+        return after
+
+
 class PgSettingsRepo(_Repo):
     def get_all(self) -> dict[str, str]:
         with self._tx() as conn:
@@ -1729,6 +1757,7 @@ class PgUserRepo(_Repo):
                 "user_credentials",
                 "task_snapshots",
                 "key_prefix_choices",
+                "person_day",
             ):
                 conn.execute(f"DELETE FROM {table} WHERE user_id = %s", (user_id,))
             # Nobody else would see them: from now on they are the board owner's.
@@ -2783,6 +2812,7 @@ PlanningViewRepo = PgPlanningViewRepo
 PlanningPeopleRepo = PgPlanningPeopleRepo
 UsageCounts = PgUsageCounts
 UserRepo = PgUserRepo
+DayRepo = PgDayRepo
 DemoStatusRepo = PgDemoStatusRepo
 Attempts = PgAttempts
 KnownBrowsers = PgKnownBrowsers

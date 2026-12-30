@@ -48,6 +48,19 @@ class _Source:
     error: SourceError | None = None
 
 
+def pause_after(exc: DomainError, fails: int, interval_s: int) -> int | None:
+    """Seconds to leave a tracker alone after its `fails`-th failure in a row; None to ask again
+    at the normal pace."""
+    # Only an overloaded tracker is spared; auth, config and network errors retry at the normal
+    # pace, so a fixed token or a VPN coming back shows up on the next tick.
+    if not isinstance(exc, TrackerUnavailable | TrackerRateLimited) or isinstance(
+        exc, TrackerUnreachable
+    ):
+        return None
+    retry_after = exc.retry_after if isinstance(exc, TrackerRateLimited) else 0
+    return min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**fails))
+
+
 class RefreshService:
     """One batched poll per tracker per call; backoff is per tracker and shared by all boards."""
 
@@ -63,6 +76,16 @@ class RefreshService:
             for source in self._sources.values():
                 source.fails = 0
                 source.backoff_until = 0.0
+
+    def pause(self, source_id: str, owner: str) -> SourceError | None:
+        """Why the person's boards leave the tracker alone now, and for how long. Takes no lock:
+        the one of a poll is held while trackers are asked."""
+        source = self._sources.get(f"{source_id}:{owner}")
+        left = source.backoff_until - self._clock() if source else 0
+        error = source.error if source else None
+        if left <= 0 or error is None:
+            return None
+        return error.model_copy(update={"retry_after": math.ceil(left)})
 
     def refresh(
         self,
@@ -184,14 +207,8 @@ class RefreshService:
             tasks = provider.poll(keys)
         except DomainError as exc:
             source.error = SourceError(code=exc.code, message=exc.message)
-            # Only an overloaded tracker is spared; auth, config and network errors retry at
-            # the normal pace, so a fixed token or a VPN coming back shows up on the next tick.
-            if isinstance(exc, TrackerUnavailable | TrackerRateLimited) and not isinstance(
-                exc, TrackerUnreachable
-            ):
+            if (wait := pause_after(exc, source.fails + 1, interval_s)) is not None:
                 source.fails += 1
-                retry_after = exc.retry_after if isinstance(exc, TrackerRateLimited) else 0
-                wait = min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**source.fails))
                 source.backoff_until = now + wait
                 source.error.retry_after = wait
             return []

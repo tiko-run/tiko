@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from app.domain.batch import Applied, Batch
     from app.domain.boards import BoardDoc, BoardRecord, BoardRow, TrashRow
     from app.domain.copies import Copy, CopyInfo, Latest, Written
+    from app.domain.day import Widgets
     from app.domain.files import Picture, Served, StoredFile
     from app.domain.folders import Folder
     from app.domain.invites import Invite
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
     from app.domain.relations import Related
     from app.domain.reminders import MyReminders, WaitingReminder
     from app.domain.stickers import PackSticker, Sticker
-    from app.domain.tasks import SearchResult, Task, TrackerField
+    from app.domain.tasks import MyTasks, SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
     from app.domain.webhooks import Delivery, StoredHook, Webhook
@@ -76,6 +77,21 @@ class KnowsRelations(Protocol):
 
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Tasks one level away from each key, at most MAX_CALL; links only when asked."""
+        ...
+
+
+@runtime_checkable
+class KnowsMine(Protocol):
+    """A tracker that can say which open tasks are the person's own (spec 071).
+
+    Holds no lock that `poll` takes while it waits for the tracker: a board must not wait for
+    My day."""
+
+    source_id: str
+    source_name: str
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        """Up to `limit` of them, those with a due date first, the soonest first."""
         ...
 
 
@@ -439,6 +455,16 @@ class PrefixChoiceRepo(Protocol):
     def set(self, user_id: str, prefix: str, source: str) -> None: ...
 
     def delete(self, user_id: str, prefix: str) -> None: ...
+
+
+class DayRepo(Protocol):
+    """A person's settings of My day in the workspace; nobody else reads them."""
+
+    def get(self, user_id: str) -> Widgets: ...
+
+    def change(self, user_id: str, change: Callable[[Widgets], Widgets]) -> Widgets:
+        """Stores what `change` makes of the kept settings; two changes at once both count."""
+        ...
 
 
 class SettingsRepo(Protocol):

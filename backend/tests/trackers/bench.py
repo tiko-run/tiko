@@ -90,6 +90,9 @@ class Bench:
     shows: ClassVar[dict[str, Any]] = {}
     # A field offered as a Gantt column, and the rich task's value.
     column: ClassVar[tuple[str, list[str]] | None] = None
+    # Tasks My day shows Ann; the rich and the private one when not given.
+    mine: ClassVar[set[str] | None] = None
+
     # Capabilities the sheet does not claim though the rich task carries their data.
     fed: ClassVar[set[str]] = set()
 
@@ -212,6 +215,14 @@ class Bench:
         """What sits under the rich task and is linked to it."""
         tasks = [{"key": self.rich, "source": self.source}]
         return client.post("/api/tasks/relations", json={"tasks": tasks, "links": True})
+
+    def my_tasks(self, client: TestClient) -> httpx.Response:
+        return client.get(f"/api/me/tasks/{self.source}")
+
+    def my_state(self, client: TestClient) -> str:
+        """Whether My day may ask the tracker for this person."""
+        listed = client.get("/api/me/tasks").json()["sources"]
+        return next(s["state"] for s in listed if s["id"] == self.source)
 
     def guest(self, board_id: str) -> tuple[httpx.Response, httpx.Response]:
         """The board opened and refreshed by its public link."""

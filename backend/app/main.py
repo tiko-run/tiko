@@ -52,6 +52,7 @@ from app.domain.errors import NotFound
 from app.domain.files import DEMO_QUOTA_MB, Files, clean_files
 from app.domain.invites import Invites
 from app.domain.members import Members
+from app.domain.my_tasks import MyTasksService
 from app.domain.planning import Planning
 from app.domain.ports import (
     BoardCopies,
@@ -415,8 +416,10 @@ def create_app(
 
     app.state.snapshots = storage.SnapshotRepo(db)
     app.state.prefix_choices = storage.PrefixChoiceRepo(db)
+    app.state.day = storage.DayRepo(db)
     box = FernetSecretBox(key) if key else NullSecretBox()
     app.state.refresher = RefreshService()
+    app.state.my_tasks = MyTasksService(app.state.refresher.pause, clock)
 
     def tracker_changed() -> None:
         app.state.refresher.reset()

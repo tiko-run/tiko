@@ -7,6 +7,8 @@ import httpx
 # Obviously fake, assembled so secret scanners do not flag it.
 TOKEN = "-".join(["fake", "todoist", "token", "for", "tests"])
 PROJECT, SECTION = "6Project00000001", "6Section00000001"
+MINE = "(assigned to: me | !shared)"
+ME = "1"
 _ID = re.compile(r"[2-9A-Za-z][0-9A-Za-z]{15}")
 
 
@@ -49,6 +51,7 @@ class FakeTodoist:
         self.items: dict[str, dict] = {i["id"]: i for i in (item(1), item(2))}
         self.tokens: dict[str, set[str] | None] = {TOKEN: None}
         self.archived: set[str] = set()
+        self.shared: set[str] = set()
         # Ids the list refuses though they look right.
         self.not_ids: set[str] = set()
         # Single requests for these answer with a server error.
@@ -98,6 +101,16 @@ class FakeTodoist:
             if any(not _ID.fullmatch(i) or i in self.not_ids for i in ids):
                 return self._refuse(400, "INVALID_ARGUMENT_VALUE")
             return self._page([i for i in listed if i["id"] in ids], params)
+        if path == "/tasks/filter" and params["query"].startswith(MINE):
+            dated = params["query"] == f"{MINE} & (!no date | !no deadline)"
+            assert dated or params["query"] == f"{MINE} & no date & no deadline"
+            mine = [
+                i
+                for i in listed
+                if (i["responsible_uid"] == ME or i["project_id"] not in self.shared)
+                and bool(i["due"] or i["deadline"]) == dated
+            ]
+            return self._page(mine, params)
         if path == "/tasks/filter":
             words = re.fullmatch(r"search: (.+)", params["query"])
             if "," in params["query"]:

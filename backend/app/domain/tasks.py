@@ -192,6 +192,23 @@ def parse_ref(ref: str, base_host: str) -> str:
     return key
 
 
+class MyTasks(NamedTuple):
+    """A person's own open tasks: those with a due date first, the soonest first."""
+
+    tasks: list[Task]
+    # The tracker has tasks beyond these, and some of them have a due date or may have one.
+    more: bool
+    more_dated: bool
+
+
+def nearest(tasks: list[Task], limit: int, unread: bool = False) -> MyTasks:
+    """The first `limit` of a person's tasks by due date. `unread`: the tracker has more than
+    `tasks`, with due dates nobody has seen."""
+    dated = sorted((t for t in tasks if t.due), key=lambda t: t.due)
+    ordered = dated + [t for t in tasks if not t.due]
+    return MyTasks(ordered[:limit], unread or len(tasks) > limit, unread or len(dated) > limit)
+
+
 MAX_SEARCH = 100
 
 
