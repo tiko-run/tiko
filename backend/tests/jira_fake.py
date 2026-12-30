@@ -23,6 +23,8 @@ def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
         return [issues[k] for k in keys_asked if k in issues]
     if words := _WORDS.match(jql):
         return [i for i in issues.values() if words.group(1) in i["fields"]["summary"]]
+    if jql.startswith(_MINE):
+        return mine(jql, issues)
     match = _UNDER.match(jql)
     if not match:
         return list(issues.values())
@@ -36,6 +38,23 @@ def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
         return value in keys
 
     return [found for found in issues.values() if holds(found)]
+
+
+_MINE = "assignee = currentUser() AND statusCategory != Done AND duedate is "
+
+
+def mine(jql: str, issues: dict[str, dict]) -> list[dict]:
+    """Open issues of the person, with a due date or without."""
+    dated = jql == f"{_MINE}not EMPTY ORDER BY duedate ASC"
+    assert dated or jql == f"{_MINE}EMPTY ORDER BY updated DESC"
+    found = [
+        i["fields"] | {"issue": i}
+        for i in issues.values()
+        if i["fields"]["assignee"] == {"displayName": "Alex Rivera"}
+        and i["fields"]["status"]["statusCategory"]["key"] != "done"
+        and bool(i["fields"].get("duedate")) == dated
+    ]
+    return [f["issue"] for f in sorted(found, key=lambda f: f.get("duedate") or "")]
 
 
 def asked(issues: list[dict], fields: list[str]) -> list[dict]:
@@ -83,6 +102,8 @@ class FakeJira:
         # Like a Jira that validates JQL even with validateQuery=false.
         self.strict_only = strict_only
         self.html = False
+        # The most issues an admin allows in one answer.
+        self.page_cap = 1000
         # The site's fields as GET /field lists them.
         self.fields: list[dict] = []
         self.requests: list[httpx.Request] = []
@@ -169,5 +190,7 @@ class FakeJira:
             error = f"An issue with key '{missing[0]}' does not exist for field 'key'."
             return httpx.Response(400, json={"errorMessages": [error]})
         found = filtered(jql, issues)
-        page = asked(found[: body.get("maxResults", 50)], body["fields"])
+        start = body.get("startAt", 0)
+        size = min(body.get("maxResults", 50), self.page_cap)
+        page = asked(found[start : start + size], body["fields"])
         return httpx.Response(200, json={"issues": page, "total": len(found)})

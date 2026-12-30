@@ -20,11 +20,14 @@ from app.domain.errors import (
 )
 from app.domain.tasks import (
     GITHUB,
+    MyTasks,
     StatusCategory,
     Task,
     TaskLabel,
     TaskRow,
+    github_key,
     github_url,
+    nearest,
     now_iso,
     tracker_day,
 )
@@ -135,7 +138,7 @@ def _split(key: str) -> tuple[str, int]:
 
 
 class TokenRejected(TrackerUnavailable):
-    pass
+    code = "github_rejected"
 
 
 class GitHubApi:
@@ -507,9 +510,10 @@ class PersonalGitHub:
     base_host = "github.com"
 
     def __init__(
-        self, own: GitHubReader, shared: SharedGitHub, clock: Callable[[], float] = time.time
+        self, api: GitHubApi, shared: SharedGitHub, clock: Callable[[], float] = time.time
     ) -> None:
-        self._own = own
+        self._api = api
+        self._own = GitHubReader(api, clock)
         self._shared = shared
         self._clock = clock
         self._rejected_until = 0.0
@@ -537,10 +541,37 @@ class PersonalGitHub:
             self._rejected_until = self._clock() + REJECTED_RETRY_S
             return self._shared.resolve(key)
 
+    def my_tasks(self, limit: int) -> MyTasks:
+        """Never the shared reader: its token is the server's, and so would be the tasks."""
+        if self._clock() < self._rejected_until:
+            raise TokenRejected("GitHub rejected your token.")
+        return _assigned(self._api, limit)
+
     def check(self) -> str:
         return self._own.check()
 
     search = jql_vocabulary = jql_values = _no_query
+
+
+def _assigned(api: GitHubApi, limit: int) -> MyTasks:
+    """Open issues and pull requests assigned to the token's owner, in every repository."""
+    tasks: list[Task] = []
+    page, more = 1, True
+    while more and page <= math.ceil(limit / PAGE):
+        response = api.get(
+            "/issues",
+            params={"filter": "assigned", "state": "open", "per_page": PAGE, "page": page},
+        )
+        if response.status_code != 200:
+            raise TrackerUnavailable(f"GitHub returned {response.status_code}")
+        for issue in _json(response, list):
+            # The link names the repository as it is called now.
+            key = github_key(str(issue.get("html_url"))) if isinstance(issue, dict) else None
+            if key:
+                tasks.append(_task(key, issue))
+        page, more = page + 1, "next" in response.links
+    # GitHub does not sort by a milestone's date, so what was not read may be due sooner.
+    return nearest(tasks, limit, unread=more)
 
 
 class GitHubReaders:
@@ -565,9 +596,7 @@ class GitHubReaders:
         return self._own.of(
             user_id,
             token,
-            lambda: PersonalGitHub(
-                GitHubReader(self._api(token), self._clock), self.shared, self._clock
-            ),
+            lambda: PersonalGitHub(self._api(token), self.shared, self._clock),
         )
 
     def login(self, token: str) -> str:

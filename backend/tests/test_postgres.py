@@ -57,7 +57,7 @@ def test_every_workspace_table_forces_its_policy(pg_url):
     checked = [t for t in tables if t[0] not in GLOBAL_WITH_WORKSPACE]
     # Lookups run before the workspace is known, so a policy there would hide every row.
     assert {t[0] for t in tables if t[1]} & GLOBAL_WITH_WORKSPACE == set()
-    assert len(checked) == 29
+    assert len(checked) == 30
     for name, enabled, forced in checked:
         assert enabled and forced, name
         assert name in policies, name
@@ -118,6 +118,7 @@ def test_no_repository_reads_another_workspace(db, other):
     pg.PgSnapshotRepo(db).scoped(user).put_many([task])
     pg.PgDemoStatusRepo(db).set(user, "DEMO-1", "Done", now_iso())
     pg.PgUserRepo(db).set_onboarding(user, Onboarding())
+    pg.PgDayRepo(db).change(user, lambda _: {"calendar": {"view": "month"}})
     pg.PgPlanningTypeRepo(db).add(StageType(id="t1", name="Build", hue=25))
     assert pg.PgPlanningFieldRepo(db).add(PlanningField(id="f1", name="Risk"), 10)
     assert pg.PgPlanningViewRepo(db).add(SavedView(id="v1", name="Mine", filters={}), 10)
@@ -146,6 +147,7 @@ def test_no_repository_reads_another_workspace(db, other):
     assert pg.PgCredentialRepo(db, other).get(user, "jira") is None
     assert pg.PgSnapshotRepo(db, other).scoped(user).get_many([task.ref]) == {}
     assert pg.PgDemoStatusRepo(db, other).get(user) == {}
+    assert pg.PgDayRepo(db, other).get(user) == {}
     assert pg.PgPlanningTypeRepo(db, other).all() == []
     assert [f.id for f in pg.PgPlanningFieldRepo(db, other).all()] == ["priority", "size", "team"]
     assert pg.PgPlanningViewRepo(db, other).all() == []

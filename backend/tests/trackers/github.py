@@ -11,7 +11,7 @@ class GitHubBench(Bench):
 
     id = source = "github"
     hosts = {"api.github.com"}
-    reads = [("GET", r"/user"), ("GET", r"/repos/[^/]+/[^/]+(/issues(/\d+)?)?")]
+    reads = [("GET", r"/(user|issues)"), ("GET", r"/repos/[^/]+/[^/]+(/issues(/\d+)?)?")]
     ann_login = Login(T_ANN, f"Bearer {T_ANN}")
     bob_login = Login(T_BOB, f"Bearer {T_BOB}")
     task, rich, missing, private = f"{REPO}#1", f"{REPO}#2", f"{REPO}#404", f"{HIDDEN}#7"
@@ -36,6 +36,12 @@ class GitHubBench(Bench):
         fake.repos[HIDDEN] = {7: issue(7, HIDDEN, title=SECRET)}
         fake.private = {HIDDEN}
         fake.tokens = {T_ANN: {HIDDEN}}
+        mine = [fake.repos[REPO][1], fake.repos[REPO][2]]
+        fake.assigned = {
+            T_ANN: [*mine, fake.repos[HIDDEN][7]],
+            T_BOB: mine,
+            TOKEN: [fake.repos[HIDDEN][7]],
+        }
         return create_app(
             self.settings(github_token=TOKEN), github_transport=transport, clock=clock
         )

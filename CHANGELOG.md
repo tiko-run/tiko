@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Start the day knowing what is on you: press `D` anywhere for **My day**, with your open tasks from every tracker you connected, on a board or not. It counts what is overdue and due this week, puts what cannot wait first, next to your reminders, and shows the rest on a calendar. The view and the projects you switch off stay with your account. See [My day](https://docs.tiko.run/my-day/).
 - Put your own plans next to your team's work: connect **Todoist** with your API token in Settings → Connections, then paste a link or add a whole week with a filter like `#Work & 7 days`. Cards turn to Done by themselves, and tiko never changes your tasks. API v1 and AI agents read them too. See [Todoist](https://docs.tiko.run/todoist/).
 - Your reminders reach you on any board: one that goes off rings on whatever page of tiko you have open, once however many tabs there are, with a note that opens its board. Reminders on a task's status work while their board is closed too. What went off while tiko was closed waits on Home without a sound. See [Reminders](https://docs.tiko.run/focus-and-reminders/#when-it-goes-off).
 - Put a reminder off to when you can act on it: **Later…** offers this evening, tomorrow morning, next week, or any day and time you pick, on Home and on the board. See [Reminders](https://docs.tiko.run/focus-and-reminders/#when-it-goes-off).

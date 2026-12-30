@@ -26,6 +26,7 @@ from app.domain.relations import CHILDREN, MAX_CALL, Related
 from app.domain.tasks import (
     LINEAR,
     MAX_SEARCH,
+    MyTasks,
     SearchResult,
     StatusCategory,
     Task,
@@ -79,6 +80,11 @@ _PAGE_INFO = "pageInfo { hasNextPage }"
 _SEARCH = (
     "query($filter: IssueFilter, $first: Int) { issues(first: $first, filter: $filter,"
     " orderBy: updatedAt) { nodes {" + _ISSUE_FIELDS + "} " + _PAGE_INFO + " } }"
+)
+_MINE = (
+    "query($filter: IssueFilter, $first: Int, $after: String) { issues(first: $first,"
+    " after: $after, filter: $filter, sort: [{dueDate: {order: Ascending, nulls: last}}])"
+    " { nodes {" + _ISSUE_FIELDS + "} pageInfo { hasNextPage endCursor } } }"
 )
 # Checking a query and counting it needs no more than the identifiers.
 _COUNT = (
@@ -499,6 +505,26 @@ class LinearProvider:
             self._keep(issue["identifier"], issue)
             tasks.append(_task(f"{slug}/{issue['identifier']}", issue))
         return SearchResult(tasks, None if more else len(nodes), more=more)
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        mine = to_filter("assignee = currentUser() AND statusCategory != Done")
+        nodes: list[dict] = []
+        after, more = None, True
+        while more and len(nodes) < limit:
+            page = {"filter": mine, "first": min(PAGE, limit - len(nodes)), "after": after}
+            data, _ = self._api.query(_MINE, page)
+            found = (data or {}).get("issues") or {}
+            got = [n for n in found.get("nodes") or [] if isinstance(n, dict)]
+            nodes += [n for n in got if isinstance(n.get("identifier"), str)]
+            info = found.get("pageInfo") or {}
+            after = info.get("endCursor")
+            more = bool(info.get("hasNextPage"))
+            if not got or not after:
+                break
+        slug = self._slug_now()
+        tasks = [_task(f"{slug}/{n['identifier']}", n) for n in nodes]
+        # Sorted by due date: past a task without one, no other has one.
+        return MyTasks(tasks, more, more and bool(tasks) and tasks[-1].due is not None)
 
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Sub-issues of each key, one level down (spec 059); links come in a later slice."""

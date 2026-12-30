@@ -11,6 +11,7 @@ LABELS = {
     "search": "Search for many tasks at once",
     "prefixes": "Add by a short key like ENG-12",
     "assignee": "Assignee",
+    "mine": "Your open tasks in My day",
     "priority": "Priority",
     "labels": "Labels on the card",
     "start": "Start date",

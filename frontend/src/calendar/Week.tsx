@@ -157,7 +157,7 @@ export function Week(props: Props) {
               height: LANE[density],
             }}
           >
-            {density !== 'slim' && <BarText bar={bar} density={density} />}
+            {density !== 'slim' && <BarText bar={bar} density={density} mine={chips.mine} />}
             {edit && !dueOnly && !bar.cutStart && (
               <span data-grip="start" className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
             )}
@@ -200,7 +200,7 @@ function Landing(props: { drag: Drag; first: Day; top: number; height: number })
   )
 }
 
-function BarText({ bar: { task }, density }: { bar: Bar; density: Density }) {
+function BarText({ bar: { task }, density, mine }: { bar: Bar; density: Density; mine?: boolean }) {
   const mark = <BoardSourceMark source={task.source} className="mr-1 align-[-2px]" />
   const done = task.status_category === 'done'
   if (density !== 'roomy')
@@ -218,7 +218,7 @@ function BarText({ bar: { task }, density }: { bar: Bar; density: Density }) {
       <span className="block truncate">
         {mark}
         <span className="font-mono">{shortKey(task.source, task.key, task.type_name)}</span>
-        {task.assignee_name && ` · ${task.assignee_name}`}
+        {!mine && task.assignee_name && ` · ${task.assignee_name}`}
       </span>
     </>
   )

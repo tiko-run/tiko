@@ -30,10 +30,12 @@ from app.domain.errors import (
 )
 from app.domain.tasks import (
     CALDAV,
+    MyTasks,
     StatusCategory,
     Task,
     TaskLabel,
     TaskRow,
+    nearest,
     now_iso,
     valid_uid,
 )
@@ -339,6 +341,9 @@ class _List:
     tasks: dict[str, Task] = field(default_factory=dict)
     # Titles of the list's tasks seen so far, for the parent row of a subtask.
     titles: dict[str, str] = field(default_factory=dict)
+    # Every open task by due date, for My day, and the change tag it was read at.
+    open: list[Task] | None = None
+    open_tag: str | None = None
 
 
 def _fmt(value: date | datetime) -> str:
@@ -500,6 +505,8 @@ class CalDavReader:
         # When a task was last looked for in every list and not found.
         self._gone: dict[str, float] = {}
         self._lock = threading.Lock()
+        # Reads the person's open tasks for My day with a lock of its own.
+        self._aside: CalDavReader | None = None
 
     def _auth(self) -> tuple[str, str]:
         return self._account.username, self._account.password.get_secret_value()
@@ -644,6 +651,36 @@ class CalDavReader:
             # Open ones first, then by due date, then by title: the order of a to-do app.
             ranked.sort(key=lambda item: item[:3])
             return ListTasks(tasks=[item[3] for item in ranked[:limit]], total=len(ranked))
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        """Every open task of the shown lists: a list has no assignees."""
+        # By a second reader: this one's lock is held while the server answers, and a board
+        # must not wait for that.
+        aside = self._aside or CalDavReader(self._http, self._account, self._clock)
+        aside._found = aside._found or self._found
+        self._aside = aside
+        return nearest(aside._open(self._account.hidden), limit)
+
+    def _open(self, hidden: frozenset[str]) -> list[Task]:
+        self.set_hidden(hidden)
+        with self._lock:
+            self._refresh_lists()
+            shown = [kept for kept in self._lists.values() if kept.info.shown]
+            for kept in shown:
+                tag = kept.listed_tag
+                # A server without change tags is read every time.
+                if kept.open is not None and tag is not None and tag == kept.open_tag:
+                    continue
+                response, final = self._call("REPORT", kept.info.id, _query(_OPEN), "1")
+                found = [
+                    (_due_key(todo), to_task(todo, href, kept.info, kept.titles))
+                    for href, todo in self._read(kept, response, final)
+                ]
+                # Checked here too: a server may skip a filter it does not know.
+                found = [f for f in found if f[1].status_category != "done"]
+                kept.open = [task for _, task in sorted(found, key=lambda f: f[0])]
+                kept.open_tag = tag
+            return [task for kept in shown for task in kept.open or []]
 
     def _find(self, uid: str) -> Task | None:
         # Every list is asked, as when a client moved the task.

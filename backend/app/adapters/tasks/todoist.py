@@ -28,10 +28,12 @@ from app.domain.jql import JqlValue, JqlVocabulary
 from app.domain.tasks import (
     MAX_SEARCH,
     TODOIST,
+    MyTasks,
     SearchResult,
     Task,
     TaskLabel,
     TaskRow,
+    nearest,
     now_iso,
     todoist_url,
     tracker_day,
@@ -63,6 +65,10 @@ NAMES_S = 3600
 # Requests a refused list may cost while the refused id is looked for.
 MAX_SPLIT = 40
 MAX_FILTER = 1024
+# A task in a project of one's own has no assignee; one nobody took in a shared project is not mine.
+_MINE = "(assigned to: me | !shared)"
+# Pages of tasks with a date read at most to find the soonest ones.
+DATED_PAGES = 3
 DEFAULT_RETRY_AFTER_S = 60
 REJECTED = "Todoist rejected your token. Enter a new one in Settings → Connections."
 UNREADABLE_FILTER = "Todoist could not read this filter. To look for words, write search: word."
@@ -215,6 +221,16 @@ _KEPT = (
 )
 
 
+def _checked(item: dict) -> dict:
+    """What a card needs of a task, once it is known to be readable."""
+    kept = {name: item.get(name) for name in _KEPT}
+    try:
+        to_task(kept)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise TrackerUnavailable("Todoist returned a task in an unexpected format.") from exc
+    return kept
+
+
 @dataclass
 class _Known:
     """What is known of one id."""
@@ -294,24 +310,36 @@ class TodoistProvider:
                     break
         return names
 
-    def _learn_names(self, items: list[dict]) -> None:
+    def _unnamed(self, items: list[dict]) -> set[str]:
+        """The projects and sections of these tasks when their names are to be read now."""
         ids = {i.get(field) for i in items for field in ("project_id", "section_id")} - {None}
         now = self._clock()
         if now >= self._names_until:
             self._nameless.clear()
         elif ids <= self._names.keys() | self._nameless:
-            return
-        if not ids or now < self._names_failed + RETRY_S:
-            return
-        try:
-            self._names = self._read_names()
-        except DomainError:
+            return set()
+        return set() if now < self._names_failed + RETRY_S else ids
+
+    def _name(self, ids: set[str], names: dict[str, str] | None) -> None:
+        """Keeps what a read of the names answered; None when it failed."""
+        now = self._clock()
+        if names is None:
             # The names known so far stay: a card without its project is better than no card.
             self._names_failed = now
             return
-        self._names_until = now + NAMES_S
+        self._names, self._names_until = names, now + NAMES_S
         # Added to: another board of the person may have nameless projects of its own.
         self._nameless |= ids - self._names.keys()
+
+    def _try_names(self) -> dict[str, str] | None:
+        try:
+            return self._read_names()
+        except DomainError:
+            return None
+
+    def _learn_names(self, items: list[dict]) -> None:
+        if ids := self._unnamed(items):
+            self._name(ids, self._try_names())
 
     def _task(self, key: str, known: _Known) -> Task:
         item = known.item or {}
@@ -328,11 +356,7 @@ class TodoistProvider:
         return known
 
     def _keep(self, item: dict) -> _Known:
-        kept = {name: item.get(name) for name in _KEPT}
-        try:
-            to_task(kept)
-        except (KeyError, TypeError, ValueError, AttributeError) as exc:
-            raise TrackerUnavailable("Todoist returned a task in an unexpected format.") from exc
+        kept = _checked(item)
         known = self._of(item["id"])
         known.item, known.read_at = kept, now_iso()
         known.gone = known.refused = False
@@ -482,6 +506,45 @@ class TodoistProvider:
             self._learn_names(items)
             tasks = [self._task(i["id"], self._known[i["id"]]) for i in items[:limit]]
         return SearchResult(tasks, None if more else len(items), more=more)
+
+    def _filtered(self, query: str, limit: int) -> tuple[list[dict], bool]:
+        """Up to `limit` tasks of a filter, and whether Todoist has more."""
+        found: list[dict] = []
+        cursor = None
+        while True:
+            page = {"query": query, "limit": min(PAGE, limit - len(found))}
+            body = self._api.get("/tasks/filter", page | ({"cursor": cursor} if cursor else {}))
+            got = _items(body or {})
+            found += [_checked(i) for i in got]
+            cursor = (body or {}).get("next_cursor")
+            if not cursor or not got or len(found) >= limit:
+                return found, bool(cursor)
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        """Those with a date first: Todoist does not say in what order a filter answers."""
+        # Without the lock of the cards: they must not wait for these requests.
+        items, unread = self._filtered(f"{_MINE} & (!no date | !no deadline)", DATED_PAGES * PAGE)
+        if len(items) <= limit:
+            room = limit + 1 - len(items)
+            rest, _ = self._filtered(f"{_MINE} & no date & no deadline", room)
+            items += rest
+        with self._lock:
+            ids = self._unnamed(items)
+        if ids:
+            names = self._try_names()
+            with self._lock:
+                self._name(ids, names)
+        known, read_at = self._names, now_iso()
+        tasks = [
+            to_task(
+                item,
+                known.get(item.get("project_id") or "", ""),
+                known.get(item.get("section_id") or "", ""),
+                read_at,
+            )
+            for item in items
+        ]
+        return nearest(tasks, limit, unread=unread)
 
     def jql_vocabulary(self) -> JqlVocabulary:
         # Filters have a language of their own, and nothing is suggested for it.

@@ -141,6 +141,7 @@ import { ZoomBar } from '@/canvas/ZoomBar'
 import { Opening } from '@/board/Opening'
 import { RefreshIndicator } from '@/board/RefreshIndicator'
 import { lastFetched, lastSynced, newest } from '@/board/refresh-timing'
+import { useCardsForMyDay } from '@/day/on-board'
 import { useRefresh, type Guest } from '@/board/useRefresh'
 import { useDrawRect, type ScreenRect } from '@/canvas/useDrawRect'
 import { useGuides } from '@/canvas/useGuides'
@@ -451,6 +452,14 @@ export function BoardCanvas({
     [board.tasks, board.default_source, added, refresh.data],
   )
   useArrivedTasks(nodes, tasks, refresh.refetch)
+  useCardsForMyDay(
+    (ref) =>
+      nodes.find(
+        (n) =>
+          n.type === 'task_card' &&
+          taskRef({ ...n.data, source: n.data.source || board.default_source }) === ref,
+      )?.id,
+  )
   const shownRefs = boardRefs(nodes)
   const boardTasks = useMemo(() => tasksOf(shownRefs, tasks), [shownRefs, tasks])
   const mixed = hasMixedSources(nodes, board.default_source)

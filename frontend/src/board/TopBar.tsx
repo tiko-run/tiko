@@ -16,6 +16,7 @@ import {
   Settings,
   SquareChevronRight,
   AlarmClock,
+  CalendarCheck,
   Sun,
   SunMoon,
   Timer,
@@ -59,10 +60,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { setFocusVisible, useFocusVisible } from '@/focus/store'
+import { setMyDay } from '@/day/open'
 import { useCommands } from '@/search/commands'
 import { COMMANDS_PREFIX, setSearchOpen } from '@/search/palette'
 import { setTimerPanelOpen } from '@/timers/panel'
-import { formatShortcut, useShortcut } from '@/lib/shortcuts'
+import { formatShortcut, useShortcut, withShortcut } from '@/lib/shortcuts'
 import { foldIntoPicture } from '@/lib/board-transition'
 import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
@@ -174,6 +176,15 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           },
         ]
       : []),
+    {
+      id: 'app:day',
+      title: 'Open My day',
+      group: 'Commands',
+      Icon: CalendarCheck,
+      shortcut: 'day',
+      keywords: 'today my tasks overdue due calendar agenda',
+      run: () => setMyDay(true),
+    },
     {
       id: 'app:focus',
       title: focusVisible ? 'Hide focus timer' : 'Show focus timer',
@@ -407,6 +418,16 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           <House className="size-[18px]" strokeWidth={1.75} />
         </Button>
       )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="My day"
+        title={withShortcut('day')}
+        className={cn(!current && 'md:ml-auto')}
+        onClick={() => setMyDay(true)}
+      >
+        <CalendarCheck className="size-[18px]" strokeWidth={1.75} />
+      </Button>
       {renaming && current ? (
         <RenameBoardForm board={current} onDone={() => setRenaming(false)} />
       ) : (

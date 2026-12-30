@@ -98,6 +98,7 @@ export default defineConfig({
                   label: 'Boards',
                   items: [
                     'home',
+                    'my-day',
                     'adding-tasks',
                     'on-the-board',
                     'what-you-can-add',

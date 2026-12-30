@@ -10,9 +10,17 @@ from app.api.auth import me
 from app.api.deps import AccountsDep, CurrentPerson, NotDemoVisitor
 from app.domain.api_keys import ApiKey, ApiKeys, KeyIn
 from app.domain.caldav import CalDavAccount, CalDavIn, CalDavSource, TaskList, normalize_address
-from app.domain.errors import CalDavRejected, Forbidden, TrackerUnavailable, ValidationFailed
+from app.domain.day import Day, DayChange, merge
+from app.domain.errors import (
+    CalDavRejected,
+    Forbidden,
+    NotFound,
+    TrackerUnavailable,
+    ValidationFailed,
+)
+from app.domain.my_tasks import MySource, MyTasksAnswer, MyTasksService, my_sources
 from app.domain.onboarding import Onboarding, OnboardingChange
-from app.domain.ports import PrefixChoiceRepo, SnapshotRepo, TaskProvider
+from app.domain.ports import DayRepo, PrefixChoiceRepo, SnapshotRepo, TaskProvider
 from app.domain.refresh import RefreshService
 from app.domain.reminders import MyReminders, Reminders
 from app.domain.settings import JiraKind, SettingsService, TokenState
@@ -97,6 +105,56 @@ def check_reminders(
         )
 
     return CheckOut(fired=reminders.check(person, tracker, read))
+
+
+class MySources(BaseModel):
+    sources: list[MySource]
+
+
+Providers = Annotated[dict[str, TaskProvider], Depends(deps.providers)]
+Tracker = Annotated[str, Depends(deps.tracker)]
+Visitor = Annotated[bool, Depends(deps.is_visitor)]
+
+
+@router.get("/tasks")
+def my_task_sources(providers: Providers, tracker: Tracker, visitor: Visitor) -> MySources:
+    """The trackers My day may ask for the person's own tasks; asks none of them."""
+    return MySources(sources=my_sources(providers, tracker, visitor))
+
+
+@router.get("/tasks/{source}")
+def my_tasks(
+    source: str,
+    person: CurrentPerson,
+    settings: Annotated[SettingsService, Depends(deps.settings)],
+    service: Annotated[MyTasksService, Depends(deps.my_tasks)],
+    # Resolved in order: the stamps must be read before the providers read the tokens.
+    stamps: Annotated[dict[str, str | None], Depends(deps.token_stamps)],
+    providers: Providers,
+    tracker: Tracker,
+    visitor: Visitor,
+) -> MyTasksAnswer:
+    """The person's open tasks in one tracker, read with their own access."""
+    ready = {s.id for s in my_sources(providers, tracker, visitor) if s.state == "ready"}
+    if source not in ready:
+        raise NotFound("This tracker is not connected.")
+    return service.read(
+        person.id, source, stamps.get(source), providers, settings.refresh_interval_s()
+    )
+
+
+Days = Annotated[DayRepo, Depends(deps.day)]
+
+
+@router.get("/day")
+def get_day(person: CurrentPerson, days: Days) -> Day:
+    """What the person changed in the widgets of My day."""
+    return Day(widgets=days.get(person.id))
+
+
+@router.patch("/day")
+def change_day(body: DayChange, person: CurrentPerson, days: Days) -> Day:
+    return Day(widgets=days.change(person.id, lambda kept: merge(kept, body)))
 
 
 @router.get("/onboarding")

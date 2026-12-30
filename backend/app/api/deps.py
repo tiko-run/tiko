@@ -9,8 +9,10 @@ from app.domain.caldav import CalDavSource, NoCalDav
 from app.domain.errors import Forbidden, JiraNotConfigured, ValidationFailed
 from app.domain.invites import Invites
 from app.domain.members import BoardRole, Members
+from app.domain.my_tasks import MyTasksService
 from app.domain.ports import (
     BoardRepo,
+    DayRepo,
     DemoTasks,
     LiveBoards,
     PrefixChoiceRepo,
@@ -171,6 +173,14 @@ def owner(request: Request) -> str:
 
 def refresher(request: Request) -> RefreshService:
     return request.app.state.refresher
+
+
+def my_tasks(request: Request) -> MyTasksService:
+    return request.app.state.my_tasks
+
+
+def day(request: Request) -> DayRepo:
+    return request.app.state.day
 
 
 def demo(request: Request) -> DemoTasks:

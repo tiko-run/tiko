@@ -13,6 +13,10 @@
       "label": "Assignee"
     },
     {
+      "id": "mine",
+      "label": "Your open tasks in My day"
+    },
+    {
       "id": "priority",
       "label": "Priority"
     },
@@ -62,6 +66,10 @@
           "text": ""
         },
         "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "mine": {
           "answer": "works",
           "text": ""
         },
@@ -118,6 +126,10 @@
           "answer": "works",
           "text": ""
         },
+        "mine": {
+          "answer": "works",
+          "text": "The tasks of one made-up person."
+        },
         "priority": {
           "answer": "works",
           "text": ""
@@ -171,6 +183,10 @@
           "answer": "no",
           "text": "Most task apps do not save an assignee."
         },
+        "mine": {
+          "answer": "works",
+          "text": "Every open task of the lists you show."
+        },
         "priority": {
           "answer": "works",
           "text": ""
@@ -223,6 +239,10 @@
           "answer": "works",
           "text": ""
         },
+        "mine": {
+          "answer": "works",
+          "text": "Needs a token of your own. Issues and pull requests."
+        },
         "priority": {
           "answer": "not_yet",
           "issue": 489
@@ -273,6 +293,10 @@
           "text": ""
         },
         "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "mine": {
           "answer": "works",
           "text": ""
         },
@@ -328,6 +352,10 @@
         "assignee": {
           "answer": "not_yet",
           "issue": 500
+        },
+        "mine": {
+          "answer": "works",
+          "text": "Tasks assigned to you, and all of the projects you do not share."
         },
         "priority": {
           "answer": "works",
