@@ -76,10 +76,12 @@ export function createLiveView(store: Store) {
     dots: SVGPatternElement | null
   } | null = null
   let picked: { nodes: AppNode[] | null; any: boolean } = { nodes: null, any: false }
-  // Grips are drawn from the store's zoom, so with something picked it has to follow.
+  // Grips are drawn from the store's zoom, so it has to follow with something picked. Several
+  // elements on the canvas have none.
   const anyPicked = () => {
     const { nodes } = store.getState()
-    if (picked.nodes !== nodes) picked = { nodes, any: nodes.some((node) => node.selected) }
+    if (picked.nodes !== nodes)
+      picked = { nodes, any: nodes.filter((node) => node.selected).length === 1 }
     return picked.any
   }
   // An element or an arrow in hand is placed by the store, also when it drags the board along.

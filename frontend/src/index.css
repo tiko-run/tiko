@@ -583,6 +583,11 @@
   pointer-events: none;
 }
 
+/* Several picked elements are pictures with an outline; those that stay HTML look the same. */
+.several-selected .board-paint ~ .react-flow__viewport .react-flow__resize-control {
+  display: none;
+}
+
 /* A frame in hand: its fill is on the canvas still, under what lies in it. */
 .over-its-fill .frame-fill {
   visibility: hidden;

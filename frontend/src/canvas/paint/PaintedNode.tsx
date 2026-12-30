@@ -6,7 +6,6 @@ import { PAINTED } from '@/canvas/paint/enabled'
 import { FarContext } from '@/canvas/readonly'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 import { useTheme } from '@/lib/theme'
-import { cn } from '@/lib/utils'
 
 /**
  * An element that is a picture on the canvas at rest and the full one in hand. `Light` is what
@@ -33,10 +32,15 @@ export function paintedView<P extends NodeProps>(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new object whenever one changes
     const version = useMemo(() => ({}), [data, width, height, look, resolved])
     const turned = Boolean((data as Turned).rotation)
-    // Several in hand go as pictures; the outline stays.
-    const carried = Boolean(selected && stage?.isCarried(id))
-    const live = !carried && Boolean(selected || dragging || turned || stage?.isHovered(id))
-    const { empty, size } = stage?.see(id, version, live) ?? { empty: false, size: null }
+    // One in hand is HTML, to work on. Several are only moved, styled or removed: they stay
+    // pictures, and picking or letting go of a hundred of them changes no element.
+    const pack = Boolean(selected && !turned && !floor && stage?.several())
+    const live = !pack && Boolean(selected || dragging || turned || stage?.isHovered(id))
+    const { empty, size, current } = stage?.see(id, version, live, pack) ?? {
+      empty: false,
+      size: null,
+      current: true,
+    }
     if (floor && size)
       return (
         <div className="over-its-fill contents">
@@ -46,17 +50,12 @@ export function paintedView<P extends NodeProps>(
     if (live) return <Full {...props} />
     // A press belongs to the wrapper: what is here goes as the pointer comes, and the browser drops
     // a click whose first half was on something that is gone.
-    if (empty && size)
-      return (
-        <div
-          style={size}
-          className={cn('pointer-events-none', carried && 'outline-primary outline-1')}
-        />
-      )
+    if (empty && size) return <div style={size} className="pointer-events-none" />
     return (
       <FarContext.Provider value={false}>
         <div className="pointer-events-none contents">
-          <Light {...props} />
+          {/* The picture is taken without the outline, which is drawn over it. */}
+          <Light {...props} selected={selected && !(pack && !current)} />
         </div>
       </FarContext.Provider>
     )

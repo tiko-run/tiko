@@ -208,7 +208,7 @@ function TurnedEdgeView(props: EdgeProps) {
   // At rest the line is on the canvas (canvas/paint); its words are HTML in any case.
   const ready = useSyncExternalStore(stage?.whenReady ?? never, () => stage?.ready() ?? false)
   const [, redraw] = useReducer((n: number) => n + 1, 0)
-  const held = (Boolean(props.selected) && !stage?.carriesPictures()) || editing === props.id
+  const held = (Boolean(props.selected) && !stage?.several()) || editing === props.id
   const stroke = props.selected ? '--xy-edge-stroke-selected' : '--xy-edge-stroke'
   const width = Number(props.style?.strokeWidth ?? 1)
   useLayoutEffect(() => {
@@ -217,6 +217,7 @@ function TurnedEdgeView(props: EdgeProps) {
     stage.arrow(
       props.id,
       {
+        picked: Boolean(props.selected),
         source: props.source,
         target: props.target,
         path,
@@ -240,6 +241,7 @@ function TurnedEdgeView(props: EdgeProps) {
     dashes,
     held,
     stroke,
+    props.selected,
     atX,
     atY,
     resolved,

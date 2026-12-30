@@ -32,11 +32,15 @@ type Item = {
   view: Container | null
   fill: Graphics | null
   sprite: Sprite | null
+  /** Picked together with others: its outline is on the canvas too. */
+  picked: boolean
+  ring: Graphics | null
   scale: number
 }
 
 /** An arrow as `TurnedEdge` tells it, also while it draws itself in HTML. */
 export type ArrowLook = {
+  picked: boolean
   source: string
   target: string
   path: string
@@ -68,8 +72,6 @@ const STILL_MS = 7
 const MOVING_MS = 2
 // While the board moves, what comes near is looked for this often, not in each frame.
 const LOOK_EVERY_MS = 80
-// How many elements turn back into HTML between two looks at the clock.
-const LAND = 4
 const STAYS: Point = { x: 0, y: 0 }
 
 const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
@@ -114,13 +116,12 @@ export function createStage(store: Store, live: LiveView) {
   // What a drag holds, children of a frame too, and the arrows tied to it (paint/carry.ts).
   let carried: {
     shifts: Shifts
-    pictures: boolean
     boxes: Map<string, HTMLElement>
     marks: HTMLElement[]
   } | null = null
   let carriedOn = false
-  // Let go, and pictures still: a few turn into HTML in each frame, not all of them in one.
-  const landed = new Set<string>()
+  let packed: { nodes: AppNode[] | null; now: boolean } = { nodes: null, now: false }
+  let packDrawn = false
   const carryListeners = new Set<() => void>()
 
   /** Under the board's HTML. React may make that anew, and then the canvas goes with the old one. */
@@ -204,7 +205,7 @@ export function createStage(store: Store, live: LiveView) {
   const drop = (item: Item) => {
     item.sprite?.texture.destroy(true)
     item.view?.destroy({ children: true })
-    item.view = item.fill = item.sprite = null
+    item.view = item.fill = item.sprite = item.ring = null
     item.scale = 0
   }
 
@@ -318,6 +319,7 @@ export function createStage(store: Store, live: LiveView) {
       if (!view) continue
       const at = nodeLookup.get(item.id)?.internals
       const current = item.taken === item.version
+      ring(item)
       view.visible = Boolean(at) && !item.up && (item.floor || (!item.live && current))
       if (item.floor && item.sprite) item.sprite.visible = skipped !== null
       if (!at) continue
@@ -394,8 +396,54 @@ export function createStage(store: Store, live: LiveView) {
     const item = items.get(id)
     return Boolean(item && item.view && !item.cannot && !item.floor && item.taken === item.version)
   }
-  const isCarried = (id: string) =>
-    Boolean((landed.has(id) || (carried?.pictures && carried.shifts.has(id))) && isPicture(id))
+
+  /** Several elements are picked: they stay pictures, and only one alone becomes HTML. */
+  const several = () => {
+    const { nodes } = store.getState()
+    if (packed.nodes !== nodes) {
+      let picked = 0
+      for (const node of nodes) if (node.selected && ++picked > 1) break
+      packed = { nodes, now: picked > 1 }
+    }
+    return packed.now
+  }
+
+  /** What was picked before the second one came, or is left after the last but one has gone. */
+  const repack = () => {
+    packDrawn = several()
+    flushSync(() => {
+      for (const { id, selected } of store.getState().nodes) if (selected) items.get(id)?.redraw()
+      arrows.forEach((arrow) => arrow.picked && arrow.redraw())
+    })
+    misplaced = true
+  }
+
+  /** The hairline of a picked element, as its HTML draws it: around the box, or on its border. */
+  const ring = (item: Item) => {
+    const { view, size, picture } = item
+    if (!pixi || !view || !size) return
+    if (!item.picked) {
+      item.ring?.destroy()
+      item.ring = null
+      return
+    }
+    const root = store.getState().domNode
+    if (!root) return
+    const ink = getComputedStyle(root).getPropertyValue('--primary')
+    // Never thinner than a dot of the screen, which is what the browser does as well.
+    const width = Math.max(1, 1 / (live.get()[2] * devicePixelRatio))
+    const look = `${ink} ${width} ${size.width} ${size.height}`
+    if (item.ring?.label === look) return
+    item.ring?.destroy()
+    const box = picture?.plain[0]
+    const whole = box && box.w >= size.width - 1 && box.h >= size.height - 1
+    const out = whole && box.border ? -width / 2 : width / 2
+    const { color, alpha } = numeric(ink)
+    item.ring = new pixi.Graphics({ label: look })
+      .roundRect(-out, -out, size.width + 2 * out, size.height + 2 * out, whole ? box.radius : 0)
+      .stroke({ width, color, alpha })
+    view.addChild(item.ring)
+  }
 
   /** Around the selection as a whole. React places these too, so they move by a style of ours. */
   const moveMarks = (marks: HTMLElement[], by: Point | null) =>
@@ -434,16 +482,6 @@ export function createStage(store: Store, live: LiveView) {
     carryListeners.forEach((listener) => listener())
   }
 
-  const land = (until: number) => {
-    while (landed.size && performance.now() < until) {
-      const some = [...landed].slice(0, LAND)
-      some.forEach((id) => landed.delete(id))
-      flushSync(() => some.forEach((id) => items.get(id)?.redraw()))
-    }
-    if (landed.size) return
-    flushSync(() => arrows.forEach((arrow) => arrow.redraw()))
-  }
-
   /** With what is inside the frames in hand, and what hangs on it. */
   const withChildren = (moved: Shifts): Shifts => {
     const all = new Map(moved)
@@ -469,7 +507,7 @@ export function createStage(store: Store, live: LiveView) {
       carriedOn = false
       moveCarried()
     }
-    if (landed.size && !carrying) land(now + STILL_MS)
+    if (several() !== packDrawn) repack()
     const until = now + (moving || carrying ? MOVING_MS : STILL_MS)
     let more = false
     const [x, y, z] = live.get()
@@ -538,7 +576,7 @@ export function createStage(store: Store, live: LiveView) {
     world.position.set(Math.round(x * r) / r, Math.round(y * r) / r)
     world.scale.set(z)
     app.render()
-    if (more || moving || skipped || landed.size) wake()
+    if (more || moving || skipped) wake()
   }
 
   return {
@@ -608,20 +646,21 @@ export function createStage(store: Store, live: LiveView) {
     },
 
     /** The element as React sees it: in HTML, or as an empty box over its picture. */
-    see(id: string, version: object, live: boolean): { empty: boolean; size: Item['size'] } {
+    see(id: string, version: object, live: boolean, picked = false) {
       const item = items.get(id)
-      if (!item) return { empty: false, size: null }
+      if (!item) return { empty: false, size: null, current: true }
       if (item.version !== version) {
         item.version = version
         item.cannot = false
       }
-      if (item.live !== live || item.taken !== version) {
+      if (item.live !== live || item.taken !== version || item.picked !== picked) {
         item.live = live
+        item.picked = picked
         misplaced = true
         wake()
       }
       const empty = !live && !item.up && item.taken === version && item.view !== null
-      return { empty, size: item.size }
+      return { empty, size: item.size, current: item.taken === version || item.cannot }
     },
     watch(id: string, floor: boolean, redraw: () => void) {
       const known = items.get(id)
@@ -641,6 +680,8 @@ export function createStage(store: Store, live: LiveView) {
           view: null,
           fill: null,
           sprite: null,
+          picked: false,
+          ring: null,
           scale: 0,
         })
       wake()
@@ -661,9 +702,7 @@ export function createStage(store: Store, live: LiveView) {
     isHovered: (id: string) => hovered === id,
 
     shiftOf,
-    isCarried,
-    /** Several elements are in hand: picked arrows are drawn on the canvas as well. */
-    carriesPictures: () => (carried?.pictures ?? false) || landed.size > 0,
+    several,
     /** After each step of a drag that React is not told of. */
     onCarry(listener: () => void) {
       carryListeners.add(listener)
@@ -687,18 +726,10 @@ export function createStage(store: Store, live: LiveView) {
                 '.react-flow__nodesselection-rect, [data-carried]',
               ) ?? []),
           ]
-          // One element comes off the board with a shadow and stays HTML; several go as pictures.
-          carried = { shifts, pictures: moved.size > 1, boxes, marks }
-          const left = [...landed]
-          landed.clear()
-          flushSync(() => {
-            shifts.forEach((_, id) => isCarried(id) && items.get(id)?.redraw())
-            left.forEach((id) => shifts.has(id) || items.get(id)?.redraw())
-            arrows.forEach((arrow) => arrow.html && arrow.redraw())
-          })
+          carried = { shifts, boxes, marks }
           // A copy on its way is see-through, by a class of its element.
           for (const [id, box] of boxes) {
-            const view = isCarried(id) ? items.get(id)?.view : null
+            const view = isPicture(id) ? items.get(id)?.view : null
             if (view) view.alpha = Number(getComputedStyle(box).opacity)
           }
           misplaced = true
@@ -709,7 +740,6 @@ export function createStage(store: Store, live: LiveView) {
       }
       if (!carried) return
       const { shifts, boxes, marks } = carried
-      const pictures = [...shifts.keys()].filter(isCarried)
       carried = null
       carriedOn = false
       moveMarks(marks, null)
@@ -725,10 +755,9 @@ export function createStage(store: Store, live: LiveView) {
         arrow.g?.position.set(0, 0)
         if (shifts.has(arrow.source) || shifts.has(arrow.target)) arrow.redraw()
       }
-      for (const id of pictures) {
-        const item = items.get(id)
-        if (item?.view) item.view.alpha = 1
-        landed.add(id)
+      for (const id of shifts.keys()) {
+        const view = items.get(id)?.view
+        if (view) view.alpha = 1
       }
       misplaced = true
       wake()
