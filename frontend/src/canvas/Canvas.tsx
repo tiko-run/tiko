@@ -2176,28 +2176,23 @@ export function BoardCanvas({
                                 <ModuleHostContext.Provider value={moduleHost}>
                                   <ExpandModuleContext.Provider value={setExpandedId}>
                                     <ExpandedIdContext.Provider value={folding ? null : expandedId}>
-                                      {readOnly ? (
-                                        surface
-                                      ) : (
-                                        <CanvasContextMenu
-                                          target={menuTarget}
-                                          onPlace={placeAt}
-                                          onAddShape={(kind, point) =>
-                                            drawShape({ ...point, width: 0, height: 0 }, kind)
-                                          }
-                                          onAddSticker={(choice, point) =>
-                                            void addSticker(choice, point)
-                                          }
-                                          onAddCards={addCards}
-                                          onAddModule={addModule}
-                                          onAddImages={(files, point) =>
-                                            void addImages(files, point)
-                                          }
-                                          actions={actions}
-                                        >
-                                          {surface}
-                                        </CanvasContextMenu>
-                                      )}
+                                      <CanvasContextMenu
+                                        disabled={readOnly}
+                                        target={menuTarget}
+                                        onPlace={placeAt}
+                                        onAddShape={(kind, point) =>
+                                          drawShape({ ...point, width: 0, height: 0 }, kind)
+                                        }
+                                        onAddSticker={(choice, point) =>
+                                          void addSticker(choice, point)
+                                        }
+                                        onAddCards={addCards}
+                                        onAddModule={addModule}
+                                        onAddImages={(files, point) => void addImages(files, point)}
+                                        actions={actions}
+                                      >
+                                        {surface}
+                                      </CanvasContextMenu>
                                       {expandedNode && (
                                         <ModuleExpanded
                                           node={expandedNode}
