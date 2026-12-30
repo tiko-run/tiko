@@ -52,6 +52,7 @@ function ShapeNodeView({ id, data, selected, width = 0, height = 0 }: NodeProps<
         <div
           className={cn('shape-text', !data.text && !selected && 'shape-text-empty')}
           data-text-align={data.align}
+          data-text-valign={data.valign}
           style={{
             inset: textInset(data.shape),
             fontSize: textPx('shape', data.size, data.font),

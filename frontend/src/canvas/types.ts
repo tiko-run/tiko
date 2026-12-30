@@ -21,13 +21,15 @@ export const STROKES = [1, 1.5, 3] as const
 export type Stroke = (typeof STROKES)[number]
 export const TEXT_SIZES = ['small', 'medium', 'large'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
-/** Font sizes in pixels at 100% zoom, and the text's side. */
+/** Font sizes in pixels at 100% zoom, and where the text sits in its element. */
 export const FONT_MIN = 8
 export const FONT_MAX = 144
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
 export type TextAlign = (typeof TEXT_ALIGNS)[number]
+export const TEXT_VALIGNS = ['top', 'middle', 'bottom'] as const
+export type TextValign = (typeof TEXT_VALIGNS)[number]
 /** `font` wins over `size`; on a sticky it is the largest its text gets. */
-type Lettered = { font?: number; align?: TextAlign }
+type Lettered = { font?: number; align?: TextAlign; valign?: TextValign }
 /** Percent, 10 to 100 in steps of 5. */
 type Faded = { opacity?: number }
 

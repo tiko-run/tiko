@@ -981,6 +981,30 @@
 .shape-text[data-text-align='right'] > div {
   justify-content: flex-end;
 }
+/* The height of the text in its element, where a person picked one. `safe` keeps the first line
+   in sight when the text is taller than its element, and a note's text measurable. */
+[data-text-valign='middle']:not(.shape-text),
+[data-text-valign='middle'] > .sticky-text {
+  align-content: safe center;
+  justify-content: safe center;
+}
+[data-text-valign='bottom']:not(.shape-text),
+[data-text-valign='bottom'] > .sticky-text {
+  align-content: safe end;
+  justify-content: safe flex-end;
+}
+[data-text-valign] > textarea {
+  height: auto;
+  max-height: 100%;
+}
+.shape-text[data-text-valign='top'],
+.shape-text[data-text-valign='top'] > div {
+  align-items: flex-start;
+}
+.shape-text[data-text-valign='bottom'],
+.shape-text[data-text-valign='bottom'] > div {
+  align-items: safe flex-end;
+}
 /* Lists in a text, shown and edited alike. */
 .text-list {
   margin: 0;
@@ -992,10 +1016,10 @@
   width: fit-content;
   margin-inline: auto;
 }
-[data-align='left'] .text-list {
+[data-text-align='left'] .text-list {
   margin-inline: 0 auto;
 }
-[data-align='right'] .text-list {
+[data-text-align='right'] .text-list {
   margin-inline: auto 0;
 }
 .shape-text > .rich-text {

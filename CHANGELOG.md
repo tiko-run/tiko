@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, from a single day to a year, or on dates of your own, such as a sprint. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
 - Know what works with your tracker before you connect it: [Task trackers](https://docs.tiko.run/trackers/#what-works-with-each-tracker) says what tiko does with Jira, GitHub, Linear and CalDAV tasks, what it does not do yet and why.
 - See what is late without opening a card: an open task past its due day says how many days late it is.
+- Put the words where they read best: text in a sticky note, a text or a shape sits at the top, in the middle or at the bottom, next to left, center and right under **Text** in the bar. The API and AI agents set it too, as `valign`. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
 
 ### Changed
 
@@ -37,6 +38,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A list in a text aligned left or right follows that side instead of staying in the middle.
 - Pasting over selected words in a text, a sticky note or a shape no longer adds a second element to the board, and cutting all the words no longer deletes the element with them.
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.
 - What you search for in a tracker no longer appears in the server's log.

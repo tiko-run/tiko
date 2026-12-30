@@ -121,6 +121,7 @@ test('shapes start centered, other texts left; a stack turned back stores nothin
   } as AppNode
   const note = { ...at, id: 'n', type: 'sticky', data: { text: '', color: 'yellow' } } as AppNode
   expect([styleOf(shape, 'align'), styleOf(note, 'align')]).toEqual(['center', 'left'])
+  expect([styleOf(shape, 'valign'), styleOf(note, 'valign')]).toEqual(['middle', 'top'])
   const stack = withStyle(note, { stack: true })
   expect(stack.data).toMatchObject({ stack: true })
   expect('stack' in withStyle(stack, { stack: false }).data).toBe(false)

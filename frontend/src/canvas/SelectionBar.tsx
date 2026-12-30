@@ -29,6 +29,9 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowDownToLine,
+  ArrowUpToLine,
+  FoldVertical,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveTransform } from '@/canvas/live-view'
@@ -56,8 +59,10 @@ import {
   FONT_MAX,
   FONT_MIN,
   TEXT_ALIGNS,
+  TEXT_VALIGNS,
   TEXT_SIZES,
   type TextAlign,
+  type TextValign,
   type AppEdge,
   type AppNode,
   type Turned,
@@ -270,6 +275,7 @@ export function SelectionBar({
   const bold = shares(free, 'bold') ? stylesOf(free, 'bold') : []
   const fonts = shares(free, 'font') ? stylesOf(free, 'font') : []
   const sides = shares(free, 'align') ? stylesOf(free, 'align') : []
+  const levels = shares(free, 'valign') ? stylesOf(free, 'valign') : []
   const looks = [choices, opacities, strokes].some((values) => values.length > 0)
   const pinned = pinnedActions(actions, {
     kinds: kinds.map((one) => one.kind),
@@ -484,21 +490,6 @@ export function SelectionBar({
               >
                 <Bold className="size-[18px]" strokeWidth={only(bold, true) ? 2.5 : 1.75} />
               </Button>
-              <Divider />
-              {TEXT_ALIGNS.map((align) => {
-                const { label, Icon } = SIDES[align]
-                return (
-                  <Choice
-                    key={align}
-                    label={label}
-                    pressed={only(sides, align)}
-                    onPreview={() => onPreview({ align })}
-                    onPick={() => pick({ align })}
-                  >
-                    <Icon className="size-[18px]" strokeWidth={1.75} />
-                  </Choice>
-                )
-              })}
             </div>
             <div className="grid grid-cols-3 gap-1">
               {TEXT_SIZES.map((size) => (
@@ -513,6 +504,37 @@ export function SelectionBar({
                   {SIZE_NAMES[size]}
                 </Choice>
               ))}
+            </div>
+            <div className="flex items-center gap-1">
+              {TEXT_ALIGNS.map((align) => {
+                const { label, Icon } = SIDES[align]
+                return (
+                  <Choice
+                    key={align}
+                    label={label}
+                    pressed={only(sides, align)}
+                    onPreview={() => onPreview({ align })}
+                    onPick={() => pick({ align })}
+                  >
+                    <Icon className="size-[18px]" strokeWidth={1.75} />
+                  </Choice>
+                )
+              })}
+              <Divider />
+              {TEXT_VALIGNS.map((valign) => {
+                const { label, Icon } = LEVELS[valign]
+                return (
+                  <Choice
+                    key={valign}
+                    label={label}
+                    pressed={only(levels, valign)}
+                    onPreview={() => onPreview({ valign })}
+                    onPick={() => pick({ valign })}
+                  >
+                    <Icon className="size-[18px]" strokeWidth={1.75} />
+                  </Choice>
+                )
+              })}
             </div>
           </PopoverContent>
         </Popover>
@@ -604,6 +626,12 @@ const SIDES: Record<TextAlign, { label: string; Icon: LucideIcon }> = {
   left: { label: 'Text left', Icon: AlignLeft },
   center: { label: 'Text centered', Icon: AlignCenter },
   right: { label: 'Text right', Icon: AlignRight },
+}
+
+const LEVELS: Record<TextValign, { label: string; Icon: LucideIcon }> = {
+  top: { label: 'Text at the top', Icon: ArrowUpToLine },
+  middle: { label: 'Text in the middle', Icon: FoldVertical },
+  bottom: { label: 'Text at the bottom', Icon: ArrowDownToLine },
 }
 
 const KIT = {

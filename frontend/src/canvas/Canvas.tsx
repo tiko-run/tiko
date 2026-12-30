@@ -1452,10 +1452,10 @@ export function BoardCanvas({
   const pullNote = ({ id, at }: Pulled) => {
     const stack = getNodes().find((n) => n.id === id)
     if (stack?.type !== 'sticky') return
-    const { color, font, align, bold, opacity } = stack.data
+    const { color, font, align, valign, bold, opacity } = stack.data
     const { width, height } = stickySize(stack)
     const point = screenToFlowPosition(at)
-    const looks = { font, align, bold, opacity }
+    const looks = { font, align, valign, bold, opacity }
     const node: AppNode = {
       id: newId(),
       type: 'sticky',
