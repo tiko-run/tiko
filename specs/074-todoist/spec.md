@@ -1,6 +1,6 @@
 # Feature Specification: Todoist
 
-**Status**: Draft for G2, 2026-12-30.
+**Status**: Ready for G2, 2026-12-30. Architecture and design reviews applied.
 
 **Input**: Issue [#88](https://github.com/tiko-run/tiko/issues/88). The first tracker added by the [support sheet](../073-tracker-sheet/spec.md): its answers, its bench and the shared scenarios say when it is done. Builds on [spec 053](../053-linear/spec.md) (a person's own token, a query tab) and [spec 040](../040-caldav/spec.md) (tasks whose id says nothing to people).
 
@@ -11,79 +11,117 @@ Which fog does this clear: a person's own plans live in Todoist, the team's work
 ## Terms
 
 - **Task id**: Todoist's own, like `6X7rM8997g3RQmvh`. It is the key; the ref is `todoist:6X7rM8997g3RQmvh`.
-- **Date**: the day a person plans to do the task. **Deadline**: the day it must be done. A task may have either, both or none.
-- **Filter**: Todoist's query, like `#Work & p1 & 7 days`.
-- **Section**: a part of a project, shown as a column when the project is a board.
+- **Date**: the day a person plans to do the task. **Deadline**: the day it must be done; a paid feature. A task may have either, both or none.
+- **Filter**: Todoist's query, like `#Work & 7 days`.
+- **Section**: a part of a project, shown as a column when the Todoist project uses the board layout.
+- **List request**, **single request**: `GET /tasks?ids=…` for many tasks, `GET /tasks/<id>` for one.
 
 ## Facts the design rests on
 
-The documentation leaves the first four out. They were tried on a live account with made-up tasks on 2026-12-30.
+"Tried" means on a live account with made-up tasks, 2026-12-30.
 
-| Fact | Consequence |
+| Fact | Source |
 |---|---|
-| The list by ids leaves out completed tasks and says nothing about them | A task missing from the list is not gone yet: it is asked for by itself |
-| One task asked by its id is answered when completed, with `checked: true`; a deleted one is `404` | A completed task reads Done, a deleted one not found |
-| Completing a recurring task leaves it open with its next date | The card stays open and its date moves |
-| The list by ids leaves out tasks of an archived project, the single request does not | They stay live, only read less often |
-| An id that is not one fails the whole list request with `400` | Ids are checked before they are sent |
-| A request line longer than 4094 characters is refused | At most 200 ids go into one request |
-| Request limits of the REST API are not documented; the Sync API allows 1,000 requests in 15 minutes | tiko asks sparingly and obeys `429` |
+| The list request leaves out completed tasks, deleted ones and those of an archived project, without a word | tried |
+| The single request answers a completed task with `checked: true`, one of an archived project as open, a deleted or unknown one with `404`. The documentation promises active tasks only | tried |
+| Completing a recurring task leaves it open with its next date; completing a task completes its sub-tasks | tried |
+| An unknown id in the list request is skipped. A string that is not an id, or an old numeric one, fails the whole request with `400` | tried |
+| The list request may go on naming tasks for minutes after their project was deleted | tried |
+| A request line over 4,094 characters is refused; a page holds at most 200 tasks, 50 by default | tried, documentation |
+| A date is a day, a local time without a zone, or a UTC time with a zone name | tried |
+| A filter that cannot be read is `400`, naming the word when it is one word. With a comma the answer is empty instead of an error, though both halves match | tried |
+| A filter finds open tasks only, page by page, without a count | tried |
+| A task carries the ids of its project, section and assignee, not their names; labels are names without a color | tried |
+| `GET /user` returns the account's token among other fields | documentation |
+| The limits of the REST API are not documented; the Sync API allows 1,000 requests in 15 minutes. `429` says how long to wait | documentation |
+| Integrations may show the logo unchanged, at 16px or more, not in a frame, and must say they are not made by Todoist | [brand guidelines](https://www.todoist.com/brand-assets/todoist-logo.zip), [API introduction](https://developer.todoist.com/api/v1/introduction.md) |
+
+What another person's task answers was not tried: it needs a second account. Decision 11 holds for any answer.
 
 ## Decisions
 
-1. **The connection is personal.** A person pastes their API token from Todoist, Settings → Integrations → Developer, in tiko under Settings → Connections. Saving checks it and answers with their name. It works on every tiko, is stored encrypted and goes to `api.todoist.com` only. Todoist has no read-only personal token, so the form says that tiko only reads.
-2. **A task is added by its link or from the Todoist tab.** `app.todoist.com/app/task/<name>-<id>`, with or without the name, is a Todoist card on any instance. A bare id is taken only as `todoist:<id>`.
-3. **The card shows the project instead of the id**, as a CalDAV card shows its list.
-4. **Status is "To do" or "Done".** Todoist knows only open and completed. The section goes into the mini-card as a row: a section may be a column like "Doing" or a topic like "Groceries", and tiko cannot tell which.
-5. **Dates.** With a deadline, the deadline is `due` and the date is `start`: a Gantt bar runs from the day the work is planned to the day it must be done. Without a deadline the date is `due`. A date with a time zone is the day in that zone.
+### What a person sees
+
+1. **The connection is personal.** A person pastes their API token from Todoist, Settings → Integrations → Developer, in tiko under Settings → Connections. Saving checks it and answers with their name. It works on every tiko, is stored encrypted and goes to `api.todoist.com` only. Todoist has no read-only personal token, so the form says that tiko only reads. A demo visitor cannot connect one.
+2. **A task is added by its link or from the Todoist tab.** A link is `app.todoist.com/app/task/<name>-<id>`, with or without the name, on any instance. The API and MCP also take `todoist:<id>`.
+3. **The id is shown nowhere**: not on the card, in the mini-card, in search, in a Gantt or in the calendar. The card shows the project instead, as a CalDAV card shows its list.
+4. **Status is "To do" or "Done".** Todoist knows only open and completed. The section is a row of the mini-card: it may be a column like "Doing" or a topic like "Groceries", and tiko cannot tell which.
+5. **Dates.**
+   - A deadline and a date: the deadline is `due`, the date is `start`. A Gantt bar runs from the day the work is planned to the day it must be done, and the card is late by the deadline.
+   - Only one of them: it is `due`.
+   - The date is after the deadline: the deadline is `due` and there is no start, as for every tracker; the mini-card shows the date in a row.
+   - A recurring task: its date is `due`, since it moves with every completion; a deadline is only a row.
+   - A time with a zone is the day in that zone.
 6. **Priority** reads P1, P2 or P3, as in Todoist; P4 is its default and shows nothing. The API counts the other way round: its 4 is P1.
 7. **The title is plain text.** Todoist keeps Markdown in it; tiko drops the marks and keeps the words of a link.
-8. **The rest of the mini-card**: labels as chips without color, the assignee's name in shared projects, and the rows Section and Repeats.
-9. **Many tasks by a filter.** The Todoist tab takes a filter in Todoist's own language and adds up to 50 tasks, saying when more match. tiko passes it on as typed. When Todoist refuses it, tiko names the word it did not understand and says that `search: word` looks for words. A comma, which this API takes and answers wrongly, is refused with "one filter at a time". Suggestions while typing are out of scope.
-10. **Refresh** is one request for up to 200 cards, at most every 30 seconds for a person, whatever number of boards is open. Tasks missing from the answer are asked one by one, up to 20 in a refresh, the longest-waiting first; a completed one is asked again after ten minutes, and a reopened one is back in the list at once. Cards not read yet keep what they last showed.
-11. **Sub-tasks** come into a Gantt as tasks under a task. Only open ones: Todoist does not list the completed ones by their parent.
-12. **A guest and a teammate without a token** see the project-less card "Task" and the link, nothing else.
-13. **The mark** is used as Todoist's brand guidelines allow. If they do not allow it, the card shows a neutral icon, as CalDAV does. The guide says tiko is not made by or affiliated with Todoist.
-14. **Read only.** tiko never writes to Todoist.
+8. **The mini-card** also has labels as chips without color, and rows for the section, "Repeats: Yes" and what Decision 5 names. No assignee row: see the sheet.
+9. **The Todoist tab** takes a filter in Todoist's own language, with `#Work & 7 days` as the hint. Whatever is not all links is a filter. It runs once, on Enter, and adds up to 50 tasks, saying when more match; there is no count while typing and no suggestion, since a half-typed filter is an error. When Todoist refuses a filter, tiko names the word if Todoist did, and says that `search: word` looks for words. A comma is refused with "one filter at a time".
+10. **Others.** A teammate without a token sees "Task", the link and how to connect. A guest sees "Task" and the link.
+
+### Reading
+
+11. **A task that is missing from the list is asked for by itself.** Completed reads Done, open stays open, and any refusal reads "not found".
+    - Every id stays in the list request, and what the list says replaces what a single request said. So a reopened task is back at once and nothing has to be asked again soon: a missing task is asked once, then hourly.
+    - Order: tasks that just left the list, then those never read, then the hourly ones.
+12. **Pace.** A person's reader asks at most every 25 seconds, for the tasks that are due among all their open boards; a task new to it is asked for at once. One list request per 200 tasks, up to 20 single requests in a turn, and no more than 300 single requests in 15 minutes. Until a task was read, its card keeps what it last showed; while some wait, the sync list says how many are still being checked.
+13. **Failures.**
+    - `429` and no network: the cards keep their last data, the sync list says so, and tiko waits as long as Todoist asks.
+    - `401`: the sync list says Todoist rejected the token and where to enter a new one; the cards keep their last data.
+    - A task that cannot be read is skipped until its next turn; what was read before it is kept.
+    - tiko checks the form of an id before sending it. If the list is refused all the same, its tasks are asked one by one in that turn, and the refused one stays out of later lists.
+14. **Names** of projects and sections are read once an hour, two requests, and again when an unknown one appears. Without its name a project shows as "Task" and a section row is left out.
+15. **Read only, by construction.** The adapter can only send `GET`. It follows no redirects, takes only the name from `GET /user`, and trusts a single answer only when its id is the one asked.
+16. **The mark** is Todoist's logomark from its brand assets, unchanged: in color on light, white on dark, 16px or more and without a frame. Where a place in tiko cannot give it that, it shows the neutral icon. The guide says that tiko is not created by, affiliated with, or supported by Todoist.
 
 ### Support sheet
 
 | Capability | Answer |
 |---|---|
 | `search` | by query |
-| `prefixes` | no: a task's id is long and means nothing to people |
-| `assignee` | works, in shared projects |
 | `priority`, `labels`, `due` | works |
-| `start` | works, from the date when the task also has a deadline |
-| `children` | works, open sub-tasks only |
+| `start` | works: the date, when the task also has a deadline |
+| `assignee`, `children` | not yet: one issue. An assignee costs a request per shared project, sub-tasks one per parent, and completed sub-tasks are not in it |
+| `fields` | not yet, the same issue: project and section |
+| `prefixes` | no: a task's id is long and means nothing to people |
 | `links` | no: Todoist does not link tasks to each other |
-| `fields` | no: Todoist has no custom fields |
 | `guests` | no: reading Todoist takes a personal token, and a guest has none |
+
+### Shared code
+
+17. No new port, dependency or ENV. What was written for one tracker by name becomes a property of a tracker:
+    - "its id means nothing to people" in the web registry, instead of `caldav` by name in the mini-card, search and the calendar. Without it every Todoist task would be a project of its own in the calendar;
+    - "its query has its own language" in the web registry: the field of such a tab takes anything as a query and offers no JQL.
+18. The texts of the API and MCP that name what each tracker searches by name Todoist too. Usage stats do not count it yet, as CalDAV.
 
 ## Requirements
 
 - The bench passes every core scenario of spec 073 and every `Works` above.
-- A task completed in Todoist reads Done on the board after the next refresh, and never "not found"; a deleted one reads "not found"; a reopened one is open again.
-- A recurring task that was completed stays open and shows its next date.
-- A board with 300 Todoist cards costs two requests in a refresh when nothing was completed.
+- When up to 20 tasks were completed since the last turn, all of them read Done in the next one; more take one turn for every 20. None reads "not found" in between.
+- A deleted task reads "not found", a reopened one is open again, a completed recurring one stays open with its next date.
+- A board of 300 open tasks costs two task requests in a turn once names are known.
+- Two boards opened seconds apart both get their cards.
+- One id Todoist refuses, or one failing single request, does not stop the other cards.
+- `today`, `#Work & 7 days` and `search: word` in the Todoist tab are filters, a link is a task.
+- The task id is in no text on the screen.
 - The token is in no answer, no log line and no request to another host.
-- One task tiko cannot read does not stop the other cards.
 
 ## Testing
 
-- The fake answers as the live account did for every row of the facts table.
-- By hand on a real account before the PR: connect, a link, a filter, complete, reopen, delete, a recurring task, a wrong token.
+- The fake answers as the facts table says, `GET /user` with a token in it included.
+- Dates: both, one, date after deadline, recurring, and a zoned time that is another day in UTC.
+- By hand on a real account before the PR: connect, a link, a filter, complete, reopen, delete, a recurring task, an archived project, a wrong token. Deadlines need a paid account, so they are tested on the documented form only.
 
 ## Slices
 
-One PR, two steps:
+One PR, two steps; Todoist is useful only with both:
 
-1. **`todoist-card`**: connect, add by link, the live card, dates, sub-tasks, the bench, the guide page.
-2. **`todoist-filter`**: the Todoist tab.
+1. **`todoist-card`**: connect, add by link, the live card, dates, the bench. Its sheet says "not yet" for `search`.
+2. **`todoist-filter`**: the Todoist tab, `search` in the sheet, the guide page, the API and MCP texts.
 
 ## Out of scope
 
 - Writing to Todoist, and signing in with OAuth.
+- Assignee, sub-tasks and Gantt columns: their own issue.
 - Suggestions while typing a filter, and saved filters by link.
 - Comments, reminders, durations and label colors.
-- Todoist's Sync API. It reports completed and deleted tasks in one request, but it answers with the whole account first and needs state kept for each person. It is the way to go if single requests turn out too many.
+- Todoist's Sync API. It reports completed and deleted tasks in one request, but downloads the whole account first, shares its address with writes, and still needs single requests for what was completed before.
