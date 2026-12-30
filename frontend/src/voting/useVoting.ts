@@ -31,6 +31,12 @@ export const VotingContext = createContext<VotingHost>({
 })
 export const useVotingHost = () => useContext(VotingContext)
 
+/** Whether the person can vote on the element now: it carries its buttons. */
+export function useInRound(id: string) {
+  const { round, active } = useVotingHost()
+  return Boolean(active && round?.elements.includes(id))
+}
+
 /** The board's votes, read again whenever the board's socket says they changed. */
 export function useVoting(boardId: string, enabled: boolean) {
   const client = useQueryClient()

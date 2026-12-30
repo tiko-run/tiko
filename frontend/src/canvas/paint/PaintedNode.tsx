@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useReducer, useState, type ComponentTyp
 import type { LiveView } from '@/canvas/live-view'
 import { createStage, StageContext } from '@/canvas/paint/stage'
 import { PAINTED } from '@/canvas/paint/enabled'
+import { turned } from '@/canvas/nodes/Rotator'
 import { FarContext } from '@/canvas/readonly'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 import { useTheme } from '@/lib/theme'
@@ -20,11 +21,14 @@ export function paintedView<P extends NodeProps, L = null>(
   {
     useLook = () => null as L,
     inFull = () => false,
+    useHtml = () => false,
     floor = false,
   }: {
     useLook?: (props: P) => L
     /** Whether `Light` would say less than the full element, which the picture is taken of then. */
-    inFull?: (look: L) => boolean
+    inFull?: (props: P, look: L) => boolean
+    /** Whether it moves or has buttons to press, and stays HTML. */
+    useHtml?: (props: P) => boolean
     floor?: boolean
   } = {},
 ) {
@@ -35,17 +39,19 @@ export function paintedView<P extends NodeProps, L = null>(
     const [, redraw] = useReducer((n: number) => n + 1, 0)
     useEffect(() => stage?.watch(id, floor, redraw), [stage, id])
     const look = useLook(props)
+    const html = useHtml(props)
     const { resolved } = useTheme()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new object whenever one changes
     const version = useMemo(() => ({}), [data, width, height, look, resolved])
-    const turned = Boolean((data as Turned).rotation)
+    const { rotation } = data as Turned
     // One in hand is HTML, to work on. Several are only moved, styled or removed: they stay
     // pictures, and picking or letting go of a hundred of them changes no element.
-    const pack = Boolean(selected && !turned && !floor && stage?.several())
-    const live = !pack && Boolean(selected || dragging || turned || stage?.isHovered(id))
-    const { empty, size, current, up } = stage?.see(id, version, live, pack) ?? {
+    const pack = Boolean(selected && !html && !floor && stage?.several())
+    const live = !pack && Boolean(html || selected || dragging || stage?.isHovered(id))
+    const { empty, size, spot, current, up } = stage?.see(id, version, live, pack) ?? {
       empty: false,
       size: null,
+      spot: null,
       current: true,
       up: false,
     }
@@ -60,8 +66,17 @@ export function paintedView<P extends NodeProps, L = null>(
     if (live) return <Full {...props} />
     // A press belongs to the wrapper: what is here goes as the pointer comes, and the browser drops
     // a click whose first half was on something that is gone.
-    if (empty && size) return <div style={size} className="pointer-events-none" />
-    const Shown = inFull(look) ? Full : Light
+    if (empty && size)
+      return (
+        <div
+          style={{ ...size, ...turned(rotation) }}
+          // Turned, it reaches out of its wrapper, and so do the reactions under it.
+          className={rotation ? undefined : 'pointer-events-none'}
+        >
+          {spot && <div className="pointer-events-auto absolute" style={spot} />}
+        </div>
+      )
+    const Shown = rotation || inFull(props, look) ? Full : Light
     return (
       <FarContext.Provider value={false}>
         <div className="pointer-events-none contents">

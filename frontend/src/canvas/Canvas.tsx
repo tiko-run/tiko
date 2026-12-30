@@ -33,6 +33,9 @@ import { createBox } from '@/canvas/paint/box'
 import { createCarry } from '@/canvas/paint/carry'
 import { PAINTED } from '@/canvas/paint/enabled'
 import { paintedView, useStage } from '@/canvas/paint/PaintedNode'
+import { useImageLook, useImageTalks } from '@/canvas/paint/image-look'
+import { useCodeLook } from '@/canvas/code/shown'
+import { useInRound } from '@/voting/useVoting'
 import { StageContext } from '@/canvas/paint/stage'
 import { useTask } from '@/canvas/tasks-context'
 import { viewportStarted } from '@/canvas/viewport-start'
@@ -199,6 +202,7 @@ import {
   reacts,
   ReactionsContext,
   reactors,
+  reactionsOf,
   toggled,
   type ReactionId,
   type ReactionsHost,
@@ -256,7 +260,8 @@ const nodeTypes = {
       paintedView(farView(TaskCardNode, FarCard), TaskCardNode, FarCard, {
         useLook: ({ data }) => useTask(data),
         // The light card has words only for a task that was read.
-        inFull: (task) => task?.state !== 'ok',
+        inFull: ({ data }, task) => task?.state !== 'ok' || reactionsOf(data).length > 0,
+        useHtml: ({ id }) => useInRound(id),
       }),
     ),
   ),
@@ -264,15 +269,36 @@ const nodeTypes = {
     withPresence(paintedView(farView(FrameNode, FarFrame), FrameNode, FrameNode, { floor: true })),
   ),
   sticky: withLockedView(
-    withPresence(paintedView(farView(StickyNode, FarSticky), StickyNode, FarSticky)),
+    withPresence(
+      paintedView(farView(StickyNode, FarSticky), StickyNode, FarSticky, {
+        inFull: ({ data }) => reactionsOf(data).length > 0,
+        // A pile has shadows between its notes.
+        useHtml: ({ id, data }) => useInRound(id) || Boolean(data.stack),
+      }),
+    ),
   ),
   shape: withLockedView(
     withPresence(paintedView(farView(ShapeNode, FarShape), ShapeNode, FarShape)),
   ),
   text: withLockedView(withPresence(paintedView(farView(TextNode, FarText), TextNode, FarText))),
-  code: withLockedView(withPresence(farView(CodeNode, FarCode))),
+  code: withLockedView(
+    withPresence(
+      paintedView(farView(CodeNode, FarCode), CodeNode, CodeNode, {
+        useLook: ({ id, data }) => useCodeLook(id, data.language),
+      }),
+    ),
+  ),
   // Far out a picture is still itself: its smallest copy is as cheap as a block.
-  image: withLockedView(withPresence(farView(ImageNode, FarImage, { anyZoom: true }))),
+  image: withLockedView(
+    withPresence(
+      paintedView(farView(ImageNode, FarImage, { anyZoom: true }), ImageNode, FarImage, {
+        useLook: useImageLook,
+        // Far away it is only a tone: a board of pictures does not load them all.
+        inFull: (_, { near }) => near,
+        useHtml: ({ id, data }) => useImageTalks(id, data),
+      }),
+    ),
+  ),
   module: withLockedView(withPresence(farView(ModuleNode, FarModule))),
   anchor: AnchorNode,
   timer: withPresence(TimerNode),

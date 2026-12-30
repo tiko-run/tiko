@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider } from '@xyflow/react'
 import type { FileSource } from '@/api/files'
 import { beforeAll, expect, test, vi } from 'vitest'
@@ -193,4 +193,18 @@ test('a built-in sticker is drawn by its code, for a guest through the link', ()
     uploading: false,
   })
   expect(shown({ token: 't1' }).src).toBe('/api/public/t1/stickers/1f525/picture?w=256&move=1')
+})
+
+test('a picture that comes back shows the copy it had at once', async () => {
+  const data = { ...PICTURE, file: 'c'.repeat(32) }
+  const first = show(data)
+  fireEvent.load(first.querySelector('img')!)
+  await waitFor(() => expect(first.querySelector('img')!.className).not.toContain('opacity-0'))
+  cleanup()
+  expect(show(data).querySelector('img')!.className).not.toContain('opacity-0')
+  cleanup()
+  // Another file in its place starts over.
+  expect(show({ ...data, file: 'e'.repeat(32) }).querySelector('img')!.className).toContain(
+    'opacity-0',
+  )
 })

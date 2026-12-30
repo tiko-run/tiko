@@ -11,8 +11,11 @@ type Step =
       w: number
       h: number
       radius: number
+      /** Each corner by itself when they differ, from the top left clockwise. */
+      corners?: number[]
       fill: string | null
-      border: { width: number; color: string } | null
+      /** `open` tells the sides without it: top, right, bottom, left. */
+      border: { width: number; color: string; open?: boolean[] } | null
       alpha: number
     }
   | ({ kind: 'text'; text: string; x: number; y: number; w: number; h: number } & Look & {
@@ -34,6 +37,15 @@ type Step =
       dash: number[]
       alpha: number
     }
+  | {
+      kind: 'image'
+      image: HTMLImageElement
+      x: number
+      y: number
+      w: number
+      h: number
+      alpha: number
+    }
   | { kind: 'clip'; x: number; y: number; w: number; h: number; radius: number }
   | { kind: 'unclip' }
 
@@ -47,6 +59,8 @@ export type Picture = {
   y: number
   width: number
   height: number
+  /** The corners of the element itself. */
+  round: number
   /** Boxes too big for a picture, such as a frame's: the GPU fills them by itself. */
   plain: Extract<Step, { kind: 'box' }>[]
 }
@@ -99,12 +113,15 @@ export function takePicture(
   /** The first box is drawn by itself whatever its size. */
   floor = false,
 ): Picture | null {
-  if (root.querySelector('img, video, canvas, iframe, input, textarea')) return null
+  if (root.querySelector('video, canvas, iframe, input, textarea, [data-picture=never]'))
+    return null
   const at = root.getBoundingClientRect()
   if (!at.width || !at.height) return null
   // The board's zoom is in every rectangle the browser gives.
   const k = at.width / width
   const steps: Step[] = []
+  // Of what covers the whole element: an outline around it follows this.
+  let round = 0
   const range = document.createRange()
 
   const readText = (node: Text, style: CSSStyleDeclaration, alpha: number) => {
@@ -126,7 +143,16 @@ export function takePicture(
     const upper = style.textTransform === 'uppercase'
     const collapses = !/^(pre$|pre-wrap|break-spaces)/.test(style.whiteSpace)
     let run: Extract<Step, { kind: 'text' }> | null = null
+    // Cut by the box with dots at the end: the letters that fit, and the dots.
+    const dots =
+      style.textOverflow === 'ellipsis' &&
+      style.overflowX === 'hidden' &&
+      parent.scrollWidth > parent.clientWidth
+        ? parent.getBoundingClientRect().right - px(style.fontSize) * 0.8 * k
+        : Infinity
+    let cutOff = false
     const add = (from: number, to: number) => {
+      if (cutOff) return
       range.setStart(node, from)
       range.setEnd(node, to)
       const rects = [...range.getClientRects()]
@@ -147,6 +173,21 @@ export function takePicture(
         }
       }
       const r = rects[0]
+      if (r.right > dots) {
+        const parts = [...letters.segment(text)]
+        if (parts.length > 1) {
+          for (const p of parts) add(from + p.index, from + p.index + p.segment.length)
+          return
+        }
+        cutOff = true
+        if (run) run.text = `${run.text.trimEnd()}…`
+        return
+      }
+      if (text.includes('\t')) {
+        // The canvas makes one space of it.
+        run = null
+        return
+      }
       const [x, y, w, h] = [(r.left - at.left) / k, (r.top - at.top) / k, r.width / k, r.height / k]
       if (run && Math.abs(run.y - y) < 1) {
         run.text += upper ? text.toUpperCase() : text
@@ -205,13 +246,39 @@ export function takePicture(
       h: r.height / k,
       radius: px(style.borderTopLeftRadius),
     }
+    if (el instanceof HTMLImageElement) {
+      // It did not load, and the canvas throws at one.
+      if (!el.naturalWidth) return
+      steps.push({ kind: 'image', image: el, x: box.x, y: box.y, w: box.w, h: box.h, alpha })
+      return
+    }
     let clipped = false
     if (el instanceof HTMLElement) {
-      const width = px(style.borderTopWidth)
-      const border =
-        width && style.borderTopStyle !== 'none' ? { width, color: style.borderTopColor } : null
+      const sides = (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) => ({
+        width: px(style[`border${side}Width`]),
+        color: style[`border${side}Color`],
+      }))
+      const open = sides.map((side) => !side.width)
+      const drawn = sides.find((side) => side.width)
+      const border = drawn && { ...drawn, open: open.includes(true) ? open : undefined }
+      const corners = [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ].map(px)
+      const uneven = corners.some((corner) => corner !== corners[0])
       const fill = CLEAR.test(style.backgroundColor) ? null : style.backgroundColor
-      if (fill || border) steps.push({ kind: 'box', ...box, fill, border, alpha })
+      if (fill || border)
+        steps.push({
+          kind: 'box',
+          ...box,
+          corners: uneven ? corners : undefined,
+          fill,
+          border: border ?? null,
+          alpha,
+        })
+      if (!round && Math.abs(box.w - width) < 1 && Math.abs(box.h - height) < 1) round = box.radius
       if (style.overflowY === 'hidden') {
         clipped = true
         steps.push({ kind: 'clip', ...box })
@@ -262,7 +329,7 @@ export function takePicture(
     ? [Infinity, Infinity, -Infinity, -Infinity]
     : [0, 0, width, height]
   for (const step of steps) {
-    if (step.kind !== 'box' && step.kind !== 'text') continue
+    if (step.kind !== 'box' && step.kind !== 'text' && step.kind !== 'image') continue
     left = Math.min(left, step.x)
     top = Math.min(top, step.y)
     right = Math.max(right, step.x + step.w)
@@ -272,6 +339,7 @@ export function takePicture(
   return {
     steps,
     plain,
+    round,
     x: left - MARGIN,
     y: top - MARGIN,
     width: right - left + MARGIN * 2,
@@ -307,23 +375,44 @@ export function paint(
     }
     g.globalAlpha = step.alpha
     if (step.kind === 'box') {
-      const { x, y, w, h, radius, fill, border } = step
+      const { x, y, w, h, radius, corners, fill, border } = step
       const round = Math.min(radius, w / 2, h / 2)
       if (fill) {
         g.fillStyle = fill
         g.beginPath()
-        g.roundRect(x, y, w, h, round)
+        g.roundRect(x, y, w, h, corners ?? round)
         g.fill()
       }
       if (border) {
         const half = border.width / 2
+        const inner = (corner: number) => Math.max(0, corner - half)
+        // An open side is drawn past the box, where it is cut off.
+        const [top, right, bottom, left] = [0, 1, 2, 3].map((side) =>
+          border.open?.[side] ? -(w + h) : half,
+        )
+        g.save()
+        if (border.open) {
+          g.beginPath()
+          g.rect(x, y, w, h)
+          g.clip()
+        }
         g.strokeStyle = border.color
         g.lineWidth = border.width
         g.setLineDash([])
         g.beginPath()
-        g.roundRect(x + half, y + half, w - half * 2, h - half * 2, Math.max(0, round - half))
+        g.roundRect(
+          x + left,
+          y + top,
+          w - left - right,
+          h - top - bottom,
+          corners ? corners.map(inner) : inner(round),
+        )
         g.stroke()
+        g.restore()
       }
+    } else if (step.kind === 'image') {
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(step.image, step.x, step.y, step.w, step.h)
     } else if (step.kind === 'path') {
       g.save()
       g.transform(
@@ -359,7 +448,8 @@ export function paint(
       if ('letterSpacing' in g) g.letterSpacing = step.spacing
       const m = g.measureText(step.text)
       const tall = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent
-      const base = step.y + (step.h - tall) / 2 + m.fontBoundingBoxAscent
+      // On a whole pixel of the element, where the browser puts it.
+      const base = Math.round(step.y + (step.h - tall) / 2 + m.fontBoundingBoxAscent)
       g.fillText(step.text, step.x, base)
       if (step.line) {
         const size = m.fontBoundingBoxAscent

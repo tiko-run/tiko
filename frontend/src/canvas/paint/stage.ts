@@ -18,6 +18,12 @@ type Item = {
   version: object
   taken: object | null
   size: { width: number; height: number } | null
+  /** Degrees around its middle. */
+  turn: number
+  /** Where its reactions hang, outside of its box: the pointer has to find them. */
+  spot: { left: number; top: number; width: number; height: number } | null
+  /** At this zoom a picture of it would be larger than the GPU takes: HTML while it is so. */
+  big: boolean
   live: boolean
   /** A frame's fill is painted while it is in hand too, apart from the rest of its picture. */
   filled: object | null
@@ -77,6 +83,14 @@ const MOVING_MS = 2
 // While the board moves, what comes near is looked for this often, not in each frame.
 const LOOK_EVERY_MS = 80
 const STAYS: Point = { x: 0, y: 0 }
+const MAX_SIDE = 8192
+const MAX_AREA = 16e6
+// As in index.css: what a search or a vote leaves out.
+const DIM = 0.35
+const MARKED = /\b(search-hit|in-vote|node-flash)\b/
+
+const tooBig = ({ width, height }: Picture, scale: number) =>
+  Math.max(width, height) * scale > MAX_SIDE || width * height * scale * scale > MAX_AREA
 
 const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
 const known = new Map<string, { color: number; alpha: number }>()
@@ -123,6 +137,8 @@ export function createStage(store: Store, live: LiveView) {
   let carried: {
     shifts: Shifts
     boxes: Map<string, HTMLElement>
+    /** A copy on its way is see-through, by a class of its element. */
+    alphas: Map<string, number>
     /** Others have these picked too, which is HTML. */
     ringed: Set<string>
     marks: HTMLElement[]
@@ -157,10 +173,12 @@ export function createStage(store: Store, live: LiveView) {
     if (!node) return false
     const [tx, ty, z] = live.get()
     const at = whereIs(id, node.internals.positionAbsolute)
-    const x = at.x * z + tx
-    const y = at.y * z + ty
-    const w = (node.measured.width ?? 0) * z
-    const h = (node.measured.height ?? 0) * z
+    const flat = { ...at, width: node.measured.width ?? 0, height: node.measured.height ?? 0 }
+    const box = turnedBounds(flat, (node.data as Turned).rotation ?? 0)
+    const x = box.x * z + tx
+    const y = box.y * z + ty
+    const w = box.width * z
+    const h = box.height * z
     return (
       x + w >= -ring * width &&
       x <= (1 + ring) * width &&
@@ -201,8 +219,9 @@ export function createStage(store: Store, live: LiveView) {
       !layer.querySelector('.presence-outline') &&
       !nodes.some((node) => {
         const item = items.get(node.id)
-        const empty = item && !item.live && !item.up && item.view && item.taken === item.version
-        return !empty && near(node.id, 0.5)
+        const empty =
+          item && !item.live && !item.up && !item.big && item.view && item.taken === item.version
+        return (!empty || MARKED.test(node.className ?? '')) && near(node.id, 0.5)
       })
     if (skipped && (!skip || skipped !== layer)) {
       skipped.style.contentVisibility = ''
@@ -279,6 +298,35 @@ export function createStage(store: Store, live: LiveView) {
     old?.destroy(true)
   }
 
+  const decoded = new WeakSet<HTMLImageElement>()
+  const asked = new WeakSet<HTMLImageElement | Animation>()
+  const later = (what: HTMLImageElement | Animation, done: Promise<unknown>) => {
+    if (asked.has(what)) return
+    asked.add(what)
+    void done
+      .catch(() => {})
+      .then(() => {
+        if (what instanceof HTMLImageElement) decoded.add(what)
+        else asked.delete(what)
+        wake()
+      })
+  }
+
+  /** Whether the HTML is there as it will stay: arrived, and with its images. */
+  const settled = (wrapper: HTMLElement) => {
+    if (wrapper.querySelector('[data-picture=later]')) return false
+    const animation = wrapper.getAnimations()[0]
+    if (animation) later(animation, animation.finished)
+    let ready = !animation
+    for (const image of wrapper.querySelectorAll('img')) {
+      if (decoded.has(image)) continue
+      // Drawn before that, it would be decoded on this thread.
+      later(image, image.decode())
+      ready = false
+    }
+    return ready
+  }
+
   const read = (item: Item) => {
     const wrapper = wrapperOf(item.id)
     const node = store.getState().nodeLookup.get(item.id)
@@ -287,12 +335,30 @@ export function createStage(store: Store, live: LiveView) {
     // Laid out anew and not measured yet: xyflow tells of the size next, and that wakes this again.
     if (Math.abs(wrapper.offsetWidth - width) >= 1 || Math.abs(wrapper.offsetHeight - height) >= 1)
       return null
+    if (!settled(wrapper)) return null
+    const turn = (node?.data as Turned | undefined)?.rotation ?? 0
+    // Read upright, and turned on the canvas.
+    const root = turn ? wrapper.querySelector<HTMLElement>('[style*="rotate("]') : null
+    const transform = root?.style.transform ?? ''
+    if (root) root.style.transform = 'none'
     // Its fill is hidden in HTML once it is on the canvas.
     const over = item.floor ? wrapper.querySelector('.over-its-fill') : null
     over?.classList.remove('over-its-fill')
     const picture = takePicture(wrapper, width, height, item.floor)
     over?.classList.add('over-its-fill')
-    return { picture, size: { width, height } }
+    const hangs = wrapper.querySelector('.reactions')?.getBoundingClientRect()
+    const at = wrapper.getBoundingClientRect()
+    const k = at.width / width
+    const spot = hangs?.width
+      ? {
+          left: (hangs.left - at.left) / k,
+          top: (hangs.top - at.top) / k,
+          width: hangs.width / k,
+          height: hangs.height / k,
+        }
+      : null
+    if (root) root.style.transform = transform
+    return { picture, size: { width, height }, turn, spot }
   }
 
   /** From HTML to a picture; the HTML goes once the picture is there. */
@@ -305,6 +371,8 @@ export function createStage(store: Store, live: LiveView) {
     }
     item.picture = found.picture
     item.size = found.size
+    item.turn = found.turn
+    item.spot = found.spot
     item.taken = item.filled = item.version
     return true
   }
@@ -351,7 +419,7 @@ export function createStage(store: Store, live: LiveView) {
       const { x, y } = whereIs(node.id, at.internals.positionAbsolute)
       const flat = { x, y, width: at.measured.width ?? 0, height: at.measured.height ?? 0 }
       const box = turnedBounds(flat, (node.data as Turned).rotation ?? 0)
-      const html = item ? !item.floor && (item.live || item.cannot) : true
+      const html = item ? !item.floor && (item.live || item.cannot || item.big) : true
       found.push({ key: at.internals.z * 1e5 + 5e4 + i, layer: { id: node.id, box, html } })
     })
     return found.sort((a, b) => a.key - b.key).map(({ layer }) => layer)
@@ -359,10 +427,34 @@ export function createStage(store: Store, live: LiveView) {
 
   const viewOf = (id: string) => items.get(id)?.view ?? arrows.get(id)?.g ?? null
 
+  /** On the canvas, turned around its middle. */
+  const put = (item: Item, { x, y }: Point) => {
+    const { view, turn, size } = item
+    if (!view) return
+    const [cx, cy] = turn && size ? [size.width / 2, size.height / 2] : [0, 0]
+    view.pivot.set(cx, cy)
+    view.rotation = (turn * Math.PI) / 180
+    view.position.set(x + cx, y + cy)
+  }
+
+  /** A search or a vote steps back what is not in it, by classes of the board and the element. */
+  const fades = () => {
+    const classes = store.getState().domNode?.classList
+    const [searching, voting] = [classes?.contains('searching'), classes?.contains('voting')]
+    return {
+      node: (name = '') =>
+        (searching && !name.includes('search-hit')) || (voting && !name.includes('in-vote'))
+          ? DIM
+          : 1,
+      arrow: (name = '') => (searching && !name.includes('search-hit') ? DIM : 1),
+    }
+  }
+
   /** Puts everything in its place and order, and decides what has to be HTML. */
   const place = () => {
     if (!pixi) return
-    const { nodeLookup } = store.getState()
+    const { nodeLookup, edgeLookup } = store.getState()
+    const fade = fades()
     const layers = layersNow()
     const up = lifted(layers)
     rank = new Map(layers.map((layer, i) => [layer.id, i]))
@@ -383,18 +475,20 @@ export function createStage(store: Store, live: LiveView) {
       const at = nodeLookup.get(item.id)?.internals
       const current = item.taken === item.version
       ring(item)
-      view.visible = Boolean(at) && !item.up && (item.floor || (!item.live && current))
+      view.visible = Boolean(at) && !item.up && (item.floor || (!item.live && !item.big && current))
       if (item.floor && item.sprite) item.sprite.visible = skipped !== null
       if (!at) continue
-      const { x, y } = whereIs(item.id, at.positionAbsolute)
-      view.position.set(x, y)
+      view.alpha = carried?.alphas.get(item.id) ?? fade.node(at.userNode.className)
+      put(item, whereIs(item.id, at.positionAbsolute))
     }
     for (const [id, arrow] of arrows) {
       if (arrow.up !== up.has(id)) {
         arrow.up = !arrow.up
         changed.push(arrow.redraw)
       }
-      if (arrow.g) arrow.g.visible = !arrow.html && !arrow.up
+      if (!arrow.g) continue
+      arrow.g.visible = !arrow.html && !arrow.up
+      arrow.g.alpha = fade.arrow(edgeLookup.get(id)?.className)
     }
     const order = layers.map((layer) => layer.id).filter(viewOf)
     const key = order.join(' ')
@@ -464,7 +558,9 @@ export function createStage(store: Store, live: LiveView) {
   /** A picture that is good enough to go in hand instead of the element. */
   const isPicture = (id: string) => {
     const item = items.get(id)
-    return Boolean(item && item.view && !item.cannot && !item.floor && item.taken === item.version)
+    return Boolean(
+      item && item.view && !item.cannot && !item.big && !item.floor && item.taken === item.version,
+    )
   }
 
   /** Several elements are picked: they stay pictures, and only one alone becomes HTML. */
@@ -505,12 +601,13 @@ export function createStage(store: Store, live: LiveView) {
     const look = `${ink} ${width} ${size.width} ${size.height}`
     if (item.ring?.label === look) return
     item.ring?.destroy()
-    const box = picture?.plain[0]
-    const whole = box && box.w >= size.width - 1 && box.h >= size.height - 1
-    const out = whole && box.border ? -width / 2 : width / 2
+    const round = picture?.round ?? 0
+    // A card turns its own border blue.
+    const card = store.getState().nodeLookup.get(item.id)?.type === 'task_card'
+    const out = card ? -width / 2 : width / 2
     const { color, alpha } = numeric(ink)
     item.ring = new pixi.Graphics({ label: look })
-      .roundRect(-out, -out, size.width + 2 * out, size.height + 2 * out, whole ? box.radius : 0)
+      .roundRect(-out, -out, size.width + 2 * out, size.height + 2 * out, round && round + out)
       .stroke({ width, color, alpha })
     view.addChild(item.ring)
   }
@@ -537,8 +634,8 @@ export function createStage(store: Store, live: LiveView) {
       const item = items.get(id)
       // The box of a picture is empty: it stays behind until the drop.
       if (!item?.picked || item.up || !isPicture(id) || ringed.has(id)) moveBox(id, x, y)
-      item?.view?.position.set(x, y)
-      html ||= !item || (!item.floor && (item.live || item.cannot || item.up))
+      if (item) put(item, { x, y })
+      html ||= !item || (!item.floor && (item.live || item.cannot || item.big || item.up))
     }
     const follow: Arrow[] = []
     for (const arrow of arrows.values()) {
@@ -602,13 +699,15 @@ export function createStage(store: Store, live: LiveView) {
       for (const item of due)
         (near(item.id, 0) ? seen : near(item.id, AHEAD) ? ahead : rest).push(item)
       const visit = (item: Item, scale: number) => {
-        if (item.taken !== item.version) {
-          // Reading the HTML while the board moves would lay it out in every frame.
-          if (moving || carrying || !take(item)) return
-          dress(item, scale)
-          waiting.push(item)
-        } else if (item.scale !== scale && !(scale === SMALL && item.scale > SMALL))
-          dress(item, scale)
+        const fresh = item.taken !== item.version
+        // Reading the HTML while the board moves would lay it out in every frame.
+        if (fresh && (moving || carrying || !take(item))) return
+        const big = !item.floor && scale > SMALL && !!item.picture && tooBig(item.picture, scale)
+        const size = big ? SMALL : scale
+        if (fresh || (item.scale !== size && !(size === SMALL && item.scale > SMALL)))
+          dress(item, size)
+        if (fresh || big !== item.big) waiting.push(item)
+        item.big = big
       }
       const run = (list: Item[], scale: number) => {
         for (const item of list) {
@@ -740,7 +839,7 @@ export function createStage(store: Store, live: LiveView) {
     /** The element as React sees it: in HTML, or as an empty box over its picture. */
     see(id: string, version: object, live: boolean, picked = false) {
       const item = items.get(id)
-      if (!item) return { empty: false, size: null, current: true, up: false }
+      if (!item) return { empty: false, size: null, spot: null, current: true, up: false }
       if (item.version !== version) {
         item.version = version
         item.cannot = false
@@ -751,10 +850,11 @@ export function createStage(store: Store, live: LiveView) {
         misplaced = true
         wake()
       }
-      const empty = !live && !item.up && item.taken === version && item.view !== null
+      const empty = !live && !item.up && !item.big && item.taken === version && item.view !== null
       return {
         empty,
         size: item.size,
+        spot: item.spot,
         current: item.taken === version || item.cannot,
         up: item.up,
       }
@@ -768,6 +868,9 @@ export function createStage(store: Store, live: LiveView) {
           version: {},
           taken: null,
           size: null,
+          turn: 0,
+          spot: null,
+          big: false,
           live: false,
           filled: null,
           cannot: false,
@@ -797,6 +900,8 @@ export function createStage(store: Store, live: LiveView) {
       if (was) items.get(was)?.redraw()
       if (id) items.get(id)?.redraw()
     },
+    /** An element has become what it should look like. */
+    retry: wake,
     isHovered: (id: string) => hovered === id,
 
     shiftOf,
@@ -852,12 +957,10 @@ export function createStage(store: Store, live: LiveView) {
               .filter(([, box]) => box.querySelector('.presence-outline'))
               .map(([id]) => id),
           )
-          carried = { shifts, boxes, marks, ringed }
-          // A copy on its way is see-through, by a class of its element.
-          for (const [id, box] of boxes) {
-            const view = isPicture(id) ? items.get(id)?.view : null
-            if (view) view.alpha = Number(getComputedStyle(box).opacity)
-          }
+          const alphas = new Map<string, number>()
+          for (const [id, box] of boxes)
+            if (isPicture(id)) alphas.set(id, Number(getComputedStyle(box).opacity))
+          carried = { shifts, boxes, marks, ringed, alphas }
           misplaced = true
         }
         carriedOn = true
@@ -880,10 +983,6 @@ export function createStage(store: Store, live: LiveView) {
       for (const arrow of arrows.values()) {
         arrow.g?.position.set(0, 0)
         if (shifts.has(arrow.source) || shifts.has(arrow.target)) arrow.redraw()
-      }
-      for (const id of shifts.keys()) {
-        const view = items.get(id)?.view
-        if (view) view.alpha = 1
       }
       misplaced = true
       wake()

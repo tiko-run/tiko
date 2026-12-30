@@ -22,6 +22,7 @@ import { indent } from '@/canvas/code/indent'
 import { followMarks } from '@/canvas/code/marks'
 import { CODE_MAX_CHARS, LANGUAGE_NAMES, type CodeLanguage } from '@/canvas/code/languages'
 import type { Token } from '@/canvas/code/highlight'
+import { setOwnFold, useHighlighter, useOwnFold } from '@/canvas/code/shown'
 import { LanguagePicker } from '@/canvas/code/LanguagePicker'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
@@ -35,26 +36,9 @@ import { cn } from '@/lib/utils'
 const CODE_TEXT =
   'm-0 py-3 pr-3 font-mono text-ui leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]'
 
-type Highlighter = typeof import('@/canvas/code/highlight')
-
 /** Colored lines of the text, or null until the highlighter and the language have loaded. */
 function useTokens(text: string, language: CodeLanguage) {
-  const [ready, setReady] = useState<{ language: CodeLanguage; module: Highlighter } | null>(null)
-  useEffect(() => {
-    if (language === 'plain') return
-    let live = true
-    // The highlighter is a chunk of its own: a board without code never downloads it.
-    import('@/canvas/code/highlight')
-      .then(async (module) => {
-        await module.prepare(language)
-        if (live) setReady({ language, module })
-      })
-      // A language that fails to load leaves the code plain; the next mount tries again.
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [language])
+  const ready = useHighlighter(language)
   // Until a newly picked language loads, the colors of the last one stay: no flash of plain.
   return useMemo(
     () => (language === 'plain' || !ready ? null : ready.module.tokenize(text, ready.language)),
@@ -180,8 +164,8 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
     () => setEditing(false),
   )
   const [copied, setCopied] = useState(false)
-  // A viewer may unfold a block for themselves; it is not saved.
-  const [ownFold, setOwnFold] = useState<boolean | null>(null)
+  const kept = useOwnFold(id)
+  const ownFold = readOnly ? kept : undefined
   const collapsed = !editing && (ownFold ?? data.collapsed ?? false)
   const shown = editing ? draft : data.text
   const tokens = useTokens(shown, data.language)
@@ -215,7 +199,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
     [],
   )
   const fold = () => {
-    if (readOnly) setOwnFold(!collapsed)
+    if (readOnly) setOwnFold(id, !collapsed)
     else updateNodeData(id, { collapsed: !collapsed })
   }
   const copy = () => {
