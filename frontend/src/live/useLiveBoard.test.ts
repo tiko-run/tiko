@@ -5,6 +5,7 @@ import * as Y from 'yjs'
 import type { Board } from '@/api/boards'
 import { AUTH_REQUIRED_EVENT } from '@/api/client'
 import type { AppNode } from '@/canvas/types'
+import { LiveBinding } from '@/live/binding'
 import { useLiveBoard } from '@/live/useLiveBoard'
 
 type Handler = (...args: never[]) => void
@@ -110,6 +111,24 @@ test('the board cannot be edited before the first sync, and says so when it neve
   act(() => provider.emit('sync', true))
   expect(result.current.status).toBe('live')
   expect(result.current.editable).toBe(true)
+})
+
+test('the first sync keeps the sizes the elements were measured with', () => {
+  const saved = { ...board, doc: { ...board.doc, nodes: [sticky('a')] } }
+  const { result } = renderHook(() => useLiveBoard(saved, false, vi.fn(), me))
+  const [provider] = providers
+  act(() =>
+    result.current.onNodesChange([
+      { id: 'a', type: 'dimensions', dimensions: { width: 220, height: 180 } },
+    ]),
+  )
+  const server = new LiveBinding(provider.doc, () => {})
+  server.push([sticky('a'), sticky('b')], [])
+  act(() => provider.emit('sync', true))
+  expect(result.current.nodes.map((node) => [node.id, node.measured])).toEqual([
+    ['a', { width: 220, height: 180 }],
+    ['b', undefined],
+  ])
 })
 
 test('a dropped connection: editing goes on, a warning comes only with unsent changes', () => {

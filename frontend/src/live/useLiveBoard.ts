@@ -71,6 +71,18 @@ function socketUrl(guest: boolean) {
 }
 
 /**
+ * The board's elements anew, with the sizes measured on the old ones: xyflow measures an element
+ * once, and one replaced around that moment would stay without a size.
+ */
+export function withSizes(next: AppNode[], current: AppNode[]): AppNode[] {
+  const sizes = new Map(current.map((node) => [node.id, node.measured]))
+  return next.map((node) => {
+    const measured = sizes.get(node.id)
+    return measured ? { ...node, measured } : node
+  })
+}
+
+/**
  * Board state shared live with everyone on the board.
  *
  * The canvas shows the saved board until the first sync and cannot be edited before it, so no
@@ -113,7 +125,7 @@ export function useLiveBoard(
     reloaded.current = board.doc
     // A live socket knows the board better than a reload; one that dropped may never return.
     if (status === 'live') return
-    setNodes(board.doc.nodes as AppNode[])
+    setNodes((current) => withSizes(board.doc.nodes as AppNode[], current))
     setEdges(board.doc.edges)
   }, [guest, status, board.doc, setNodes, setEdges])
 
@@ -251,7 +263,7 @@ export function useLiveBoard(
       if (synced.current && !guest) return
       const all = live.reset()
       synced.current = true
-      setNodes(all.nodes)
+      setNodes((current) => withSizes(all.nodes, current))
       setEdges(all.edges)
       setPresence(mine)
     })

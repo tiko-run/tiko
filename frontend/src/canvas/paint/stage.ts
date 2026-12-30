@@ -171,8 +171,12 @@ export function createStage(store: Store, live: LiveView) {
     if (!frame && app && !stopped) frame = requestAnimationFrame(step)
   }
 
+  /** Far ones that could not be read, until something changes: they do not hold up the rest. */
+  const unready = new Set<Item>()
+
   const wakeAll = () => {
     wide = true
+    unready.clear()
     wake()
   }
 
@@ -799,7 +803,11 @@ export function createStage(store: Store, live: LiveView) {
       const visit = (item: Item, scale: number) => {
         const fresh = item.taken !== item.version
         // Reading the HTML while the board moves would lay it out in every frame.
-        if (fresh && (moving || carrying || !take(item))) return
+        if (fresh && (moving || carrying)) return
+        if (fresh && !take(item)) {
+          unready.add(item)
+          return
+        }
         const fits = (at: number) => item.floor || !item.picture || !tooBig(item.picture, at)
         // Out of view its small picture does; one with no room even for that is HTML for good.
         if (!fits(SMALL)) {
@@ -833,7 +841,9 @@ export function createStage(store: Store, live: LiveView) {
       if (!more) run(ahead, sharp)
       if (!more && !moving && !carrying) {
         // Together: each one shown by itself is a layout of the page.
-        const next = rest.filter((item) => item.taken !== item.version).slice(0, TOGETHER)
+        const next = rest
+          .filter((item) => item.taken !== item.version && !unready.has(item))
+          .slice(0, TOGETHER)
         shownFor(
           next.map((item) => item.id),
           () => run(next, SMALL, quiet ? now + QUIET_MS : until),
@@ -969,6 +979,7 @@ export function createStage(store: Store, live: LiveView) {
       if (item.version !== version) {
         item.version = version
         item.cannot = false
+        unready.delete(item)
       }
       if (item.live !== live || item.taken !== version || item.picked !== picked) {
         item.live = live
@@ -1024,6 +1035,7 @@ export function createStage(store: Store, live: LiveView) {
         if (item) {
           drop(item)
           changedItems.delete(item)
+          unready.delete(item)
         }
         items.delete(id)
         wakeAll()
