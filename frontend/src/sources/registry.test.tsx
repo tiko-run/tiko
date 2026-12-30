@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 // As text: the image of the web app is built without docs/, where an import would not resolve.
@@ -60,10 +60,16 @@ test('the web app knows every tracker by the name of its support sheet', () => {
   }
 })
 
-test('every tracker a person connects has its place in Connections', async () => {
+test('every tracker a person connects has its form in Connections', async () => {
   show(<MyTracker me={me} />)
   for (const { id, name } of trackers.filter((t) => t.connects)) {
-    expect((await screen.findAllByText(name)).length, `${id} has no form`).toBeGreaterThan(0)
+    const row = await screen.findByRole('button', {
+      name: new RegExp(`^(Connect|Manage) ${name}$`),
+    })
+    if (row.getAttribute('aria-expanded') !== 'true') fireEvent.click(row)
+    const form = row.parentElement?.querySelector('form')
+    expect(form?.querySelector('input'), `${id} has nothing to fill in`).toBeTruthy()
+    expect(form?.querySelector('button[type=submit]'), `${id} cannot be saved`).toBeTruthy()
   }
 })
 

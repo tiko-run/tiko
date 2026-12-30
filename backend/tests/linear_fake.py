@@ -31,23 +31,34 @@ def issue(identifier: str, **fields) -> dict:
 
 
 def asked(issue: dict, query: str) -> dict:
-    """The issue with only the fields the query selects on it, as GraphQL answers."""
-    names = selected(query)
-    return {name: value for name, value in issue.items() if name in names}
+    """The issue with only the fields the query selects, nested ones too, as GraphQL answers."""
+    return _pick(issue, selected(query))
 
 
-def selected(query: str) -> set[str]:
-    """The fields of the issue itself: not those of its parent, nor names in a filter."""
+def _pick(value, fields: dict):
+    if isinstance(value, list):
+        return [_pick(item, fields) for item in value]
+    if not isinstance(value, dict):
+        return value
+    return {name: _pick(value[name], inner) for name, inner in fields.items() if name in value}
+
+
+def selected(query: str) -> dict:
+    """The fields selected on the issue, each with those selected inside it."""
     bare = re.sub(r"\([^()]*\)", "", query)
     start = re.search(r"\bissues?\s*\{(\s*nodes\s*\{)?", bare)
-    names, depth = set(), 0
+    fields: dict = {}
+    open_blocks, last = [fields], fields
     for token in re.findall(r"\w+|[{}]", bare[start.end() :] if start else ""):
-        depth += {"{": 1, "}": -1}.get(token, 0)
-        if depth < 0:
-            break
-        if depth == 0 and token != "}":
-            names.add(token)
-    return names
+        if token == "{":
+            open_blocks.append(last)
+        elif token == "}":
+            open_blocks.pop()
+            if not open_blocks:
+                break
+        else:
+            last = open_blocks[-1].setdefault(token, {})
+    return fields
 
 
 class FakeLinear:

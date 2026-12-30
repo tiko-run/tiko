@@ -8,9 +8,10 @@ from collections.abc import Iterable
 from dataclasses import fields
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import Protocol, get_protocol_members, is_protocol
+from typing import Protocol
 
 import pytest
+from typing_extensions import get_protocol_members, is_protocol
 
 import app.domain
 from app.domain.sources import SOURCES

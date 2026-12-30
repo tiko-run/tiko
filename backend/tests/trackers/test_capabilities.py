@@ -64,6 +64,8 @@ def shown(*names: str) -> Callable[[Bench], bool]:
     def probe(bench: Bench) -> bool:
         key = bench.detailed or bench.rich
         looked_up = bench.resolve(bench.ann, key).json()["task"]
+        # Past the time a reader answers from memory, so the refresh reads the tracker itself.
+        bench.settle()
         refreshed = bench.refresh(bench.ann, bench.board(key))[0][key]
         assert [looked_up[n] for n in names] == [refreshed[n] for n in names]
         if not looked_up[names[0]]:
