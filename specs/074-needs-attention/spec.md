@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Approved at G1 on 2026-12-30, reviewed, waits for G2.
+**Status**: Approved at G2 on 2026-12-30.
 
 **Input**: A reminder goes off only on the board it sits on, and only while that board is open. Home should show what a person asked to be reminded of, from every board, and let them deal with it there.
 
@@ -103,6 +103,7 @@ The lead works on "Roadmap" when a reminder on "Retro" goes off. A note appears 
 
 - Day borders ("today", "a week ago") follow the browser's time zone, and an open page moves on at midnight.
 - A demo visitor sees only the reminders of their own boards.
+- The sample reminder of the welcome board is already done: it shows what a reminder looks like and alerts nobody.
 - A guest of a public link has no Home, and nothing changes in what alerts they get.
 - A browser that cannot share a lock between tabs, such as on plain HTTP, may chime once per tab, as today.
 - Finishing a reminder is a change of its board, so Home may sort that board higher on the next visit.

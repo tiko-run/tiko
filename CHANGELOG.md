@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- See what you asked to be reminded of without opening every board: Home lists your reminders that went off and those due later today, from all your boards, and a click opens the board at the reminder. On a shared board only the ones you set are yours; those set before this version go to the board's owner. See [Home](https://docs.tiko.run/home/#needs-attention).
 - See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, from a single day to a year, or on dates of your own, such as a sprint. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
 - See what is late without opening a card: an open task past its due day says how many days late it is.
 

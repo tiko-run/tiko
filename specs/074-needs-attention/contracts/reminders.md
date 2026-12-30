@@ -1,0 +1,41 @@
+# Contract: my reminders
+
+Session of the web app, not the public API. A reminder is named by board and id.
+
+## `GET /api/me/reminders?until=<ISO moment>&limit=50&left=<board id>`
+
+- `until`: the end of the person's day; the server does not know their time zone.
+- `limit`: 1 to 500, for each list.
+- `left`: the board the person comes from. What it has not saved yet is saved before the answer. Ignored when they cannot open it.
+
+```json
+{
+  "fired": [
+    {
+      "board": { "id": "ab12", "name": "Team board" },
+      "id": "n1",
+      "note": "Ask QA",
+      "at": "2026-12-30T09:00:00Z",
+      "due_at": "2026-12-30T09:00:00Z",
+      "snoozed_until": null,
+      "repeat": null,
+      "watch": null,
+      "holder": { "type": "task_card", "data": { "key": "DEMO-1" } }
+    }
+  ],
+  "fired_total": 1,
+  "today": [],
+  "today_total": 0,
+  "watching": 0
+}
+```
+
+- `fired`: the latest first. `today`: later than now and before `until`, the soonest first. `at` is `snoozed_until`, else `due_at`.
+- `watching`: how many of mine still wait for a status.
+- Only boards the person can edit and that are not in the trash.
+- `holder`: the element it is attached to, with only what names it: `key` of a card, `kind` and `title` of a module.
+
+## Later slices
+
+- `PATCH /api/boards/{id}/reminders` (reminders-actions): `{changes: [{id, expect, set}]}`, answers `{changed: [...], skipped: [{id, reason}]}`. `expect` and `set` hold `due_at`, `snoozed_until`, `done`.
+- `POST /api/me/reminders/check` (reminders-everywhere): checks my status reminders, answers what went off.

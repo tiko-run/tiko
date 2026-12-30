@@ -29,6 +29,7 @@ Click the cube to note what you are waiting for and set when it goes off:
 
 - **While tiko is open:** a browser notification and a chime.
 - **While the board was closed:** reminders that went off are listed when you open it.
+- **On [Home](../home/#needs-attention):** the reminders you set, from every board, are listed there.
 - **Every reminder on the board** is listed under the button left of the sync indicator.
 
 Reminders can also be set through the [API](../api/#reminders).

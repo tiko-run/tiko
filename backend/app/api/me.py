@@ -2,8 +2,8 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field, SecretStr
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
 from app.api import deps
 from app.api.auth import me
@@ -13,6 +13,7 @@ from app.domain.caldav import CalDavAccount, CalDavIn, CalDavSource, TaskList, n
 from app.domain.errors import CalDavRejected, Forbidden, TrackerUnavailable, ValidationFailed
 from app.domain.onboarding import Onboarding, OnboardingChange
 from app.domain.ports import PrefixChoiceRepo
+from app.domain.reminders import MyReminders, Reminders
 from app.domain.settings import JiraKind, SettingsService, TokenState
 from app.domain.sources import credential_kinds, prefix_choice
 from app.domain.workspaces import current_workspace
@@ -46,6 +47,19 @@ def change_password(
 ) -> Response:
     accounts.change_password(person, body.current, body.new, keep_token=request.state.session)
     return Response(status_code=204)
+
+
+@router.get("/reminders")
+def my_reminders(
+    person: CurrentPerson,
+    reminders: Annotated[Reminders, Depends(deps.reminders)],
+    until: AwareDatetime,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    left: Annotated[str | None, Query(max_length=100)] = None,
+) -> MyReminders:
+    """What the person asked to be reminded of, from every board they can edit. `until` is the
+    end of their day; `left` the board they come from."""
+    return reminders.mine(person, until, limit, left)
 
 
 @router.get("/onboarding")

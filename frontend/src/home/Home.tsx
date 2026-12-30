@@ -51,6 +51,7 @@ import { useTheme } from '@/lib/theme'
 import { relativeTime } from '@/lib/time'
 import { useFlip } from '@/lib/useFlip'
 import { cn } from '@/lib/utils'
+import { Attention } from './Attention'
 import { BOARD_FILE, useDuplicateBoard, useImportBoard, useNewBoard } from './actions'
 import {
   filterOf,
@@ -65,6 +66,7 @@ import {
 import { useFolders, usePlace, useStar, useTrash } from './organize'
 import { BOARD_DRAG, Side, type Counts } from './Side'
 import { Trash } from './Trash'
+import { useAttention } from './useAttention'
 import { Scroller } from '@/components/Scroller'
 
 const SORTS: { value: Sort; label: string }[] = [
@@ -112,6 +114,7 @@ export function Home({ boards, others }: Props) {
   // A rename picked in a menu waits for the menu to close: its focus trap would take the field's focus.
   const renameNext = useRef<string | null>(null)
   const focusVisible = useFocusVisible()
+  const attention = useAttention()
   const newBoard = useNewBoard()
   const importing = useImportBoard(typeof place === 'object' ? place.folder : null)
   const picker = useRef<HTMLInputElement>(null)
@@ -316,113 +319,122 @@ export function Home({ boards, others }: Props) {
           className={cn(
             'flex min-w-0 flex-1 flex-col gap-4 md:px-8 md:pt-5 md:pb-16',
             focusVisible && 'max-md:pt-12 md:pt-32',
+            // Drawn once it is known whether the block is there, so the boards never move.
+            !attention.ready && 'invisible',
           )}
         >
-          <div className="flex min-h-8 flex-wrap items-center gap-2">
-            <h2 className="mr-2 truncate text-heading font-semibold tracking-[-0.01em]">{title}</h2>
-            {place !== 'trash' && (
-              <>
-                {any && (
-                  <div className="relative min-w-40 flex-1 sm:max-w-72">
-                    <Search
-                      className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-                      strokeWidth={1.75}
-                    />
-                    <label htmlFor="home-search" className="sr-only">
-                      Find a board
-                    </label>
-                    <Input
-                      id="home-search"
-                      ref={search}
-                      value={query}
-                      onChange={(event) => {
-                        setQuery(event.target.value)
-                        setSelected(0)
-                      }}
-                      onKeyDown={onSearchKey}
-                      onFocus={() => setSearching(true)}
-                      onBlur={() => {
-                        setSearching(false)
-                        setSteering(false)
-                      }}
-                      placeholder="Find a board"
-                      className="h-8 pr-10 pl-8"
-                      autoComplete="off"
-                    />
-                    <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">
-                      {formatShortcut('findBoard')[0].join('')}
-                    </Kbd>
-                  </div>
+          <div className="flex min-w-0 flex-col gap-6 min-[1600px]:flex-row-reverse min-[1600px]:gap-8">
+            {place === 'all' && any && attention.block && <Attention block={attention.block} />}
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <div className="flex min-h-8 flex-wrap items-center gap-2">
+                <h2 className="mr-2 truncate text-heading font-semibold tracking-[-0.01em]">
+                  {title}
+                </h2>
+                {place !== 'trash' && (
+                  <>
+                    {any && (
+                      <div className="relative min-w-40 flex-1 sm:max-w-72">
+                        <Search
+                          className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                          strokeWidth={1.75}
+                        />
+                        <label htmlFor="home-search" className="sr-only">
+                          Find a board
+                        </label>
+                        <Input
+                          id="home-search"
+                          ref={search}
+                          value={query}
+                          onChange={(event) => {
+                            setQuery(event.target.value)
+                            setSelected(0)
+                          }}
+                          onKeyDown={onSearchKey}
+                          onFocus={() => setSearching(true)}
+                          onBlur={() => {
+                            setSearching(false)
+                            setSteering(false)
+                          }}
+                          placeholder="Find a board"
+                          className="h-8 pr-10 pl-8"
+                          autoComplete="off"
+                        />
+                        <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">
+                          {formatShortcut('findBoard')[0].join('')}
+                        </Kbd>
+                      </div>
+                    )}
+                    <div className="ml-auto flex items-center gap-2">
+                      {any && (
+                        <ViewMenu
+                          sort={sort}
+                          onSort={changeSort}
+                          layout={layout}
+                          onLayout={changeLayout}
+                        />
+                      )}
+                      <NewBoard
+                        making={newBoard.isPending}
+                        onNew={() => newBoard.mutate()}
+                        importing={importing.isPending}
+                        onImport={() => picker.current?.click()}
+                      />
+                    </div>
+                  </>
                 )}
-                <div className="ml-auto flex items-center gap-2">
-                  {any && (
-                    <ViewMenu
-                      sort={sort}
-                      onSort={changeSort}
-                      layout={layout}
-                      onLayout={changeLayout}
-                    />
-                  )}
-                  <NewBoard
-                    making={newBoard.isPending}
-                    onNew={() => newBoard.mutate()}
-                    importing={importing.isPending}
-                    onImport={() => picker.current?.click()}
-                  />
-                </div>
-              </>
-            )}
-          </div>
+              </div>
 
-          {place === 'trash' ? (
-            <Trash me={me?.id} admin={me?.role === 'admin'} />
-          ) : !any ? (
-            <p className="text-muted-foreground rounded-surface border border-dashed p-8 text-body">
-              No boards yet. Make one to start placing tasks on it.
-            </p>
-          ) : (
-            <>
-              <ContextMenu>
-                <ContextMenuTrigger asChild>
-                  <div
-                    ref={list}
-                    className="flex flex-col gap-6"
-                    onContextMenuCapture={() => setPointed(null)}
-                  >
-                    {shown.length > 0 && rows(shown, 0)}
-                    {shownOthers.length > 0 && (
-                      <section className="flex flex-col gap-2" aria-label="Other boards">
-                        <h3 className="text-muted-foreground text-caption font-medium">
-                          Other boards in this workspace
-                        </h3>
-                        {rows(shownOthers, shown.length)}
-                      </section>
-                    )}
-                    {flat.length === 0 && (
-                      <p className="text-muted-foreground py-8 text-center text-body">
-                        {query.trim() ? `No boards match "${query.trim()}".` : nothingHere}
-                      </p>
-                    )}
-                  </div>
-                </ContextMenuTrigger>
-                {pointed && (
-                  <ContextMenuContent className="w-52" onCloseAutoFocus={menu.closed}>
-                    <BoardMenuItems
-                      kind="context"
-                      board={pointed}
-                      folders={folders}
-                      actions={boardActions(pointed, demo, menu)}
-                    />
-                  </ContextMenuContent>
-                )}
-              </ContextMenu>
-              {query.trim() !== '' && flat.length > 0 && (
-                <p className="text-muted-foreground text-caption">
-                  {flat.length} of {placeCount} boards
+              {place === 'trash' ? (
+                <Trash me={me?.id} admin={me?.role === 'admin'} />
+              ) : !any ? (
+                <p className="text-muted-foreground rounded-surface border border-dashed p-8 text-body">
+                  No boards yet. Make one to start placing tasks on it.
                 </p>
+              ) : (
+                <>
+                  <ContextMenu>
+                    <ContextMenuTrigger asChild>
+                      <div
+                        ref={list}
+                        className="flex flex-col gap-6"
+                        onContextMenuCapture={() => setPointed(null)}
+                      >
+                        {shown.length > 0 && rows(shown, 0)}
+                        {shownOthers.length > 0 && (
+                          <section className="flex flex-col gap-2" aria-label="Other boards">
+                            <h3 className="text-muted-foreground text-caption font-medium">
+                              Other boards in this workspace
+                            </h3>
+                            {rows(shownOthers, shown.length)}
+                          </section>
+                        )}
+                        {flat.length === 0 && (
+                          <p className="text-muted-foreground py-8 text-center text-body">
+                            {query.trim() ? `No boards match "${query.trim()}".` : nothingHere}
+                          </p>
+                        )}
+                      </div>
+                    </ContextMenuTrigger>
+                    {pointed && (
+                      <ContextMenuContent className="w-52" onCloseAutoFocus={menu.closed}>
+                        <BoardMenuItems
+                          kind="context"
+                          board={pointed}
+                          folders={folders}
+                          actions={boardActions(pointed, demo, menu)}
+                        />
+                      </ContextMenuContent>
+                    )}
+                  </ContextMenu>
+                  {query.trim() !== '' && flat.length > 0 && (
+                    <p className="text-muted-foreground text-caption">
+                      {flat.length} of {placeCount} boards
+                    </p>
+                  )}
+                </>
               )}
-            </>
-          )}
+            </div>
+          </div>
         </div>
       </div>
       {sharing && (

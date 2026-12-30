@@ -111,6 +111,8 @@ class Workers:
                     self._rooms.apply, board_id, Batch.model_validate(batch)
                 )
                 reply["applied"] = applied.model_dump(mode="json")
+            elif what == "settle":
+                await anyio.to_thread.run_sync(self._rooms.settle, *args)
             else:
                 # Off the loop: what runs here may wait for a lock or the database.
                 await anyio.to_thread.run_sync(self._hear, what, args)
@@ -220,6 +222,12 @@ class Workers:
             self._ask(owner(board_id, self._count), what, [board_id], TELL_TIMEOUT_S)
         except (OSError, ValueError):
             log.exception("the process of board %s did not hear %s", board_id, what)
+
+    def settle(self, board_id: str) -> None:
+        if self._mine(board_id):
+            self._rooms.settle(board_id)
+        else:
+            self._tell_owner("settle", board_id)
 
     def put(self, board_id: str, version: int, doc: BoardDoc) -> int:
         if self._mine(board_id):

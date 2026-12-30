@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from datetime import datetime
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
         TimeOff,
     )
     from app.domain.relations import Related
+    from app.domain.reminders import MyReminders
     from app.domain.stickers import PackSticker, Sticker
     from app.domain.tasks import SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
@@ -132,11 +134,18 @@ class BoardRepo(Protocol):
 
     def get(self, board_id: str) -> BoardRecord | None: ...
 
-    def save(self, board_id: str, version: int, doc: BoardDoc, ydoc: bytes | None = None) -> int:
+    def save(
+        self,
+        board_id: str,
+        version: int,
+        doc: BoardDoc,
+        ydoc: bytes | None = None,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         """Compare-and-set on version; raises NotFound or VersionConflict, returns new version.
 
         The doc and its CRDT state are written together; without a state the stored one is
-        cleared, so the two never disagree.
+        cleared, so the two never disagree. `made` names who put a new element on the board.
         """
         ...
 
@@ -153,7 +162,13 @@ class BoardRepo(Protocol):
         """Keeps a drawing unless one of a newer version is already kept."""
         ...
 
-    def save_live(self, board_id: str, doc: BoardDoc, ydoc: bytes) -> int:
+    def save_live(
+        self,
+        board_id: str,
+        doc: BoardDoc,
+        ydoc: bytes,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         """Saves an open board whatever the stored version; raises NotFound, returns new version."""
         ...
 
@@ -312,6 +327,10 @@ class LiveBoards(Protocol):
     def votes_changed(self, board_id: str) -> None:
         """A vote on the board started, changed or ended: people on it are told to read
         `/api/boards/{id}/votes` again, and the board's room takes the new lock."""
+        ...
+
+    def settle(self, board_id: str) -> None:
+        """Saves what the open board holds unsaved, before a read that must see it."""
         ...
 
     def put(self, board_id: str, version: int, doc: BoardDoc) -> int:
@@ -494,6 +513,13 @@ class PlanningFieldRepo(Protocol):
 
     def restore(self, field: PlanningField, limit: int) -> bool:
         """Stores the field active again; False, and nothing stored, when `limit` are active."""
+        ...
+
+
+class ReminderRepo(Protocol):
+    def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
+        """The person's reminders on boards they can edit, from the index saved with each
+        board: those that went off and those due before `until`."""
         ...
 
 

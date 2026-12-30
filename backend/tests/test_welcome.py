@@ -37,7 +37,8 @@ def test_welcome_dates_follow_the_day_it_is_made():
     assert date.fromisoformat(gantt["start"]) < NOW.date() < date.fromisoformat(gantt["end"])
     assert gantt["milestones"][0]["date"] > NOW.date().isoformat()
     timer = next(n for n in doc.nodes if n.type == "timer")
-    assert timer.data.dueAt > NOW
+    # A sample: it alerts nobody.
+    assert timer.data.done
 
 
 def person(store, username: str = "admin", role: str = "admin") -> Person:
