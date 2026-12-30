@@ -29,6 +29,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The board answers your hand: a card lifts when you pick it up, a new one flies to its place, and a Gantt or a Calendar opens out of its block. With reduced motion on in your system, nothing moves.
 - More room for the board: five blocks around it instead of nine. Reminders and sync share one, **Help** holds what to try first, updates and the links that were in About, and the zoom shows its value in one row.
 - Move around a big board and zoom it more smoothly, and keep reading on the way: text no longer turns into grey bars while the board catches up.
+- Start working on a big board sooner: it is built once as it opens, not a second time a moment later.
 - Swipe across the board without getting stuck: a Gantt, a Calendar or a reaction that comes under the pointer no longer takes the swipe over, and the board goes as far as your fingers do, twice as far as before.
 - The minimap steps aside while the whole board is on screen.
 - Find your way on Home in one place: your boards, the ones shared with you, stars, folders, the trash and Settings are in one column at the left. Boards fill a wide screen, the view and sorting are under **View**, and **Import** is under the arrow next to **New board**.
