@@ -37,6 +37,8 @@ export function GroupOutlines({ nodes }: { nodes: AppNode[] }) {
         <div
           key={id}
           data-testid="group-outline"
+          // Goes along in a drag; a locked group stays (canvas/paint/stage.ts).
+          data-carried={locked ? undefined : true}
           aria-hidden
           className="border-primary/60 pointer-events-none absolute top-0 left-0 z-[1001] border-solid"
           style={{

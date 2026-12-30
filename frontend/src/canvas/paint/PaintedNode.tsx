@@ -6,6 +6,7 @@ import { PAINTED } from '@/canvas/paint/enabled'
 import { FarContext } from '@/canvas/readonly'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 
 /**
  * An element that is a picture on the canvas at rest and the full one in hand. `Light` is what
@@ -32,7 +33,9 @@ export function paintedView<P extends NodeProps>(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new object whenever one changes
     const version = useMemo(() => ({}), [data, width, height, look, resolved])
     const turned = Boolean((data as Turned).rotation)
-    const live = Boolean(selected || dragging || turned || stage?.isHovered(id))
+    // Several in hand go as pictures; the outline stays.
+    const carried = Boolean(selected && stage?.isCarried(id))
+    const live = !carried && Boolean(selected || dragging || turned || stage?.isHovered(id))
     const { empty, size } = stage?.see(id, version, live) ?? { empty: false, size: null }
     if (floor && size)
       return (
@@ -41,10 +44,20 @@ export function paintedView<P extends NodeProps>(
         </div>
       )
     if (live) return <Full {...props} />
-    if (empty && size) return <div style={size} />
+    // A press belongs to the wrapper: what is here goes as the pointer comes, and the browser drops
+    // a click whose first half was on something that is gone.
+    if (empty && size)
+      return (
+        <div
+          style={size}
+          className={cn('pointer-events-none', carried && 'outline-primary outline-1')}
+        />
+      )
     return (
       <FarContext.Provider value={false}>
-        <Light {...props} />
+        <div className="pointer-events-none contents">
+          <Light {...props} />
+        </div>
       </FarContext.Provider>
     )
   }

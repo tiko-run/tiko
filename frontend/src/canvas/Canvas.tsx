@@ -19,6 +19,7 @@ import {
   type OnConnectStart,
   type OnMoveEnd,
   type OnNodeDrag,
+  type OnNodesChange,
   type XYPosition,
   type OnBeforeDelete,
   useStoreApi,
@@ -27,6 +28,8 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Code } from 'lucide-react'
 import { LiveViewContext, useCreateLiveView } from '@/canvas/live-view'
+import { createCarry } from '@/canvas/paint/carry'
+import { PAINTED } from '@/canvas/paint/enabled'
 import { paintedView, useStage } from '@/canvas/paint/PaintedNode'
 import { StageContext } from '@/canvas/paint/stage'
 import { useTask } from '@/canvas/tasks-context'
@@ -523,6 +526,15 @@ export function BoardCanvas({
   const dragFromNow = useRef<Map<string, XYPosition> | null>(null)
   // Set only while a drag that started with Alt runs; a missed drag end leaves no stand-ins.
   const copying = dragFrom !== null && nodes.some((n) => n.dragging)
+  // A stand-in is an empty box over its picture, and xyflow, once it has measured one, finds nothing
+  // there to tie an arrow to. Given anew after that, it has its handles again.
+  useEffect(() => {
+    if (!PAINTED || !copying) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setDragFrom((from) => from && new Map(from)))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [copying])
   const moving = useRemoteMotion(nodes, drags, live.glide, originOf, useBoardTravel())
   // A style tried on the selection from the bar: drawn here only, never saved or sent.
   const [preview, setPreview] = useState<Style | null>(null)
@@ -607,22 +619,39 @@ export function BoardCanvas({
   useEffect(() => {
     presence.selected(selectedKey ? selectedKey.split(' ') : [])
   }, [presence, selectedKey])
-  useEffect(() => {
-    const dragged = nodes.filter((n) => n.dragging)
-    if (dragged.length === 0 || dragged.length > MAX_LIVE_DRAG) {
-      presence.drag(null)
-      return
-    }
-    presence.drag(
-      Object.fromEntries(
-        dragged.map((n) => [
-          n.id,
-          flow.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position,
-        ]),
-      ),
-    )
-  }, [presence, nodes, flow])
-  const guides = useGuides(onNodesChange)
+  const store = useStoreApi<AppNode, AppEdge>()
+  const tellDrag = useCallback(
+    (all: AppNode[]) => {
+      const dragged = all.filter((n) => n.dragging)
+      if (dragged.length === 0 || dragged.length > MAX_LIVE_DRAG) return presence.drag(null)
+      presence.drag(
+        Object.fromEntries(
+          dragged.map((n) => {
+            const at = store.getState().nodeLookup.get(n.id)?.internals.positionAbsolute
+            const { x, y } = at ?? n.position
+            const by = stage?.shiftOf(n.id)
+            return [n.id, { x: x + (by?.x ?? 0), y: y + (by?.y ?? 0) }]
+          }),
+        ),
+      )
+    },
+    [presence, store, stage],
+  )
+  useEffect(() => tellDrag(nodes), [tellDrag, nodes])
+  useEffect(() => stage?.onCarry(() => tellDrag(store.getState().nodes)), [stage, tellDrag, store])
+  const [carry] = useState(
+    () =>
+      stage &&
+      createCarry({
+        nodeOf: (id) => store.getState().nodeLookup.get(id)?.internals.userNode,
+        show: stage.carry,
+      }),
+  )
+  const onNodesChangeCarried = useCallback<OnNodesChange<AppNode>>(
+    (changes) => (carry ? carry.change(changes, onNodesChange) : onNodesChange(changes)),
+    [carry, onNodesChange],
+  )
+  const guides = useGuides(onNodesChangeCarried)
   const touch = useTouchSelect()
   const boxDrag = useBoxDrag(tool === 'select')
   // Held Space pans the board from any spot, as the hand does; a drag on its way goes on.
@@ -638,7 +667,6 @@ export function BoardCanvas({
   useWheelMode(surfaceEl, wheel)
   useNoLockedZoom(surfaceEl, far, tool === 'hand')
   const { nodes: touchNodes, edges: touchEdges } = touch
-  const store = useStoreApi<AppNode, AppEdge>()
   // A card drawn in full for the first time takes its real size, and each one would redraw the
   // whole board mid-pan: 25 ms on 2000 elements. Sizes wait and go in one change.
   const heldSizes = useRef(new Map<string, NodeDimensionChange>())

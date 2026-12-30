@@ -4,6 +4,7 @@ import { createContext } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
 import { flatten } from '@/canvas/edge-label'
+import type { Shifts } from '@/canvas/paint/carry'
 import { distance, lifted, lineBox, pieces, type Layer, type Point } from '@/canvas/paint/layers'
 import { paint, takePicture, type Picture } from '@/canvas/paint/picture'
 import { turnedBounds } from '@/canvas/turn'
@@ -32,11 +33,12 @@ type Item = {
   fill: Graphics | null
   sprite: Sprite | null
   scale: number
-  at: unknown
 }
 
 /** An arrow as `TurnedEdge` tells it, also while it draws itself in HTML. */
 export type ArrowLook = {
+  source: string
+  target: string
   path: string
   color: string
   head: string
@@ -66,6 +68,7 @@ const STILL_MS = 7
 const MOVING_MS = 2
 // While the board moves, what comes near is looked for this often, not in each frame.
 const LOOK_EVERY_MS = 80
+const STAYS: Point = { x: 0, y: 0 }
 
 const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
 const known = new Map<string, { color: number; alpha: number }>()
@@ -106,6 +109,15 @@ export function createStage(store: Store, live: LiveView) {
   let misplaced = true
   let shownFrom = 0
   let skippedAt = -Infinity
+  // What a drag holds, children of a frame too, and the arrows tied to it (paint/carry.ts).
+  let carried: {
+    shifts: Shifts
+    pictures: boolean
+    boxes: Map<string, HTMLElement>
+    marks: HTMLElement[]
+  } | null = null
+  let carriedOn = false
+  const carryListeners = new Set<() => void>()
 
   /** Under the board's HTML. React may make that anew, and then the canvas goes with the old one. */
   const attach = () => {
@@ -118,13 +130,22 @@ export function createStage(store: Store, live: LiveView) {
     if (!frame && app && !stopped) frame = requestAnimationFrame(step)
   }
 
+  const shiftOf = (id: string) => carried?.shifts.get(id) ?? STAYS
+
+  /** Where the element is drawn, also when React does not know yet. */
+  const whereIs = (id: string, { x, y }: Point) => {
+    const by = shiftOf(id)
+    return { x: x + by.x, y: y + by.y }
+  }
+
   const near = (id: string, ring: number) => {
     const { nodeLookup, width, height } = store.getState()
     const node = nodeLookup.get(id)
     if (!node) return false
     const [tx, ty, z] = live.get()
-    const x = node.internals.positionAbsolute.x * z + tx
-    const y = node.internals.positionAbsolute.y * z + ty
+    const at = whereIs(id, node.internals.positionAbsolute)
+    const x = at.x * z + tx
+    const y = at.y * z + ty
     const w = (node.measured.width ?? 0) * z
     const h = (node.measured.height ?? 0) * z
     return (
@@ -221,7 +242,6 @@ export function createStage(store: Store, live: LiveView) {
     item.sprite.position.set(picture.x, picture.y)
     item.sprite.scale.set(1 / scale)
     item.scale = scale
-    item.at = null
     old?.destroy(true)
   }
 
@@ -266,7 +286,7 @@ export function createStage(store: Store, live: LiveView) {
       const at = nodeLookup.get(node.id)
       if (!at || node.hidden) return
       const item = items.get(node.id)
-      const { x, y } = at.internals.positionAbsolute
+      const { x, y } = whereIs(node.id, at.internals.positionAbsolute)
       const flat = { x, y, width: at.measured.width ?? 0, height: at.measured.height ?? 0 }
       const box = turnedBounds(flat, (node.data as Turned).rotation ?? 0)
       const html = item ? !item.floor && (item.live || item.cannot) : true
@@ -296,9 +316,9 @@ export function createStage(store: Store, live: LiveView) {
       const current = item.taken === item.version
       view.visible = Boolean(at) && !item.up && (item.floor || (!item.live && current))
       if (item.floor && item.sprite) item.sprite.visible = skipped !== null
-      if (!at || item.at === at.positionAbsolute) continue
-      item.at = at.positionAbsolute
-      view.position.set(at.positionAbsolute.x, at.positionAbsolute.y)
+      if (!at) continue
+      const { x, y } = whereIs(item.id, at.positionAbsolute)
+      view.position.set(x, y)
     }
     for (const [id, arrow] of arrows) {
       if (arrow.up !== up.has(id)) {
@@ -343,6 +363,7 @@ export function createStage(store: Store, live: LiveView) {
       }
       const { g, line } = arrow
       g.clear()
+      g.position.set(0, 0)
       if (line.length < 2) continue
       const ink = numeric(color)
       for (const piece of pieces(line, dashes)) {
@@ -364,6 +385,64 @@ export function createStage(store: Store, live: LiveView) {
     }
   }
 
+  /** A picture that is good enough to go in hand instead of the element. */
+  const isPicture = (id: string) => {
+    const item = items.get(id)
+    return Boolean(item && item.view && !item.cannot && !item.floor && item.taken === item.version)
+  }
+  const isCarried = (id: string) =>
+    Boolean(carried?.pictures && carried.shifts.has(id) && isPicture(id))
+
+  /** Around the selection as a whole. React places these too, so they move by a style of ours. */
+  const moveMarks = (marks: HTMLElement[], by: Point | null) =>
+    marks.forEach((mark) => (mark.style.translate = by ? `${by.x}px ${by.y}px` : ''))
+
+  /** One step of a drag: only what is in hand and its arrows. */
+  const moveCarried = () => {
+    if (!carried) return
+    const { nodeLookup } = store.getState()
+    const { shifts, boxes } = carried
+    let html = false
+    for (const id of shifts.keys()) {
+      const node = nodeLookup.get(id)
+      if (!node) continue
+      const { x, y } = whereIs(id, node.internals.positionAbsolute)
+      const box = boxes.get(id)
+      if (box) box.style.transform = `translate(${x}px,${y}px)`
+      const item = items.get(id)
+      item?.view?.position.set(x, y)
+      html ||= !item || (!item.floor && (item.live || item.cannot || item.up))
+    }
+    const bent: Arrow[] = []
+    for (const arrow of arrows.values()) {
+      const from = shifts.get(arrow.source)
+      const to = shifts.get(arrow.target)
+      if (!from && !to) continue
+      const whole = from && to && from.x === to.x && from.y === to.y
+      // Carried whole a line keeps its shape, unless others have to be compared with it.
+      if (whole && !html && arrow.g && !arrow.html && !arrow.up && !arrow.label)
+        arrow.g.position.set(from.x, from.y)
+      else bent.push(arrow)
+    }
+    if (bent.length) flushSync(() => bent.forEach((arrow) => arrow.redraw()))
+    moveMarks(carried.marks, shifts.values().next().value ?? null)
+    if (html) misplaced = true
+    carryListeners.forEach((listener) => listener())
+  }
+
+  /** With what is inside the frames in hand, and what hangs on it. */
+  const withChildren = (moved: Shifts): Shifts => {
+    const all = new Map(moved)
+    const { nodeLookup, nodes } = store.getState()
+    for (const { id, parentId } of nodes) {
+      let up = parentId
+      while (up && !moved.has(up)) up = nodeLookup.get(up)?.parentId
+      const by = up && moved.get(up)
+      if (by && !all.has(id)) all.set(id, by)
+    }
+    return all
+  }
+
   const step = () => {
     frame = 0
     if (!app) return
@@ -371,10 +450,15 @@ export function createStage(store: Store, live: LiveView) {
     const now = performance.now()
     const moving = now - movedAt < SETTLE_MS
     const zooming = now - zoomedAt < SETTLE_MS
-    const until = now + (moving ? MOVING_MS : STILL_MS)
+    const carrying = carried !== null
+    if (carriedOn) {
+      carriedOn = false
+      moveCarried()
+    }
+    const until = now + (moving || carrying ? MOVING_MS : STILL_MS)
     let more = false
     const [x, y, z] = live.get()
-    const look = !moving || now - lookedAt > LOOK_EVERY_MS
+    const look = (!moving && !carrying) || now - lookedAt > LOOK_EVERY_MS
     if (moving || zooming ? now - skippedAt > LOOK_EVERY_MS : skipped) {
       skippedAt = now
       skipHtml(moving || zooming)
@@ -391,7 +475,7 @@ export function createStage(store: Store, live: LiveView) {
       const visit = (item: Item, scale: number) => {
         if (item.taken !== item.version) {
           // Reading the HTML while the board moves would lay it out in every frame.
-          if (moving || !take(item)) return
+          if (moving || carrying || !take(item)) return
           dress(item, scale)
           waiting.push(item)
         } else if (item.scale !== scale && !(scale === SMALL && item.scale > SMALL))
@@ -409,7 +493,7 @@ export function createStage(store: Store, live: LiveView) {
       run(seen, sharp)
       const seenDone = !more
       if (!more) run(ahead, sharp)
-      if (!more && !moving) {
+      if (!more && !moving && !carrying) {
         run(rest, SMALL)
         // Sharp pictures of what is far away go, the small ones stay.
         for (const item of rest) {
@@ -451,6 +535,8 @@ export function createStage(store: Store, live: LiveView) {
         preference: 'webgl',
         autoStart: false,
         antialias: true,
+        // The pointer belongs to the HTML; PixiJS would look for what is under it on each move.
+        eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
         backgroundAlpha: 0,
         resolution: devicePixelRatio,
         autoDensity: true,
@@ -541,7 +627,6 @@ export function createStage(store: Store, live: LiveView) {
           fill: null,
           sprite: null,
           scale: 0,
-          at: null,
         })
       wake()
       return () => {
@@ -559,6 +644,78 @@ export function createStage(store: Store, live: LiveView) {
       if (id) items.get(id)?.redraw()
     },
     isHovered: (id: string) => hovered === id,
+
+    shiftOf,
+    isCarried,
+    /** Several elements are in hand: picked arrows are drawn on the canvas as well. */
+    carriesPictures: () => carried?.pictures ?? false,
+    /** After each step of a drag that React is not told of. */
+    onCarry(listener: () => void) {
+      carryListeners.add(listener)
+      return () => void carryListeners.delete(listener)
+    },
+    /** What is in hand is drawn off its place by this much; an empty map gives it back. */
+    carry(moved: Shifts) {
+      if (moved.size) {
+        const shifts = withChildren(moved)
+        if (carried) carried = { ...carried, shifts }
+        else {
+          const boxes = new Map<string, HTMLElement>()
+          for (const id of shifts.keys()) {
+            const box = wrapperOf(id)
+            if (box) boxes.set(id, box)
+          }
+          const marks = [
+            ...(store
+              .getState()
+              .domNode?.querySelectorAll<HTMLElement>(
+                '.react-flow__nodesselection-rect, [data-carried]',
+              ) ?? []),
+          ]
+          // One element comes off the board with a shadow and stays HTML; several go as pictures.
+          carried = { shifts, pictures: moved.size > 1, boxes, marks }
+          flushSync(() => {
+            shifts.forEach((_, id) => isCarried(id) && items.get(id)?.redraw())
+            arrows.forEach((arrow) => arrow.html && arrow.redraw())
+          })
+          // A copy on its way is see-through, by a class of its element.
+          for (const [id, box] of boxes) {
+            const view = isCarried(id) ? items.get(id)?.view : null
+            if (view) view.alpha = Number(getComputedStyle(box).opacity)
+          }
+          misplaced = true
+        }
+        carriedOn = true
+        wake()
+        return
+      }
+      if (!carried) return
+      const { shifts, boxes, marks } = carried
+      const pictures = [...shifts.keys()].filter(isCarried)
+      carried = null
+      carriedOn = false
+      moveMarks(marks, null)
+      // React is told in this same task and sets only what differs from what it set last.
+      queueMicrotask(() => {
+        const { nodeLookup } = store.getState()
+        for (const [id, box] of boxes) {
+          const at = nodeLookup.get(id)?.internals.positionAbsolute
+          if (at) box.style.transform = `translate(${at.x}px,${at.y}px)`
+        }
+      })
+      for (const arrow of arrows.values()) {
+        // Picked arrows go back to HTML too, wherever their ends are.
+        arrow.g?.position.set(0, 0)
+        if (pictures.length || shifts.has(arrow.source) || shifts.has(arrow.target)) arrow.redraw()
+      }
+      for (const id of pictures) {
+        const item = items.get(id)
+        if (item?.view) item.view.alpha = 1
+        item?.redraw()
+      }
+      misplaced = true
+      wake()
+    },
 
     arrow(id: string, look: ArrowLook, redraw: () => void) {
       const had = arrows.get(id)

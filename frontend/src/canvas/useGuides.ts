@@ -139,7 +139,8 @@ export function useGuides(onNodesChange: OnNodesChange<AppNode>) {
           position: { x: d.position.x + by.x, y: d.position.y + by.y },
         }))
         last.current = { positions: new Map(next.map((d) => [d.id, d.position])) }
-        setGuides(result.guides)
+        // Most steps snap to nothing, and a new empty list would draw the board again.
+        setGuides((was) => (was.length || result.guides.length ? result.guides : was))
         return onNodesChange(next)
       }
 

@@ -122,6 +122,14 @@ const boxOf = (node: NonNullable<Internal>): Box => ({
   height: node.measured.height ?? 0,
 })
 
+/** The element where a drag has it, before xyflow is told (canvas/paint/carry.ts). */
+function shifted(node: Internal, by: XYPosition | undefined): Internal {
+  if (!node || !by || (!by.x && !by.y)) return node
+  const { x, y } = node.internals.positionAbsolute
+  const positionAbsolute = { x: x + by.x, y: y + by.y }
+  return { ...node, internals: { ...node.internals, positionAbsolute } }
+}
+
 /** What a turned element covers on the board: the upright box around it. */
 export const turnedBox = (node: Internal) =>
   node ? turnedBounds(boxOf(node), (node.data as Turned | undefined)?.rotation ?? 0) : null
@@ -156,8 +164,11 @@ function TurnedEdgeView(props: EdgeProps) {
       setSize((was) => (was.width === next.width && was.height === next.height ? was : next)),
     [],
   )
-  const from = useInternalNode(props.source)
-  const to = useInternalNode(props.target)
+  const stage = useContext(StageContext)
+  const fromBy = stage?.shiftOf(props.source)
+  const toBy = stage?.shiftOf(props.target)
+  const from = shifted(useInternalNode(props.source), fromBy)
+  const to = shifted(useInternalNode(props.target), toBy)
   const facing =
     !props.sourceHandleId && !props.targetHandleId && from && to
       ? facingSides(boxOf(from), boxOf(to))
@@ -165,14 +176,14 @@ function TurnedEdgeView(props: EdgeProps) {
   const source = end(
     from,
     props.sourceHandleId,
-    { x: props.sourceX, y: props.sourceY },
+    { x: props.sourceX + (fromBy?.x ?? 0), y: props.sourceY + (fromBy?.y ?? 0) },
     props.sourcePosition,
     facing?.[0],
   )
   const target = end(
     to,
     props.targetHandleId,
-    { x: props.targetX, y: props.targetY },
+    { x: props.targetX + (toBy?.x ?? 0), y: props.targetY + (toBy?.y ?? 0) },
     props.targetPosition,
     facing?.[1],
   )
@@ -195,10 +206,10 @@ function TurnedEdgeView(props: EdgeProps) {
     return () => placeLabel(props.id, null)
   }, [props.id, atX, atY])
   // At rest the line is on the canvas (canvas/paint); its words are HTML in any case.
-  const stage = useContext(StageContext)
   const ready = useSyncExternalStore(stage?.whenReady ?? never, () => stage?.ready() ?? false)
   const [, redraw] = useReducer((n: number) => n + 1, 0)
-  const held = Boolean(props.selected) || editing === props.id
+  const held = (Boolean(props.selected) && !stage?.carriesPictures()) || editing === props.id
+  const stroke = props.selected ? '--xy-edge-stroke-selected' : '--xy-edge-stroke'
   const width = Number(props.style?.strokeWidth ?? 1)
   useLayoutEffect(() => {
     if (!stage || !ready) return
@@ -206,8 +217,10 @@ function TurnedEdgeView(props: EdgeProps) {
     stage.arrow(
       props.id,
       {
+        source: props.source,
+        target: props.target,
         path,
-        color: css.getPropertyValue('--xy-edge-stroke'),
+        color: css.getPropertyValue(stroke),
         head: css.getPropertyValue('--xy-edge-stroke-default'),
         width,
         dashes: dashes || null,
@@ -216,7 +229,21 @@ function TurnedEdgeView(props: EdgeProps) {
       },
       redraw,
     )
-  }, [stage, ready, props.id, path, width, dashes, held, atX, atY, resolved])
+  }, [
+    stage,
+    ready,
+    props.id,
+    props.source,
+    props.target,
+    path,
+    width,
+    dashes,
+    held,
+    stroke,
+    atX,
+    atY,
+    resolved,
+  ])
   useEffect(() => () => stage?.dropArrow(props.id), [stage, props.id])
   const onCanvas = ready && !held && !stage?.isArrowUp(props.id)
   return (
