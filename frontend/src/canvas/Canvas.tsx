@@ -185,7 +185,7 @@ import { ShapeNode } from '@/canvas/nodes/ShapeNode'
 import { ShapeGhost } from '@/canvas/ShapeGhost'
 import { Minimap, readMinimapShown, saveMinimapShown } from '@/canvas/Minimap'
 import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
-import { CLIPBOARD_MARKER, classifyPaste, isEditable, readPasteAs } from '@/canvas/paste'
+import { CLIPBOARD_MARKER, classifyPaste, isTaken, readPasteAs } from '@/canvas/paste'
 import { MAX_REFS, resolveAll } from '@/canvas/refs'
 import { ActiveTextBar } from '@/canvas/TextBar'
 import { loadRichEditor, useEditedId, useTextEditing } from '@/canvas/text-editing'
@@ -1163,7 +1163,7 @@ export function BoardCanvas({
   const cutting = useRef(false)
   useEffect(() => {
     const copy = (event: ClipboardEvent) => {
-      if (isEditable(event.target) || !window.getSelection()?.isCollapsed) return false
+      if (isTaken(event) || !window.getSelection()?.isCollapsed) return false
       const snippet = copySelection(getNodes(), getEdges(), tasks)
       if (!snippet) return false
       event.preventDefault()
@@ -1185,7 +1185,7 @@ export function BoardCanvas({
         })
       },
       paste: (event) => {
-        if (readOnly || isEditable(event.target) || !event.clipboardData) return
+        if (readOnly || isTaken(event) || !event.clipboardData) return
         if (pasteAsCode.current) {
           pasteAsCode.current = false
           event.preventDefault()

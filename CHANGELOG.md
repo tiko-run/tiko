@@ -37,6 +37,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Pasting over selected words in a text, a sticky note or a shape no longer adds a second element to the board, and cutting all the words no longer deletes the element with them.
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.
 - What you search for in a tracker no longer appears in the server's log.
 - On a board you can only view, a code block you unfold stays unfolded while you move around the board.
