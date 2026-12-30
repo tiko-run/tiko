@@ -1,3 +1,4 @@
+import itertools
 import threading
 import time
 from datetime import UTC, date, datetime
@@ -553,6 +554,9 @@ def test_a_status_or_a_new_board_name_is_a_change_worth_keeping(app, monkeypatch
 
 
 def test_places_keep_being_found_behind_visitors_who_changed_something(app, monkeypatch):
+    # Expiry is kept in whole seconds, and equal ones come back in any order.
+    seconds = itertools.count(time.time())
+    monkeypatch.setattr(time, "time", lambda: next(seconds))
     monkeypatch.setattr(app.state.visitors, "max_alive", 3)
     busy, first, second = (visitor(app, f"203.0.113.{n}") for n in (1, 2, 3))
     edit(busy, welcome(busy))
