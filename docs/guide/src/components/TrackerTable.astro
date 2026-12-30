@@ -1,0 +1,68 @@
+---
+// What works with each tracker; the page's Markdown twin gets the same from lib/trackers.
+import { notes, rows, trackers } from '../lib/trackers'
+---
+
+<table class="tiko-trackers">
+  <thead>
+    <tr>
+      <th scope="col"><span class="sr-only">What</span></th>
+      {trackers.map((name) => <th scope="col">{name}</th>)}
+    </tr>
+  </thead>
+  <tbody>
+    {
+      rows.map(({ label, cells }) => (
+        <tr>
+          <th scope="row">{label}</th>
+          {cells.map(({ answer, word, href }) => (
+            <td data-answer={answer}>{href ? <a href={href}>{word}</a> : word}</td>
+          ))}
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+{
+  notes.map(({ name, items }) => (
+    <>
+      <p>
+        <strong>{name}</strong>
+      </p>
+      <ul>
+        {items.map(({ label, text }) => (
+          <li>
+            {label}: {text}
+          </li>
+        ))}
+      </ul>
+    </>
+  ))
+}
+
+<style>
+  /* The row's name is a header for screen readers and looks like the first column of any table. */
+  .tiko-trackers tbody th {
+    background: transparent !important;
+    text-align: start;
+    font-size: inherit;
+    font-weight: 400;
+  }
+  .tiko-trackers tbody tr:last-child th {
+    border-bottom: 0;
+  }
+  .tiko-trackers td {
+    white-space: nowrap;
+  }
+  /* On a phone the names wrap, so the trackers fit beside them. */
+  @media (max-width: 40rem) {
+    .tiko-trackers tbody th {
+      min-width: 8rem;
+      white-space: normal !important;
+    }
+  }
+  .tiko-trackers [data-answer='no'] {
+    color: var(--sl-color-gray-3);
+  }
+</style>

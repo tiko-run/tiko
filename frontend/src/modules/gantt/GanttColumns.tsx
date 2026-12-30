@@ -40,7 +40,7 @@ import {
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { SortArrow } from '@/modules/gantt/GanttSort'
 import type { SortKey } from '@/modules/gantt/sort'
-import { HEADER, type Row } from '@/modules/gantt/rows'
+import { HEADER, type Row, rowName } from '@/modules/gantt/rows'
 import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { Shift } from '@/modules/gantt/drag-store'
 import type { RowView } from '@/modules/gantt/useRowWindow'
@@ -204,7 +204,7 @@ export function GanttColumns({
                   <Cell
                     key={id}
                     field={fieldOf(id)}
-                    label={`${nameOf(id)} of ${row.title || row.key || 'row'}`}
+                    label={`${nameOf(id)} of ${rowName(row)}`}
                     value={own ? value : ''}
                     inherited={own ? '' : value}
                     width={columnWidth(content, id)}

@@ -94,6 +94,12 @@ class LinearRejected(TrackerUnavailable):
     code = "linear_rejected"
 
 
+class TodoistRejected(TrackerUnavailable):
+    """Todoist did not accept the person's token; cards keep what they last showed."""
+
+    code = "todoist_rejected"
+
+
 class CalDavAddressRefused(ValidationFailed):
     code = "caldav_address_refused"
 

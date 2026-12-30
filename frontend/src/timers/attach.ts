@@ -1,8 +1,9 @@
 import { hiddenIds } from '@/canvas/hidden'
 import type { XYPosition } from '@xyflow/react'
 import { absolute, framesFirst } from '@/canvas/frames'
-import type { AppNode, TaskCardData, ModuleData } from '@/canvas/types'
+import type { AppNode } from '@/canvas/types'
 import { findModule } from '@/modules/registry'
+import { nameHolder, type Named } from './holder'
 
 export const TIMER_SIZE = 40
 const GAP = 6
@@ -65,25 +66,4 @@ export function dropTimers(nodes: AppNode[], droppedIds: string[]): AppNode[] {
   return changed ? framesFirst(next) : nodes
 }
 
-/** How a timer names its element: "DEMO-1", "a sticky note", a module's title. */
-export function holderLabel(node: { type?: string; data: unknown }): string | undefined {
-  switch (node.type) {
-    case 'task_card':
-      return (node.data as TaskCardData).key
-    case 'sticky':
-      return 'a sticky note'
-    case 'shape':
-      return 'a shape'
-    case 'text':
-      return 'a text'
-    case 'code':
-      return 'a code block'
-    case 'image':
-      return 'an image'
-    case 'module': {
-      const { kind, title } = node.data as ModuleData
-      return title || findModule(kind)?.name || 'a module'
-    }
-  }
-  return undefined
-}
+export const holderLabel = (node: Named) => nameHolder(node, (kind) => findModule(kind)?.name)

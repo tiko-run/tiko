@@ -52,6 +52,15 @@ There are no queries for GitHub. Setup: [GitHub Issues](../github-issues/).
 
 A bare `ENG-12` goes to the tracker that knows `ENG`. When Jira and Linear both know it, tiko asks once; see [Bare identifiers](../linear/#bare-identifiers). The fields of a query: [Many issues by a query](../linear/#many-issues-by-a-query). Setup: [Linear](../linear/).
 
+## Todoist
+
+| What | Example |
+|---|---|
+| A link to a task | `https://app.todoist.com/app/task/buy-milk-6X7rM8997g3RQmvh` |
+| A filter, in the card tool's Todoist tab | `#Work & 7 days` |
+
+A task's id means nothing by itself, so there are no short keys. Setup and filters: [Todoist](../todoist/), coming in the next release.
+
 ## CalDAV
 
 CalDAV tasks are found by their title: switch the card tool to **CalDAV** once you have [connected an account](../caldav/) and type a few words. A task's id is long and nobody types it, so there are no keys or queries for CalDAV.

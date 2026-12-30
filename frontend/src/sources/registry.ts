@@ -3,6 +3,8 @@ import githubMark from '@/sources/marks/github.svg'
 import jiraMark from '@/sources/marks/jira.svg'
 import linearMarkDark from '@/sources/marks/linear-dark.svg'
 import linearMark from '@/sources/marks/linear.svg'
+import todoistMarkDark from '@/sources/marks/todoist-dark.svg'
+import todoistMark from '@/sources/marks/todoist.svg'
 
 /** What a person connects in Connections when the tracker is read with one token of their own. */
 type TokenForm = {
@@ -26,8 +28,12 @@ type Source = {
   mark?: string
   /** The owner's own file for dark backgrounds, when one file does not suit both themes. */
   markDark?: string
+  /** Its owner wants it at 16px or more and never in a frame. */
+  markAlone?: true
   /** The key as a card shows it, when it is not the key itself. */
   shortKey?: (key: string, listName?: string) => string
+  /** The key is an id that means nothing to people: it is shown nowhere. */
+  opaqueKey?: true
   /** A key only this tracker uses, as a regular expression without anchors; typed or pasted
    *  on any instance it is this tracker's. Its last part is the number, for ranges. */
   keyPattern?: { prefix: string; number: string }
@@ -38,6 +44,18 @@ type Source = {
   /** What the prefix of a bare key like `ENG-12` names in it, said in the prefix dialog. */
   prefixNoun?: string
   token?: TokenForm
+  /** How many tasks are found at once, as the tracker's support sheet says; `example` is the
+   *  hint in the query field of its own tab. */
+  search:
+    | {
+        by: 'query'
+        example?: string
+        /** The query is not JQL: whatever is typed is one, it is checked on Enter only, and
+         *  nothing is suggested. */
+        ownLanguage?: true
+      }
+    | { by: 'titles' }
+    | null
 }
 
 const GITHUB_REPO = '[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+'
@@ -45,7 +63,7 @@ const LINEAR_ID = '[A-Za-z][A-Za-z0-9_]*-[1-9]\\d*'
 
 /** The trackers tiko reads tasks from, as the web app names and marks them. */
 const SOURCES: Record<string, Source> = {
-  jira: { name: 'Jira', mark: jiraMark, prefixNoun: 'a project' },
+  jira: { name: 'Jira', mark: jiraMark, prefixNoun: 'a project', search: { by: 'query' } },
   github: {
     name: 'GitHub',
     mark: githubMark,
@@ -64,12 +82,15 @@ const SOURCES: Record<string, Source> = {
       guide: 'https://docs.tiko.run/github-issues/#your-own-token',
       guideLabel: 'Which token to create',
     },
+    search: null,
   },
   caldav: {
     name: 'CalDAV',
-    // By its list: a CalDAV id is long and means nothing to people.
+    // By its list.
     shortKey: (_key, listName) => listName || 'Task',
+    opaqueKey: true,
     credential: 'account',
+    search: { by: 'titles' },
   },
   linear: {
     name: 'Linear',
@@ -91,8 +112,31 @@ const SOURCES: Record<string, Source> = {
       guide: 'https://docs.tiko.run/linear/#your-api-key',
       guideLabel: 'How to create a key',
     },
+    search: { by: 'query', example: 'team = ENG AND cycle in openSprints()' },
   },
-  demo: { name: 'the demo tracker' },
+  todoist: {
+    name: 'Todoist',
+    mark: todoistMark,
+    markDark: todoistMarkDark,
+    markAlone: true,
+    // By its project.
+    shortKey: (_key, listName) => listName || 'Task',
+    opaqueKey: true,
+    linkPattern:
+      'https?://(app\\.)?todoist\\.com/app/task/([^/?#\\s]*-)?[0-9A-Za-z]{16}([/?#]\\S*)?',
+    token: {
+      short: 'Your own tasks and projects, with your API token',
+      label: 'Todoist API token',
+      intro:
+        'With your own token your Todoist tasks become live cards. The token could change your tasks; ' +
+        'tiko only reads them. Other people on a board see a task only if their own token can.',
+      none: 'No token yet. Todoist cards show only a link until you connect one.',
+      guide: 'https://docs.tiko.run/todoist/#your-api-token',
+      guideLabel: 'Where to find the token',
+    },
+    search: { by: 'query', example: '#Work & 7 days', ownLanguage: true },
+  },
+  demo: { name: 'the demo tracker', search: { by: 'query' } },
 }
 
 export function sourceName(id: string) {
@@ -118,6 +162,22 @@ export function sourceMark(id: string) {
 export function shortKey(source: string | undefined, key: string, listName?: string) {
   const found = source && Object.hasOwn(SOURCES, source) ? SOURCES[source] : undefined
   return found?.shortKey ? found.shortKey(key, listName) : key
+}
+
+/** Whether the key means nothing to people, so no text may show it. */
+export function isOpaqueKey(source: string | undefined) {
+  return Boolean(source && Object.hasOwn(SOURCES, source) && SOURCES[source].opaqueKey)
+}
+
+/** The key in a text that has no task at hand to name it better. */
+export function keyInText(source: string | undefined, key: string) {
+  return isOpaqueKey(source) ? 'Task' : key
+}
+
+/** Whether a query of the tracker is in a language of its own and not JQL. */
+export function hasOwnLanguage(source: string | undefined) {
+  const search = source && Object.hasOwn(SOURCES, source) ? SOURCES[source].search : null
+  return search?.by === 'query' && search.ownLanguage === true
 }
 
 /** What a person connects to read the tracker: an account for CalDAV, a key for Linear, a token elsewhere. */
@@ -148,4 +208,14 @@ export const OWN_LINK_PATTERNS = Object.values(SOURCES).flatMap((s) =>
 /** The trackers a person connects with one token of their own, in the order Connections lists them. */
 export const TOKEN_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
   s.token ? [{ id, name: s.name, ...s.token }] : [],
+)
+
+/** Trackers with a query tab of their own in the card tool; the instance's tracker is asked in the first tab. */
+export const QUERY_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
+  s.token && s.search?.by === 'query' ? [{ id, name: s.name, example: s.search.example }] : [],
+)
+
+/** Trackers that take a bare key like `ENG-12` on any instance, next to the instance's own. */
+export const PREFIX_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
+  s.token && s.prefixNoun ? [id] : [],
 )

@@ -24,6 +24,7 @@ import { MoreTools } from '@/canvas/MoreTools'
 import { StickerPicker } from '@/canvas/StickerPicker'
 import type { StickerChoice } from '@/canvas/stickers'
 import { SHAPES, shapePath, type ShapeKind } from '@/canvas/shapes'
+import { hasOwnLanguage, QUERY_SOURCES } from '@/sources/registry'
 import {
   errorMessage,
   hasRange,
@@ -95,6 +96,9 @@ function matchCount(total: number | null, estimated: boolean, more: boolean) {
 }
 
 function isQuery(input: string, source?: string) {
+  if (hasOwnLanguage(source)) {
+    return input.trim() !== '' && !splitRefs(input).every((ref) => /^https?:\/\//i.test(ref))
+  }
   return isJql(input) || (source === 'linear' && LINEAR_VIEW.test(input.trim()))
 }
 
@@ -144,7 +148,7 @@ export function AddCardForm({
     },
   })
   const jql = isQuery(input, source)
-  const count = useJqlCount(input, jql && !resolve.isPending, source)
+  const count = useJqlCount(input, jql && !resolve.isPending && !hasOwnLanguage(source), source)
   const keys = jql ? 0 : splitRefs(input).length
   const tooMany = keys > MAX_REFS
 
@@ -172,7 +176,7 @@ export function AddCardForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
       <label htmlFor="card-ref" className="sr-only">
-        Issue keys, links or JQL
+        {hasOwnLanguage(source) ? 'Task links or a filter' : 'Issue keys, links or JQL'}
       </label>
       <JqlInput
         id="card-ref"
@@ -204,7 +208,7 @@ export function AddCardForm({
               `${keys} ${keys === 1 ? 'card' : 'cards'} from the range.`
             ) : (
               <>
-                Keys, links or a query.{' '}
+                {hasOwnLanguage(source) ? 'Links or a filter.' : 'Keys, links or a query.'}{' '}
                 <a
                   href={WHAT_YOU_CAN_ADD}
                   target="_blank"
@@ -221,7 +225,7 @@ export function AddCardForm({
             matchCount(count.data.total, count.data.estimated, count.data.more) ||
             `Query, up to ${MAX_REFS} tasks.`
           ) : (
-            `${source === 'linear' ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
+            `${hasOwnLanguage(source) ? 'Filter' : source ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
           )}
         </p>
       )}
@@ -229,9 +233,7 @@ export function AddCardForm({
   )
 }
 
-type CardTab = 'keys' | 'linear' | 'caldav'
-
-/** The card form, with a tab for a Linear query and for CalDAV lists once the person has connected them. */
+/** The card form, with a tab for each connected tracker that has a query of its own and for CalDAV lists. */
 export function CardSources({
   onAdd,
   onDone,
@@ -243,11 +245,13 @@ export function CardSources({
 }) {
   const caldav = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
   const tracker = useQuery({ queryKey: ['tracker'], queryFn: getTracker })
-  const [tab, setTab] = useState<CardTab>('keys')
-  const tabs: [CardTab, string][] = [
+  const [tab, setTab] = useState('keys')
+  const queries = QUERY_SOURCES.filter(({ id }) => tracker.data?.tokens[id] === 'set')
+  const query = queries.find(({ id }) => id === tab)
+  const tabs = [
     ['keys', 'Keys and queries'],
-    ...(tracker.data?.tokens.linear === 'set' ? [['linear', 'Linear'] as [CardTab, string]] : []),
-    ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV'] as [CardTab, string]] : []),
+    ...queries.map(({ id, name }) => [id, name]),
+    ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV']] : []),
   ]
   if (tabs.length === 1) return <AddCardForm onAdd={onAdd} onDone={onDone} listBelow={listBelow} />
   const picker = (
@@ -256,7 +260,7 @@ export function CardSources({
       variant="outline"
       size="sm"
       value={tab}
-      onValueChange={(value) => value && setTab(value as CardTab)}
+      onValueChange={(value) => value && setTab(value)}
       aria-label="Add cards from"
     >
       {tabs.map(([value, label]) => (
@@ -269,13 +273,13 @@ export function CardSources({
   const form =
     tab === 'caldav' ? (
       <CalDavPicker onAdd={onAdd} onDone={onDone} />
-    ) : tab === 'linear' ? (
+    ) : query ? (
       <AddCardForm
-        key="linear"
+        key={query.id}
         onAdd={onAdd}
         onDone={onDone}
-        source="linear"
-        placeholder="team = ENG AND cycle in openSprints()"
+        source={query.id}
+        placeholder={query.example}
         listBelow={listBelow}
       />
     ) : (

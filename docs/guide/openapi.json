@@ -4502,7 +4502,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 500
+                "maxLength": 4000
               },
               {
                 "type": "null"
@@ -5106,7 +5106,8 @@
               "demo",
               "caldav",
               "github",
-              "linear"
+              "linear",
+              "todoist"
             ],
             "title": "Source"
           },
@@ -5367,7 +5368,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 500
+                "maxLength": 4000
               },
               {
                 "type": "null"

@@ -24,7 +24,11 @@ export type Moved = {
   unlinked: number
 }
 
-export type Refused = { refused: 'planned' | 'rows' | 'deep' | 'links'; key?: string }
+export type Refused = {
+  refused: 'planned' | 'rows' | 'deep' | 'links'
+  key?: string
+  source?: string
+}
 
 const samePlan = (row: Row, task: Row) =>
   row.key === task.key && (!row.source || !task.source || row.source === task.source)
@@ -45,7 +49,7 @@ export function moveAcross(
   if (tops.length === 0) return null
   const leaving = from.rows.filter((r) => moving.has(r.id))
   const twice = leaving.find((r) => r.key && to.rows.some((other) => samePlan(other, r)))
-  if (twice) return { refused: 'planned', key: twice.key }
+  if (twice) return { refused: 'planned', key: twice.key, source: twice.source }
   if (to.rows.length + leaving.length > MAX_ROWS) return { refused: 'rows' }
   if ((place?.depth ?? 0) + movingDepth(from.rows, tops) >= MAX_DEPTH) return { refused: 'deep' }
   const inside = from.links.filter((l) => moving.has(l.from) && moving.has(l.to))

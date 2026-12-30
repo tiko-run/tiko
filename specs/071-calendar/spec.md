@@ -39,10 +39,10 @@
 9. **Tasks without dates are offered where a day is picked**. The form that opens on a day lists them under the field, and one click puts a task on that day. There is no separate list. "Projects" says how many tasks are not shown for want of dates.
 10. **Settings and position.** The view, own dates, "Only on the due day" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day or a month opened by a click: it covers the kept view until Back or another view. On a view-only board a person can change the settings and the position for themselves, not the tasks or their days. My day keeps its settings in the browser.
 11. **Controls stand still.** Changing the view, the date or a filter never moves or resizes a control. One that does nothing in a view is dimmed in place.
-12. **My day is a sheet from the bottom**, 74% of the window high, over the dimmed board. `D`, a button or a command opens it; `D`, Esc or a click outside closes it.
+12. **My day is a sheet from the bottom**, 74% of the window high, over the dimmed board, and on Home. `D`, a button or a command opens it; `D`, Esc or a click outside closes it.
 13. **My day has three parts.**
     - Numbers in the header: overdue, due this week, open. A click lists the tasks behind the number.
-    - Needs attention on the left: overdue, then due within two days and not started.
+    - Needs attention on the left: my reminders that went off (spec 074), then overdue, then due within two days and not started.
     - The calendar, opening on this week.
     - "Show on board" on a task's mini-card moves to its card when the open board has it.
 14. **My day asks the trackers only while it is open**, at the instance's refresh interval, with the back-off cards already use. A failing tracker leaves the others alone and is named in the panel. Above the limit of tasks per tracker the panel says that more exist.

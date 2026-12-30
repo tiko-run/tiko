@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { toast } from 'sonner'
 import type { Me } from '@/api/auth'
 import { MyTracker } from '@/settings/sections/MyTracker'
 
@@ -101,6 +102,20 @@ test('saves and removes my GitHub token on any instance', async () => {
       true,
     ),
   )
+})
+
+test('says whose Todoist account was connected', async () => {
+  const success = vi.spyOn(toast, 'success')
+  show({
+    provider: 'demo',
+    base_url: null,
+    tokens: { jira: 'none', todoist: 'none' },
+    connected_as: 'Ann Example',
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect Todoist' }))
+  fireEvent.change(screen.getByLabelText('Todoist API token'), { target: { value: 'td' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Todoist API token' }))
+  await waitFor(() => expect(success).toHaveBeenCalledWith('Connected as Ann Example'))
 })
 
 test('on Jira Cloud asks for my e-mail next to the API token', async () => {

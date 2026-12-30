@@ -813,6 +813,15 @@
   color: var(--muted-foreground);
   box-shadow: none;
 }
+/* Done on a reminder away from its board: coral once it went off, as its cube. */
+.reminder-circle {
+  border: 1.5px solid var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+.reminder-circle[data-went='true'] {
+  border-color: var(--timer-fired);
+  color: var(--timer-fired);
+}
 /* After the pulse rule, so a cube the board moved to flashes even when it has gone off. */
 .react-flow__node .timer-cube[data-flash] {
   animation: timer-flash 400ms ease-in-out 3;

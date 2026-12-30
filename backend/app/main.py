@@ -25,7 +25,7 @@ from app.adapters.releases.github import GitHubReleaseFeed
 from app.adapters.secrets.fernet import FernetSecretBox, NullSecretBox
 from app.adapters.stats.http import HttpStatsSender
 from app.adapters.stickers.lottie import LottieStickers
-from app.adapters.storage import copy_sqlite, demo_split, gantt_split
+from app.adapters.storage import copy_sqlite, demo_split, gantt_split, reminder_index
 from app.adapters.storage import postgres as storage
 from app.adapters.storage.update_backups import DumpUpdateBackups
 from app.adapters.tasks.caldav import CalDavReaders, Resolver, resolve_host
@@ -35,6 +35,7 @@ from app.adapters.tasks.jira_cloud import JiraCloudProvider
 from app.adapters.tasks.jira_dc import JiraDateFields, JiraDcProvider, JiraPrefixes
 from app.adapters.tasks.jira_kind import find_kind
 from app.adapters.tasks.linear import LinearReaders
+from app.adapters.tasks.todoist import TodoistReaders
 from app.adapters.updater.http import HttpUpdater, ensure_token
 from app.api import mcp, v1
 from app.api.errors import register_error_handlers
@@ -63,6 +64,7 @@ from app.domain.ports import (
 )
 from app.domain.public import PICTURE_WINDOW_S, PublicLinks
 from app.domain.refresh import RefreshService
+from app.domain.reminders import Reminders
 from app.domain.sessions import Sessions, iso
 from app.domain.settings import (
     JiraCredentials,
@@ -71,7 +73,7 @@ from app.domain.settings import (
     normalize_base_url,
 )
 from app.domain.stickers import Stickers
-from app.domain.tasks import GITHUB, LINEAR
+from app.domain.tasks import GITHUB, LINEAR, TODOIST
 from app.domain.updates import OneClickUpdate, UpdateService
 from app.domain.upgrade import adopt_orphans, bootstrap_admin
 from app.domain.usage import Deploy, HostOs, Privacy
@@ -182,11 +184,13 @@ def create_app(
     github_transport: httpx.BaseTransport | None = None,
     caldav_transport: httpx.BaseTransport | None = None,
     linear_transport: httpx.BaseTransport | None = None,
+    todoist_transport: httpx.BaseTransport | None = None,
     caldav_resolver: Resolver | None = None,
     release_feed: ReleaseFeed | None = None,
     updater: Updater | None = None,
     stats_sender: StatsSender | None = None,
     error_transport: type[Transport] | None = None,
+    clock: Callable[[], float] = time.time,
 ) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
@@ -315,6 +319,7 @@ def create_app(
         demo_split.move_once(db)
     # Before any room opens: a tab must never meet a Gantt kept as one value.
     gantt_split.split_once(db)
+    reminder_index.index_once(db)
     users = storage.UserRepo(db)
     member_repo = storage.MemberRepo(db)
     app.state.boards = storage.BoardRepo(db)
@@ -329,6 +334,7 @@ def create_app(
         else None
     )
     app.state.live = workers or rooms
+    app.state.reminders = Reminders(storage.ReminderRepo(db), member_repo, app.state.live)
     attempts = app.state.attempts = storage.Attempts(db)
     app.state.api_keys = ApiKeys(
         storage.ApiKeyRepo(db),
@@ -486,16 +492,22 @@ def create_app(
     github_client = httpx.Client(
         timeout=httpx.Timeout(15.0, connect=5.0), transport=github_transport, follow_redirects=True
     )
-    app.state.github_readers = GitHubReaders(github_client, github_token or None)
+    app.state.github_readers = GitHubReaders(github_client, github_token or None, clock)
     # Linear sends no redirects; a key must never follow one to another host.
     linear_client = httpx.Client(
         timeout=httpx.Timeout(15.0, connect=5.0), transport=linear_transport
     )
-    app.state.linear_readers = LinearReaders(linear_client)
+    app.state.linear_readers = LinearReaders(linear_client, clock)
+    # Nor does Todoist: the token may do everything with the account.
+    todoist_client = httpx.Client(
+        timeout=httpx.Timeout(15.0, connect=5.0), transport=todoist_transport
+    )
+    app.state.todoist_readers = TodoistReaders(todoist_client, clock)
     # Who a token signs in as, asked before it is stored; by tracker.
     app.state.token_checks = {
         GITHUB: app.state.github_readers.login,
         LINEAR: app.state.linear_readers.login,
+        TODOIST: app.state.todoist_readers.login,
     }
     # The reader of public repositories: guests and people without a token of their own.
     app.state.github = app.state.github_readers.shared
@@ -507,6 +519,7 @@ def create_app(
         httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), transport=caldav_transport),
         caldav_private == "allow",
         caldav_resolver or resolve_host,
+        clock,
     )
     if release_feed is None and settings.update_check:
         release_feed = GitHubReleaseFeed("tiko-run/tiko", httpx.Client(timeout=5.0))

@@ -9,6 +9,7 @@ import type { TimerData } from '@/canvas/types'
 import { notifyPermission } from '@/focus/alerts'
 import { cn } from '@/lib/utils'
 import { useNow } from './clock'
+import { SnoozeButtons } from './SnoozeButtons'
 import {
   formatDue,
   formatLeftLong,
@@ -27,7 +28,6 @@ import {
   setDue,
   setRepeat,
   snooze,
-  SNOOZES,
   timerState,
   watchStatus,
 } from './timer'
@@ -208,16 +208,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
             <Button size="sm" onClick={() => onChange(finish(data, now))}>
               Done
             </Button>
-            {SNOOZES.map(({ label, ms }) => (
-              <Button
-                key={label}
-                size="sm"
-                variant="ghost"
-                onClick={() => onChange(snooze(data, ms, now))}
-              >
-                {label}
-              </Button>
-            ))}
+            <SnoozeButtons size="sm" onSnooze={(at) => onChange(snooze(data, at))} />
           </>
         )}
         {(state === 'running' || state === 'soon' || state === 'watching') && (

@@ -1,7 +1,8 @@
 """Every tracker tiko reads, described once.
 
-A new tracker is an adapter, one `Source` here and one line where `api/deps.py` builds the
-providers. Nothing else in `api/` or `domain/` asks which tracker a key belongs to.
+A new tracker is an adapter, one `Source` here with its support sheet and one line where
+`api/deps.py` builds the providers. Nothing else in `api/` or `domain/` asks which tracker a
+key belongs to.
 """
 
 import re
@@ -12,6 +13,7 @@ from urllib.parse import urlparse
 
 from app.domain.errors import AmbiguousKey, DomainError, InvalidRef, ValidationFailed
 from app.domain.ports import KnowsPrefixes, SnapshotRepo, TaskProvider
+from app.domain.support import No, NotYet, Search, Support, Works
 from app.domain.tasks import (
     CALDAV,
     GITHUB,
@@ -19,6 +21,7 @@ from app.domain.tasks import (
     KEY_RE,
     LINEAR,
     LINEAR_KEY_RE,
+    TODOIST,
     NotConnected,
     Task,
     github_key,
@@ -26,6 +29,9 @@ from app.domain.tasks import (
     linear_key,
     linear_url,
     parse_ref,
+    todoist_key,
+    todoist_url,
+    valid_todoist_id,
     valid_uid,
 )
 
@@ -42,30 +48,42 @@ def _jira_link(key: str, base_url: str | None) -> str:
     return f"{base_url}/browse/{key}" if base_url else ""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Source:
+    """No field has a default: a tracker that forgot one would quietly behave like Jira."""
+
     id: str
     # The tracker's name inside a sentence: "GitHub has no search here".
     name: str
     # Whether a key, as stored on a card, has this tracker's shape.
-    valid: Callable[[str], bool] = _jira_key
+    valid: Callable[[str], bool]
     # The key in a link or a typed ref that only this tracker uses, read on any instance;
     # None for the instance's own tracker, which takes whatever no other source claims.
-    own_ref: Callable[[str], str | None] | None = None
+    own_ref: Callable[[str], str | None] | None
     # The page a guest may follow for a task they cannot read; `base_url` is the instance's Jira.
-    guest_link: Callable[[str, str | None], str] = _no_link
+    guest_link: Callable[[str, str | None], str]
     # The kind a person's credential for it is stored under, when it needs one.
-    credential: str | None = None
+    credential: str | None
     # For a tracker read with one personal token: the only address the token is sent to.
-    token_url: str | None = None
+    token_url: str | None
     # Its name in usage stats; None for a tracker the stats do not count.
-    usage: str | None = None
+    usage: str | None
     # False when the key is an id that means nothing to people, so a preview leaves it out.
-    readable_key: bool = True
-    # How a search reaches it: a query in the tracker's terms, words of the title, or not at all.
-    search: Literal["query", "titles"] | None = "query"
-    # Whether its keys start with a project or team key a bare key like `ENG-12` may name.
-    prefixes: bool = False
+    readable_key: bool
+    # What tiko does with its tasks.
+    support: Support
+
+    @property
+    def search_by(self) -> Literal["query", "titles"] | None:
+        """How a search reaches it: a query in the tracker's terms, words of the title, or not
+        at all."""
+        answer = self.support.search
+        return answer.by if isinstance(answer, Search) else None
+
+    @property
+    def has_prefixes(self) -> bool:
+        """Whether its keys start with a project or team key a bare key like `ENG-12` may name."""
+        return isinstance(self.support.prefixes, Works)
 
 
 SOURCES: dict[str, Source] = {
@@ -74,19 +92,77 @@ SOURCES: dict[str, Source] = {
         Source(
             id="jira",
             name="Jira",
+            valid=_jira_key,
+            own_ref=None,
             guest_link=_jira_link,
             credential="jira",
+            token_url=None,
             usage="jira_dc",
-            prefixes=True,
+            readable_key=True,
+            # Data Center and Cloud: every reader knows only the source, and their answers match.
+            support=Support(
+                search=Search(by="query"),
+                prefixes=Works(),
+                assignee=Works(),
+                priority=Works(),
+                labels=NotYet(493),
+                start=Works(
+                    "From a field named Start date or Target start, or the one an admin chose."
+                ),
+                due=Works(),
+                children=Works(),
+                links=Works(),
+                fields=Works(),
+                guests=No("Reading Jira takes a personal token, and a guest has none."),
+            ),
         ),
-        Source(id="demo", name="the demo tracker", usage="demo", prefixes=True),
+        Source(
+            id="demo",
+            name="the demo tracker",
+            valid=_jira_key,
+            own_ref=None,
+            guest_link=_no_link,
+            credential=None,
+            token_url=None,
+            usage="demo",
+            readable_key=True,
+            support=Support(
+                search=Search(by="query"),
+                prefixes=Works(),
+                assignee=Works(),
+                priority=Works(),
+                labels=No("The demo tasks have no labels."),
+                start=Works(),
+                due=Works(),
+                children=Works(),
+                links=Works(),
+                fields=Works(),
+                guests=Works(),
+            ),
+        ),
         Source(
             id=CALDAV,
             name="CalDAV",
             valid=valid_uid,
+            own_ref=None,
+            guest_link=_no_link,
             credential=CALDAV,
+            token_url=None,
+            usage=None,
             readable_key=False,
-            search="titles",
+            support=Support(
+                search=Search(by="titles"),
+                prefixes=No("A task's id is long and means nothing to people."),
+                assignee=No("Most task apps do not save an assignee."),
+                priority=Works(),
+                labels=Works(),
+                start=Works(),
+                due=Works(),
+                children=NotYet(492),
+                links=No("Most task apps save only a task's parent."),
+                fields=No("CalDAV has no standard way to define custom fields."),
+                guests=No("Reading CalDAV takes a personal account, and a guest has none."),
+            ),
         ),
         Source(
             id=GITHUB,
@@ -97,7 +173,20 @@ SOURCES: dict[str, Source] = {
             credential=GITHUB,
             token_url="https://api.github.com",
             usage=GITHUB,
-            search=None,
+            readable_key=True,
+            support=Support(
+                search=NotYet(487),
+                prefixes=No("A key has no prefix: it names the repository, like owner/repo#12."),
+                assignee=Works(),
+                priority=NotYet(489),
+                labels=Works(),
+                start=NotYet(489),
+                due=Works("The due date of the milestone."),
+                children=NotYet(488),
+                links=NotYet(488),
+                fields=NotYet(489),
+                guests=Works("Only for public repositories."),
+            ),
         ),
         Source(
             id=LINEAR,
@@ -108,7 +197,46 @@ SOURCES: dict[str, Source] = {
             credential=LINEAR,
             token_url="https://api.linear.app",
             usage=LINEAR,
-            prefixes=True,
+            readable_key=True,
+            support=Support(
+                search=Search(by="query"),
+                prefixes=Works(),
+                assignee=Works(),
+                priority=Works(),
+                labels=Works(),
+                start=No("Linear issues have no start date."),
+                due=Works(),
+                children=Works(),
+                links=NotYet(490),
+                fields=NotYet(491),
+                guests=No("Reading Linear takes a personal key, and a guest has none."),
+            ),
+        ),
+        Source(
+            id=TODOIST,
+            name="Todoist",
+            valid=valid_todoist_id,
+            own_ref=todoist_key,
+            guest_link=lambda key, _: todoist_url(key),
+            credential=TODOIST,
+            token_url="https://api.todoist.com",
+            usage=None,
+            readable_key=False,
+            support=Support(
+                search=Search(by="query"),
+                prefixes=No("A task's id is long and means nothing to people."),
+                assignee=NotYet(500),
+                priority=Works(),
+                labels=Works(),
+                start=Works(
+                    "The task's date, when a deadline follows it. A repeating task has no start."
+                ),
+                due=Works("The deadline; without one, or when the task repeats, its date."),
+                children=NotYet(500),
+                links=No("Todoist does not link tasks to each other."),
+                fields=NotYet(500),
+                guests=No("Reading Todoist takes a personal token, and a guest has none."),
+            ),
         ),
     )
 }
@@ -139,7 +267,7 @@ def prefix_choice(prefix: str, source: str) -> tuple[str, str]:
     if not PREFIX_RE.match(prefix):
         raise ValidationFailed("prefix: expected a project or team key like ENG")
     found = SOURCES.get(source)
-    if found is None or not found.prefixes:
+    if found is None or not found.has_prefixes:
         raise ValidationFailed(f"source: {source} has no key prefixes")
     return prefix, source
 

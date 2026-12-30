@@ -1,0 +1,367 @@
+{
+  "capabilities": [
+    {
+      "id": "search",
+      "label": "Search for many tasks at once"
+    },
+    {
+      "id": "prefixes",
+      "label": "Add by a short key like ENG-12"
+    },
+    {
+      "id": "assignee",
+      "label": "Assignee"
+    },
+    {
+      "id": "priority",
+      "label": "Priority"
+    },
+    {
+      "id": "labels",
+      "label": "Labels on the card"
+    },
+    {
+      "id": "start",
+      "label": "Start date"
+    },
+    {
+      "id": "due",
+      "label": "Due date"
+    },
+    {
+      "id": "children",
+      "label": "Tasks under a task"
+    },
+    {
+      "id": "links",
+      "label": "Linked tasks"
+    },
+    {
+      "id": "fields",
+      "label": "Its fields as Gantt columns"
+    },
+    {
+      "id": "guests",
+      "label": "Full card on a public link"
+    }
+  ],
+  "trackers": [
+    {
+      "id": "jira",
+      "name": "Jira",
+      "connects": true,
+      "readable_key": true,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "query"
+        },
+        "prefixes": {
+          "answer": "works",
+          "text": ""
+        },
+        "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "not_yet",
+          "issue": 493
+        },
+        "start": {
+          "answer": "works",
+          "text": "From a field named Start date or Target start, or the one an admin chose."
+        },
+        "due": {
+          "answer": "works",
+          "text": ""
+        },
+        "children": {
+          "answer": "works",
+          "text": ""
+        },
+        "links": {
+          "answer": "works",
+          "text": ""
+        },
+        "fields": {
+          "answer": "works",
+          "text": ""
+        },
+        "guests": {
+          "answer": "no",
+          "text": "Reading Jira takes a personal token, and a guest has none."
+        }
+      }
+    },
+    {
+      "id": "demo",
+      "name": "the demo tracker",
+      "connects": false,
+      "readable_key": true,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "query"
+        },
+        "prefixes": {
+          "answer": "works",
+          "text": ""
+        },
+        "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "no",
+          "text": "The demo tasks have no labels."
+        },
+        "start": {
+          "answer": "works",
+          "text": ""
+        },
+        "due": {
+          "answer": "works",
+          "text": ""
+        },
+        "children": {
+          "answer": "works",
+          "text": ""
+        },
+        "links": {
+          "answer": "works",
+          "text": ""
+        },
+        "fields": {
+          "answer": "works",
+          "text": ""
+        },
+        "guests": {
+          "answer": "works",
+          "text": ""
+        }
+      }
+    },
+    {
+      "id": "caldav",
+      "name": "CalDAV",
+      "connects": true,
+      "readable_key": false,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "titles"
+        },
+        "prefixes": {
+          "answer": "no",
+          "text": "A task's id is long and means nothing to people."
+        },
+        "assignee": {
+          "answer": "no",
+          "text": "Most task apps do not save an assignee."
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "works",
+          "text": ""
+        },
+        "start": {
+          "answer": "works",
+          "text": ""
+        },
+        "due": {
+          "answer": "works",
+          "text": ""
+        },
+        "children": {
+          "answer": "not_yet",
+          "issue": 492
+        },
+        "links": {
+          "answer": "no",
+          "text": "Most task apps save only a task's parent."
+        },
+        "fields": {
+          "answer": "no",
+          "text": "CalDAV has no standard way to define custom fields."
+        },
+        "guests": {
+          "answer": "no",
+          "text": "Reading CalDAV takes a personal account, and a guest has none."
+        }
+      }
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "connects": true,
+      "readable_key": true,
+      "support": {
+        "search": {
+          "answer": "not_yet",
+          "issue": 487
+        },
+        "prefixes": {
+          "answer": "no",
+          "text": "A key has no prefix: it names the repository, like owner/repo#12."
+        },
+        "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "priority": {
+          "answer": "not_yet",
+          "issue": 489
+        },
+        "labels": {
+          "answer": "works",
+          "text": ""
+        },
+        "start": {
+          "answer": "not_yet",
+          "issue": 489
+        },
+        "due": {
+          "answer": "works",
+          "text": "The due date of the milestone."
+        },
+        "children": {
+          "answer": "not_yet",
+          "issue": 488
+        },
+        "links": {
+          "answer": "not_yet",
+          "issue": 488
+        },
+        "fields": {
+          "answer": "not_yet",
+          "issue": 489
+        },
+        "guests": {
+          "answer": "works",
+          "text": "Only for public repositories."
+        }
+      }
+    },
+    {
+      "id": "linear",
+      "name": "Linear",
+      "connects": true,
+      "readable_key": true,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "query"
+        },
+        "prefixes": {
+          "answer": "works",
+          "text": ""
+        },
+        "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "works",
+          "text": ""
+        },
+        "start": {
+          "answer": "no",
+          "text": "Linear issues have no start date."
+        },
+        "due": {
+          "answer": "works",
+          "text": ""
+        },
+        "children": {
+          "answer": "works",
+          "text": ""
+        },
+        "links": {
+          "answer": "not_yet",
+          "issue": 490
+        },
+        "fields": {
+          "answer": "not_yet",
+          "issue": 491
+        },
+        "guests": {
+          "answer": "no",
+          "text": "Reading Linear takes a personal key, and a guest has none."
+        }
+      }
+    },
+    {
+      "id": "todoist",
+      "name": "Todoist",
+      "connects": true,
+      "readable_key": false,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "query"
+        },
+        "prefixes": {
+          "answer": "no",
+          "text": "A task's id is long and means nothing to people."
+        },
+        "assignee": {
+          "answer": "not_yet",
+          "issue": 500
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "works",
+          "text": ""
+        },
+        "start": {
+          "answer": "works",
+          "text": "The task's date, when a deadline follows it. A repeating task has no start."
+        },
+        "due": {
+          "answer": "works",
+          "text": "The deadline; without one, or when the task repeats, its date."
+        },
+        "children": {
+          "answer": "not_yet",
+          "issue": 500
+        },
+        "links": {
+          "answer": "no",
+          "text": "Todoist does not link tasks to each other."
+        },
+        "fields": {
+          "answer": "not_yet",
+          "issue": 500
+        },
+        "guests": {
+          "answer": "no",
+          "text": "Reading Todoist takes a personal token, and a guest has none."
+        }
+      }
+    }
+  ]
+}

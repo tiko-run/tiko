@@ -2428,7 +2428,7 @@
           "ref": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 4000,
                 "type": "string"
               },
               {
@@ -3134,7 +3134,8 @@
               "demo",
               "caldav",
               "github",
-              "linear"
+              "linear",
+              "todoist"
             ],
             "title": "Source",
             "type": "string"
@@ -3562,7 +3563,7 @@
           "task": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 4000,
                 "type": "string"
               },
               {

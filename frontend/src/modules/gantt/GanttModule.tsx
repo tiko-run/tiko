@@ -167,7 +167,7 @@ import { cn } from '@/lib/utils'
 import { didOnboarding } from '@/onboarding/done'
 import { usePlanning } from '@/planning/context'
 import { openSettings } from '@/settings/store'
-import { shortKey } from '@/sources/registry'
+import { keyInText, shortKey } from '@/sources/registry'
 
 type Props = ModuleViewProps<GanttContent>
 
@@ -722,7 +722,7 @@ export function GanttModule({
     const name = `"${target.title}"`
     if ('refused' in out) {
       const why = {
-        planned: `${out.key} is already in ${name}, and a Gantt plans a task once.`,
+        planned: `${out.key ? keyInText(out.source, out.key) : 'A task'} is already in ${name}, and a Gantt plans a task once.`,
         rows: `${name} would hold more than ${MAX_ROWS} rows.`,
         deep: 'The rows would be nested deeper than 5 levels.',
         links: `${name} would hold too many dependency lines.`,

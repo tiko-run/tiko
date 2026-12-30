@@ -1,0 +1,67 @@
+---
+title: Todoist
+description: Put your Todoist tasks on a board next to your team's work, read with your own API token.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+:::note[Coming in the next release]
+Todoist is not in a released version yet.
+:::
+
+Your own plans often live in Todoist and the team's work somewhere else. Put both on one board: Todoist tasks become live cards on any tiko, and tiko never changes them. Nothing is set up by an admin; each person connects their own account.
+
+## Your API token
+
+<Steps>
+
+1. In Todoist, open **Settings → Integrations → Developer** and copy your API token.
+2. In tiko, open **Settings → Connections**, open **Todoist**, paste the token and save. tiko checks it with Todoist first and answers with your name.
+
+</Steps>
+
+The token stays on the server, encrypted, and is only ever sent to `api.todoist.com`. Todoist has no token that can only read, so this one could change your tasks; tiko only reads them. Remove it in the same place.
+
+## Add a card
+
+Copy the link of a task in Todoist and paste it on the board with `⌘V` (`Ctrl+V`), or pick the card tool (`C`) and paste it there. Several at once work too.
+
+## Many tasks by a filter
+
+Put your week on a board in one go. Pick the card tool (`C`), open its **Todoist** tab and write a filter the way you do in Todoist:
+
+```
+#Work & 7 days
+p1 | overdue
+search: invoice
+```
+
+Press Enter, and up to 50 open tasks come in at once; when more match, the tool says so and you narrow the filter. The language is [Todoist's own](https://www.todoist.com/help/articles/introduction-to-filters-V98wIH). Two things differ: a comma, which shows several lists side by side in Todoist, does not work here, so write `|` for "or"; and to look for words, start with `search:`.
+
+## Read a card
+
+- **On the board:** the project, the title and "To do" or "Done". A completed task turns to Done by itself.
+- **The mini-card**, on click: the priority from P1 to P3, the labels, the section, whether it repeats, the dates and a link to Todoist.
+- **A repeating task** stays open when you complete it and shows its next date.
+
+## Dates on a Gantt and in a calendar
+
+| The task has | Starts | Ends |
+|---|---|---|
+| A date and a deadline | On the date | On the deadline |
+| Only one of them | | On it |
+| A date after its deadline | | On the deadline; the mini-card shows the date |
+| A repeating date | | On its next date |
+
+## Who sees what
+
+- **You** see your Todoist cards in full.
+- **A teammate** on the same board sees them only when the task is in a project you share and they connected their own token. Otherwise a card says "Task" and links to Todoist.
+- **A guest** of a public link sees "Task" and the link, never the title.
+
+## Not yet
+
+- The assignee, sub-tasks and Gantt columns: [follow the issue](https://github.com/tiko-run/tiko/issues/500).
+- Changing a task from the board.
+
+tiko is not created by, affiliated with, or supported by Todoist.
