@@ -113,12 +113,15 @@ export function createStage(store: Store, live: LiveView) {
   let stopped = false
   let lookedAt = -Infinity
   let misplaced = true
+  let bent = false
   let shownFrom = 0
   let skippedAt = -Infinity
   // What a drag holds, children of a frame too, and the arrows tied to it (paint/carry.ts).
   let carried: {
     shifts: Shifts
     boxes: Map<string, HTMLElement>
+    /** Others have these picked too, which is HTML. */
+    ringed: Set<string>
     marks: HTMLElement[]
   } | null = null
   let carriedOn = false
@@ -172,16 +175,27 @@ export function createStage(store: Store, live: LiveView) {
   }
 
   let skipped: HTMLElement | null = null
-  /** In motion the browser skips the HTML layer, unless something in it can be seen. */
+  let focused: HTMLElement | null = null
+  /** A box is drawn or elements are in hand: guides and marks beside the elements are HTML. */
+  const handsOn = () => carried !== null || store.getState().userSelectionActive
+
+  /** While something moves the browser skips the HTML layer, unless a thing in it can be seen. */
   const skipHtml = (moving: boolean) => {
     const { domNode, nodes } = store.getState()
-    const layer = domNode?.querySelector<HTMLElement>('.react-flow__viewport')
+    const layer = domNode?.querySelector<HTMLElement>(
+      handsOn() ? '.react-flow__nodes' : '.react-flow__viewport',
+    )
+    const active = document.activeElement
+    const inside = active instanceof HTMLElement && layer?.contains(active) ? active : null
     const skip =
       moving &&
       !!layer &&
       // An arrow in hand, or words on one, are HTML too.
       ![...arrows.values()].some((arrow) => arrow.html || arrow.up || nearPoint(arrow.label)) &&
-      !layer.contains(document.activeElement) &&
+      // Something is typed in; an element that is only focused gets its focus back.
+      (!inside || inside.matches('.react-flow__node')) &&
+      // What others have picked is HTML over the pictures.
+      !layer.querySelector('.presence-outline') &&
       !nodes.some((node) => {
         const item = items.get(node.id)
         const empty = item && !item.live && !item.up && item.view && item.taken === item.version
@@ -191,8 +205,12 @@ export function createStage(store: Store, live: LiveView) {
       skipped.style.contentVisibility = ''
       skipped = null
       misplaced = true
+      if (focused?.isConnected && document.activeElement === document.body)
+        focused.focus({ preventScroll: true })
+      focused = null
     }
     if (skip && !skipped) {
+      focused = inside
       layer.style.contentVisibility = 'hidden'
       skipped = layer
       misplaced = true
@@ -316,6 +334,12 @@ export function createStage(store: Store, live: LiveView) {
       if (item.up !== up.has(item.id)) {
         item.up = !item.up
         changed.push(item.redraw)
+        const at = nodeLookup.get(item.id)?.internals.positionAbsolute
+        // In hand over something that is HTML: its box was left behind.
+        if (item.up && at && carried?.shifts.has(item.id)) {
+          const { x, y } = whereIs(item.id, at)
+          moveBox(item.id, x, y)
+        }
       }
       const { view } = item
       if (!view) continue
@@ -458,23 +482,28 @@ export function createStage(store: Store, live: LiveView) {
   const moveMarks = (marks: HTMLElement[], by: Point | null) =>
     marks.forEach((mark) => (mark.style.translate = by ? `${by.x}px ${by.y}px` : ''))
 
+  const moveBox = (id: string, x: number, y: number) => {
+    const box = carried?.boxes.get(id)
+    if (box) box.style.transform = `translate(${x}px,${y}px)`
+  }
+
   /** One step of a drag: only what is in hand and its arrows. */
   const moveCarried = () => {
     if (!carried) return
     const { nodeLookup } = store.getState()
-    const { shifts, boxes } = carried
+    const { shifts, ringed } = carried
     let html = false
     for (const id of shifts.keys()) {
       const node = nodeLookup.get(id)
       if (!node) continue
       const { x, y } = whereIs(id, node.internals.positionAbsolute)
-      const box = boxes.get(id)
-      if (box) box.style.transform = `translate(${x}px,${y}px)`
       const item = items.get(id)
+      // The box of a picture is empty: it stays behind until the drop.
+      if (!item?.picked || item.up || !isPicture(id) || ringed.has(id)) moveBox(id, x, y)
       item?.view?.position.set(x, y)
       html ||= !item || (!item.floor && (item.live || item.cannot || item.up))
     }
-    const bent: Arrow[] = []
+    const follow: Arrow[] = []
     for (const arrow of arrows.values()) {
       const from = shifts.get(arrow.source)
       const to = shifts.get(arrow.target)
@@ -483,9 +512,9 @@ export function createStage(store: Store, live: LiveView) {
       // Carried whole a line keeps its shape, unless others have to be compared with it.
       if (whole && !html && arrow.g && !arrow.html && !arrow.up && !arrow.label)
         arrow.g.position.set(from.x, from.y)
-      else bent.push(arrow)
+      else follow.push(arrow)
     }
-    if (bent.length) flushSync(() => bent.forEach((arrow) => arrow.redraw()))
+    if (follow.length) flushSync(() => follow.forEach((arrow) => arrow.redraw()))
     moveMarks(carried.marks, shifts.values().next().value ?? null)
     if (html) misplaced = true
     carryListeners.forEach((listener) => listener())
@@ -521,9 +550,10 @@ export function createStage(store: Store, live: LiveView) {
     let more = false
     const [x, y, z] = live.get()
     const look = (!moving && !carrying) || now - lookedAt > LOOK_EVERY_MS
-    if (moving || zooming ? now - skippedAt > LOOK_EVERY_MS : skipped) {
+    const busy = moving || zooming || handsOn()
+    if (busy ? now - skippedAt > LOOK_EVERY_MS : skipped) {
       skippedAt = now
-      skipHtml(moving || zooming)
+      skipHtml(busy)
     }
     if (!zooming && look) {
       lookedAt = now
@@ -571,6 +601,9 @@ export function createStage(store: Store, live: LiveView) {
       for (const { id, view } of items.values()) if (view) view.renderable = near(id, 1.5)
       misplaced = true
     } else more = true
+    // Lines that follow what is in hand change nothing else.
+    if (bent && !misplaced) drawArrows()
+    bent = false
     if (misplaced) {
       misplaced = false
       drawArrows()
@@ -741,8 +774,14 @@ export function createStage(store: Store, live: LiveView) {
         if (carried) carried = { ...carried, shifts }
         else {
           const boxes = new Map<string, HTMLElement>()
+          const found = new Map(
+            [
+              ...(store.getState().domNode?.querySelectorAll<HTMLElement>('.react-flow__node') ??
+                []),
+            ].map((box) => [box.dataset.id ?? '', box]),
+          )
           for (const id of shifts.keys()) {
-            const box = wrapperOf(id)
+            const box = found.get(id)
             if (box) boxes.set(id, box)
           }
           const marks = [
@@ -752,7 +791,12 @@ export function createStage(store: Store, live: LiveView) {
                 '.react-flow__nodesselection-rect, [data-carried]',
               ) ?? []),
           ]
-          carried = { shifts, boxes, marks }
+          const ringed = new Set(
+            [...boxes]
+              .filter(([, box]) => box.querySelector('.presence-outline'))
+              .map(([id]) => id),
+          )
+          carried = { shifts, boxes, marks, ringed }
           // A copy on its way is see-through, by a class of its element.
           for (const [id, box] of boxes) {
             const view = isPicture(id) ? items.get(id)?.view : null
@@ -794,7 +838,8 @@ export function createStage(store: Store, live: LiveView) {
       const line = had?.path === look.path ? had.line : flatten(look.path).points
       if (had) Object.assign(had, look, { line, redraw, boxed: undefined })
       else arrows.set(id, { ...look, line, redraw, g: null, drawn: '', up: false })
-      misplaced = true
+      if (had?.g && carried && !look.html) bent = true
+      else misplaced = true
       wake()
     },
     dropArrow(id: string) {

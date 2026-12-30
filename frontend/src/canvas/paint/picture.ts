@@ -157,6 +157,8 @@ export function takePicture(
   }
 
   const visit = (el: Element, above: number) => {
+    // Others come and go without a new picture; what they have picked is drawn over it.
+    if (el.classList.contains('presence-outline')) return
     const style = getComputedStyle(el)
     if (style.display === 'none' || style.visibility === 'hidden') return
     const alpha = above * Number(style.opacity)
