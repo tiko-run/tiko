@@ -53,8 +53,9 @@ export function isMouseWheel(event: Delta) {
   return Number.isInteger(event.deltaY) && Math.abs(event.deltaY) >= 50
 }
 
-// Same speeds as xyflow: its pan on scroll and d3-zoom's wheel.
-const PAN_SPEED = 0.5
+/** The board goes as far as the fingers do; xyflow's own speed is half of that. */
+export const PAN_SPEED = 1
+// Same speed as d3-zoom's wheel.
 const zoomFactor = (event: Delta) =>
   2 ** (-event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002))
 
@@ -78,6 +79,57 @@ export function wheelAction(
   return null
 }
 
+// Wheel events closer than this are one swipe, its coasting included.
+const SWIPE_GAP_MS = 150
+
+/** Whether something between the pointer and the `.nowheel` block can scroll that way. */
+export function scrollsInside(target: Element, event: Pick<WheelEvent, 'deltaX' | 'deltaY'>) {
+  const block = target.closest('.nowheel')
+  const down = Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+  const delta = down ? event.deltaY : event.deltaX
+  for (let at: Element | null = target; block && at; at = at === block ? null : at.parentElement) {
+    const style = getComputedStyle(at)
+    if (!/auto|scroll/.test(down ? style.overflowY : style.overflowX)) continue
+    const room = down ? at.scrollHeight - at.clientHeight : at.scrollWidth - at.clientWidth
+    const from = down ? at.scrollTop : at.scrollLeft
+    if (delta < 0 ? from > 0 : from < room - 1) return true
+  }
+  return false
+}
+
+/**
+ * A swipe belongs to where it began. One that began on the board is not taken over by a block
+ * that comes under the pointer, and a block with nothing to scroll takes none at all: xyflow
+ * leaves every wheel over `.nowheel` to it, and the board stopped dead there.
+ */
+export function useSwipeOwner(element: HTMLElement | null) {
+  useEffect(() => {
+    if (!element) return
+    let last = -Infinity
+    let inside = false
+    const passed = new WeakSet<Event>()
+    const onWheel = (event: WheelEvent) => {
+      if (passed.has(event)) return
+      const target = event.target as Element
+      if (event.timeStamp - last > SWIPE_GAP_MS) inside = scrollsInside(target, event)
+      last = event.timeStamp
+      if (!target.closest('.nowheel') || (inside && !event.ctrlKey)) return
+      const pane = element.querySelector('.react-flow__pane')
+      if (!pane) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      const copy = new WheelEvent('wheel', event)
+      // The browser does not copy it, and it tells a mouse from a trackpad.
+      const { wheelDeltaY } = event as Delta
+      Object.defineProperty(copy, 'wheelDeltaY', { value: wheelDeltaY })
+      passed.add(copy)
+      pane.dispatchEvent(copy)
+    }
+    element.addEventListener('wheel', onWheel, { capture: true, passive: false })
+    return () => element.removeEventListener('wheel', onWheel, { capture: true })
+  }, [element])
+}
+
 /**
  * The wheel modes over xyflow: Zoom turns off its pan on scroll and pans on Shift here,
  * Auto keeps it for trackpads and zooms here on a mouse wheel.
@@ -98,12 +150,14 @@ export function useWheelMode(element: HTMLElement | null, mode: Wheel) {
         void state.panBy({ x: -sidewaysDelta(event), y: 0 })
         return
       }
-      const [x, y, k] = state.transform
+      if (!state.panZoom) return
+      // Not from the store: in a pan it is a moment behind (canvas/live-view.ts).
+      const { x, y, zoom: k } = state.panZoom.getViewport()
       const zoom = Math.min(state.maxZoom, Math.max(state.minZoom, k * zoomFactor(event)))
       const box = state.domNode?.getBoundingClientRect()
       const px = event.clientX - (box?.left ?? 0)
       const py = event.clientY - (box?.top ?? 0)
-      void state.panZoom?.setViewport({
+      void state.panZoom.setViewport({
         x: px - ((px - x) * zoom) / k,
         y: py - ((py - y) * zoom) / k,
         zoom,

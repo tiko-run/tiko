@@ -1,11 +1,13 @@
-import { useOnViewportChange, type NodeProps } from '@xyflow/react'
+import { type NodeProps } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useViewportStart } from '@/canvas/viewport-start'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useArrival } from '@/canvas/arrive'
 import { cn } from '@/lib/utils'
 import { useTask } from '@/canvas/tasks-context'
 import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
+import { cardLook, clip } from '@/canvas/nodes/card-look'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
@@ -16,14 +18,8 @@ import { credentialName, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 
-// Long titles are cut so the status lozenge after them always stays visible.
-const SUMMARY_LIMIT = 120
 // A press that moves further than this is a drag, not a click that opens the mini-card.
 const CLICK_SLOP = 4
-
-function clip(text: string) {
-  return text.length > SUMMARY_LIMIT ? `${text.slice(0, SUMMARY_LIMIT).trimEnd()}…` : text
-}
 
 function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const task = useTask(data)
@@ -41,7 +37,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const collapsed = Boolean(data.collapsed)
 
   // The popover is anchored in screen space and would drift away from a panned card.
-  useOnViewportChange({ onStart: () => setOpen(false) })
+  useViewportStart(open, () => setOpen(false))
 
   const onPointerDown = (event: PointerEvent) => {
     pressedAt.current = { x: event.clientX, y: event.clientY }
@@ -67,11 +63,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             ref={anchor}
             onPointerDown={onPointerDown}
             onClick={onClick}
-            className={cn(
-              'lifts bg-card text-card-foreground w-max max-w-80 rounded-md border px-2 text-ui leading-5',
-              collapsed ? 'py-px' : 'py-1',
-              selected && 'border-primary',
-            )}
+            className={cn('lifts', cardLook(collapsed), selected && 'border-primary')}
           >
             <BoardSourceMark source={task?.source ?? data.source} className="mr-1.5 align-[-2px]" />
             {task && !hidden && (

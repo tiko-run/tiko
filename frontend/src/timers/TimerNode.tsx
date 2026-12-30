@@ -1,6 +1,7 @@
-import { useOnViewportChange, useReactFlow, useStore, type NodeProps } from '@xyflow/react'
+import { useReactFlow, useStore, type NodeProps } from '@xyflow/react'
 import { AlarmClock, BellRing, Check, Eye, Repeat } from 'lucide-react'
 import { memo, useContext, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useViewportStart } from '@/canvas/viewport-start'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { takeFresh } from '@/canvas/editing'
 import { taskRef, TasksContext } from '@/canvas/tasks-context'
@@ -59,7 +60,7 @@ function TimerNodeView({ id, data, parentId, selected, dragging }: NodeProps<Tim
   const left = (state === 'running' || state === 'soon') && at !== null ? formatLeft(at - now) : ''
 
   // The popover is anchored in screen space and would drift away from a panned cube.
-  useOnViewportChange({ onStart: () => setOpen(false) })
+  useViewportStart(open, () => setOpen(false))
 
   const onPointerDown = (event: PointerEvent) => {
     pressedAt.current = { x: event.clientX, y: event.clientY }
