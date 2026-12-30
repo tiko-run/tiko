@@ -138,7 +138,7 @@ def _split(key: str) -> tuple[str, int]:
 
 
 class TokenRejected(TrackerUnavailable):
-    pass
+    code = "github_rejected"
 
 
 class GitHubApi:

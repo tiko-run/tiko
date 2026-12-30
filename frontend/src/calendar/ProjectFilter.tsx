@@ -1,3 +1,4 @@
+import { ListFilter } from 'lucide-react'
 import { useId } from 'react'
 import { shownCount, switchProject, switchTracker, type Tracker } from '@/calendar/groups'
 import type { CalendarSettings } from '@/calendar/settings'
@@ -15,10 +16,15 @@ type Props = {
   undated: number
   settings: CalendarSettings
   onSettings: (next: CalendarSettings) => void
+  /** The person's own open tasks: not of a board, and none of them done. */
+  mine?: boolean
+  /** An icon and the count alone, where the bar is narrow. */
+  short?: boolean
 }
 
 /** Which trackers and projects the calendar shows. */
-export function ProjectFilter({ trackers, undated, settings, onSettings }: Props) {
+export function ProjectFilter(props: Props) {
+  const { trackers, undated, settings, onSettings, mine = false, short = false } = props
   const { off, hideDone, dueOnly } = settings
   const { shown, all } = shownCount(trackers, off)
   const id = useId()
@@ -30,16 +36,20 @@ export function ProjectFilter({ trackers, undated, settings, onSettings }: Props
           variant="outline"
           size="sm"
           className={cn(
-            'w-28 tabular-nums',
-            (shown < all || hideDone || dueOnly) && 'text-primary',
+            'tabular-nums',
+            short ? 'w-16' : 'w-28',
+            (shown < all || (hideDone && !mine) || dueOnly) && 'text-primary',
           )}
         >
-          Projects {shown}/{all}
+          {short ? <ListFilter strokeWidth={1.75} aria-label="Projects" /> : 'Projects'} {shown}/
+          {all}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-96 w-72 gap-0 overflow-y-auto p-3 text-ui">
         {trackers.length === 0 && (
-          <p className="text-muted-foreground pb-2">There are no tasks on this board yet.</p>
+          <p className="text-muted-foreground pb-2">
+            {mine ? 'No tasks yet.' : 'There are no tasks on this board yet.'}
+          </p>
         )}
         {trackers.map((tracker) => {
           const whole = off.includes(tracker.source)
@@ -74,13 +84,15 @@ export function ProjectFilter({ trackers, undated, settings, onSettings }: Props
           )
         })}
         <Separator className="my-1" />
-        <Row
-          id={`${id}-done`}
-          checked={!hideDone}
-          onChange={(on) => onSettings({ ...settings, hideDone: !on })}
-        >
-          Done tasks
-        </Row>
+        {!mine && (
+          <Row
+            id={`${id}-done`}
+            checked={!hideDone}
+            onChange={(on) => onSettings({ ...settings, hideDone: !on })}
+          >
+            Done tasks
+          </Row>
+        )}
         <Row
           id={`${id}-due`}
           checked={dueOnly}

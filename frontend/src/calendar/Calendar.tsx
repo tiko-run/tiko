@@ -34,11 +34,19 @@ type Props = {
   edit?: CalendarEdit
   /** Whether the view is picked here and not in a toolbar outside. */
   ownViews?: boolean
+  /** The person's own open tasks, on no board. */
+  mine?: boolean
+  below?: Chips['below']
+  /** What an empty calendar says; an empty text says nothing. */
+  empty?: string
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const BAR = 44
+// Narrow and with the views in the bar: the period takes a line of its own.
+const TALL_BAR = 76
+const NARROW = 520
 const HEAD = 25
 // Own dates up to this long are drawn as weeks, longer ones as months side by side.
 const MAX_WEEKS = 9
@@ -46,7 +54,9 @@ const LONG: View[] = ['quarter', 'half', 'year']
 
 /** Tasks on days. The board's module and My day draw this one component. */
 export function Calendar(props: Props) {
-  const { tasks, settings, onSettings, place, onPlace, width, height, plan, edit } = props
+  const { tasks, settings, onSettings, place, onPlace, width, height, plan, edit, mine } = props
+  const narrow = props.ownViews === true && width < NARROW
+  const bar = narrow ? TALL_BAR : BAR
   const now = useToday()
   const { off, hideDone, dueOnly } = settings
   // One mini-card at a time, by where it was opened; it would drift from a panned board.
@@ -60,6 +70,12 @@ export function Calendar(props: Props) {
   const { drag, press, wasDrag } = useTaskDrag(root, edit?.onPlan)
   // A press that closes a popover only closes it, and does not start adding on the day under it.
   const closes = useRef(false)
+
+  const message =
+    props.empty ??
+    (edit
+      ? 'Click a day to add a task that starts there. Tasks of the cards you put on the board show up here by themselves.'
+      : 'No tasks to show yet.')
 
   // Without its details a task has no dates and no title to show.
   const readable = useMemo(() => tasks.filter((task) => task.state === 'ok'), [tasks])
@@ -95,13 +111,16 @@ export function Calendar(props: Props) {
 
   const weeks = weeksOf(period)
   const months = LONG.includes(view) || weeks.length > MAX_WEEKS
-  const body = height - BAR
+  const body = height - bar
   // Many weeks in a low calendar: smaller bars first, then it scrolls.
   const fits = (body - HEAD) / weeks.length
   const density =
     weeks.length <= 2 && width >= 640 ? 'roomy' : fits < minWeek('compact') ? 'small' : 'compact'
   const week = Math.max(fits, minWeek(density))
-  const chips: Chips = { open, onOpen: setOpen, plan, edit, press, wasDrag }
+  const chips: Chips = {
+    ...{ open, onOpen: setOpen, plan, edit, press, wasDrag, mine },
+    below: props.below,
+  }
   const onAdd = (next: Adding) => {
     if (!closes.current) setAdding(next)
   }
@@ -123,7 +142,13 @@ export function Calendar(props: Props) {
         closes.current = false
       }}
     >
-      <div className="flex shrink-0 items-center gap-1 border-b px-2" style={{ height: BAR }}>
+      <div
+        className={cn(
+          'flex shrink-0 items-center gap-1 border-b px-2',
+          narrow && 'flex-wrap content-center',
+        )}
+        style={{ height: bar }}
+      >
         <Button
           variant="ghost"
           size="icon-sm"
@@ -143,7 +168,13 @@ export function Calendar(props: Props) {
         >
           <ChevronRight strokeWidth={1.75} />
         </Button>
-        <h3 aria-live="polite" className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
+        <h3
+          aria-live="polite"
+          className={cn(
+            'min-w-0 flex-1 truncate px-1 text-sm font-semibold',
+            narrow && '-order-1 basis-full',
+          )}
+        >
           {titleOf(view, period)}
         </h3>
         {peek && (
@@ -166,6 +197,8 @@ export function Calendar(props: Props) {
           </>
         )}
         <ProjectFilter
+          mine={mine}
+          short={narrow}
           trackers={trackers}
           undated={undated.length}
           settings={settings}
@@ -203,12 +236,10 @@ export function Calendar(props: Props) {
             ))}
           </div>
         )}
-        {readable.length === 0 && (
+        {readable.length === 0 && message && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
             <p className="bg-card text-muted-foreground max-w-80 rounded-md border p-4 text-center">
-              {edit
-                ? 'Click a day to add a task that starts there. Tasks of the cards you put on the board show up here by themselves.'
-                : 'No tasks to show yet.'}
+              {message}
             </p>
           </div>
         )}

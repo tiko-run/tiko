@@ -18,6 +18,7 @@ export const SHORTCUTS = {
   search: { keys: 'mod+k, mod+f', label: 'Search the board', group: 'General' },
   commands: { keys: 'mod+p, mod+shift+p', label: 'Commands', group: 'General' },
   settings: { keys: 'mod+comma', label: 'Settings', group: 'General' },
+  day: { keys: 'd', label: 'My day', group: 'General' },
   // On Home, where no board takes the search keys.
   findBoard: {
     keys: 'slash, mod+k',
@@ -120,6 +121,14 @@ export function menuKeys(id: ShortcutId) {
 export function withShortcut(id: ShortcutId) {
   return `${SHORTCUTS[id].label} (${formatShortcut(id)[0].join('+')})`
 }
+
+/** What must be closed first before `D` opens My day, or closes it: a dialog, or a list over it. */
+export const overMyDay = () =>
+  document.querySelector(
+    document.querySelector('[data-my-day]')
+      ? '[data-slot="dialog-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"]'
+      : '[data-slot="dialog-content"], [data-slot="sheet-content"]',
+  ) !== null
 
 // Board shortcuts must not act on the canvas hidden behind Settings or another dialog.
 const dialogOpen = () =>

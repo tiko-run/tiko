@@ -13,6 +13,8 @@ type Props = {
   task: Task
   /** Days it has on the calendar, when they were set there. */
   planned?: string
+  /** Shown among the person's own tasks only, so whose it is says nothing. */
+  mine?: boolean
 }
 
 /** White on the label's own color while it reads (WCAG AA, 4.5:1), black otherwise. */
@@ -49,14 +51,14 @@ function trackerDate(iso: string) {
 }
 
 /** Mini-card: who has the task, when it last moved, what its tracker adds, and a way there. */
-export function CardDetails({ task, planned }: Props) {
+export function CardDetails({ task, planned, mine = false }: Props) {
   const linkProps = useTaskLinkProps()
   const done = task.status_category === 'done'
   const updated = relativeTime(task.updated)
   // Personal tasks have no assignee, and their list stands where other trackers show the key.
   const personal = isOpaqueKey(task.source)
   const rows: [string, string | null][] = [
-    ...(personal && !task.assignee_name
+    ...(mine || (personal && !task.assignee_name)
       ? []
       : [['Assignee', task.assignee_name ?? 'Unassigned'] as [string, string]]),
     // A tracker without priorities gets no empty row.

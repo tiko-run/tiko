@@ -15,6 +15,7 @@ import { Opening } from '@/board/Opening'
 import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
 import { ElsewhereNotes } from '@/timers/ElsewhereNotes'
+import { MyDay } from '@/day/MyDay'
 import { ReminderWatch } from '@/timers/ReminderWatch'
 import { UpdatedNotice } from '@/board/UpdateProgress'
 import { FocusCapsule } from '@/focus/FocusCapsule'
@@ -308,6 +309,7 @@ export default function App() {
       {signedIn && <SettingsDialog />}
       {signedIn && <PrefixDialog />}
       {signedIn && meId && <ReminderWatch person={meId} />}
+      {signedIn && meId && <MyDay key={meId} person={meId} />}
     </main>
   )
 }
