@@ -30,13 +30,13 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 
 1. **The GPU draws elements at rest:** cards, sticky notes, shapes, texts, code, frames, still pictures, and arrows with their labels. PixiJS with WebGL2.
 2. **HTML stays for what is an interface:** Gantt, Calendar and any later module, reminders, moving pictures, and the element being edited.
-3. **Grips, arrow dots and the button to add a reaction exist only on the element under the pointer or selected.** They are HTML over the canvas. While an arrow is drawn, the elements near its end have their dots too. Where an arrow meets an element is computed from its size and turn.
+3. **Grips, arrow dots and the button to add a reaction exist only on the element under the pointer or selected alone.** Several selected elements stay pictures with an outline and have no grips: they are moved, styled or removed together, and one is resized after it is selected alone. They are HTML over the canvas. While an arrow is drawn, the elements near its end have their dots too. Where an arrow meets an element is computed from its size and turn.
 4. **The picture is taken of the element's own HTML.** An element is laid out once as HTML; its boxes, icons and lines of text are read from the browser and painted, and then the HTML goes. So there is one look to keep, not two, and one fallback: HTML, with the grey blocks it has today, for a browser without WebGL2.
 
 ### React Flow stays
 
 5. **React Flow remains the engine of state and gestures.** Every element keeps its wrapper there as an empty box of its size; only what is inside moves to the canvas. So selection, drag, boxes, touch, focus and everything that reads nodes work on as they are. The canvas takes the same nodes and arrows React Flow is given, with hidden frames, stand-ins, tried styles and other people's moves already in them.
-6. **In motion the browser skips the HTML layer** when nothing in it is in view, and catches up when the board stops or before a press. With a module or a picked element in view the layer moves along, in the same frame as the canvas.
+6. **In motion the browser skips the HTML layer** when nothing in it is in view, and catches up when the board stops or before a press. With a module or an element selected alone in view the layer moves along, in the same frame as the canvas.
 7. **A zoom, like a swipe (`live-view.ts`), tells React Flow where the board is once it ends.** What has to follow on the way (grips, the selection bar, the minimap, the percent) reads the live position.
 
 ### Stacking
