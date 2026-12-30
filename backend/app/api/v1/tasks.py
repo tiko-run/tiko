@@ -32,7 +32,7 @@ class SearchIn(BaseModel):
 
     @model_validator(mode="after")
     def _limits(self) -> "SearchIn":
-        titles = SOURCES[self.source].search == "titles"
+        titles = SOURCES[self.source].search_by == "titles"
         if self.limit is None:
             self.limit = PICKER_TASKS if titles else 50
         if titles and self.limit > MAX_LIST_TASKS:
@@ -78,9 +78,9 @@ def search(body: SearchIn, request: Request) -> SearchOut:
     """Tasks of one tracker, with the person's own credentials."""
     snapshots = deps.snapshots(request)
     source = SOURCES[body.source]
-    if source.search is None:
+    if source.search_by is None:
         raise ValidationFailed(f"{source.name} has no search here: add a card by its key or link.")
-    if source.search == "titles":
+    if source.search_by == "titles":
         found = deps.caldav_source(request).find_tasks(body.query, None, body.done, body.limit)
         snapshots.put_many(found.tasks)
         return SearchOut(tasks=[_found(t) for t in found.tasks], total=found.total)

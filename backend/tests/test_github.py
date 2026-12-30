@@ -672,3 +672,19 @@ def test_a_changed_token_takes_what_the_old_one_read_out_of_the_cache(team, priv
     assert HIDDEN in ann.get(f"/api/boards/{board_id}").text
     assert ann.delete("/api/me/tracker", params={"source": "github"}).status_code == 204
     assert HIDDEN not in ann.get(f"/api/boards/{board_id}").text
+
+
+def test_a_token_does_not_follow_a_redirect_to_another_host(clock):
+    """GitHub's client is the only one that follows redirects by itself."""
+    asked: list[httpx.Request] = []
+
+    def moved(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        if request.url.host == "api.github.com":
+            return httpx.Response(301, headers={"location": "https://elsewhere.example.net/x"})
+        return httpx.Response(200, json=issue(1))
+
+    client = httpx.Client(transport=httpx.MockTransport(moved), follow_redirects=True)
+    GitHubReaders(client, None, clock).of("ann", T_ANN).resolve(f"{REPO}#1")
+    assert [r.url.host for r in asked] == ["api.github.com", "elsewhere.example.net"]
+    assert "authorization" in asked[0].headers and "authorization" not in asked[1].headers

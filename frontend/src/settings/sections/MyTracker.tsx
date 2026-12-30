@@ -23,7 +23,7 @@ import { Fold, Group, Item, Panel, SectionHeader } from '@/settings/sections/Sec
 import { openSettings } from '@/settings/store'
 import { didOnboarding } from '@/onboarding/done'
 import { SourceMark } from '@/sources/SourceMark'
-import { TOKEN_SOURCES, sourceLabel } from '@/sources/registry'
+import { PREFIX_SOURCES, TOKEN_SOURCES, sourceLabel } from '@/sources/registry'
 
 const ATLASSIAN_TOKENS = 'https://id.atlassian.com/manage-profile/security/api-tokens'
 
@@ -243,8 +243,8 @@ function TokenForm({ tracker }: { tracker: Tracker }) {
 
 /** The remembered answers of the prefix dialog: where a bare key with each prefix goes. */
 function KeyPrefixes({ provider }: { provider: string }) {
-  // A bare key is the instance's tracker's or Linear's; a stored choice stays one of them.
-  const options = (source: string) => [...new Set([provider, 'linear', source])]
+  // The instance's tracker, those that claim a bare key anywhere, and the stored choice.
+  const options = (source: string) => [...new Set([provider, ...PREFIX_SOURCES, source])]
   const queryClient = useQueryClient()
   const choices = useQuery({ queryKey: ['key-prefixes'], queryFn: getPrefixChoices })
   const change = useMutation({

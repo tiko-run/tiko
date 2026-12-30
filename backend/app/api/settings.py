@@ -9,6 +9,7 @@ from app.api.deps import CurrentPerson, NotDemoVisitor, WorkspaceAdmin
 from app.domain.accounts import Person
 from app.domain.api_keys import ApiKeys
 from app.domain.errors import Forbidden
+from app.domain.ports import JiraChoices
 from app.domain.settings import (
     JiraCredentials,
     JiraView,
@@ -82,7 +83,7 @@ def jira_date_fields(
     admin: WorkspaceAdmin, settings: Settings, request: Request
 ) -> list[DateFieldOut]:
     """The Jira site's date fields, for the admin's choice of the start date field."""
-    provider = request.app.state.jira(settings.jira_credentials(admin.id))
+    provider: JiraChoices = request.app.state.jira(settings.jira_credentials(admin.id))
     return [DateFieldOut(id=f.id, name=f.name) for f in provider.date_fields()]
 
 
@@ -96,5 +97,5 @@ def jira_link_types(
     admin: WorkspaceAdmin, settings: Settings, request: Request
 ) -> list[LinkTypeOut]:
     """The Jira site's link types per direction, for the links that count as children."""
-    provider = request.app.state.jira(settings.jira_credentials(admin.id))
+    provider: JiraChoices = request.app.state.jira(settings.jira_credentials(admin.id))
     return [LinkTypeOut(id=group, name=name) for group, name in provider.link_types()]

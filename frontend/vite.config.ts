@@ -10,6 +10,8 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    // Tests read these as text. Named one by one: the folder above also holds data/ with secrets.
+    fs: { allow: ['.', '../DESIGN.md', '../docs/guide/src/data'] },
     proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:8000', ws: true } },
   },
   test: {
