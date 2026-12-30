@@ -18,7 +18,8 @@
 
 - **Calendar**: one component that draws tasks on days. It is used in two places.
 - **Calendar module**: the calendar as a block on a board, next to Gantt.
-- **My day**: a personal panel over any board, with the same calendar and a list of what needs attention.
+- **My day**: a personal panel over any board, made of widgets. The first three are numbers, what needs attention, and the same calendar.
+- **Widget**: one block of My day, which draws itself and has its own settings.
 - **Dated task**: a task with a start, a due date or both (spec 041).
 
 ## Decisions
@@ -37,16 +38,18 @@
 7. **Overdue is never hidden.** When a day has more tasks than fit, overdue ones take the first places, then those that end soonest, and the rest are behind "+N", which opens the day.
 8. **Trackers and projects can be switched off.** A list under "Projects" shows each tracker with its projects and how many tasks each has. A project is what the key already says: a Jira project, a GitHub repository, a Linear team. CalDAV is one line without its lists: what is switched off is saved on a shared board, and the name of a personal list must not end up there. Done tasks have a switch of their own.
 9. **Tasks without dates are offered where a day is picked**. The form that opens on a day lists them under the field, and one click puts a task on that day. There is no separate list. "Projects" says how many tasks are not shown for want of dates.
-10. **Settings and position.** The view, own dates, "Only on the due day" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day or a month opened by a click: it covers the kept view until Back or another view. On a view-only board a person can change the settings and the position for themselves, not the tasks or their days. My day keeps its settings in the browser.
+10. **Settings and position.** The view, own dates, "Only on the due day" and what is switched off are saved with the module for everyone and go through undo. Which day, week or month is open belongs to each person and is not saved, and so does a day or a month opened by a click: it covers the kept view until Back or another view. On a view-only board a person can change the settings and the position for themselves, not the tasks or their days. My day keeps its settings with the person's account, so another computer shows the same.
 11. **Controls stand still.** Changing the view, the date or a filter never moves or resizes a control. One that does nothing in a view is dimmed in place.
-12. **My day is a sheet from the bottom**, 74% of the window high, over the dimmed board, and on Home. `D`, a button or a command opens it; `D`, Esc or a click outside closes it.
-13. **My day has three parts.**
+12. **My day is a sheet from the bottom**, 74% of the window high, over the dimmed board, and on Home. `D`, a button or a command opens it when no dialog and no expanded module is open; `D`, Esc or a click outside closes it while it is the top layer.
+13. **My day has three widgets to start with**, in one layout for everybody.
     - Numbers in the header: overdue, due this week, open. A click lists the tasks behind the number.
     - Needs attention on the left: my reminders that went off (spec 074), then overdue, then due within two days and not started.
     - The calendar, opening on this week.
     - "Show on board" on a task's mini-card moves to its card when the open board has it.
 14. **My day asks the trackers only while it is open**, at the instance's refresh interval, with the back-off cards already use. A failing tracker leaves the others alone and is named in the panel. Above the limit of tasks per tracker the panel says that more exist.
 15. **Room for what comes next, nothing built for it.** The calendar draws items with an id, a title, a first and a last day, and a kind; the only kind now is a task. The week and day views leave their top part to whole-day items, so hours can go under them when meetings arrive.
+16. **My day is built to grow into the place where a person sees how things stand.** More widgets come later, so the frame is right from the start: a widget is declared in one registry and knows nothing of the others, of the sheet or of where it stands; the layout is data; widgets share one answer instead of each asking. The same content can open on a full page without a change to any widget. [contracts/my-day.md](contracts/my-day.md) is what a new widget has to answer.
+17. **The frame has only what the three widgets use.** No moving, hiding or adding of widgets, no full page, no widgets from others. The layout is not stored while nobody can change it.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -99,6 +102,8 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 5. **Given** no tracker connected, **Then** My day says so and links to Settings → My tracker.
 6. **Given** My day is closed, **Then** it sends no requests.
 7. **Given** a guest of a public link, **Then** there is no My day.
+8. **Given** a view picked in My day's calendar, **When** the person signs in on another computer, **Then** My day opens in that view.
+9. **Given** one widget fails, **Then** the other two work and its cell says so.
 
 ### Edge Cases
 
@@ -117,6 +122,7 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 - **FR-004**: Settings and position MUST be kept as Decision 10 describes.
 - **FR-005**: Controls MUST keep their position and size through every change of view, date and filter; a browser test compares them.
 - **FR-006**: The server MUST answer the person's own open tasks per tracker, read with their own access, with a status per tracker and a mark when more exist than were returned. The contract goes to `contracts/` before the code.
+- **FR-006a**: My day MUST be built of widgets as `contracts/my-day.md` describes; a widget that fails MUST leave the others working. Its settings MUST be kept per person and workspace.
 - **FR-007**: My day MUST open and close as Decision 12 describes and ask for tasks only while open.
 - **FR-008**: Neither part MUST write to a tracker.
 - **FR-009**: Both MUST follow `DESIGN.md` in light and dark, work by keyboard, and get their entry in the guide, the shortcut list and `CHANGELOG.md`.
@@ -125,16 +131,20 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 
 - **SC-001**: A board with 500 dated tasks changes the calendar's view in under 200 ms on a laptop.
 - **SC-002**: My day shows its frame at once and the first tracker's tasks within 2 seconds when that tracker answers within 1.
-- **SC-003**: No route gives a person tasks read with someone else's access; a test asks as two people.
+- **SC-003**: No route gives a person tasks read with someone else's access; a test asks as two people, and one asks without a GitHub token on a server that has its own.
+- **SC-004**: While a tracker takes 15 seconds to answer My day, a board refreshes as fast as before.
+- **SC-005**: My day with 1000 tasks from five trackers changes the calendar's view in under 200 ms on a laptop.
 
 ## Slices
 
 1. **calendar-module**: User Story 1 with day, week and month views, projects, tasks added on a day, moving and stretching, expanded view.
 2. **calendar-long-views**: User Story 2, the quarter, half-year, year and own dates.
-3. **my-day**: User Story 3. "My tasks" for each tracker, the sheet, the attention list. Jira and Linear can be asked for tasks of the current person today; GitHub needs a new request, and CalDAV reads every shown list.
+3. **my-day**: User Story 3. "My tasks" for each tracker, the sheet, the attention list. Jira, Linear and Todoist can be asked for tasks of the current person today; GitHub needs a new request, and CalDAV reads every shown list.
 
 ## Later, each a spec of its own
 
+- **A My day people arrange**: moving, hiding and adding widgets, a full page.
+- **More widgets**: meetings, workload of a team, focus timer.
 - **Writing dates back**: the days set on the calendar go to the tracker. It needs write access to the tracker. A GitHub due date belongs to the milestone and is shared by its issues, so it cannot be moved for one issue.
 - **Meetings** from calendars, seen only by their owner, also on a shared board.
 - Gantt stages and milestones on the calendar.
@@ -142,7 +152,7 @@ In the morning the lead presses `D` on whatever board is open. The sheet says on
 
 ## Out of scope
 
-- Charts, reports and widgets a person arranges.
+- Charts and reports, and widgets made by others.
 - Repeating tasks as separate occurrences.
 - A calendar that follows a query and takes in new matches by itself.
 - A calendar feed for other apps.

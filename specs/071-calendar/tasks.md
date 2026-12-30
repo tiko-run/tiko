@@ -23,7 +23,10 @@ description: "Task list for Calendar and My day"
 
 ## Phase 3: Slice `feat/my-day`
 
-- [ ] T010 Contract `contracts/my-tasks.md`, architect review
-- [ ] T011 Port and adapters: Jira, Linear, GitHub, CalDAV, demo; two-person test
-- [ ] T012 The sheet, `D`, numbers, needs attention, "Show on board"
+- [x] T010 Contracts `my-tasks.md` and `my-day.md`, architect review
+- [ ] T011 Port and adapters: Jira, Linear, GitHub, Todoist, CalDAV, demo; `Support.mine`; tests: two people, a server GitHub token without a personal one, a slow tracker next to a board refresh
+- [ ] T012 Settings of My day per person and workspace
+- [ ] T016 Prototype of the sheet in today's look, light and dark, shown to the owner
+- [ ] T014 The sheet, `D`, layout and registry; a failing widget leaves the others
+- [ ] T015 Numbers, needs attention, calendar, "Show on board"
 - [ ] T013 Guide, shortcut list, DESIGN.md, CHANGELOG
