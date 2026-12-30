@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. The proof slice is built and waits for a try by hand.
+**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 and 2 are built, off by default.
 
 **Input**: Early users with big boards find a swipe and a zoom uneven, and lose the words on the way. Other whiteboards move evenly with every word readable. A prototype with 2000 elements, plans in HTML and real overlaps did the same.
 
