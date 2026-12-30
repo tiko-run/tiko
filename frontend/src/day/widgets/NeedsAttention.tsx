@@ -20,7 +20,7 @@ export function NeedsAttention() {
   const now = useToday()
   const { overdue, soon } = useMemo(() => sortOut(tasks, now), [tasks, now])
   const clock = useNow()
-  const { data } = useQuery({
+  const { data, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: REMINDERS,
     queryFn: () => listReminders(),
     staleTime: FRESH_MS,
@@ -34,7 +34,10 @@ export function NeedsAttention() {
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     [data, clock],
   )
-  const count = reminders.length + overdue.length + soon.length
+  // The server sends the latest ones and says how many there are.
+  const older = data ? data.fired_total - data.fired.length : 0
+  const unread = isError && !data
+  const count = reminders.length + older + overdue.length + soon.length
   return (
     <>
       <h3 className="flex h-11 shrink-0 items-center gap-2 border-b px-3.5 text-body font-semibold">
@@ -44,14 +47,27 @@ export function NeedsAttention() {
         )}
       </h3>
       <Scroller className="flex-1" viewportClassName="p-1.5">
-        {count === 0 && waiting.length === 0 && (
+        {unread && (
+          <div className="text-muted-foreground flex items-center justify-between gap-2 px-2 py-1 text-ui">
+            Your reminders did not load.
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              Try again
+            </Button>
+          </div>
+        )}
+        {count === 0 && waiting.length === 0 && !isPending && !unread && (
           <p className="text-muted-foreground px-2 py-2 text-ui">
             {none
               ? 'Reminders that went off show up here. Connect a tracker to see its tasks too.'
               : 'Nothing needs you right now.'}
           </p>
         )}
-        <Part name="Reminders">
+        <Part name="Reminders" older={older}>
           {reminders.map((r) => (
             <ReminderRow key={`${r.board.id}:${r.id}`} reminder={r} went mark={mark} />
           ))}
@@ -76,14 +92,23 @@ export function NeedsAttention() {
   )
 }
 
-function Part({ name, children }: { name: string; children: ReactNode[] }) {
+function Part({
+  name,
+  older = 0,
+  children,
+}: {
+  name: string
+  /** Those there are beyond the rows here. */
+  older?: number
+  children: ReactNode[]
+}) {
   const [all, setAll] = useState(false)
   const rest = children.length - FIRST
   if (children.length === 0) return null
   return (
     <section aria-label={name} className="pb-2">
       <h4 className="text-muted-foreground flex h-7 items-center px-2 text-caption font-medium tabular-nums">
-        {name} · {children.length}
+        {name} · {children.length + older}
       </h4>
       <ul>{all ? children : children.slice(0, FIRST)}</ul>
       {!all && rest > 0 && (
@@ -93,8 +118,13 @@ function Part({ name, children }: { name: string; children: ReactNode[] }) {
           className="text-muted-foreground"
           onClick={() => setAll(true)}
         >
-          {rest} more
+          {rest + older} more
         </Button>
+      )}
+      {(all || rest <= 0) && older > 0 && (
+        <p className="text-muted-foreground px-2 py-1 text-caption">
+          {older} older {older === 1 ? 'one shows' : 'ones show'} up as you finish these.
+        </p>
       )}
     </section>
   )

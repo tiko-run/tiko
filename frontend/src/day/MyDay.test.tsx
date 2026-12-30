@@ -47,9 +47,17 @@ const failing = (id: string, code: string, message: string): MyTasks => ({
   status: { id, name: id, state: 'error', synced_at: null, error: { code, message } },
 })
 
+const refuse = (status: number, code: string) =>
+  Response.json({ error: { code, message: 'No.' } }, { status })
+
 let sources: { id: string; name: string; state: string }[]
 let tasks: Record<string, MyTasks | Promise<MyTasks>>
 let widgets: Record<string, Record<string, unknown>>
+let dayFails: boolean
+let remindersFail: boolean
+let firedTotal: number
+/** Holds a write of the settings back until it is let go. */
+let hold: Promise<void> | null
 const asked: string[] = []
 const saved: unknown[] = []
 
@@ -58,6 +66,10 @@ beforeEach(() => {
   asked.length = 0
   saved.length = 0
   widgets = {}
+  dayFails = false
+  remindersFail = false
+  firedTotal = 1
+  hold = null
   sources = [
     { id: 'jira', name: 'Jira', state: 'ready' },
     { id: 'linear', name: 'Linear', state: 'ready' },
@@ -77,12 +89,17 @@ beforeEach(() => {
         if (init?.method === 'PATCH') {
           const body = JSON.parse(String(init.body))
           saved.push(body.widgets)
+          await hold
           widgets = { ...widgets, ...body.widgets }
-        }
+        } else if (dayFails) return refuse(503, 'unavailable')
         return Response.json({ widgets })
       }
       if (path === '/api/me/tasks') return Response.json({ sources })
-      if (path.startsWith('/api/me/tasks/')) return Response.json(await tasks[path.split('/')[4]])
+      if (path.startsWith('/api/me/tasks/')) {
+        const found = tasks[path.split('/')[4]]
+        return found ? Response.json(await found) : refuse(404, 'not_found')
+      }
+      if (path.startsWith('/api/me/reminders') && remindersFail) return refuse(503, 'unavailable')
       if (path.startsWith('/api/me/reminders'))
         return Response.json({
           person: 'u1',
@@ -99,7 +116,7 @@ beforeEach(() => {
               holder: null,
             },
           ],
-          fired_total: 1,
+          fired_total: firedTotal,
           today: [],
           today_total: 0,
           watching: 0,
@@ -268,6 +285,79 @@ test('the view is kept with the account and is there at once on the next opening
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   press()
   expect(await screen.findByRole('button', { name: 'View: Quarter' })).toBeInTheDocument()
+})
+
+async function pickView(from: string, to: string) {
+  const view = await screen.findByRole('button', { name: `View: ${from}` })
+  fireEvent.pointerDown(view, { button: 0, ctrlKey: false })
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: to }))
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+}
+
+test('settings that were not read are read before a change is written over them', async () => {
+  widgets = { calendar: { view: 'month', off: ['jira'] } }
+  dayFails = true
+  show()
+  await settled()
+  press()
+  await pickView('Week', 'Quarter')
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  expect(saved).toEqual([])
+  dayFails = false
+  await pickView('Quarter', 'Month')
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  expect(saved).toEqual([{ calendar: { view: 'month', off: ['jira'] } }])
+})
+
+test('a change waits for the one before it to be written', async () => {
+  let release = () => {}
+  hold = new Promise((done) => (release = done))
+  show()
+  await settled()
+  press()
+  await pickView('Week', 'Month')
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  await pickView('Month', 'Quarter')
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  expect(saved).toEqual([{ calendar: { view: 'month' } }])
+  await act(async () => release())
+  await waitFor(() => expect(saved).toHaveLength(2))
+  expect(saved[1]).toEqual({ calendar: { view: 'quarter' } })
+})
+
+test('the tasks of a tracker removed meanwhile go', async () => {
+  show()
+  await settled()
+  press()
+  await screen.findByRole('button', { name: /3\s*Open/ })
+  delete tasks.jira
+  await act(() => vi.advanceTimersByTimeAsync(31_000))
+  expect(await screen.findByRole('button', { name: /1\s*Open/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /out of date/ })).toBeNull()
+  sources = [{ id: 'linear', name: 'Linear', state: 'not_connected' }]
+  await act(() => vi.advanceTimersByTimeAsync(31_000))
+  expect(await screen.findByRole('button', { name: 'Connect a tracker' })).toBeInTheDocument()
+})
+
+test('reminders that did not load are not "nothing"', async () => {
+  remindersFail = true
+  tasks = { jira: answer('jira', []), linear: answer('linear', []) }
+  show()
+  await settled()
+  press()
+  expect(await screen.findByText('Your reminders did not load.')).toBeInTheDocument()
+  expect(screen.queryByText('Nothing needs you right now.')).toBeNull()
+  remindersFail = false
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Ask QA')).toBeInTheDocument()
+})
+
+test('reminders beyond those sent are counted', async () => {
+  firedTotal = 501
+  show()
+  await settled()
+  press()
+  expect(await screen.findByText('Reminders · 501')).toBeInTheDocument()
 })
 
 test('the open week is there again in this tab', async () => {

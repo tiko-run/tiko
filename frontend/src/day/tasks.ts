@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
+import { ApiError } from '@/api/client'
 import { listMySources, listMyTasks, type MySource } from '@/api/day'
 import { getSettings } from '@/api/settings'
 import type { Task } from '@/api/tasks'
@@ -50,12 +51,12 @@ const DEFAULT_INTERVAL_S = 30
 export function useAskMyTasks(person: string): MyTasksNow {
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings })
   const every = settings.data?.refresh_interval_s ?? DEFAULT_INTERVAL_S
-  // Read on every opening: a tracker may have been connected meanwhile.
+  // Read again while it is open: a tracker may be connected or removed in another tab.
   const sources = useQuery({
     queryKey: ['my-tasks', person],
     queryFn: listMySources,
     retry: false,
-    refetchInterval: (query) => query.state.status === 'error' && every * 1000,
+    refetchInterval: every * 1000,
   })
   const list = useMemo(() => sources.data ?? [], [sources.data])
   const ready = useMemo(() => list.filter((s) => s.state === 'ready'), [list])
@@ -66,7 +67,12 @@ export function useAskMyTasks(person: string): MyTasksNow {
       retry: false,
       refetchInterval: every * 1000,
     })),
-    combine: (results) => results.map(({ data, error }) => ({ data, error })),
+    combine: (results) =>
+      results.map(({ data, error }) => {
+        // Disconnected, not failing: its last tasks go too.
+        const gone = error instanceof ApiError && error.code === 'not_found'
+        return gone ? { gone } : { gone, data, error }
+      }),
   })
 
   const failed = sources.error?.message
@@ -76,7 +82,8 @@ export function useAskMyTasks(person: string): MyTasksNow {
       : []
     const waiting: MySource[] = []
     ready.forEach((source, i) => {
-      const { data, error } = answers[i] ?? {}
+      const { gone, data, error } = answers[i] ?? {}
+      if (gone) return
       const problem = error ? { code: '', message: error.message } : data?.status.error
       if (problem)
         late.push({
