@@ -17,7 +17,7 @@
 ## Slice 2 `reminders-actions`
 
 - A batch operation of its own: `expect` is compared in the room with nothing awaited before the write. No copy of the board, no limit of waiting reminders. New error codes go to `Workers._ERRORS`.
-- Later… is one component for Home and the board (`tmp/design-refresh/snooze-later.patch` is a start).
+- Later… is one component for Home and the board.
 
 ## Slice 3 `reminders-everywhere`
 
