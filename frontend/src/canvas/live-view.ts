@@ -219,6 +219,16 @@ export function useCreateLiveView() {
 
 const never = () => () => {}
 
+/** What is made of the zoom, on every step of it: the store may hear of a zoom only at its end. */
+export function useLiveZoom<T extends number>(select: (zoom: number) => T): T {
+  const live = useContext(LiveViewContext)
+  const settled = useStore((state) => select(state.transform[2]))
+  const now = useSyncExternalStore(live?.subscribe ?? never, () =>
+    live ? select(live.get()[2]) : null,
+  )
+  return now ?? settled
+}
+
 /** Where the board is on every step of a pan too, for what is drawn outside of it. */
 export function useLiveTransform(): Transform {
   const live = useContext(LiveViewContext)

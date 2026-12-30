@@ -255,6 +255,8 @@ const nodeTypes = {
     withPresence(
       paintedView(farView(TaskCardNode, FarCard), TaskCardNode, FarCard, {
         useLook: ({ data }) => useTask(data),
+        // The light card has words only for a task that was read.
+        inFull: (task) => task?.state !== 'ok',
       }),
     ),
   ),
@@ -654,7 +656,8 @@ export function BoardCanvas({
   )
   const onNodesChangePainted = useCallback<OnNodesChange<AppNode>>(
     (changes) => {
-      if (!stage || !carry || !box) return onNodesChange(changes)
+      // Until the canvas is there nothing would move what is in hand.
+      if (!stage?.ready() || !carry || !box) return onNodesChange(changes)
       box.nodes(changes, {
         marksOf: (id) => {
           const node = store.getState().nodeLookup.get(id)

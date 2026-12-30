@@ -124,14 +124,20 @@ export function takePicture(
       spacing: style.letterSpacing === 'normal' ? '0px' : style.letterSpacing,
     }
     const upper = style.textTransform === 'uppercase'
+    const collapses = !/^(pre$|pre-wrap|break-spaces)/.test(style.whiteSpace)
     let run: Extract<Step, { kind: 'text' }> | null = null
     const add = (from: number, to: number) => {
       range.setStart(node, from)
       range.setEnd(node, to)
       const rects = [...range.getClientRects()]
       if (!rects.length) return
+      let text = node.data.slice(from, to)
+      if (collapses && !text.trim()) {
+        // The browser gives a width to the one space it keeps of a run.
+        if (!rects.some((r) => r.width > 0)) return
+        text = ' '
+      }
       const cut = rects.some((r) => Math.abs(r.top - rects[0].top) > 1)
-      const text = node.data.slice(from, to)
       if (cut && to - from > 1) {
         // A word over two lines goes letter by letter; anything else stays whole, as scripts join.
         const parts = [...letters.segment(text)]
@@ -153,7 +159,7 @@ export function takePicture(
       steps.push(run)
     }
     for (const word of words.segment(node.data))
-      if (word.segment !== '\n') add(word.index, word.index + word.segment.length)
+      if (collapses || word.segment !== '\n') add(word.index, word.index + word.segment.length)
   }
 
   const visit = (el: Element, above: number) => {

@@ -19,6 +19,8 @@ type Item = {
   taken: object | null
   size: { width: number; height: number } | null
   live: boolean
+  /** A frame's fill is painted while it is in hand too, apart from the rest of its picture. */
+  filled: object | null
   cannot: boolean
   redraw: () => void
   /** HTML only because it lies on something that is. */
@@ -111,6 +113,7 @@ export function createStage(store: Store, live: LiveView) {
   let zoom = live.get()[2]
   let hovered: string | null = null
   let stopped = false
+  let failed = false
   let lookedAt = -Infinity
   let misplaced = true
   let bent = false
@@ -229,6 +232,32 @@ export function createStage(store: Store, live: LiveView) {
     item.scale = 0
   }
 
+  /** The boxes the GPU fills by itself. */
+  const dressPlain = (item: Item) => {
+    const { picture, view } = item
+    if (!pixi || !picture || !view) return
+    item.fill?.destroy()
+    item.fill = null
+    if (!picture.plain.length) return
+    item.fill = new pixi.Graphics()
+    for (const { x, y, w, h, radius, fill, border, alpha } of picture.plain) {
+      if (fill) {
+        const paint = numeric(fill)
+        item.fill
+          .roundRect(x, y, w, h, radius)
+          .fill({ color: paint.color, alpha: paint.alpha * alpha })
+      }
+      if (border) {
+        const paint = numeric(border.color)
+        const half = border.width / 2
+        item.fill
+          .roundRect(x + half, y + half, w - border.width, h - border.width, radius)
+          .stroke({ width: border.width, color: paint.color, alpha: paint.alpha * alpha })
+      }
+    }
+    view.addChildAt(item.fill, 0)
+  }
+
   const dress = (item: Item, scale: number) => {
     const { picture } = item
     if (!pixi || !picture) return
@@ -236,27 +265,7 @@ export function createStage(store: Store, live: LiveView) {
       item.view = new pixi.Container()
       stacked = ''
     }
-    item.fill?.destroy()
-    item.fill = null
-    if (picture.plain.length) {
-      item.fill = new pixi.Graphics()
-      for (const { x, y, w, h, radius, fill, border, alpha } of picture.plain) {
-        if (fill) {
-          const paint = numeric(fill)
-          item.fill
-            .roundRect(x, y, w, h, radius)
-            .fill({ color: paint.color, alpha: paint.alpha * alpha })
-        }
-        if (border) {
-          const paint = numeric(border.color)
-          const half = border.width / 2
-          item.fill
-            .roundRect(x + half, y + half, w - border.width, h - border.width, radius)
-            .stroke({ width: border.width, color: paint.color, alpha: paint.alpha * alpha })
-        }
-      }
-      item.view.addChildAt(item.fill, 0)
-    }
+    dressPlain(item)
     const texture = pixi.Texture.from(paint(picture, scale))
     const old = item.sprite?.texture
     if (item.sprite) item.sprite.texture = texture
@@ -270,25 +279,53 @@ export function createStage(store: Store, live: LiveView) {
     old?.destroy(true)
   }
 
-  /** From HTML to a picture; the HTML goes once the picture is there. */
-  const take = (item: Item) => {
+  const read = (item: Item) => {
     const wrapper = wrapperOf(item.id)
     const node = store.getState().nodeLookup.get(item.id)
     const { width, height } = node?.measured ?? {}
-    if (!wrapper || !width || !height) return false
+    if (!wrapper || !width || !height) return null
+    // Laid out anew and not measured yet: xyflow tells of the size next, and that wakes this again.
+    if (Math.abs(wrapper.offsetWidth - width) >= 1 || Math.abs(wrapper.offsetHeight - height) >= 1)
+      return null
     // Its fill is hidden in HTML once it is on the canvas.
     const over = item.floor ? wrapper.querySelector('.over-its-fill') : null
     over?.classList.remove('over-its-fill')
     const picture = takePicture(wrapper, width, height, item.floor)
     over?.classList.add('over-its-fill')
-    if (!picture) {
+    return { picture, size: { width, height } }
+  }
+
+  /** From HTML to a picture; the HTML goes once the picture is there. */
+  const take = (item: Item) => {
+    const found = read(item)
+    if (!found) return false
+    if (!found.picture) {
       item.cannot = true
       return false
     }
-    item.picture = picture
-    item.size = { width, height }
-    item.taken = item.version
+    item.picture = found.picture
+    item.size = found.size
+    item.taken = item.filled = item.version
     return true
+  }
+
+  /** A frame in hand is HTML but for its fill, which takes a new color or size at once. */
+  const refill = (item: Item) => {
+    const found = read(item)
+    if (!found?.picture || !item.picture) return
+    item.picture = { ...item.picture, plain: found.picture.plain }
+    item.size = found.size
+    item.filled = item.version
+    dressPlain(item)
+  }
+
+  /** Everything is painted anew: fonts that have come. */
+  const again = () => {
+    for (const item of items.values()) {
+      item.taken = item.filled = null
+      item.redraw()
+    }
+    wake()
   }
 
   /** Everything on the board in the order it is seen, the lowest first. */
@@ -582,6 +619,8 @@ export function createStage(store: Store, live: LiveView) {
           visit(item, scale)
         }
       }
+      for (const item of items.values())
+        if (item.floor && item.live && item.view && item.filled !== item.version) refill(item)
       run(seen, sharp)
       const seenDone = !more
       if (!more) run(ahead, sharp)
@@ -666,13 +705,24 @@ export function createStage(store: Store, live: LiveView) {
         if (now.nodes !== was.nodes || now.edges !== was.edges) misplaced = true
         wake()
       })
+      // The board may have changed its size while PixiJS was loading.
+      const now = store.getState()
+      if (now.width !== width || now.height !== height) made.renderer.resize(now.width, now.height)
+      document.fonts.addEventListener('loadingdone', again)
       readyListeners.forEach((listener) => listener())
       wake()
       return () => {
         stopLive()
         stopStore()
+        document.fonts.removeEventListener('loadingdone', again)
       }
     },
+    /** PixiJS did not come or has no WebGL here: the board goes on in HTML. */
+    fail() {
+      failed = true
+      items.forEach((item) => item.redraw())
+    },
+    failed: () => failed,
     stop() {
       stopped = true
       skipHtml(false)
@@ -690,7 +740,7 @@ export function createStage(store: Store, live: LiveView) {
     /** The element as React sees it: in HTML, or as an empty box over its picture. */
     see(id: string, version: object, live: boolean, picked = false) {
       const item = items.get(id)
-      if (!item) return { empty: false, size: null, current: true }
+      if (!item) return { empty: false, size: null, current: true, up: false }
       if (item.version !== version) {
         item.version = version
         item.cannot = false
@@ -702,7 +752,12 @@ export function createStage(store: Store, live: LiveView) {
         wake()
       }
       const empty = !live && !item.up && item.taken === version && item.view !== null
-      return { empty, size: item.size, current: item.taken === version || item.cannot }
+      return {
+        empty,
+        size: item.size,
+        current: item.taken === version || item.cannot,
+        up: item.up,
+      }
     },
     watch(id: string, floor: boolean, redraw: () => void) {
       const known = items.get(id)
@@ -714,6 +769,7 @@ export function createStage(store: Store, live: LiveView) {
           taken: null,
           size: null,
           live: false,
+          filled: null,
           cannot: false,
           redraw,
           up: false,
@@ -873,14 +929,6 @@ export function createStage(store: Store, live: LiveView) {
       hoveredArrow = id
       if (was) arrows.get(was)?.redraw()
       if (id) arrows.get(id)?.redraw()
-    },
-    /** Everything is painted anew: another theme, fonts that have come. */
-    again() {
-      for (const item of items.values()) {
-        item.taken = null
-        item.redraw()
-      }
-      wake()
     },
     stats: () => ({
       items: items.size,

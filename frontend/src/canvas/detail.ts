@@ -84,10 +84,10 @@ export function createDetail(store: Store, live: LiveView) {
 
   /** Marks what is far away for index.css. On the elements themselves: React has no part in it. */
   const skipFar = (reveal = false) => {
+    marked = live.get()
     // Drawn by the GPU, elements leave empty boxes: there is nothing to skip.
     if (PAINTED) return
     const { domNode, edgeLookup } = store.getState()
-    marked = live.get()
     const mark = (element: Element, away: boolean) => {
       if (away !== element.hasAttribute('data-away') && !(away && reveal))
         element.toggleAttribute('data-away', away)

@@ -6,20 +6,27 @@ import { PAINTED } from '@/canvas/paint/enabled'
 import { FarContext } from '@/canvas/readonly'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 
 /**
  * An element that is a picture on the canvas at rest and the full one in hand. `Light` is what
  * the picture is taken of; `useLook` returns what else it depends on, such as a card's task.
  * With `floor` only its fill is on the canvas: others lie on it.
  */
-export function paintedView<P extends NodeProps>(
+export function paintedView<P extends NodeProps, L = null>(
   Old: ComponentType<P>,
   Full: ComponentType<P>,
   Light: ComponentType<P>,
   {
-    useLook = () => null,
+    useLook = () => null as L,
+    inFull = () => false,
     floor = false,
-  }: { useLook?: (props: P) => unknown; floor?: boolean } = {},
+  }: {
+    useLook?: (props: P) => L
+    /** Whether `Light` would say less than the full element, which the picture is taken of then. */
+    inFull?: (look: L) => boolean
+    floor?: boolean
+  } = {},
 ) {
   if (!PAINTED) return Old
   function Painted(props: P) {
@@ -36,14 +43,17 @@ export function paintedView<P extends NodeProps>(
     // pictures, and picking or letting go of a hundred of them changes no element.
     const pack = Boolean(selected && !turned && !floor && stage?.several())
     const live = !pack && Boolean(selected || dragging || turned || stage?.isHovered(id))
-    const { empty, size, current } = stage?.see(id, version, live, pack) ?? {
+    const { empty, size, current, up } = stage?.see(id, version, live, pack) ?? {
       empty: false,
       size: null,
       current: true,
+      up: false,
     }
+    if (stage?.failed()) return <Old {...props} />
     if (floor && size)
       return (
-        <div className="over-its-fill contents">
+        // Lifted over something that is HTML, the frame is all HTML, its fill too.
+        <div className={cn('contents', !up && 'over-its-fill')}>
           <Full {...props} />
         </div>
       )
@@ -51,11 +61,12 @@ export function paintedView<P extends NodeProps>(
     // A press belongs to the wrapper: what is here goes as the pointer comes, and the browser drops
     // a click whose first half was on something that is gone.
     if (empty && size) return <div style={size} className="pointer-events-none" />
+    const Shown = inFull(look) ? Full : Light
     return (
       <FarContext.Provider value={false}>
         <div className="pointer-events-none contents">
           {/* The picture is taken without the outline, which is drawn over it. */}
-          <Light {...props} selected={selected && !(pack && !current)} />
+          <Shown {...props} selected={selected && !(pack && !current)} />
         </div>
       </FarContext.Provider>
     )
@@ -81,9 +92,13 @@ export function useStage(live: LiveView) {
   useEffect(() => {
     if (!stage || !mounted) return
     let end = () => {}
-    void Promise.all([stage.start(), document.fonts.ready]).then(([stop]) => {
-      end = stop
-    })
+    stage.start().then(
+      (stop) => (end = stop),
+      (error: unknown) => {
+        console.error('The board is drawn in HTML: PixiJS did not start', error)
+        stage.fail()
+      },
+    )
     // For scripts/load/zoom, which cannot read a canvas.
     Object.assign(window, { tikoStage: stage })
     return () => {

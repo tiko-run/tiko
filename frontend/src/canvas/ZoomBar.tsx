@@ -1,5 +1,5 @@
 import { useReactFlow } from '@xyflow/react'
-import { useLiveTransform } from '@/canvas/live-view'
+import { useLiveZoom } from '@/canvas/live-view'
 import { ArrowLeft, Map as MapIcon, Maximize, Minus, Plus, type LucideIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { reducedMotion } from '@/canvas/fly'
@@ -26,7 +26,7 @@ function Tool({ Icon, ...props }: { Icon: LucideIcon } & ComponentProps<typeof B
 /** Bottom right: the way back, the minimap, and the zoom with its value. */
 export function ZoomBar({ onFit, onBack, minimapShown, boardFits, onMinimap }: Props) {
   const { zoomIn, zoomOut, zoomTo } = useReactFlow()
-  const percent = Math.round(useLiveTransform()[2] * 100)
+  const percent = useLiveZoom((zoom) => Math.round(zoom * 100))
   const duration = reducedMotion() ? 0 : 140
   const map = boardFits
     ? 'The whole board is on screen'

@@ -25,7 +25,12 @@ export function createBox(drawing: () => boolean) {
         const rest = !drawing()
           ? changes
           : changes.filter((change) => {
-              if (change.type !== 'select' || !side.mark(change.id, change.selected)) return true
+              if (change.type !== 'select') return true
+              if (!side.mark(change.id, change.selected)) {
+                // It was a picture a moment ago: what React hears now is the later word.
+                held.delete(change.id)
+                return true
+              }
               held.set(change.id, change.selected)
               for (const item of side.marksOf(change.id)) item.selected = change.selected
               return false

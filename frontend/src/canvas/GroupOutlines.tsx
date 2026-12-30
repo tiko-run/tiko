@@ -1,9 +1,10 @@
-import { useStore, ViewportPortal } from '@xyflow/react'
+import { ViewportPortal } from '@xyflow/react'
 import { Lock } from 'lucide-react'
 import { useMemo } from 'react'
 import { around, boxesOf } from '@/canvas/align'
 import { isStandIn } from '@/canvas/clipboard'
 import { pickedGroups } from '@/canvas/groups'
+import { useLiveZoom } from '@/canvas/live-view'
 import { lockOf } from '@/canvas/lock'
 import type { AppNode } from '@/canvas/types'
 
@@ -11,7 +12,7 @@ const PAD_PX = 6
 
 /** A thin line around each selected group; a lock on it tells why the group does not move. */
 export function GroupOutlines({ nodes }: { nodes: AppNode[] }) {
-  const zoom = useStore((s) => s.transform[2])
+  const zoom = useLiveZoom((now) => now)
   // Apart from the zoom, which draws this again on every step.
   const picked = useMemo(() => {
     // A copying drag also draws where the originals stay.

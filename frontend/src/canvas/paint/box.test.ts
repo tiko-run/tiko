@@ -58,3 +58,14 @@ test('picking without a box goes straight through', () => {
   step(pick('a'))
   expect(pass).toHaveBeenCalledExactlyOnceWith([pick('a')])
 })
+
+test('what turned into HTML half way is not picked again at the end', () => {
+  const html: string[] = []
+  const { step, pass, letGo } = board(html)
+  step(pick('a'), pick('b'))
+  html.push('a')
+  step(pick('a', false))
+  expect(pass).toHaveBeenLastCalledWith([pick('a', false)])
+  letGo()
+  expect(pass).toHaveBeenLastCalledWith([pick('b')])
+})
