@@ -13,7 +13,7 @@ Thanks for taking the time to help. Bug reports, ideas, docs fixes and code are 
 
 ## Development setup
 
-Requirements: Docker, Python 3.12+ and [uv](https://docs.astral.sh/uv/), Node 22+.
+Requirements: Docker, Python 3.12+ as `python3` for the helper scripts, [uv](https://docs.astral.sh/uv/), Node 22+. The backend runs and is tested on the version in `backend/.python-version`, which uv brings by itself.
 
 ```bash
 git clone <your fork>
