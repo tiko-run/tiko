@@ -13,6 +13,7 @@ from typing import Protocol, get_protocol_members, is_protocol
 import pytest
 
 import app.domain
+from app.domain.sources import SOURCES
 from app.domain.support import No, NotYet, Search, Support, Works
 from app.domain.tasks import Task
 
@@ -21,8 +22,8 @@ CAPABILITIES = {f.name for f in fields(Support)}
 
 # Every tracker must do it, so the sheet does not ask.
 CORE = "core"
-# Belongs to connecting one tracker, not to its tasks.
-SETUP = "setup"
+# Serves one tracker only: lists for its settings, the status of a demo task.
+OWN = "own"
 
 ASSIGNED: dict[str, str | tuple[str, ...]] = {
     "TaskProvider.source_id": CORE,
@@ -44,10 +45,11 @@ ASSIGNED: dict[str, str | tuple[str, ...]] = {
     "KnowsPrefixes.has_prefix": "prefixes",
     "KnowsPrefixes.key_for": "prefixes",
     "CalDavSource.find_tasks": "search",
-    "CalDavSource.lists": SETUP,
+    "CalDavSource.lists": OWN,
     "JiraChoices.source_id": CORE,
-    "JiraChoices.date_fields": SETUP,
-    "JiraChoices.link_types": SETUP,
+    "JiraChoices.date_fields": OWN,
+    "JiraChoices.link_types": OWN,
+    "DemoTasks.set_status": OWN,
     "Task.source": CORE,
     "Task.key": CORE,
     "Task.state": CORE,
@@ -108,7 +110,7 @@ def test_assignments_and_capabilities_name_each_other():
         name
         for value in ASSIGNED.values()
         for name in ((value,) if isinstance(value, str) else value)
-    } - {CORE, SETUP}
+    } - {CORE, OWN}
     # `guests` is not asked of a tracker: api/public.py picks the readers a guest gets.
     assert used == CAPABILITIES - {"guests"}
 
@@ -127,6 +129,11 @@ def test_a_new_tracker_protocol_is_seen():
 
     module = SimpleNamespace(Known=Known, CanWrite=CanWrite, Unrelated=Unrelated)
     assert tracker_methods([module]) == {"Known.source_id", "Known.read", "CanWrite.set_status"}
+
+
+def test_only_caldav_is_searched_by_titles():
+    """Its route and its picker are wired to CalDAV by name: a second source needs a port first."""
+    assert [s.id for s in SOURCES.values() if s.search_by == "titles"] == ["caldav"]
 
 
 ADAPTER_IMPORT = re.compile(r"^\s*(from|import) app\.adapters", re.MULTILINE)

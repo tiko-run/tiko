@@ -536,7 +536,7 @@ class PlanningViewRepo(Protocol):
         ...
 
 
-class DemoTasks(Protocol):
+class DemoTasks(TaskProvider, Protocol):
     def set_status(self, key: str, status: str) -> Task: ...
 
 
