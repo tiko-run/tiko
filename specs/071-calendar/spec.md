@@ -47,7 +47,7 @@
     - The calendar, opening on this week.
     - "Show on board" on a task's mini-card moves to its card when the open board has it.
 14. **My day asks the trackers only while it is open**, at the instance's refresh interval, with the back-off cards already use. A failing tracker leaves the others alone and is named in the panel. Above the limit of tasks per tracker the panel says that more exist.
-15. **Room for what comes next, nothing built for it.** The calendar draws items with an id, a title, a first and a last day, and a kind; the only kind now is a task. The week and day views leave their top part to whole-day items, so hours can go under them when meetings arrive.
+15. **Room for what comes next, nothing built for it.** The calendar places what it draws by its days alone, so meetings can stand next to tasks later; for now it draws only tasks. The week and day views leave their top part to whole-day items, so hours can go under them when meetings arrive.
 16. **My day is built to grow into the place where a person sees how things stand.** More widgets come later, so the frame is right from the start: a widget is declared in one registry and knows nothing of the others, of the sheet or of where it stands; the layout is data; widgets share one answer instead of each asking. The same content can open on a full page without a change to any widget. [contracts/my-day.md](contracts/my-day.md) is what a new widget has to answer.
 17. **The frame has only what the three widgets use.** No moving, hiding or adding of widgets, no full page, no widgets from others. The layout is not stored while nobody can change it.
 
