@@ -1,5 +1,5 @@
 import type { useStoreApi } from '@xyflow/react'
-import type { Application, Container, Graphics, Sprite } from 'pixi.js'
+import type { Application, Container, Graphics, Sprite, WebGLRenderer } from 'pixi.js'
 import { createContext } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
@@ -126,6 +126,8 @@ export function createStage(store: Store, live: LiveView) {
   let zoomedAt = -Infinity
   let zoom = live.get()[2]
   let hovered: string | null = null
+  /** What the pointer is over; while the board moves under it, nothing wakes. */
+  let pointed: string | null = null
   let stopped = false
   let failed = false
   let lookedAt = -Infinity
@@ -239,6 +241,16 @@ export function createStage(store: Store, live: LiveView) {
     }
   }
 
+  const underway = () => performance.now() - Math.max(movedAt, zoomedAt) < SETTLE_MS && !handsOn()
+
+  const hover = (id: string | null) => {
+    if (hovered === id) return
+    const was = hovered
+    hovered = id
+    if (was) items.get(was)?.redraw()
+    if (id) items.get(id)?.redraw()
+  }
+
   const wrapperOf = (id: string) =>
     store
       .getState()
@@ -286,6 +298,8 @@ export function createStage(store: Store, live: LiveView) {
     }
     dressPlain(item)
     const texture = pixi.Texture.from(paint(picture, scale))
+    // Now, within this frame's time: left to the first render, a zoom out hands over hundreds at once.
+    ;(app?.renderer as WebGLRenderer | undefined)?.texture.initSource(texture.source)
     const old = item.sprite?.texture
     if (item.sprite) item.sprite.texture = texture
     else {
@@ -332,6 +346,18 @@ export function createStage(store: Store, live: LiveView) {
     const node = store.getState().nodeLookup.get(item.id)
     const { width, height } = node?.measured ?? {}
     if (!wrapper || !width || !height) return null
+    // Hidden far from the screen (canvas/detail.ts), it has nothing to read.
+    const away = wrapper.hasAttribute('data-away')
+    if (away) wrapper.removeAttribute('data-away')
+    try {
+      return readShown(item, wrapper, width, height)
+    } finally {
+      if (away) wrapper.setAttribute('data-away', '')
+    }
+  }
+
+  const readShown = (item: Item, wrapper: HTMLElement, width: number, height: number) => {
+    const node = store.getState().nodeLookup.get(item.id)
     // Laid out anew and not measured yet: xyflow tells of the size next, and that wakes this again.
     if (Math.abs(wrapper.offsetWidth - width) >= 1 || Math.abs(wrapper.offsetHeight - height) >= 1)
       return null
@@ -685,6 +711,9 @@ export function createStage(store: Store, live: LiveView) {
     const [x, y, z] = live.get()
     const look = (!moving && !carrying) || now - lookedAt > LOOK_EVERY_MS
     const busy = moving || zooming || handsOn()
+    // An element that only woke under the pointer would keep the HTML in the way.
+    const rests = underway() ? null : pointed
+    if (rests !== hovered) flushSync(() => hover(rests))
     if (busy ? now - skippedAt > LOOK_EVERY_MS : skipped) {
       skippedAt = now
       skipHtml(busy)
@@ -702,7 +731,14 @@ export function createStage(store: Store, live: LiveView) {
         const fresh = item.taken !== item.version
         // Reading the HTML while the board moves would lay it out in every frame.
         if (fresh && (moving || carrying || !take(item))) return
-        const big = !item.floor && scale > SMALL && !!item.picture && tooBig(item.picture, scale)
+        const fits = (at: number) => item.floor || !item.picture || !tooBig(item.picture, at)
+        // Out of view its small picture does; one with no room even for that is HTML for good.
+        if (!fits(SMALL)) {
+          item.cannot = true
+          waiting.push(item)
+          return
+        }
+        const big = !fits(scale)
         const size = big ? SMALL : scale
         if (fresh || (item.scale !== size && !(size === SMALL && item.scale > SMALL)))
           dress(item, size)
@@ -767,6 +803,8 @@ export function createStage(store: Store, live: LiveView) {
       await made.init({
         preference: 'webgl',
         autoStart: false,
+        // Pictures out of view would be taken off the GPU, and all come back at once.
+        gcActive: false,
         antialias: true,
         // The pointer belongs to the HTML; PixiJS would look for what is under it on each move.
         eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
@@ -894,11 +932,8 @@ export function createStage(store: Store, live: LiveView) {
       }
     },
     hover(id: string | null) {
-      if (hovered === id) return
-      const was = hovered
-      hovered = id
-      if (was) items.get(was)?.redraw()
-      if (id) items.get(id)?.redraw()
+      pointed = id
+      if (!underway()) hover(id)
     },
     /** An element has become what it should look like. */
     retry: wake,

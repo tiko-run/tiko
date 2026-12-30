@@ -68,6 +68,7 @@ export type Picture = {
 const BIG = 400_000
 
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\)|none)$/
+const ruler = document.createElement('canvas').getContext('2d')
 const px = (value: string) => Number.parseFloat(value) || 0
 const words = new Intl.Segmenter(undefined, { granularity: 'word' })
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -144,12 +145,13 @@ export function takePicture(
     const collapses = !/^(pre$|pre-wrap|break-spaces)/.test(style.whiteSpace)
     let run: Extract<Step, { kind: 'text' }> | null = null
     // Cut by the box with dots at the end: the letters that fit, and the dots.
-    const dots =
+    const cuts =
       style.textOverflow === 'ellipsis' &&
       style.overflowX === 'hidden' &&
       parent.scrollWidth > parent.clientWidth
-        ? parent.getBoundingClientRect().right - px(style.fontSize) * 0.8 * k
-        : Infinity
+    if (cuts && ruler) ruler.font = look.font
+    const wide = (letter: string) => (ruler?.measureText(letter).width ?? 0) * k
+    const dots = cuts ? parent.getBoundingClientRect().right - wide('…') : Infinity
     let cutOff = false
     const add = (from: number, to: number) => {
       if (cutOff) return
@@ -173,15 +175,18 @@ export function takePicture(
         }
       }
       const r = rects[0]
-      if (r.right > dots) {
+      if (cuts) {
         const parts = [...letters.segment(text)]
         if (parts.length > 1) {
           for (const p of parts) add(from + p.index, from + p.index + p.segment.length)
           return
         }
-        cutOff = true
-        if (run) run.text = `${run.text.trimEnd()}…`
-        return
+        // Safari squeezes what is cut into what is left.
+        if (r.right > dots + 0.5 || r.width < wide(text) - 0.5) {
+          cutOff = true
+          if (run) run.text = `${run.text.trimEnd()}…`
+          return
+        }
       }
       if (text.includes('\t')) {
         // The canvas makes one space of it.
@@ -446,13 +451,13 @@ export function paint(
       g.fillStyle = step.color
       g.direction = step.dir
       if ('letterSpacing' in g) g.letterSpacing = step.spacing
-      const m = g.measureText(step.text)
-      const tall = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent
-      // On a whole pixel of the element, where the browser puts it.
-      const base = Math.round(step.y + (step.h - tall) / 2 + m.fontBoundingBoxAscent)
+      const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = g.measureText(step.text)
+      // On a whole pixel of the element, where the browser puts it. By its share of the height:
+      // Safari rounds the font's measures, but not the box of the text.
+      const base = Math.round(step.y + (step.h * up) / (up + down))
       g.fillText(step.text, step.x, base)
       if (step.line) {
-        const size = m.fontBoundingBoxAscent
+        const size = up
         const y = step.line === 'under' ? base + size * 0.12 : base - size * 0.3
         g.fillRect(step.x, y, step.w, Math.max(1, size * 0.06))
       }

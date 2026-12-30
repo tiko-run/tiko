@@ -13,3 +13,5 @@ function read() {
 
 /** Whether elements at rest are drawn by the GPU (specs/072-board-renderer). Read once a page. */
 export const PAINTED = read()
+
+export const SAFARI = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent)

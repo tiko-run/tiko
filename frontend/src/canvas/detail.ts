@@ -2,7 +2,7 @@ import { useStoreApi } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
-import { PAINTED } from '@/canvas/paint/enabled'
+import { PAINTED, SAFARI } from '@/canvas/paint/enabled'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 // At 20% and below text is under 3 screen pixels: elements are drawn as blocks.
@@ -85,8 +85,9 @@ export function createDetail(store: Store, live: LiveView) {
   /** Marks what is far away for index.css. On the elements themselves: React has no part in it. */
   const skipFar = (reveal = false) => {
     marked = live.get()
-    // Drawn by the GPU, elements leave empty boxes: there is nothing to skip.
-    if (PAINTED) return
+    // Drawn by the GPU, elements leave empty boxes, and only Safari minds them: over the canvas
+    // each takes a layer of its own, and with 2000 any change of the page takes 50 ms.
+    if (PAINTED && !SAFARI) return
     const { domNode, edgeLookup } = store.getState()
     const mark = (element: Element, away: boolean) => {
       if (away !== element.hasAttribute('data-away') && !(away && reveal))
