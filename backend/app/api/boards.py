@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api import deps
 from app.api.deps import (
@@ -17,6 +17,7 @@ from app.api.deps import (
 )
 from app.api.v1.elements import CopyList, copy_list, restore
 from app.domain import boards as service
+from app.domain.batch import ReminderMark
 from app.domain.boards import BoardDoc, BoardName, BoardSummary, BoardView
 from app.domain.demo import board_limit
 from app.domain.errors import BoardLimit
@@ -25,6 +26,7 @@ from app.domain.ports import BoardRepo, LiveBoards, SnapshotRepo, TaskProvider
 from app.domain.preview import board_preview, in_dark
 from app.domain.public import PublicLinks
 from app.domain.refresh import RefreshService, SourceStatus
+from app.domain.reminders import MarkedReminders, Reminders
 from app.domain.settings import SettingsService
 from app.domain.tasks import Task, now_iso
 
@@ -218,6 +220,23 @@ def restore_copy(board_id: str, copy_id: str, _: CanEdit, request: Request) -> R
     saved first."""
     restore(board_id, copy_id, request)
     return Response(status_code=204)
+
+
+class RemindersIn(BaseModel):
+    changes: list[ReminderMark] = Field(min_length=1, max_length=500)
+
+
+@router.patch("/{board_id}/reminders")
+def mark_reminders(
+    board_id: str,
+    body: RemindersIn,
+    person: CurrentPerson,
+    _: CanEdit,
+    reminders: Annotated[Reminders, Depends(deps.reminders)],
+) -> MarkedReminders:
+    """Finishes reminders, puts them off or takes that back, away from the board. One that is no
+    longer as `expect` says stays as it is and comes back in `skipped`."""
+    return reminders.mark(person, board_id, body.changes)
 
 
 @router.post("/{board_id}/refresh")

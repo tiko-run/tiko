@@ -336,10 +336,14 @@ test('a public link opens the board itself for a person who can open it', async 
 
 test('a signed-in person without access keeps the guest view, with no Sign in', async () => {
   window.history.replaceState(null, '', '/p/t1')
-  mockFetch(200, { boards: [], all: [] }, { ...signedIn, ...noLink })
+  const fetch = mockFetch(200, { boards: [], all: [] }, { ...signedIn, ...noLink })
   renderApp()
   expect(await screen.findByText('Guest view of t1')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  // Their own reminders reach them here too.
+  await waitFor(() =>
+    expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/me/reminders?'))).toBe(true),
+  )
 })
 
 test('signing in from a public link lands on the board, not on Home', async () => {

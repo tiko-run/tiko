@@ -19,6 +19,7 @@ from app.domain.ports import (
 )
 from app.domain.public import PublicLinks
 from app.domain.refresh import RefreshService
+from app.domain.reminders import Reminders
 from app.domain.sessions import Sessions
 from app.domain.settings import Provider, SettingsService
 from app.domain.sources import SOURCES, jira_not_connected
@@ -237,6 +238,10 @@ def invites(request: Request) -> Invites:
 
 def memberships(request: Request) -> Memberships:
     return request.app.state.memberships
+
+
+def reminders(request: Request) -> Reminders:
+    return request.app.state.reminders
 
 
 CurrentPerson = Annotated[Person, Depends(current_person)]
