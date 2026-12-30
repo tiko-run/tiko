@@ -20,6 +20,7 @@ import {
   type OnMoveEnd,
   type OnNodeDrag,
   type OnNodesChange,
+  type OnEdgesChange,
   type XYPosition,
   type OnBeforeDelete,
   useStoreApi,
@@ -28,6 +29,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Code } from 'lucide-react'
 import { LiveViewContext, useCreateLiveView } from '@/canvas/live-view'
+import { createBox } from '@/canvas/paint/box'
 import { createCarry } from '@/canvas/paint/carry'
 import { PAINTED } from '@/canvas/paint/enabled'
 import { paintedView, useStage } from '@/canvas/paint/PaintedNode'
@@ -647,11 +649,47 @@ export function BoardCanvas({
         show: stage.carry,
       }),
   )
-  const onNodesChangeCarried = useCallback<OnNodesChange<AppNode>>(
-    (changes) => (carry ? carry.change(changes, onNodesChange) : onNodesChange(changes)),
-    [carry, onNodesChange],
+  const [box] = useState(
+    () => stage && createBox(() => store.getState().userSelectionRect !== null),
   )
-  const guides = useGuides(onNodesChangeCarried)
+  const onNodesChangePainted = useCallback<OnNodesChange<AppNode>>(
+    (changes) => {
+      if (!stage || !carry || !box) return onNodesChange(changes)
+      box.nodes(changes, {
+        marksOf: (id) => {
+          const node = store.getState().nodeLookup.get(id)
+          return node ? [node, node.internals.userNode] : []
+        },
+        mark: stage.box,
+        pass: (rest) => carry.change(rest, onNodesChange),
+      })
+    },
+    [stage, carry, box, store, onNodesChange],
+  )
+  const onEdgesChangePainted = useCallback<OnEdgesChange<AppEdge>>(
+    (changes) => {
+      if (!stage || !box) return onEdgesChange(changes)
+      box.edges(changes, {
+        marksOf: (id) => {
+          const edge = store.getState().edgeLookup.get(id)
+          return edge ? [edge] : []
+        },
+        mark: stage.boxArrow,
+        pass: onEdgesChange,
+      })
+    },
+    [stage, box, store, onEdgesChange],
+  )
+  useEffect(
+    () =>
+      box
+        ? store.subscribe((now, was) => {
+            if (was.userSelectionRect && !now.userSelectionRect) box.settle()
+          })
+        : undefined,
+    [box, store],
+  )
+  const guides = useGuides(onNodesChangePainted)
   const touch = useTouchSelect()
   const boxDrag = useBoxDrag(tool === 'select')
   // Held Space pans the board from any spot, as the hand does; a drag on its way goes on.
@@ -708,7 +746,10 @@ export function BoardCanvas({
       }),
     [detail, store, onNodesChangeShown],
   )
-  const onEdgesChangeShown = useMemo(() => touchEdges(onEdgesChange), [touchEdges, onEdgesChange])
+  const onEdgesChangeShown = useMemo(
+    () => touchEdges(onEdgesChangePainted),
+    [touchEdges, onEdgesChangePainted],
+  )
   useShortcut('undo', live.undo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
   useShortcut('redo', live.redo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
 
@@ -1235,7 +1276,9 @@ export function BoardCanvas({
   }
 
   // The store also holds what is only drawn, such as the stand-ins of a copying drag.
-  const boardNodes = () => withoutStandIns(getNodes()).map((n) => asHidden(n, false))
+  // Not `getNodes()`: that copies each element, and a drop would draw the whole board again.
+  const boardNodes = () =>
+    withoutStandIns(store.getState().nodes).map((n) => asHidden(carry?.placed(n) ?? n, false))
 
   // Cards dropped on a module that takes them join it; the rest may change frames.
   // The store has the final drag position; this render's nodes may not yet.

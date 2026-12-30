@@ -48,14 +48,18 @@ test('the first step of a drag is told, the next ones only move what is drawn', 
   expect(nodes.get('a')?.position).toEqual({ x: 11, y: 20 })
 })
 
-test('letting go tells the last place first, then the end of the drag', () => {
-  const { step, pass, nodes, log } = board('a')
+test('letting go is told once, and the drop reads the last place at once', async () => {
+  const { step, pass, nodes, log, carry } = board('a')
   step(at('a', 11, 20))
   step(at('a', 40, 26))
-  step(at('a', 40, 26, false))
-  expect(log).toEqual(['pass', 'show', 'give back', 'pass', 'pass'])
-  expect(pass.mock.calls[1][0]).toEqual([at('a', 40, 26)])
-  expect(nodes.get('a')).toMatchObject({ position: { x: 40, y: 26 }, dragging: false })
+  step(at('a', 41, 26, false))
+  expect(log).toEqual(['pass', 'show', 'give back', 'pass'])
+  expect(pass.mock.lastCall?.[0]).toEqual([at('a', 41, 26, false)])
+  expect(nodes.get('a')).toMatchObject({ position: { x: 41, y: 26 }, dragging: false })
+  const stale = { id: 'a', position: { x: 11, y: 20 } } as AppNode
+  expect(carry.placed(stale).position).toEqual({ x: 41, y: 26 })
+  await Promise.resolve()
+  expect(carry.placed(stale)).toBe(stale)
 })
 
 test('any other change finds the elements where they are seen', () => {

@@ -58,6 +58,8 @@ type Arrow = ArrowLook & {
   g: Graphics | null
   drawn: string
   up: boolean
+  /** Taken or left by a box that React has not been told of. */
+  boxed?: boolean
   redraw: () => void
 }
 
@@ -358,8 +360,15 @@ export function createStage(store: Store, live: LiveView) {
 
   const drawArrows = () => {
     if (!pixi) return
+    let css: CSSStyleDeclaration | null = null
     for (const arrow of arrows.values()) {
-      const { color, head, width, dashes } = arrow
+      const { head, width, dashes, boxed } = arrow
+      let { color } = arrow
+      const root = store.getState().domNode
+      if (boxed !== undefined && root) {
+        css ??= getComputedStyle(root)
+        color = css.getPropertyValue(boxed ? '--xy-edge-stroke-selected' : '--xy-edge-stroke')
+      }
       const key = `${arrow.path} ${color} ${head} ${width} ${dashes}`
       if (arrow.drawn === key) continue
       arrow.drawn = key
@@ -703,6 +712,23 @@ export function createStage(store: Store, live: LiveView) {
 
     shiftOf,
     several,
+    /** Marks what a box takes or leaves; false when it is HTML now. */
+    box(id: string, picked: boolean) {
+      const item = items.get(id)
+      if (!item || item.live || item.up || !isPicture(id)) return false
+      item.picked = picked
+      misplaced = true
+      wake()
+      return true
+    },
+    boxArrow(id: string, picked: boolean) {
+      const arrow = arrows.get(id)
+      if (!arrow?.g || arrow.html || arrow.up) return false
+      arrow.boxed = picked
+      misplaced = true
+      wake()
+      return true
+    },
     /** After each step of a drag that React is not told of. */
     onCarry(listener: () => void) {
       carryListeners.add(listener)
@@ -766,7 +792,7 @@ export function createStage(store: Store, live: LiveView) {
     arrow(id: string, look: ArrowLook, redraw: () => void) {
       const had = arrows.get(id)
       const line = had?.path === look.path ? had.line : flatten(look.path).points
-      if (had) Object.assign(had, look, { line, redraw })
+      if (had) Object.assign(had, look, { line, redraw, boxed: undefined })
       else arrows.set(id, { ...look, line, redraw, g: null, drawn: '', up: false })
       misplaced = true
       wake()

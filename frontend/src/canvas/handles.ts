@@ -36,5 +36,7 @@ export function withHandles(node: AppNode): AppNode {
   ]
   const next = { ...node, handles } as AppNode
   cache.set(node, next)
+  // A drop hands back what was drawn: made anew, every element on the board would draw again.
+  cache.set(next, next)
   return next
 }

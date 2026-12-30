@@ -25,6 +25,8 @@ const asDrag = (change: NodeChange<AppNode>) =>
  */
 export function createCarry({ nodeOf, show }: Hands) {
   let told: (() => void) | null = null
+  let inHand: Shifts = NOTHING
+  let landed = new Map<string, XYPosition>()
 
   const settle = () => {
     const tell = told
@@ -37,8 +39,29 @@ export function createCarry({ nodeOf, show }: Hands) {
     })
   }
 
+  /** The end of this very drag: it brings the last places itself, so React hears of them once. */
+  const lands = (changes: NodeChange<AppNode>[]) => {
+    if (!told || changes.length !== inHand.size) return false
+    const places = new Map<string, XYPosition>()
+    for (const change of changes)
+      if (change.type === 'position' && change.dragging === false && change.position)
+        if (inHand.has(change.id)) places.set(change.id, change.position)
+    if (places.size !== inHand.size) return false
+    told = null
+    landed = places
+    // Only for what is done in the same event, before React has drawn the drop.
+    queueMicrotask(() => (landed = new Map()))
+    show(NOTHING)
+    return true
+  }
+
   return {
     settle,
+    /** The element as it was just let go; xyflow's store learns of it after the event. */
+    placed<T extends AppNode>(node: T): T {
+      const position = landed.get(node.id)
+      return position ? { ...node, position } : node
+    },
     change(changes: NodeChange<AppNode>[], pass: OnNodesChange<AppNode>) {
       const drags = changes.map(asDrag)
       const shifts = new Map<string, XYPosition>()
@@ -49,10 +72,11 @@ export function createCarry({ nodeOf, show }: Hands) {
         shifts.set(drag!.id, { x: drag!.position.x - x, y: drag!.position.y - y })
       }
       if (!changes.length || shifts.size < changes.length) {
-        settle()
+        if (!lands(changes)) settle()
         return pass(changes)
       }
       told = () => pass(changes)
+      inHand = shifts
       show(shifts)
     },
   }

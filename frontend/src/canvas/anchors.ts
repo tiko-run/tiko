@@ -33,7 +33,10 @@ const raisedArrows = new WeakMap<AppEdge, AppEdge>()
 
 function raised<T extends AppNode | AppEdge>(known: WeakMap<T, T>, item: T, zIndex: number): T {
   let next = known.get(item)
-  if (!next) known.set(item, (next = { ...item, zIndex }))
+  if (!next) {
+    next = { ...item, zIndex }
+    known.set(item, next).set(next, next)
+  }
   return next
 }
 
