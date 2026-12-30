@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft, waits for G1.
+**Status**: Approved at G1 on 2026-12-30.
 
 **Input**: A reminder goes off only on the board it sits on, and only while that board is open. Home should show what a person asked to be reminded of, from every board, and let them deal with it there.
 
