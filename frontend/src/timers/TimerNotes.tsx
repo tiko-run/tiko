@@ -1,25 +1,25 @@
 import { BellRing, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SnoozeButtons } from './SnoozeButtons'
-import { formatClock } from './time'
-import { describeWatch } from './timer'
-import type { FiredTimer } from './useTimers'
 
 const SHOWN = 3
 
-type Props = {
-  fired: FiredTimer[]
-  missed: number
-  onDismissMissed: () => void
-  onOpen: (id: string) => void
-  onDone: (id: string) => void
-  onSnooze: (id: string, at: number) => void
+export type Note = {
+  key: string
+  title: string
+  /** Where it is and why it went off. */
+  detail: string
+  open: () => void
+  done: () => void
+  snooze: (at: number) => void
 }
 
+type Props = { notes: Note[]; missed?: number; onDismissMissed?: () => void }
+
 /** Notes at the top right for timers that went off, until each is done or snoozed. */
-export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onSnooze }: Props) {
-  if (fired.length === 0 && missed === 0) return null
-  const more = fired.length - SHOWN
+export function TimerNotes({ notes, missed = 0, onDismissMissed }: Props) {
+  if (notes.length === 0 && missed === 0) return null
+  const more = notes.length - SHOWN
   return (
     <section
       aria-label="Reminders that went off"
@@ -37,14 +37,14 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
           </Button>
         </div>
       )}
-      {fired.slice(0, SHOWN).map((timer) => (
-        <div key={timer.id} className="surface-chrome flex flex-col gap-1.5 p-2 text-ui">
+      {notes.slice(0, SHOWN).map((note) => (
+        <div key={note.key} className="surface-chrome flex flex-col gap-1.5 p-2 text-ui">
           <Button
             variant="row"
             size="row"
             type="button"
             className="p-0 hover:bg-transparent"
-            onClick={() => onOpen(timer.id)}
+            onClick={note.open}
           >
             <span
               className="timer-cube flex size-6 shrink-0 items-center justify-center rounded-md"
@@ -53,22 +53,17 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
               <BellRing className="size-3.5" strokeWidth={2} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{timer.note || 'Reminder'}</span>
+              <span className="block truncate font-medium">{note.title}</span>
               <span className="text-muted-foreground block truncate text-caption">
-                {[
-                  timer.holder && `On ${timer.holder}`,
-                  timer.watch ? describeWatch(timer.watch) : `Went off at ${formatClock(timer.at)}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {note.detail}
               </span>
             </span>
           </Button>
           <div className="flex gap-1 pl-8">
-            <Button size="xs" onClick={() => onDone(timer.id)}>
+            <Button size="xs" onClick={note.done}>
               Done
             </Button>
-            <SnoozeButtons onSnooze={(at) => onSnooze(timer.id, at)} />
+            <SnoozeButtons onSnooze={note.snooze} />
           </div>
         </div>
       ))}

@@ -36,6 +36,13 @@ export function listReminders({ left, limit }: { left?: string; limit?: number }
   return fetchJson(`/api/me/reminders?${params}`, remindersSchema)
 }
 
+/** Sets off my reminders whose task changed status, on boards nobody has open too. */
+export function checkReminders() {
+  return fetchJson('/api/me/reminders/check', z.object({ fired: z.number().int() }), {
+    method: 'POST',
+  })
+}
+
 export type ReminderState = { due_at: string | null; snoozed_until: string | null; done: boolean }
 /** A reminder takes `to` only while it still is as `expect` says. */
 export type ReminderMark = { id: string; expect: ReminderState; to: ReminderState }

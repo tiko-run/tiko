@@ -1,16 +1,24 @@
 """A person's own reminders on every board they can edit (spec 074)."""
 
+import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Literal, NamedTuple
 
 from pydantic import AwareDatetime, BaseModel
 
 from app.domain.accounts import Person
-from app.domain.batch import Batch, ReminderMark
+from app.domain.batch import Batch, ReminderFire, ReminderMark
 from app.domain.boards import BoardDoc, TimerNode, TimerWatch
+from app.domain.errors import DomainError
 from app.domain.members import role_on
 from app.domain.ports import LiveBoards, MemberRepo, ReminderRepo
+from app.domain.tasks import Task, task_ref
 
+log = logging.getLogger(__name__)
+
+# How many status reminders of one person are checked at once.
+MAX_WAITING = 200
 # What a reminder attaches to; a frame only contains it (`attach.ts`).
 HOLDERS = {"task_card", "sticky", "shape", "text", "code", "image", "module"}
 _NAMES = ("key", "kind", "title")
@@ -25,6 +33,12 @@ class IndexedReminder(NamedTuple):
     done: bool
     watch: dict[str, Any] | None
     holder: dict[str, Any] | None
+
+
+class WaitingReminder(NamedTuple):
+    board_id: str
+    id: str
+    watch: TimerWatch
 
 
 class ReminderBoard(BaseModel):
@@ -104,6 +118,45 @@ class Reminders:
     def mark(self, person: Person, board_id: str, marks: list[ReminderMark]) -> MarkedReminders:
         applied = self._live.apply(board_id, Batch(marks=marks, by=person.id))
         return MarkedReminders(changed=applied.marked, skipped=applied.skipped)
+
+    def check(
+        self, person: Person, default_source: str, read: Callable[[list[str]], dict[str, Task]]
+    ) -> int:
+        """Sets off the person's reminders whose task left the status they wait on; `read` gives
+        tasks by ref as this person sees them. Answers how many went off."""
+        waiting = [
+            (r, task_ref(r.watch.source or default_source, r.watch.key))
+            for r in self._repo.waiting(person, MAX_WAITING)
+        ]
+        if not waiting:
+            return 0
+        tasks = read(list(dict.fromkeys(ref for _, ref in waiting)))
+        now = datetime.now(UTC)
+        by_board: dict[str, list[ReminderFire]] = {}
+        for reminder, ref in waiting:
+            task, watch = tasks.get(ref), reminder.watch
+            if task is None or task.state != "ok" or task.status_name in (None, watch.status):
+                continue
+            by_board.setdefault(reminder.board_id, []).append(
+                ReminderFire(
+                    id=reminder.id,
+                    key=watch.key,
+                    source=watch.source,
+                    status=watch.status,
+                    changed_to=task.status_name[:200],
+                    at=now,
+                )
+            )
+        fired = 0
+        for board_id, fires in by_board.items():
+            try:
+                applied = self._live.apply(board_id, Batch(fires=fires, by=person.id))
+            except DomainError as error:
+                # The board went or moved on under it; the next check tries again.
+                log.info("reminders of board %s did not go off: %s", board_id, error.code)
+                continue
+            fired += len(applied.marked)
+        return fired
 
     def mine(
         self, person: Person, until: datetime, limit: int, left: str | None = None

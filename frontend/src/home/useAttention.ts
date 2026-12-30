@@ -19,7 +19,6 @@ export function useAttention(): { ready: boolean; block: Block | null } {
     queryKey: REMINDERS,
     queryFn: () => listReminders(),
     staleTime: FRESH_MS,
-    refetchInterval: 30_000,
     retry: false,
   })
   const answered = !!data && dataUpdatedAt >= arrived - FRESH_MS

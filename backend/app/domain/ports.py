@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         TimeOff,
     )
     from app.domain.relations import Related
-    from app.domain.reminders import MyReminders
+    from app.domain.reminders import MyReminders, WaitingReminder
     from app.domain.stickers import PackSticker, Sticker
     from app.domain.tasks import SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
@@ -520,6 +520,10 @@ class ReminderRepo(Protocol):
     def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
         """The person's reminders on boards they can edit, from the index saved with each
         board: those that went off and those due before `until`."""
+        ...
+
+    def waiting(self, person: Person, limit: int) -> list[WaitingReminder]:
+        """Those of them that wait for a task to leave a status."""
         ...
 
 

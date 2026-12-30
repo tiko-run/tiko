@@ -6,7 +6,8 @@ import pytest
 
 from app.adapters.storage import reminder_index
 from app.domain.batch import Batch, NewElement
-from tests.conftest import PASSWORD
+from tests.conftest import PASSWORD, run_sql
+from tests.jira_fake import TOKEN, issue
 from tests.test_live import World, eventually, sticky
 
 pytestmark = pytest.mark.shared_rows
@@ -326,3 +327,75 @@ def test_undo_is_not_stopped_by_the_limit_of_waiting_reminders(world):
     assert mark(world, "ann", board_id, *[(i, due, done) for i in every]).is_success
     back = mark(world, "ann", board_id, *[(i, done, due) for i in every])
     assert len(back.json()["changed"]) == 60
+
+
+def waits_for(node_id: str, key: str, status: str, source: str = "demo") -> dict:
+    return timer(node_id, dueAt=None, watch={"key": key, "source": source, "status": status})
+
+
+def check(client) -> int:
+    answer = client.post("/api/me/reminders/check")
+    assert answer.status_code == 200, answer.text
+    return answer.json()["fired"]
+
+
+def test_a_status_reminder_of_a_closed_board_goes_off_once_and_only_for_its_person(world):
+    board_id = board(world, nodes=[waits_for("anns", "DEMO-3", "Nowhere")])
+    share(world, board_id, "bob", "editor")
+    assert check(world.clients["bob"]) == 0
+    assert mine(world, "ann")["watching"] >= 1
+    assert check(world.clients["ann"]) >= 1
+    assert check(world.clients["ann"]) == 0
+    assert fired(world, "ann", board_id) == ["anns"]
+    node = world.clients["ann"].get(f"/api/boards/{board_id}").json()["doc"]["nodes"][0]
+    assert node["data"]["watch"]["changedTo"] and node["data"]["dueAt"]
+
+
+def test_a_status_reminder_goes_off_on_a_board_somebody_has_open(world):
+    board_id = board(world, nodes=[waits_for("t", "DEMO-4", "Nowhere")])
+    with world.tab("ann", board_id) as tab:
+        assert check(world.clients["ann"]) == 1
+        tab.sync()
+        assert tab.live.read()[0]["t"]["data"]["dueAt"]
+
+
+def test_the_tracker_is_asked_once_and_spared_when_it_fails(jira_client, fake_jira):
+    fake_jira.issues["DEV-1"] = issue("DEV-1", "In Progress")
+    jira_client.put(
+        "/api/settings",
+        json={"provider": "jira", "jira": {"base_url": "https://jira.example.com", "token": TOKEN}},
+    )
+    board_id = jira_client.post("/api/boards", json={"name": "b"}).json()["id"]
+    card = {
+        "id": "c",
+        "type": "task_card",
+        "position": {"x": 0, "y": 0},
+        "data": {"key": "DEV-1", "source": "jira"},
+    }
+    # Two reminders on one task, one of them named without its tracker.
+    second = waits_for("u", "DEV-1", "In Progress")
+    del second["data"]["watch"]["source"]
+    nodes = [card, waits_for("t", "DEV-1", "In Progress", "jira"), second]
+    body = {"version": 1, "doc": {"nodes": nodes, "edges": []}}
+    assert jira_client.put(f"/api/boards/{board_id}", json=body).is_success
+
+    def searches() -> int:
+        return len([r for r in fake_jira.requests if r.url.path.endswith("/search")])
+
+    def forget() -> None:
+        old = "2026-01-01T00:00:00+00:00"
+        sql = "UPDATE task_snapshots SET data = jsonb_set(data, '{fetched_at}', to_jsonb(?::text))"
+        run_sql(jira_client.app, sql, (old,))
+
+    jira_client.post(f"/api/boards/{board_id}/refresh")
+    before = searches()
+    # The board has just asked.
+    assert check(jira_client) == 0 and searches() == before
+    forget()
+    fake_jira.fail = 503
+    assert check(jira_client) == 0 and searches() == before + 1
+    assert check(jira_client) == 0 and searches() == before + 1
+    fake_jira.fail = None
+    fake_jira.issues["DEV-1"] = issue("DEV-1", "Done", "done")
+    jira_client.app.state.refresher.reset()
+    assert check(jira_client) == 2 and searches() == before + 2

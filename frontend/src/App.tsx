@@ -14,6 +14,7 @@ import { PrefixDialog } from '@/canvas/PrefixDialog'
 import { Opening } from '@/board/Opening'
 import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
+import { ReminderWatch } from '@/timers/ReminderWatch'
 import { UpdatedNotice } from '@/board/UpdateProgress'
 import { FocusCapsule } from '@/focus/FocusCapsule'
 import { useBoardLayer, useBoardMove } from '@/lib/board-transition'
@@ -298,6 +299,7 @@ export default function App() {
       {serverAdmin && <UpdateBanner />}
       {signedIn && <SettingsDialog />}
       {signedIn && <PrefixDialog />}
+      {signedIn && meId && <ReminderWatch person={meId} />}
     </main>
   )
 }

@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
 import type { AppNode, TimerData, TimerNode } from '@/canvas/types'
-import { chime, primeAudio } from '@/focus/alerts'
 import { useTitleCount } from '@/lib/page-title'
-import { alertKey, markNotified, notifyTimer, wasNotified } from './alerts'
+import { alertKey, claim, ring } from './alerts'
 import { holderLabel } from './attach'
 import { useNow } from './clock'
 import { formatClock } from './time'
@@ -20,6 +19,9 @@ export type TimerEntry = {
   watch?: TimerData['watch']
 }
 export type FiredTimer = TimerEntry & { at: number }
+
+// A background tab wakes once a minute: a longer silence means the computer slept.
+const SLEPT_MS = 2 * 60_000
 
 /** Every timer of the board with its state, soonest first. */
 export function listTimers(nodes: AppNode[], now: number): TimerEntry[] {
@@ -41,6 +43,7 @@ export function listTimers(nodes: AppNode[], now: number): TimerEntry[] {
 }
 
 type Options = {
+  board: string
   tasks: Record<string, Task>
   onOpen: (id: string) => void
   onChange: (id: string, change: (data: TimerData) => TimerData) => void
@@ -51,7 +54,7 @@ type Options = {
  * notification while the board is open, quietly for those that went off while it was closed.
  * Status timers go off when the board's refresh shows their task in another status.
  */
-export function useTimers(nodes: AppNode[], { tasks, onOpen, onChange }: Options) {
+export function useTimers(nodes: AppNode[], { board, tasks, onOpen, onChange }: Options) {
   const now = useNow()
   const [openedAt] = useState(() => Date.now())
   const [missed, setMissed] = useState(0)
@@ -59,7 +62,7 @@ export function useTimers(nodes: AppNode[], { tasks, onOpen, onChange }: Options
 
   const timers = useMemo(() => listTimers(nodes, now), [nodes, now])
   const fired = useMemo(() => timers.filter((t): t is FiredTimer => t.state === 'fired'), [timers])
-  const firedKey = fired.map((t) => alertKey(t.id, t.at)).join()
+  const firedKey = fired.map((t) => alertKey(board, t.id, t.at)).join()
   const firedRef = useRef(fired)
 
   useEffect(() => {
@@ -68,24 +71,31 @@ export function useTimers(nodes: AppNode[], { tasks, onOpen, onChange }: Options
   })
 
   useEffect(() => {
-    const fresh = firedRef.current.filter((t) => !wasNotified(alertKey(t.id, t.at)))
-    if (fresh.length === 0) return
-    markNotified(fresh.map((t) => alertKey(t.id, t.at)))
-    const late = fresh.filter((t) => t.at < openedAt)
-    if (late.length > 0) setMissed((count) => count + late.length)
-    const live = fresh.filter((t) => t.at >= openedAt)
-    if (live.length > 0) chime()
-    for (const t of live) {
-      const body = [
-        t.holder && `On ${t.holder}`,
-        t.watch ? describeWatch(t.watch) : `Set for ${formatClock(t.at)}`,
-      ]
-      notifyTimer(t.id, t.note || 'Reminder', body.filter(Boolean).join(' · '), () =>
-        onOpenRef.current(t.id),
-      )
-    }
+    const key = (t: FiredTimer) => alertKey(board, t.id, t.at)
+    const late = firedRef.current.filter((t) => t.at < openedAt)
+    claim(late.map(key), (won) => setMissed((count) => count + won.length))
+    // The computer slept through these: they have their notes, a burst of alerts helps nobody.
+    const live = firedRef.current.filter((t) => t.at >= openedAt)
+    const slept = live.filter((t) => Date.now() - t.at > SLEPT_MS && !t.watch)
+    claim(slept.map(key), () => {})
+    ring(
+      live
+        .filter((t) => !slept.includes(t))
+        .map((t) => ({
+          key: key(t),
+          tag: `${board}:${t.id}`,
+          title: t.note || 'Reminder',
+          body: [
+            t.holder && `On ${t.holder}`,
+            t.watch ? describeWatch(t.watch) : `Set for ${formatClock(t.at)}`,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          open: () => onOpenRef.current(t.id),
+        })),
+    )
     // firedKey changes exactly when the set of timers that went off changes; openedAt never does.
-  }, [firedKey, openedAt])
+  }, [firedKey, openedAt, board])
 
   useEffect(() => {
     for (const node of nodes) {
@@ -98,12 +108,6 @@ export function useTimers(nodes: AppNode[], { tasks, onOpen, onChange }: Options
   }, [nodes, tasks, onChange])
 
   useTitleCount(fired.length)
-
-  // The chime needs a page gesture first; any click on the page counts.
-  useEffect(() => {
-    window.addEventListener('pointerdown', primeAudio, { once: true })
-    return () => window.removeEventListener('pointerdown', primeAudio)
-  }, [])
 
   return { timers, fired, missed, dismissMissed: () => setMissed(0) }
 }

@@ -411,6 +411,20 @@ class ReminderMark(BaseModel):
     to: ReminderState
 
 
+class ReminderFire(BaseModel):
+    """A status reminder whose task left the status it waits on (spec 074): goes off only while
+    it still waits for just that."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=100)
+    key: str
+    source: str | None
+    status: str
+    changed_to: str
+    at: AwareDatetime
+
+
 class Batch(BaseModel):
     """What one API call asks of a board; ids of new elements are set before it is planned."""
 
@@ -437,6 +451,7 @@ class Batch(BaseModel):
     # Rows from one Gantt to another (spec 067).
     move: GanttMove | None = None
     marks: list[ReminderMark] = []
+    fires: list[ReminderFire] = []
 
 
 class Applied(BaseModel):
@@ -849,6 +864,24 @@ class _Plan:
             # Already as wanted: the same click from another tab.
             self.applied.marked.append(mark.id)
 
+    def fire(self) -> None:
+        for fire in self.batch.fires:
+            node = self.nodes.get(fire.id)
+            if node is None or node["type"] != "timer":
+                self.applied.skipped[fire.id] = "gone"
+                continue
+            data = node["data"]
+            watch = data.get("watch") or {}
+            waits = not data.get("dueAt") and not data.get("done")
+            awaited = (watch.get("key"), watch.get("source"), watch.get("status"))
+            if not waits or awaited != (fire.key, fire.source, fire.status):
+                self.applied.skipped[fire.id] = "changed"
+                continue
+            seen = {**watch, "changedTo": fire.changed_to}
+            data = {**data, "dueAt": iso(fire.at), "watch": seen}
+            self.nodes[fire.id] = {**node, "data": data}
+            self.applied.marked.append(fire.id)
+
     def _retime(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
         wanted = given & {"note", "at", "repeat", "done"}
         if not wanted:
@@ -1138,5 +1171,6 @@ def plan(
     work.gantt()
     work.move()
     work.mark()
+    work.fire()
     work.check()
     return work.nodes, work.edges, work.applied

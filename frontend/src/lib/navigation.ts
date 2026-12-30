@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 const NAVIGATED = 'tiko:navigate'
 
 /** The board named in the address, or null for Home. */
-function readBoard(): string | null {
+export function boardInAddress(): string | null {
   return new URLSearchParams(window.location.search).get('board')
 }
 
@@ -27,7 +27,7 @@ function subscribe(onChange: () => void) {
 
 /** The board in the address, kept in step with Back and Forward; null on Home and in prerender. */
 export function useAddressBoard(): string | null {
-  return useSyncExternalStore(subscribe, readBoard, () => null)
+  return useSyncExternalStore(subscribe, boardInAddress, () => null)
 }
 
 /** Whether the board was just made and its name should open for typing. */

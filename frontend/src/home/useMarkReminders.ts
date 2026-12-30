@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { Me } from '@/api/auth'
 import { markReminders, type MyReminder, type MyReminders } from '@/api/reminders'
 import { toast } from 'sonner'
 import { toastError, toastUndo } from '@/lib/toast'
+import { tellTabs } from '@/timers/tabs'
 import { formatDue } from '@/timers/time'
 import { markOf, REMINDERS, reminderTitle, without } from './reminders'
 
@@ -13,7 +15,11 @@ export type MarkReminders = (reminders: MyReminder[], how: 'done' | number) => v
  */
 export function useMarkReminders(): MarkReminders {
   const queryClient = useQueryClient()
-  const reread = () => queryClient.invalidateQueries({ queryKey: REMINDERS })
+  const reread = () => {
+    const person = queryClient.getQueryData<{ me: Me | null }>(['auth'])?.me?.id
+    if (person) tellTabs({ person })
+    return queryClient.invalidateQueries({ queryKey: REMINDERS })
+  }
 
   return async (reminders, how) => {
     const board = reminders[0]?.board

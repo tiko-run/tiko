@@ -724,7 +724,7 @@ class LiveRooms:
             planned, kept, applied = plan(nodes, edges, batch, locked)
             if batch.dry:
                 return _dry(applied, planned, kept)
-            if batch.marks and not applied.marked:
+            if (batch.marks or batch.fires) and not applied.marked:
                 return applied
             if applied.overwrote:
                 if self.copies is None:

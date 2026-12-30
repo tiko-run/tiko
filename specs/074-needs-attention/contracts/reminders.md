@@ -50,6 +50,8 @@ Done, Later…, "Done all" and their Undo. Needs edit rights: 403 for a viewer, 
 - The browser works out the next time of a repeating reminder.
 - Answer: `{"changed": ["n1"], "skipped": {"n2": "gone", "n3": "changed"}}`. It is saved before the answer.
 
-## Later slice
+## `POST /api/me/reminders/check`
 
-- `POST /api/me/reminders/check` (reminders-everywhere): checks my status reminders, answers what went off.
+Sets off my status reminders whose task left its status, on every board I can edit, open or not. Trackers are read with my access, with the pause their failing calls for; what a board's poll read within half an interval is not asked for again. Answers `{"fired": 2}`. One tab of a browser calls it at the instance's refresh interval, and only while `watching` is above 0.
+
+Setting one off writes `dueAt` and `watch.changedTo` through the board's room, and only while the reminder still waits for that status.

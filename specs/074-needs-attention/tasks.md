@@ -19,6 +19,6 @@
 
 ## Slice 3: reminders-everywhere
 
-- [ ] T020 One alert per browser, notes from other boards
-- [ ] T021 Status reminders of closed boards
-- [ ] T022 Browser test with several tabs; the reminder texts of the API and MCP
+- [x] T020 One alert per browser, notes from other boards
+- [x] T021 Status reminders of closed boards
+- [x] T022 Browser test with several tabs; the reminder texts of the API and MCP

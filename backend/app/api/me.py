@@ -12,10 +12,12 @@ from app.domain.api_keys import ApiKey, ApiKeys, KeyIn
 from app.domain.caldav import CalDavAccount, CalDavIn, CalDavSource, TaskList, normalize_address
 from app.domain.errors import CalDavRejected, Forbidden, TrackerUnavailable, ValidationFailed
 from app.domain.onboarding import Onboarding, OnboardingChange
-from app.domain.ports import PrefixChoiceRepo
+from app.domain.ports import PrefixChoiceRepo, SnapshotRepo, TaskProvider
+from app.domain.refresh import RefreshService
 from app.domain.reminders import MyReminders, Reminders
 from app.domain.settings import JiraKind, SettingsService, TokenState
 from app.domain.sources import credential_kinds, prefix_choice
+from app.domain.tasks import Task
 from app.domain.workspaces import current_workspace
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -60,6 +62,41 @@ def my_reminders(
     """What the person asked to be reminded of, from every board they can edit. `until` is the
     end of their day; `left` the board they come from."""
     return reminders.mine(person, until, limit, left)
+
+
+class CheckOut(BaseModel):
+    # How many went off now.
+    fired: int
+
+
+@router.post("/reminders/check")
+def check_reminders(
+    person: CurrentPerson,
+    reminders: Annotated[Reminders, Depends(deps.reminders)],
+    snapshots: Annotated[SnapshotRepo, Depends(deps.snapshots)],
+    settings: Annotated[SettingsService, Depends(deps.settings)],
+    tracker: Annotated[str, Depends(deps.tracker)],
+    # Resolved in order: the stamps must be read before the providers read the tokens.
+    tokens_before: Annotated[dict[str, str | None], Depends(deps.token_stamps)],
+    providers: Annotated[dict[str, TaskProvider], Depends(deps.providers)],
+    refresher: Annotated[RefreshService, Depends(deps.refresher)],
+    owner: Annotated[str, Depends(deps.owner)],
+) -> CheckOut:
+    """Sets off the person's reminders whose task changed status, on every board they can edit,
+    open or not. The trackers are read with their own access."""
+
+    def read(refs: list[str]) -> dict[str, Task]:
+        return refresher.fresh(
+            refs,
+            settings.refresh_interval_s(),
+            snapshots,
+            providers,
+            owner,
+            tokens_before,
+            lambda: settings.token_stamps(owner),
+        )
+
+    return CheckOut(fired=reminders.check(person, tracker, read))
 
 
 @router.get("/onboarding")

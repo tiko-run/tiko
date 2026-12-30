@@ -26,7 +26,7 @@ function timer(id: string, dueAt: string, parentId?: string): AppNode {
   }
 }
 
-const quiet = { tasks: {}, onOpen: () => {}, onChange: () => {} }
+const quiet = { board: 'b1', tasks: {}, onOpen: () => {}, onChange: () => {} }
 
 const card: AppNode = {
   id: 'a',

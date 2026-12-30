@@ -27,6 +27,7 @@ from app.domain.boards import (
     BoardDoc,
     BoardRecord,
     BoardRow,
+    TimerWatch,
     TrashRow,
     image_files,
     planned_stages,
@@ -47,7 +48,7 @@ from app.domain.planning import (
     StageType,
     TimeOff,
 )
-from app.domain.reminders import MyReminder, MyReminders, board_reminders
+from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
 from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
@@ -1173,32 +1174,53 @@ class PgPlanningStageRepo(_Repo):
         ]
 
 
+# The reminders `r` of a person on boards `b` they may edit, as effective_role decides.
+_MINE = (
+    "FROM board_reminders r JOIN boards b ON b.id = r.board_id"
+    " LEFT JOIN board_members m ON m.board_id = b.id AND m.user_id = %(user)s"
+    " WHERE r.removed_at IS NULL AND NOT r.done"
+    " AND (r.set_by = %(user)s OR (r.set_by IS NULL AND m.role = 'owner'))"
+    f" AND {_ALIVE} AND (%(admin)s OR m.role IN ('owner', 'editor')"
+    " OR (b.everyone_role = 'editor' AND NOT %(demo)s))"
+)
+
+
 def _exact(column: str) -> str:
     """A moment to the fraction, as the board holds it; the loader keeps whole seconds."""
     return f"""to_char({column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')"""
 
 
 class PgReminderRepo(_Repo):
-    def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
-        params = {
+    @staticmethod
+    def _who(person: Person) -> dict[str, object]:
+        return {
             "user": person.id,
             "admin": person.role == "admin",
             "demo": bool(person.demo_expires_at),
-            "now": now,
-            "until": until,
-            "limit": limit,
         }
-        # Edit rights as effective_role decides them.
+
+    def waiting(self, person: Person, limit: int) -> list[WaitingReminder]:
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"SELECT r.board_id, r.reminder_id, r.watch {_MINE}"
+                " AND r.watch IS NOT NULL AND r.due_at IS NULL AND r.snoozed_until IS NULL"
+                " ORDER BY r.board_id, r.reminder_id LIMIT %(limit)s",
+                {**self._who(person), "limit": limit},
+            ).fetchall()
+        return [
+            WaitingReminder(
+                r["board_id"], r["reminder_id"], TimerWatch.model_validate_json(r["watch"])
+            )
+            for r in rows
+        ]
+
+    def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
+        params = {**self._who(person), "now": now, "until": until, "limit": limit}
         mine = (
             "SELECT r.board_id, r.reminder_id, r.note, r.repeat, r.watch, r.holder,"
             f" {_exact('r.due_at')} AS due_at, {_exact('r.snoozed_until')} AS snoozed_until,"
             " b.name AS board_name, coalesce(r.snoozed_until, r.due_at) AS at"
-            " FROM board_reminders r JOIN boards b ON b.id = r.board_id"
-            " LEFT JOIN board_members m ON m.board_id = b.id AND m.user_id = %(user)s"
-            " WHERE r.removed_at IS NULL AND NOT r.done"
-            " AND (r.set_by = %(user)s OR (r.set_by IS NULL AND m.role = 'owner'))"
-            f" AND {_ALIVE} AND (%(admin)s OR m.role IN ('owner', 'editor')"
-            " OR (b.everyone_role = 'editor' AND NOT %(demo)s))"
+            f" {_MINE}"
         )
         with self._tx() as conn:
             rows = conn.execute(
