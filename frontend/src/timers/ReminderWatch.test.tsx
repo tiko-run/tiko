@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { MyReminder } from '@/api/reminders'
 import { REMINDERS } from '@/home/reminders'
-import { claim } from './alerts'
+import * as focus from '@/focus/alerts'
+import { claim, ring } from './alerts'
 import { ReminderWatch } from './ReminderWatch'
 import { TimerNotes } from './TimerNotes'
 import { useElsewhereNotes } from './useElsewhereNotes'
@@ -41,6 +42,7 @@ function reminder(id: string, minutes: number, board = 'retro', extra: Partial<M
 let fired: MyReminder[] = []
 let today: MyReminder[] = []
 let watching = 0
+let owner = 'u1'
 let checks = 0
 let onCheck = () => 0
 
@@ -56,6 +58,7 @@ beforeEach(() => {
       }
       if (path === '/api/settings') return Response.json({}, { status: 500 })
       return Response.json({
+        person: owner,
         fired,
         fired_total: fired.length,
         today,
@@ -69,6 +72,7 @@ beforeEach(() => {
   fired = []
   today = []
   watching = checks = 0
+  owner = 'u1'
   onCheck = () => 0
   window.history.replaceState(null, '', '/?board=roadmap')
 })
@@ -175,15 +179,45 @@ test('a note goes once the reminder is done anywhere', async () => {
   expect(screen.queryByRole('region')).toBeNull()
 })
 
-test('two tabs that ask for one alert at once: one gets it', async () => {
+/** Locks that let one in at a time, as a browser gives them to its tabs. */
+function withLocks() {
   let queue = Promise.resolve()
-  const locks = {
-    request: (_: string, act: () => void) => (queue = queue.then(act)),
-  }
+  const locks = { request: (_: string, act: () => void) => (queue = queue.then(act)) }
   vi.stubGlobal('navigator', Object.create(navigator, { locks: { value: locks } }))
+}
+
+test('two tabs that ask for one alert at once: one gets it', async () => {
+  withLocks()
   const won: string[][] = []
   claim(['k'], (keys) => won.push(keys))
   claim(['k'], (keys) => won.push(keys))
-  await later(1000)
+  await later(10)
   expect(won).toEqual([['k']])
+})
+
+test('a tab that cannot sound leaves the chime to one that can', async () => {
+  withLocks()
+  const sound = vi.spyOn(focus, 'canChime').mockReturnValue(false)
+  const chime = vi.spyOn(focus, 'chime').mockImplementation(() => {})
+  const alert = { key: 'k', tag: 'k', title: 'Ping', body: '', open: () => {} }
+  ring([alert])
+  await later(1500)
+  sound.mockReturnValue(true)
+  ring([alert])
+  ring([alert])
+  await later(10)
+  expect(chime).toHaveBeenCalledTimes(1)
+  expect(shown).toHaveLength(1)
+  sound.mockRestore()
+  chime.mockRestore()
+})
+
+test('a list of another account sets nothing off, and the tab asks who it is now', async () => {
+  owner = 'u2'
+  today = [reminder('theirs', 1)]
+  const { client } = await openPage()
+  const asked = vi.spyOn(client, 'invalidateQueries')
+  await later(2 * MINUTE)
+  expect(shown).toHaveLength(0)
+  expect(asked).toHaveBeenCalledWith({ queryKey: ['auth'] })
 })

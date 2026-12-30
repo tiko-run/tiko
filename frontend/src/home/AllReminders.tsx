@@ -1,20 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
-import { listReminders } from '@/api/reminders'
+import type { MyReminders } from '@/api/reminders'
 import { Scroller } from '@/components/Scroller'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { useNow } from '@/timers/clock'
-import { byBoard, REMINDERS, type BoardGroup } from './reminders'
+import { byBoard, type BoardGroup } from './reminders'
 import { ReminderRow } from './ReminderRow'
 import type { MarkReminders } from './useMarkReminders'
 
-// The most the server gives and takes at once; finishing them brings the next.
-const LIMIT = 500
-
 type Props = {
+  data: MyReminders
   /** Which part comes first. */
   first: 'fired' | 'today'
   open: boolean
@@ -23,7 +20,7 @@ type Props = {
 }
 
 /** Every reminder that waits: what went off, board by board, and what is still to come today. */
-export function AllReminders({ first, open, onOpenChange, mark }: Props) {
+export function AllReminders({ data, first, open, onOpenChange, mark }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -33,24 +30,14 @@ export function AllReminders({ first, open, onOpenChange, mark }: Props) {
         className="flex h-[min(640px,calc(100dvh-2rem))] flex-col gap-2 overflow-hidden px-0 pb-0 sm:max-w-[520px]"
       >
         <DialogTitle className="px-5 pt-1 text-title font-semibold">Reminders</DialogTitle>
-        <Waiting first={first} mark={mark} />
+        <Waiting data={data} first={first} mark={mark} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function Waiting({ first, mark }: Pick<Props, 'first' | 'mark'>) {
+function Waiting({ data, first, mark }: Pick<Props, 'data' | 'first' | 'mark'>) {
   const now = useNow()
-  const { data, error } = useQuery({
-    queryKey: [...REMINDERS, 'all'],
-    queryFn: () => listReminders({ limit: LIMIT }),
-    refetchInterval: 30_000,
-    retry: false,
-  })
-  if (error && !data) {
-    return <p className="text-destructive px-5 text-ui">{error.message}</p>
-  }
-  if (!data) return null
   const today = data.today.filter((r) => Date.parse(r.at) > now)
   const passed = data.today.filter((r) => Date.parse(r.at) <= now)
   const groups = byBoard([...passed, ...data.fired], now)

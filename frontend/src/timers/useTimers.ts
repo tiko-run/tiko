@@ -64,6 +64,8 @@ export function useTimers(nodes: AppNode[], { board, tasks, onOpen, onChange }: 
   const fired = useMemo(() => timers.filter((t): t is FiredTimer => t.state === 'fired'), [timers])
   const firedKey = fired.map((t) => alertKey(board, t.id, t.at)).join()
   const firedRef = useRef(fired)
+  // One try each: a tab that could not sound then must not sound for it later.
+  const rung = useRef(new Set<string>())
 
   useEffect(() => {
     onOpenRef.current = onOpen
@@ -75,7 +77,8 @@ export function useTimers(nodes: AppNode[], { board, tasks, onOpen, onChange }: 
     const late = firedRef.current.filter((t) => t.at < openedAt)
     claim(late.map(key), (won) => setMissed((count) => count + won.length))
     // The computer slept through these: they have their notes, a burst of alerts helps nobody.
-    const live = firedRef.current.filter((t) => t.at >= openedAt)
+    const live = firedRef.current.filter((t) => t.at >= openedAt && !rung.current.has(key(t)))
+    for (const t of live) rung.current.add(key(t))
     const slept = live.filter((t) => Date.now() - t.at > SLEPT_MS && !t.watch)
     claim(slept.map(key), () => {})
     ring(

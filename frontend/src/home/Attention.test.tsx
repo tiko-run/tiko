@@ -29,6 +29,7 @@ function reminder(id: string, minutes: number, extra: Partial<MyReminder> = {}):
 
 function list(fired: MyReminder[], today: MyReminder[] = [], more: Partial<MyReminders> = {}) {
   return {
+    person: 'u1',
     fired,
     fired_total: fired.length,
     today,

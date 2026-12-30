@@ -61,13 +61,16 @@ export function ReminderWatch({ person }: { person: string }) {
     [queryClient, person],
   )
   useEffect(() => {
-    if (lead && data) tellTabs({ person, list: data })
-  }, [lead, person, data, dataUpdatedAt])
+    if (!data) return
+    if (lead) tellTabs({ person: data.person, list: data })
+    // Another account signed in from another tab: this one has to find out who it is now.
+    if (data.person !== person) void queryClient.invalidateQueries({ queryKey: ['auth'] })
+  }, [lead, person, data, dataUpdatedAt, queryClient])
 
   const seen = useRef<Set<string> | null>(null)
   const looked = useRef(0)
   useEffect(() => {
-    if (!data) return
+    if (!data || data.person !== person) return
     const all = [...data.fired, ...data.today]
     let timer: ReturnType<typeof setTimeout>
     const look = () => {
@@ -96,7 +99,7 @@ export function ReminderWatch({ person }: { person: string }) {
     }
     look()
     return () => clearTimeout(timer)
-  }, [data])
+  }, [data, person])
 
   return null
 }

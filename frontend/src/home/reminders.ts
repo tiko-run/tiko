@@ -96,7 +96,7 @@ export function reminderTitle({ note, watch, holder }: MyReminder) {
 /** Reads the list on the way out of a board, so Home is drawn once and with everything on it. */
 export async function readBeforeHome(queryClient: QueryClient, left: string) {
   const reading = queryClient
-    .fetchQuery({ queryKey: REMINDERS, queryFn: () => listReminders({ left }), retry: false })
+    .fetchQuery({ queryKey: REMINDERS, queryFn: () => listReminders(left), retry: false })
     .catch(() => undefined)
   await Promise.race([reading, new Promise((done) => setTimeout(done, LEAVE_MS))])
 }

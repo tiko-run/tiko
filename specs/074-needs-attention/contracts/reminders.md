@@ -2,7 +2,7 @@
 
 Session of the web app, not the public API. A reminder is named by board and id.
 
-## `GET /api/me/reminders?until=<ISO moment>&limit=50&left=<board id>`
+## `GET /api/me/reminders?until=<ISO moment>&limit=500&left=<board id>`
 
 - `until`: the end of the person's day; the server does not know their time zone.
 - `limit`: 1 to 500, for each list.
@@ -10,6 +10,7 @@ Session of the web app, not the public API. A reminder is named by board and id.
 
 ```json
 {
+  "person": "u1",
   "fired": [
     {
       "board": { "id": "ab12", "name": "Team board" },
@@ -30,6 +31,7 @@ Session of the web app, not the public API. A reminder is named by board and id.
 }
 ```
 
+- `person`: whose list it is; a tab may outlive its account.
 - `fired`: the latest first. `today`: later than now and before `until`, the soonest first. `at` is `snoozed_until`, else `due_at`.
 - `watching`: how many of mine still wait for a status.
 - Only boards the person can edit and that are not in the trash.

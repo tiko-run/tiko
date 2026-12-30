@@ -17,8 +17,6 @@ from app.domain.tasks import Task, task_ref
 
 log = logging.getLogger(__name__)
 
-# How many status reminders of one person are checked at once.
-MAX_WAITING = 200
 # What a reminder attaches to; a frame only contains it (`attach.ts`).
 HOLDERS = {"task_card", "sticky", "shape", "text", "code", "image", "module"}
 _NAMES = ("key", "kind", "title")
@@ -57,7 +55,8 @@ class MyReminder(BaseModel):
     id: str
     note: str
     at: AwareDatetime
-    due_at: AwareDatetime
+    # Empty for one that is only put off to a moment.
+    due_at: AwareDatetime | None
     snoozed_until: AwareDatetime | None
     repeat: str | None
     watch: TimerWatch | None
@@ -71,6 +70,8 @@ class MarkedReminders(BaseModel):
 
 
 class MyReminders(BaseModel):
+    # Whose list it is: a tab may outlive its account.
+    person: str
     # The latest first.
     fired: list[MyReminder]
     fired_total: int
@@ -109,6 +110,13 @@ def board_reminders(doc: BoardDoc) -> list[IndexedReminder]:
     return out
 
 
+def moved_to(waited: str, task: Task | None) -> str | None:
+    """The status a task went to from the one waited on, as `movedTo` in the web app says it."""
+    if task is None or task.state != "ok" or not task.status_name:
+        return None
+    return task.status_name if task.status_name != waited else None
+
+
 class Reminders:
     def __init__(self, repo: ReminderRepo, members: MemberRepo, live: LiveBoards) -> None:
         self._repo = repo
@@ -126,7 +134,7 @@ class Reminders:
         tasks by ref as this person sees them. Answers how many went off."""
         waiting = [
             (r, task_ref(r.watch.source or default_source, r.watch.key))
-            for r in self._repo.waiting(person, MAX_WAITING)
+            for r in self._repo.waiting(person)
         ]
         if not waiting:
             return 0
@@ -134,8 +142,9 @@ class Reminders:
         now = datetime.now(UTC)
         by_board: dict[str, list[ReminderFire]] = {}
         for reminder, ref in waiting:
-            task, watch = tasks.get(ref), reminder.watch
-            if task is None or task.state != "ok" or task.status_name in (None, watch.status):
+            watch = reminder.watch
+            changed_to = moved_to(watch.status, tasks.get(ref))
+            if changed_to is None:
                 continue
             by_board.setdefault(reminder.board_id, []).append(
                 ReminderFire(
@@ -143,12 +152,15 @@ class Reminders:
                     key=watch.key,
                     source=watch.source,
                     status=watch.status,
-                    changed_to=task.status_name[:200],
+                    changed_to=changed_to[:200],
                     at=now,
                 )
             )
         fired = 0
         for board_id, fires in by_board.items():
+            # The trackers took their time to answer: the right to edit may be gone by now.
+            if role_on(self._members, person, board_id) not in ("owner", "editor"):
+                continue
             try:
                 applied = self._live.apply(board_id, Batch(fires=fires, by=person.id))
             except DomainError as error:

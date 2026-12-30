@@ -1,11 +1,17 @@
 """A person's own reminders on every board (spec 074)."""
 
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 from app.adapters.storage import reminder_index
+from app.domain.accounts import Person
 from app.domain.batch import Batch, NewElement
+from app.domain.reminders import moved_to
+from app.domain.tasks import Task
+from app.domain.workspaces import in_workspace
 from tests.conftest import PASSWORD, run_sql
 from tests.jira_fake import TOKEN, issue
 from tests.test_live import World, eventually, sticky
@@ -399,3 +405,55 @@ def test_the_tracker_is_asked_once_and_spared_when_it_fails(jira_client, fake_ji
     fake_jira.issues["DEV-1"] = issue("DEV-1", "Done", "done")
     jira_client.app.state.refresher.reset()
     assert check(jira_client) == 2 and searches() == before + 2
+
+
+MOVES = json.loads(
+    (Path(__file__).parents[2] / "frontend/src/timers/moved-to.fixtures.json").read_text()
+)
+
+
+def a_task(key: str = "DEMO-1", state: str = "ok", status_name: str = "Done") -> Task:
+    return Task(source="demo", key=key, url="", fetched_at="", state=state, status_name=status_name)
+
+
+@pytest.mark.parametrize("case", MOVES, ids=[case["name"] for case in MOVES])
+def test_a_status_change_reads_as_in_the_web_app(case):
+    task = a_task(**case["task"]) if case["task"] else None
+    assert moved_to(case["waited"], task) == case["moved"]
+
+
+def test_the_right_to_edit_is_asked_again_after_the_trackers_answered(world):
+    board_id = board(world)
+    share(world, board_id, "bob", "editor")
+    with world.tab("bob", board_id) as bob:
+        bob.add(waits_for("bobs", "DEMO-6", "Nowhere"))
+        eventually(lambda: mine(world, "bob", left=board_id)["watching"] == 1)
+    person = Person(id=world.ids["bob"], username="bob", name="Bob", role="member")
+
+    def slow_tracker(refs: list[str]) -> dict[str, Task]:
+        share(world, board_id, "bob", "viewer")
+        return {ref: a_task("DEMO-6") for ref in refs}
+
+    workspace = world.app.state.boards._db.default_workspace
+    with in_workspace(workspace):
+        assert world.app.state.reminders.check(person, "demo", slow_tracker) == 0
+    doc = world.clients["ann"].get(f"/api/boards/{board_id}").json()["doc"]
+    assert not doc["nodes"][0]["data"].get("dueAt")
+
+
+def test_every_waiting_reminder_is_checked_however_many_there_are(world):
+    waiting = [waits_for(f"w{i:03}", "DEMO-7", "Nowhere") for i in range(260)]
+    board_id = board(world, nodes=waiting)
+    assert check(world.clients["ann"]) >= 260
+    assert len(fired(world, "ann", board_id, limit=500)) == 260
+
+
+def test_one_put_off_without_a_set_time_is_listed_too(world):
+    later = (NOW - timedelta(minutes=1)).isoformat()
+    board_id = board(world, nodes=[timer("odd", dueAt=None, snoozedUntil=later)])
+    listed = mine(world, "ann", limit=500)
+    assert listed["person"] == world.ids["ann"]
+    odd = next(r for r in listed["fired"] if r["board"]["id"] == board_id)
+    assert odd["due_at"] is None
+    was = state(None, odd["snoozed_until"])
+    assert mark(world, "ann", board_id, ("odd", was, state(None, None, True))).json()["changed"]

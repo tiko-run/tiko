@@ -7,7 +7,7 @@ const reminderSchema = z.object({
   note: z.string(),
   /** When it goes off: a snooze wins over the set time. */
   at: z.string(),
-  due_at: z.string(),
+  due_at: z.string().nullable(),
   snoozed_until: z.string().nullable(),
   repeat: z.enum(['daily', 'weekdays', 'weekly']).nullable(),
   watch: z
@@ -18,6 +18,8 @@ const reminderSchema = z.object({
 export type MyReminder = z.infer<typeof reminderSchema>
 
 const remindersSchema = z.object({
+  /** Whose list it is: a tab may outlive its account. */
+  person: z.string(),
   fired: z.array(reminderSchema),
   fired_total: z.number().int(),
   today: z.array(reminderSchema),
@@ -26,13 +28,15 @@ const remindersSchema = z.object({
 })
 export type MyReminders = z.infer<typeof remindersSchema>
 
+// The most the server gives: alerts come from this list, so one left out would never ring.
+const LIMIT = 500
+
 /** The person's own reminders on every board they can edit. `left`: the board they come from. */
-export function listReminders({ left, limit }: { left?: string; limit?: number } = {}) {
+export function listReminders(left?: string) {
   const midnight = new Date()
   midnight.setHours(24, 0, 0, 0)
-  const params = new URLSearchParams({ until: midnight.toISOString() })
+  const params = new URLSearchParams({ until: midnight.toISOString(), limit: String(LIMIT) })
   if (left) params.set('left', left)
-  if (limit) params.set('limit', String(limit))
   return fetchJson(`/api/me/reminders?${params}`, remindersSchema)
 }
 

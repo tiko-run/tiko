@@ -1199,13 +1199,13 @@ class PgReminderRepo(_Repo):
             "demo": bool(person.demo_expires_at),
         }
 
-    def waiting(self, person: Person, limit: int) -> list[WaitingReminder]:
+    def waiting(self, person: Person) -> list[WaitingReminder]:
         with self._tx() as conn:
             rows = conn.execute(
                 f"SELECT r.board_id, r.reminder_id, r.watch {_MINE}"
                 " AND r.watch IS NOT NULL AND r.due_at IS NULL AND r.snoozed_until IS NULL"
-                " ORDER BY r.board_id, r.reminder_id LIMIT %(limit)s",
-                {**self._who(person), "limit": limit},
+                " ORDER BY r.board_id, r.reminder_id",
+                self._who(person),
             ).fetchall()
         return [
             WaitingReminder(
@@ -1253,6 +1253,7 @@ class PgReminderRepo(_Repo):
                     )
                 )
         return MyReminders(
+            person=person.id,
             fired=lists["fired"],
             fired_total=totals["fired"],
             today=lists["today"],

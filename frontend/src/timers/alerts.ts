@@ -2,7 +2,7 @@ import { canChime, chime, notifyPermission } from '@/focus/alerts'
 
 const KEY = 'tiko.timers.notified'
 // Enough for every timer of a busy board; the oldest are forgotten first.
-const LIMIT = 200
+const LIMIT = 400
 
 /** One alert per timer and moment: a snooze or a new time alerts again. A copy of a board keeps
  * the ids of its timers, so the board is part of the name. */
@@ -27,9 +27,6 @@ function mark(keys: string[]) {
   }
 }
 
-// How long a tab that cannot sound leaves an alert to one that can.
-const YIELD_MS = 400
-
 /** Hands over those keys no tab of this browser has taken yet, each to one tab only. */
 export function claim(keys: string[], take: (won: string[]) => void) {
   const look = () => {
@@ -42,9 +39,7 @@ export function claim(keys: string[], take: (won: string[]) => void) {
   if (keys.length === 0) return
   // Without locks, as on plain HTTP, two tabs may read before either writes: both alert.
   if (!navigator.locks) return look()
-  const request = () => void navigator.locks.request(KEY, look)
-  if (canChime()) request()
-  else setTimeout(request, YIELD_MS)
+  void navigator.locks.request(KEY, look)
 }
 
 export type Alert = {
@@ -56,12 +51,17 @@ export type Alert = {
   open: () => void
 }
 
-/** A chime and a browser notification for each, once per browser. */
+/** A chime and a browser notification for each, once per browser. They are taken apart: the first
+ * tab to notice may be one nobody clicked in, and that one cannot sound. */
 export function ring(alerts: Alert[]) {
+  if (canChime())
+    claim(
+      alerts.map((alert) => `sound:${alert.key}`),
+      chime,
+    )
   claim(
     alerts.map((alert) => alert.key),
     (won) => {
-      chime()
       for (const alert of alerts) if (won.includes(alert.key)) show(alert)
     },
   )

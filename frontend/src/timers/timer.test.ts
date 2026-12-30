@@ -1,3 +1,4 @@
+import cases from './moved-to.fixtures.json'
 import { describe, expect, it } from 'vitest'
 import type { Task } from '@/api/tasks'
 import {
@@ -13,6 +14,7 @@ import {
   timerState,
   waitsForStatus,
   watchStatus,
+  movedTo,
 } from './timer'
 
 const NOW = Date.parse('2026-10-07T08:00:00.000Z')
@@ -109,5 +111,11 @@ describe('status timer', () => {
   it('a time set later turns it back into a clock timer', () => {
     const timer = setDue(watchStatus(newTimer(NOW), { key: 'DEMO-1' }, 'In Review'), NOW + MIN)
     expect(timer).not.toHaveProperty('watch')
+  })
+})
+
+describe('movedTo', () => {
+  it.each(cases)('$name', ({ waited, task, moved }) => {
+    expect(movedTo(waited, (task as Task | null) ?? undefined)).toBe(moved)
   })
 })

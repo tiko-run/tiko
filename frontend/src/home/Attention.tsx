@@ -76,7 +76,7 @@ export function Attention({ block }: { block: Block }) {
           onShowAll={() => showAll('today')}
         />
       )}
-      <AllReminders first={first} open={all} onOpenChange={setAll} mark={mark} />
+      <AllReminders data={block.data} first={first} open={all} onOpenChange={setAll} mark={mark} />
     </div>
   )
 }

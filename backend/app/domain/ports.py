@@ -522,7 +522,7 @@ class ReminderRepo(Protocol):
         board: those that went off and those due before `until`."""
         ...
 
-    def waiting(self, person: Person, limit: int) -> list[WaitingReminder]:
+    def waiting(self, person: Person) -> list[WaitingReminder]:
         """Those of them that wait for a task to leave a status."""
         ...
 
