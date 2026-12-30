@@ -45,7 +45,7 @@ What the person changed in their widgets, by widget id. Empty until something is
 { "widgets": { "calendar": { "view": "month", "dueOnly": false, "hideDone": true, "off": [] } } }
 ```
 
-- Replaces the settings of the widgets named and leaves the others, in one transaction, so two tabs do not undo each other. `null` takes a widget's settings away.
+- Replaces the settings of the widgets named and leaves the others, in one transaction, so two tabs do not undo each other. `null` takes a widget's settings away. Answers with all the settings after the change.
 - The server does not read the settings. It checks the merged result: up to 50 widgets, 16 KB in all, ids `^[a-z][a-z0-9-]{0,39}$`, no NUL in strings. Otherwise 422.
 - Ids it does not know are kept: a browser with an older page must not erase them.
 - 401 without a session, 403 without a workspace. A guest of a public link has none.

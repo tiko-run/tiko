@@ -31,7 +31,7 @@ One tracker a request, so a slow one holds nobody else back.
 
 - `tasks` are the `Task` of cards, in full; up to 200. Tasks with a due date come first, the soonest first, so what is cut off is what has no date.
 - `more`: the tracker has tasks beyond these; "open" is then "at least". `more_dated`: some of them have a due date, or the tracker cannot say; "overdue" and "due this week" are then "at least" too.
-- `status` has the shape of a board's source status and its own values. A failing tracker answers 200 with `state: "error"` and the tasks last read, if any.
+- `status` has the shape of a board's source status and its own values; `note` is always null, as the notes are about cards. A failing tracker answers 200 with `state: "error"` and the tasks last read, if any.
 - 404 for a tracker that is not `ready`.
 - Asked again within half the refresh interval, it answers from memory: two tabs cost one request. The memory is kept by person, tracker and the stamp of their token, so a changed token starts from nothing. It is per API process.
 - Nothing is written to the task cache of boards.
