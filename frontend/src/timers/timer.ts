@@ -92,9 +92,10 @@ export function nextRepeat(dueAt: number, repeat: TimerRepeat, now: number) {
   return next.getTime()
 }
 
-export function snooze(data: TimerData, ms: number, now: number): TimerData {
+/** Goes off again at this moment; the set time stays, so a repeating timer keeps its series. */
+export function snooze(data: TimerData, at: number): TimerData {
   const { done: _done, ...rest } = data
-  return { ...rest, snoozedUntil: iso(now + ms) }
+  return { ...rest, snoozedUntil: iso(at) }
 }
 
 /** Done: a repeating timer moves on to its next time, any other one stops. */

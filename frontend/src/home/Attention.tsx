@@ -1,19 +1,25 @@
-import { AlarmClock, BellRing } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
-import type { MyReminder } from '@/api/reminders'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { boardHref, goTo } from '@/lib/navigation'
-import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useNow } from '@/timers/clock'
-import { formatClock } from '@/timers/time'
-import { reminderTitle, shownAt, type Shown } from './reminders'
+import { AllReminders } from './AllReminders'
+import { ReminderRow } from './ReminderRow'
+import { shownAt, type Shown } from './reminders'
 import type { Block } from './useAttention'
+import { useMarkReminders, type MarkReminders } from './useMarkReminders'
 
 /** What the person asked to be reminded of, from every board. */
 export function Attention({ block }: { block: Block }) {
   const now = useNow()
   const { fired, today } = shownAt(block.data, now)
+  const mark = useMarkReminders()
+  const [all, setAll] = useState(false)
+  // The list starts with what was asked for.
+  const [first, setFirst] = useState<'fired' | 'today'>('fired')
+  const showAll = (part: typeof first) => {
+    setFirst(part)
+    setAll(true)
+  }
   const box = useRef<HTMLDivElement>(null)
   const tallest = useRef({ width: 0, height: 0 })
 
@@ -54,6 +60,8 @@ export function Attention({ block }: { block: Block }) {
           shown={fired}
           more={(n) => `${n} more went off`}
           empty="Nothing left here."
+          mark={mark}
+          onShowAll={() => showAll('fired')}
           went
         />
       )}
@@ -64,8 +72,11 @@ export function Attention({ block }: { block: Block }) {
           shown={today}
           more={(n) => `${n} more today`}
           empty="Nothing else today."
+          mark={mark}
+          onShowAll={() => showAll('today')}
         />
       )}
+      <AllReminders first={first} open={all} onOpenChange={setAll} mark={mark} />
     </div>
   )
 }
@@ -76,11 +87,13 @@ type GroupProps = {
   shown: Shown
   more: (count: number) => string
   empty: string
+  mark: MarkReminders
+  onShowAll: () => void
   /** These went off already. */
   went?: boolean
 }
 
-function Group({ title, count, shown, more, empty, went = false }: GroupProps) {
+function Group({ title, count, shown, more, empty, mark, onShowAll, went = false }: GroupProps) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-2">
       <h2 className="flex min-h-8 items-center gap-2 text-title font-semibold">
@@ -95,48 +108,23 @@ function Group({ title, count, shown, more, empty, went = false }: GroupProps) {
         )}
         <ul>
           {shown.rows.map((reminder) => (
-            <Row key={`${reminder.board.id}:${reminder.id}`} reminder={reminder} went={went} />
+            <ReminderRow
+              key={`${reminder.board.id}:${reminder.id}`}
+              reminder={reminder}
+              went={went}
+              mark={mark}
+            />
           ))}
         </ul>
         {shown.more > 0 && (
-          <p className="text-muted-foreground px-2 py-1.5 text-caption tabular-nums">
+          <div className="text-muted-foreground flex items-center justify-between gap-2 pl-2 text-caption tabular-nums">
             {more(shown.more)}
-          </p>
+            <Button size="sm" variant="ghost" onClick={onShowAll}>
+              Show all
+            </Button>
+          </div>
         )}
       </div>
     </section>
-  )
-}
-
-function Row({ reminder, went }: { reminder: MyReminder; went: boolean }) {
-  const { board, id, at } = reminder
-  const open = (event: MouseEvent) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-    event.preventDefault()
-    goTo(board.id, { element: id })
-  }
-  const Icon = went ? BellRing : AlarmClock
-  return (
-    <li>
-      <Button asChild variant="row" size="row" className="py-1.5">
-        <a href={boardHref(board.id, id)} onClick={open}>
-          <span
-            className="timer-cube flex size-6 shrink-0 items-center justify-center rounded-md"
-            data-state={went ? 'fired' : 'running'}
-          >
-            <Icon className="size-3.5" strokeWidth={2} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-body font-medium">{reminderTitle(reminder)}</span>
-            <span className="text-muted-foreground flex text-caption tabular-nums">
-              <span className="truncate">{board.name}</span>
-              <span className="shrink-0 whitespace-pre">
-                {` · ${went ? relativeTime(at) : formatClock(Date.parse(at))}`}
-              </span>
-            </span>
-          </span>
-        </a>
-      </Button>
-    </li>
   )
 }

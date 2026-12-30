@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { MyReminder, MyReminders } from '@/api/reminders'
 import { Home } from './Home'
-import { readBeforeHome, reminderTitle, shownAt } from './reminders'
+import { toastUndo } from '@/lib/toast'
+import { byBoard, markOf, readBeforeHome, reminderTitle, shownAt } from './reminders'
+
+vi.mock('@/lib/toast', async (original) => ({ ...(await original<object>()), toastUndo: vi.fn() }))
 
 const NOW = new Date(2026, 11, 30, 12, 0).getTime()
 const MINUTE = 60_000
@@ -45,18 +48,29 @@ const board = {
   public: false,
 }
 
-let answer: () => Promise<Response>
+let answer: (path: string) => Promise<Response>
+let marked: { path: string; changes: { id: string; expect: object; to: object }[] }[] = []
+let skipped: Record<string, string> = {}
 const asked: string[] = []
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true })
   asked.length = 0
+  marked = []
+  skipped = {}
+  vi.mocked(toastUndo).mockClear()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (path: string) => {
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        const { changes } = JSON.parse(String(init.body)) as (typeof marked)[number]
+        marked.push({ path, changes })
+        const changed = changes.map((c) => c.id).filter((id) => !(id in skipped))
+        return Response.json({ changed, skipped })
+      }
       if (path.startsWith('/api/me/reminders')) {
         asked.push(path)
-        return answer()
+        return answer(path)
       }
       if (path === '/api/folders') return Response.json({ folders: [] })
       if (path === '/api/trash') return Response.json({ boards: [] })
@@ -176,4 +190,98 @@ test('leaving a board names it, and does not wait for a slow answer', async () =
   await vi.advanceTimersByTimeAsync(300)
   await left
   expect(asked[0]).toContain('left=b1')
+})
+
+test('Done takes the row away at once, and Undo asks for the way back', async () => {
+  answer = async () => Response.json(list([reminder('ask', -5), reminder('other', -9)]))
+  renderHome()
+  const done = await screen.findByRole('button', { name: 'Done: ask' })
+  done.focus()
+  answer = async () => Response.json(list([reminder('other', -9)]))
+  fireEvent.click(done)
+  await waitFor(() => expect(screen.queryByRole('link', { name: /ask/ })).toBeNull())
+  // The keyboard goes on from the next one.
+  expect(screen.getByRole('button', { name: 'Done: other' })).toHaveFocus()
+  const was = { due_at: reminder('ask', -5).at, snoozed_until: null, done: false }
+  await waitFor(() => expect(toastUndo).toHaveBeenCalledWith('"ask" is done', expect.anything()))
+  expect(marked).toEqual([
+    {
+      path: '/api/boards/b1/reminders',
+      changes: [{ id: 'ask', expect: was, to: { ...was, done: true } }],
+    },
+  ])
+  await act(async () => vi.mocked(toastUndo).mock.calls[0][1]())
+  expect(marked[1].changes).toEqual([{ id: 'ask', expect: { ...was, done: true }, to: was }])
+})
+
+test('Later puts it off to the moment picked', async () => {
+  answer = async () => Response.json(list([reminder('ask', -5)]))
+  renderHome()
+  fireEvent.click(await screen.findByRole('button', { name: 'Later…' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Tomorrow morning/ }))
+  await waitFor(() => expect(marked).toHaveLength(1))
+  expect(marked[0].changes[0].to).toEqual({
+    due_at: reminder('ask', -5).at,
+    snoozed_until: new Date(2026, 11, 31, 10).toISOString(),
+    done: false,
+  })
+})
+
+test('one somebody changed meanwhile is not called done', async () => {
+  answer = async () => Response.json(list([reminder('ask', -5)]))
+  skipped = { ask: 'changed' }
+  renderHome()
+  fireEvent.click(await screen.findByRole('button', { name: 'Done: ask' }))
+  // What is true now comes with the next read.
+  await waitFor(() => expect(asked.length).toBeGreaterThan(1))
+  expect(toastUndo).not.toHaveBeenCalled()
+})
+
+test('Show all lists them by board, folds the old ones and finishes a board at once', async () => {
+  const week = 7 * 24 * 60
+  const retro = { board: { id: 'b2', name: 'Retro' } }
+  const fired = [
+    reminder('a', -5),
+    reminder('b', -6, retro),
+    reminder('c', -7),
+    reminder('d', -8),
+    reminder('ancient', -week - 60),
+  ]
+  answer = async () => Response.json(list(fired, [reminder('soon', 60)]))
+  renderHome()
+  const group = await screen.findByRole('region', { name: 'Needs attention' })
+  fireEvent.click(within(group).getByRole('button', { name: 'Show all' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Reminders' }))
+  await dialog.findByRole('heading', { name: 'Retro' })
+  expect(asked.at(-1)).toContain('limit=500')
+  expect(dialog.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'Team board',
+    'Retro',
+    'Later today',
+  ])
+  expect(dialog.queryByRole('link', { name: /ancient/ })).toBeNull()
+  fireEvent.click(dialog.getByRole('button', { name: '1 older than a week' }))
+  expect(dialog.getByRole('link', { name: /ancient/ })).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: 'Done all 4 on Team board' }))
+  await waitFor(() => expect(marked).toHaveLength(1))
+  expect(marked[0].changes.map((c) => c.id)).toEqual(['a', 'c', 'd', 'ancient'])
+  await waitFor(() => expect(toastUndo).toHaveBeenCalledWith('4 reminders done', expect.anything()))
+})
+
+test('a repeating one moves on to its next time, a snooze keeps the set time', () => {
+  const daily = reminder('daily', -60, { repeat: 'daily' })
+  expect(markOf(daily, 'done', NOW).to).toEqual({
+    due_at: new Date(NOW + 23 * 60 * MINUTE).toISOString(),
+    snoozed_until: null,
+    done: false,
+  })
+  const later = markOf(daily, NOW + MINUTE, NOW).to
+  expect(later.due_at).toBe(daily.due_at)
+})
+
+test('boards stand by their latest one', () => {
+  const on = (id: string, minutes: number) =>
+    reminder(id + minutes, minutes, { board: { id, name: id } })
+  const groups = byBoard([on('x', -50), on('y', -2), on('x', -1), on('z', -9)], NOW)
+  expect(groups.map((g) => g.board.id)).toEqual(['x', 'y', 'z'])
 })

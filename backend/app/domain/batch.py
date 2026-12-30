@@ -390,6 +390,27 @@ class GanttCall(BaseModel):
     context: gantt_steps.Context
 
 
+class ReminderState(BaseModel):
+    """What finishing or putting off a reminder changes. Every field is given, null included."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    due_at: AwareDatetime | None
+    snoozed_until: AwareDatetime | None
+    done: bool
+
+
+class ReminderMark(BaseModel):
+    """A reminder dealt with away from its board (spec 074): takes `to` only while it is as the
+    person saw it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=100)
+    expect: ReminderState
+    to: ReminderState
+
+
 class Batch(BaseModel):
     """What one API call asks of a board; ids of new elements are set before it is planned."""
 
@@ -415,6 +436,7 @@ class Batch(BaseModel):
     gantt: GanttCall | None = None
     # Rows from one Gantt to another (spec 067).
     move: GanttMove | None = None
+    marks: list[ReminderMark] = []
 
 
 class Applied(BaseModel):
@@ -427,11 +449,33 @@ class Applied(BaseModel):
     planned: dict[str, Any] | None = None
     gantt: gantt_steps.Result | None = None
     move: MoveResult | None = None
+    # Reminders that took their mark, and why the others did not.
+    marked: list[str] = []
+    skipped: dict[str, Literal["gone", "changed"]] = {}
 
 
 def iso(moment: datetime) -> str:
     """A moment as the web app writes one: UTC with milliseconds and Z."""
     return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+_Moments = tuple[str | None, str | None, bool]
+
+
+def _moments(state: ReminderState) -> _Moments:
+    # In the web app's milliseconds: two ways to write one moment compare equal.
+    due, snoozed = (iso(m) if m else None for m in (state.due_at, state.snoozed_until))
+    return due, snoozed, state.done
+
+
+def _reminder_state(data: dict[str, Any]) -> _Moments:
+    return _moments(
+        ReminderState(
+            due_at=data.get("dueAt"),
+            snoozed_until=data.get("snoozedUntil"),
+            done=bool(data.get("done")),
+        )
+    )
 
 
 def _natural(key: str) -> tuple[tuple[int, int | str], ...]:
@@ -780,6 +824,31 @@ class _Plan:
             fresh[key] = value
         return {**node, "data": _styled(data, fresh)}
 
+    def mark(self) -> None:
+        for mark in self.batch.marks:
+            node = self.nodes.get(mark.id)
+            if node is None or node["type"] != "timer":
+                self.applied.skipped[mark.id] = "gone"
+                continue
+            now = _reminder_state(node["data"])
+            wanted = _moments(mark.to)
+            if now == _moments(mark.expect):
+                data = {
+                    k: v
+                    for k, v in node["data"].items()
+                    if k not in ("dueAt", "snoozedUntil", "done")
+                }
+                due, snoozed, done = wanted
+                data |= {"dueAt": due} if due else {}
+                data |= {"snoozedUntil": snoozed} if snoozed else {}
+                data |= {"done": True} if done else {}
+                self.nodes[mark.id] = {**node, "data": data}
+            elif now != wanted:
+                self.applied.skipped[mark.id] = "changed"
+                continue
+            # Already as wanted: the same click from another tab.
+            self.applied.marked.append(mark.id)
+
     def _retime(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
         wanted = given & {"note", "at", "repeat", "done"}
         if not wanted:
@@ -1068,5 +1137,6 @@ def plan(
     work.arrange()
     work.gantt()
     work.move()
+    work.mark()
     work.check()
     return work.nodes, work.edges, work.applied

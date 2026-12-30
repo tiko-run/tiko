@@ -29,6 +29,7 @@ Click the cube to note what you are waiting for and set when it goes off:
 
 - **While tiko is open:** a browser notification and a chime.
 - **While the board was closed:** reminders that went off are listed when you open it.
+- **Put it off:** **+10 min**, **+1 hour**, or **Later…** for this evening, tomorrow morning, next week, or a day and time you pick. A repeating reminder is silent until then; **Done** moves it to its next usual time.
 - **On [Home](../home/#needs-attention):** the reminders you set, from every board, are listed there.
 - **Every reminder on the board** is listed under the button left of the sync indicator.
 

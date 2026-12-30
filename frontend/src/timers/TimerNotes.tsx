@@ -1,7 +1,8 @@
 import { BellRing, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SnoozeButtons } from './SnoozeButtons'
 import { formatClock } from './time'
-import { describeWatch, SNOOZES } from './timer'
+import { describeWatch } from './timer'
 import type { FiredTimer } from './useTimers'
 
 const SHOWN = 3
@@ -12,7 +13,7 @@ type Props = {
   onDismissMissed: () => void
   onOpen: (id: string) => void
   onDone: (id: string) => void
-  onSnooze: (id: string, ms: number) => void
+  onSnooze: (id: string, at: number) => void
 }
 
 /** Notes at the top right for timers that went off, until each is done or snoozed. */
@@ -67,11 +68,7 @@ export function TimerNotes({ fired, missed, onDismissMissed, onOpen, onDone, onS
             <Button size="xs" onClick={() => onDone(timer.id)}>
               Done
             </Button>
-            {SNOOZES.map(({ label, ms }) => (
-              <Button key={label} size="xs" variant="ghost" onClick={() => onSnooze(timer.id, ms)}>
-                {label}
-              </Button>
-            ))}
+            <SnoozeButtons onSnooze={(at) => onSnooze(timer.id, at)} />
           </div>
         </div>
       ))}

@@ -12,13 +12,13 @@
 
 ## Slice 2: reminders-actions
 
-- [ ] T010 `PATCH` with `expect` and `set`
-- [ ] T011 Done, Later…, Undo in the block
-- [ ] T012 "Show all" with "Done all"
-- [ ] T013 "Later…" on the board; API and MCP texts
+- [x] T010 `PATCH` with `expect` and `set`
+- [x] T011 Done, Later…, Undo in the block
+- [x] T012 "Show all" with "Done all"
+- [x] T013 "Later…" on the board
 
 ## Slice 3: reminders-everywhere
 
 - [ ] T020 One alert per browser, notes from other boards
 - [ ] T021 Status reminders of closed boards
-- [ ] T022 Browser test with several tabs
+- [ ] T022 Browser test with several tabs; the reminder texts of the API and MCP

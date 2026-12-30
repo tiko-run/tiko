@@ -234,3 +234,95 @@ def test_the_reminders_of_a_removed_person_go_to_the_owner(world):
         eventually(lambda: fired(world, "carl", board_id, left=board_id) == ["left-behind"])
     assert world.clients["admin"].delete(f"/api/people/{world.ids['carl']}").is_success
     assert fired(world, "ann", board_id) == ["left-behind"]
+
+
+def state(due: str | None, snoozed: str | None = None, done: bool = False) -> dict:
+    return {"due_at": due, "snoozed_until": snoozed, "done": done}
+
+
+def mark(world, who: str, board_id: str, *changes: tuple[str, dict, dict]):
+    body = {"changes": [{"id": i, "expect": was, "to": to} for i, was, to in changes]}
+    return world.clients[who].patch(f"/api/boards/{board_id}/reminders", json=body)
+
+
+@pytest.mark.parametrize("opened", [False, True])
+def test_done_and_undo_from_home_reach_the_board(world, opened):
+    board_id = board(world, nodes=[timer("t")])
+    was = state(next(r for r in mine(world, "ann")["fired"] if r["board"]["id"] == board_id)["at"])
+    done = {**was, "done": True}
+
+    def scenario(seen):
+        answer = mark(world, "ann", board_id, ("t", was, done))
+        assert answer.json() == {"changed": ["t"], "skipped": {}}
+        assert fired(world, "ann", board_id) == []
+        seen(True)
+        assert mark(world, "ann", board_id, ("t", done, was)).json()["changed"] == ["t"]
+        assert fired(world, "ann", board_id) == ["t"]
+        seen(False)
+
+    if opened:
+        with world.tab("ann", board_id) as tab:
+
+            def on_the_tab(value: bool) -> None:
+                tab.sync()
+                assert bool(tab.live.read()[0]["t"]["data"].get("done")) is value
+
+            scenario(on_the_tab)
+    else:
+        scenario(lambda value: None)
+
+
+def test_what_somebody_changed_meanwhile_stays(world):
+    board_id = board(world, nodes=[timer("moved"), timer("fine")])
+    listed = {r["id"]: r for r in mine(world, "ann")["fired"] if r["board"]["id"] == board_id}
+    seen = {name: state(listed[name]["due_at"]) for name in listed}
+    tomorrow = (NOW + timedelta(days=1)).isoformat()
+    put_off = {**seen["moved"], "snoozed_until": tomorrow}
+    assert mark(world, "ann", board_id, ("moved", seen["moved"], put_off)).is_success
+
+    def version() -> int:
+        return world.clients["ann"].get(f"/api/boards/{board_id}").json()["version"]
+
+    before = version()
+    late = [("moved", seen["moved"], {**seen["moved"], "done": True}), ("x", *[seen["fine"]] * 2)]
+    answer = mark(world, "ann", board_id, *late).json()
+    assert answer == {"changed": [], "skipped": {"moved": "changed", "x": "gone"}}
+    assert version() == before
+    # The others of the same call are done.
+    both = [late[0], ("fine", seen["fine"], {**seen["fine"], "done": True})]
+    assert mark(world, "ann", board_id, *both).json()["changed"] == ["fine"]
+
+
+def test_a_repeating_reminder_moves_on_once(world):
+    board_id = board(world, nodes=[timer("daily", repeat="daily")])
+    listed = next(r for r in mine(world, "ann")["fired"] if r["board"]["id"] == board_id)
+    was = state(listed["due_at"])
+    to = state((datetime.fromisoformat(listed["due_at"]) + timedelta(days=1)).isoformat())
+    for _ in range(2):
+        assert mark(world, "ann", board_id, ("daily", was, to)).json()["changed"] == ["daily"]
+    node = world.clients["ann"].get(f"/api/boards/{board_id}").json()["doc"]["nodes"][0]
+    due = datetime.fromisoformat(node["data"]["dueAt"])
+    assert abs(due - NOW - timedelta(days=1, minutes=-5)) < timedelta(milliseconds=2)
+    assert node["data"]["repeat"] == "daily" and not node["data"].get("done")
+
+
+def test_only_who_may_edit_the_board_marks_its_reminders(world):
+    board_id = board(world, nodes=[timer("t")])
+    was = state((NOW - timedelta(minutes=5)).isoformat())
+    wanted = ("t", was, {**was, "done": True})
+    assert mark(world, "bob", board_id, wanted).status_code == 404
+    share(world, board_id, "bob", "viewer")
+    assert mark(world, "bob", board_id, wanted).status_code == 403
+    share(world, board_id, "bob", "editor")
+    assert world.clients["ann"].delete(f"/api/boards/{board_id}").status_code == 204
+    assert mark(world, "ann", board_id, wanted).status_code == 404
+
+
+def test_undo_is_not_stopped_by_the_limit_of_waiting_reminders(world):
+    board_id = board(world, nodes=[timer(f"t{i}", 60) for i in range(60)])
+    due = state((NOW + timedelta(minutes=60)).isoformat())
+    done = {**due, "done": True}
+    every = [f"t{i}" for i in range(60)]
+    assert mark(world, "ann", board_id, *[(i, due, done) for i in every]).is_success
+    back = mark(world, "ann", board_id, *[(i, done, due) for i in every])
+    assert len(back.json()["changed"]) == 60

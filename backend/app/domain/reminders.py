@@ -1,11 +1,12 @@
 """A person's own reminders on every board they can edit (spec 074)."""
 
 from datetime import UTC, datetime
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 from pydantic import AwareDatetime, BaseModel
 
 from app.domain.accounts import Person
+from app.domain.batch import Batch, ReminderMark
 from app.domain.boards import BoardDoc, TimerNode, TimerWatch
 from app.domain.members import role_on
 from app.domain.ports import LiveBoards, MemberRepo, ReminderRepo
@@ -47,6 +48,12 @@ class MyReminder(BaseModel):
     repeat: str | None
     watch: TimerWatch | None
     holder: ReminderHolder | None
+
+
+class MarkedReminders(BaseModel):
+    changed: list[str]
+    # Left as they are: deleted meanwhile, or changed by somebody.
+    skipped: dict[str, Literal["gone", "changed"]]
 
 
 class MyReminders(BaseModel):
@@ -93,6 +100,10 @@ class Reminders:
         self._repo = repo
         self._members = members
         self._live = live
+
+    def mark(self, person: Person, board_id: str, marks: list[ReminderMark]) -> MarkedReminders:
+        applied = self._live.apply(board_id, Batch(marks=marks, by=person.id))
+        return MarkedReminders(changed=applied.marked, skipped=applied.skipped)
 
     def mine(
         self, person: Person, until: datetime, limit: int, left: str | None = None

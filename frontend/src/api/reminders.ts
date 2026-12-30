@@ -27,10 +27,27 @@ const remindersSchema = z.object({
 export type MyReminders = z.infer<typeof remindersSchema>
 
 /** The person's own reminders on every board they can edit. `left`: the board they come from. */
-export function listReminders(left?: string) {
+export function listReminders({ left, limit }: { left?: string; limit?: number } = {}) {
   const midnight = new Date()
   midnight.setHours(24, 0, 0, 0)
   const params = new URLSearchParams({ until: midnight.toISOString() })
   if (left) params.set('left', left)
+  if (limit) params.set('limit', String(limit))
   return fetchJson(`/api/me/reminders?${params}`, remindersSchema)
+}
+
+export type ReminderState = { due_at: string | null; snoozed_until: string | null; done: boolean }
+/** A reminder takes `to` only while it still is as `expect` says. */
+export type ReminderMark = { id: string; expect: ReminderState; to: ReminderState }
+
+const markedSchema = z.object({
+  changed: z.array(z.string()),
+  skipped: z.record(z.string(), z.enum(['gone', 'changed'])),
+})
+
+export function markReminders(board: string, changes: ReminderMark[]) {
+  return fetchJson(`/api/boards/${board}/reminders`, markedSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ changes }),
+  })
 }

@@ -24,7 +24,7 @@ export function BoardTimers({ nodes, tasks, onOpen, onChange, children }: Props)
   const { timers, fired, missed, dismissMissed } = useTimers(nodes, { tasks, onOpen, onChange })
   const panelOpen = useTimerPanelOpen()
   const onDone = (id: string) => onChange(id, (data) => finish(data, Date.now()))
-  const onSnooze = (id: string, ms: number) => onChange(id, (data) => snooze(data, ms, Date.now()))
+  const onSnooze = (id: string, at: number) => onChange(id, (data) => snooze(data, at))
 
   return (
     <>
