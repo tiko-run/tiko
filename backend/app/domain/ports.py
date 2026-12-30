@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
@@ -105,6 +105,25 @@ class KnowsPrefixes(Protocol):
 
     def key_for(self, identifier: str) -> str:
         """The key a bare identifier like `ENG-12` has in this tracker."""
+        ...
+
+
+class NamedField(Protocol):
+    id: str
+    name: str
+
+
+class JiraChoices(Protocol):
+    """The lists of the Jira site an admin picks from in Settings → Jira."""
+
+    source_id: str
+
+    def date_fields(self) -> Sequence[NamedField]:
+        """The site's date fields, for the start date."""
+        ...
+
+    def link_types(self) -> list[tuple[str, str]]:
+        """Each link type twice, as (group id, Jira's words) per direction."""
         ...
 
 
@@ -547,7 +566,7 @@ class PlanningViewRepo(Protocol):
         ...
 
 
-class DemoTasks(Protocol):
+class DemoTasks(TaskProvider, Protocol):
     def set_status(self, key: str, status: str) -> Task: ...
 
 

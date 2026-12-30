@@ -1158,6 +1158,7 @@ dev = [
     { name = "httpx" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "typing-extensions" },
 ]
 
 [package.metadata]
@@ -1183,6 +1184,7 @@ dev = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.7" },
+    { name = "typing-extensions", specifier = ">=4.16.0" },
 ]
 
 [[package]]

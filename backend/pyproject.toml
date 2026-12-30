@@ -25,6 +25,7 @@ dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
+    "typing-extensions>=4.16.0",
 ]
 
 [tool.uv]
@@ -38,5 +39,5 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "app"]
 pythonpath = ["."]

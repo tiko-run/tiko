@@ -7,6 +7,7 @@ import httpx
 
 _UNDER = re.compile(r"^(parent|cf\[(\d+)\]) in \(([^)]*)\)")
 _KEYS = re.compile(r"^key in \(([^)]*)\)")
+_WORDS = re.compile(r'^summary ~ "([^"]*)"')
 
 
 def asked_keys(jql: str) -> list[str] | None:
@@ -15,11 +16,13 @@ def asked_keys(jql: str) -> list[str] | None:
 
 
 def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
-    """`key in (…)` matches those keys, `parent in (…)` and `cf[N] in (…)` by that field; any
-    other query matches all."""
+    """`key in (…)` matches those keys, `parent in (…)` and `cf[N] in (…)` by that field,
+    `summary ~ "…"` the title; any other query matches all."""
     keys_asked = asked_keys(jql)
     if keys_asked is not None:
         return [issues[k] for k in keys_asked if k in issues]
+    if words := _WORDS.match(jql):
+        return [i for i in issues.values() if words.group(1) in i["fields"]["summary"]]
     match = _UNDER.match(jql)
     if not match:
         return list(issues.values())
@@ -33,6 +36,11 @@ def filtered(jql: str, issues: dict[str, dict]) -> list[dict]:
         return value in keys
 
     return [found for found in issues.values() if holds(found)]
+
+
+def asked(issues: list[dict], fields: list[str]) -> list[dict]:
+    """The issues with only the fields a request names, as Jira answers."""
+    return [i | {"fields": {k: v for k, v in i["fields"].items() if k in fields}} for i in issues]
 
 
 # Obviously fake, assembled so secret scanners do not flag it.
@@ -130,13 +138,14 @@ class FakeJira:
         if "/issue/" in path:
             key = path.rsplit("/", 1)[1]
             if key in issues:
-                return httpx.Response(200, json=issues[key])
+                fields = request.url.params["fields"].split(",")
+                return httpx.Response(200, json=asked([issues[key]], fields)[0])
             return httpx.Response(404, json={"errorMessages": ["Issue does not exist"]})
         if path.endswith("/search"):
             body = json.loads(request.content)
             jql = body["jql"]
             if not jql.startswith("key in ("):
-                return self._query(jql, body.get("maxResults", 50), issues)
+                return self._query(jql, body, issues)
             keys = [k.strip() for k in jql[jql.index("(") + 1 : jql.index(")")].split(",")]
             missing = [k for k in keys if k not in issues]
             if not isinstance(body.get("validateQuery", True), bool):
@@ -147,11 +156,12 @@ class FakeJira:
                 ]
                 return httpx.Response(400, json={"errorMessages": errors})
             found = [issues[k] for k in keys if k in issues]
-            return httpx.Response(200, json={"issues": found, "total": len(found)})
+            answer = {"issues": asked(found, body["fields"]), "total": len(found)}
+            return httpx.Response(200, json=answer)
         return httpx.Response(404)
 
-    def _query(self, jql: str, limit: int, issues: dict[str, dict]) -> httpx.Response:
-        """Free JQL: "bad" in the query is a syntax error, anything else matches every issue."""
+    def _query(self, jql: str, body: dict, issues: dict[str, dict]) -> httpx.Response:
+        """Free JQL: "bad" in the query is a syntax error; `filtered` says what matches."""
         if "bad" in jql:
             return httpx.Response(400, json={"errorMessages": ["Error in the JQL Query"]})
         missing = [k for k in asked_keys(jql) or [] if k not in issues]
@@ -159,4 +169,5 @@ class FakeJira:
             error = f"An issue with key '{missing[0]}' does not exist for field 'key'."
             return httpx.Response(400, json={"errorMessages": [error]})
         found = filtered(jql, issues)
-        return httpx.Response(200, json={"issues": found[:limit], "total": len(found)})
+        page = asked(found[: body.get("maxResults", 50)], body["fields"])
+        return httpx.Response(200, json={"issues": page, "total": len(found)})

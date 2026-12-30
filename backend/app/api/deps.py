@@ -149,7 +149,7 @@ def query_provider(request: Request, source: str | None = None) -> TaskProvider:
         return provider(request)
     found = SOURCES.get(source)
     readers = providers(request)
-    if found is None or found.search != "query" or source not in readers:
+    if found is None or found.search_by != "query" or source not in readers:
         raise ValidationFailed(f"source: {source} takes no query here")
     return readers[source]
 

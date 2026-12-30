@@ -5,7 +5,7 @@ import json
 
 import httpx
 
-from tests.jira_fake import TOKEN, FakeJira, filtered
+from tests.jira_fake import TOKEN, FakeJira, asked, filtered
 
 EMAIL = "alex.rivera@example.com"
 
@@ -15,7 +15,8 @@ def basic(email: str = EMAIL, token: str = TOKEN) -> str:
 
 
 class FakeJiraCloud(FakeJira):
-    """Jira Cloud: Basic auth, bulkfetch, serverInfo without auth, the old search gone."""
+    """Jira Cloud: Basic auth, bulkfetch, serverInfo without auth, the old search gone.
+    `tokens` holds the whole Authorization header of other people."""
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -31,11 +32,14 @@ class FakeJiraCloud(FakeJira):
             self.requests.append(request)
             return httpx.Response(200, json={"deploymentType": "Cloud", "version": "1001.0.0"})
         auth = request.headers.get("authorization", "")
-        if auth != basic():
+        if auth != basic() and auth not in self.tokens:
             self.requests.append(request)
             if self.fail:
                 return super().__call__(request)
             return httpx.Response(401, json={"errorMessages": ["unauthorized"]})
+        issues = self.issues
+        if auth in self.tokens:
+            issues = {k: v for k, v in issues.items() if k in self.tokens[auth]}
         if path.endswith("/search"):
             self.requests.append(request)
             return httpx.Response(410, json={"errorMessages": ["The API has been removed."]})
@@ -45,34 +49,37 @@ class FakeJiraCloud(FakeJira):
             return httpx.Response(200, json={"queries": queries})
         if path.endswith("/search/jql") and not self.fail:
             self.requests.append(request)
-            return self._search_jql(_body(request))
+            return self._search_jql(_body(request), issues)
         if path.endswith("/search/approximate-count") and not self.fail:
             self.requests.append(request)
-            count = len(self.issues) if self.estimate is None else self.estimate
+            count = len(issues) if self.estimate is None else self.estimate
             return httpx.Response(200, json={"count": count})
         if path.endswith("/issue/bulkfetch") and not self.fail:
             self.requests.append(request)
-            keys = _body(request)["issueIdsOrKeys"]
-            found = [self.issues[k] for k in keys if k in self.issues]
-            return httpx.Response(200, json={"issues": found, "issueErrors": []})
+            body = _body(request)
+            found = [issues[k] for k in body["issueIdsOrKeys"] if k in issues]
+            answer = {"issues": asked(found, body["fields"]), "issueErrors": []}
+            return httpx.Response(200, json=answer)
         # Everything else answers like Data Center; it checks a Bearer token, so pass one.
         bearer = request.headers.copy()
-        bearer["authorization"] = f"Bearer {TOKEN}"
+        bearer["authorization"] = f"Bearer {TOKEN if auth == basic() else auth}"
         return super().__call__(
             httpx.Request(request.method, request.url, headers=bearer, content=request.content)
         )
 
-    def _search_jql(self, body: dict) -> httpx.Response:
-        """Every issue matches; a query without a condition is refused, as Cloud does."""
+    def _search_jql(self, body: dict, issues: dict[str, dict]) -> httpx.Response:
+        """A query without a condition is refused, as Cloud does."""
         if body["jql"].lower().startswith("order by"):
             refused = ["Unbounded JQL queries are not allowed here."]
             return httpx.Response(400, json={"errorMessages": refused})
-        found = filtered(body["jql"], self.issues)
+        found = filtered(body["jql"], issues)
         # The token is just where the next page starts.
         start = int(body.get("nextPageToken") or 0)
         page = found[start : start + body["maxResults"]]
         if body.get("fields") == ["id"]:
             page = [{"id": str(n)} for n, _ in enumerate(page)]
+        else:
+            page = asked(page, body["fields"])
         answer: dict = {"issues": page, "isLast": start + len(page) >= len(found)}
         if not answer["isLast"]:
             answer["nextPageToken"] = str(start + len(page))

@@ -13,7 +13,6 @@ USER = "ann"
 PUBLIC_IP = "93.184.216.34"
 PRIVATE_IP = "192.168.1.20"
 ROOT = "/remote.php/dav/"
-PRINCIPAL = f"{ROOT}principals/users/{USER}/"
 HOME = f"{ROOT}calendars/{USER}/"
 DAV = "DAV:"
 CAL = "urn:ietf:params:xml:ns:caldav"
@@ -45,7 +44,12 @@ def _status(ok: bool = True) -> str:
 
 
 class FakeCalDav:
-    def __init__(self) -> None:
+    """One account of the server."""
+
+    def __init__(self, user: str = USER) -> None:
+        self.user = user
+        self.principal = f"{ROOT}principals/users/{user}/"
+        self.home = f"{ROOT}calendars/{user}/"
         self.lists: dict[str, FakeList] = {
             "personal": FakeList("Personal", items={"a1.ics": todo("task-1", "Buy milk")}),
             "work": FakeList("Work"),
@@ -76,7 +80,7 @@ class FakeCalDav:
         self.requests.append(request)
         if self.down:
             raise httpx.ConnectError("down")
-        expected = base64.b64encode(f"{USER}:{self.password}".encode()).decode()
+        expected = base64.b64encode(f"{self.user}:{self.password}".encode()).decode()
         if request.headers.get("authorization") != f"Basic {expected}":
             return httpx.Response(401)
         path = request.url.path
@@ -87,28 +91,28 @@ class FakeCalDav:
                 [
                     (
                         ROOT,
-                        f"<d:current-user-principal><d:href>{PRINCIPAL}</d:href>"
+                        f"<d:current-user-principal><d:href>{self.principal}</d:href>"
                         "</d:current-user-principal>",
                     )
                 ]
             )
-        if request.method == "PROPFIND" and path == PRINCIPAL:
+        if request.method == "PROPFIND" and path == self.principal:
             return self._ms(
                 [
                     (
-                        PRINCIPAL,
-                        f"<c:calendar-home-set><d:href>{HOME}</d:href>"
+                        self.principal,
+                        f"<c:calendar-home-set><d:href>{self.home}</d:href>"
                         "</c:calendar-home-set><d:displayname>Ann Example</d:displayname>",
                     )
                 ]
             )
-        if request.method == "PROPFIND" and path == HOME:
-            rows = [(HOME, "<d:resourcetype><d:collection/></d:resourcetype>")]
+        if request.method == "PROPFIND" and path == self.home:
+            rows = [(self.home, "<d:resourcetype><d:collection/></d:resourcetype>")]
             for list_id, item in self.lists.items():
                 comps = "".join(f'<c:comp name="{c}"/>' for c in item.components)
                 rows.append(
                     (
-                        f"{HOME}{list_id}/",
+                        f"{self.home}{list_id}/",
                         "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>"
                         f"<d:displayname>{item.name}</d:displayname>"
                         f"<c:supported-calendar-component-set>{comps}"
@@ -119,7 +123,7 @@ class FakeCalDav:
                 )
             return self._ms(rows)
         for list_id, item in self.lists.items():
-            base = f"{HOME}{list_id}/"
+            base = f"{self.home}{list_id}/"
             if path != base:
                 continue
             if request.method == "PROPFIND":

@@ -188,6 +188,7 @@ def create_app(
     updater: Updater | None = None,
     stats_sender: StatsSender | None = None,
     error_transport: type[Transport] | None = None,
+    clock: Callable[[], float] = time.time,
 ) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
@@ -489,12 +490,12 @@ def create_app(
     github_client = httpx.Client(
         timeout=httpx.Timeout(15.0, connect=5.0), transport=github_transport, follow_redirects=True
     )
-    app.state.github_readers = GitHubReaders(github_client, github_token or None)
+    app.state.github_readers = GitHubReaders(github_client, github_token or None, clock)
     # Linear sends no redirects; a key must never follow one to another host.
     linear_client = httpx.Client(
         timeout=httpx.Timeout(15.0, connect=5.0), transport=linear_transport
     )
-    app.state.linear_readers = LinearReaders(linear_client)
+    app.state.linear_readers = LinearReaders(linear_client, clock)
     # Who a token signs in as, asked before it is stored; by tracker.
     app.state.token_checks = {
         GITHUB: app.state.github_readers.login,
@@ -510,6 +511,7 @@ def create_app(
         httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), transport=caldav_transport),
         caldav_private == "allow",
         caldav_resolver or resolve_host,
+        clock,
     )
     if release_feed is None and settings.update_check:
         release_feed = GitHubReleaseFeed("tiko-run/tiko", httpx.Client(timeout=5.0))

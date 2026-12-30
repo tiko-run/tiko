@@ -24,6 +24,7 @@ import { MoreTools } from '@/canvas/MoreTools'
 import { StickerPicker } from '@/canvas/StickerPicker'
 import type { StickerChoice } from '@/canvas/stickers'
 import { SHAPES, shapePath, type ShapeKind } from '@/canvas/shapes'
+import { QUERY_SOURCES } from '@/sources/registry'
 import {
   errorMessage,
   hasRange,
@@ -221,7 +222,7 @@ export function AddCardForm({
             matchCount(count.data.total, count.data.estimated, count.data.more) ||
             `Query, up to ${MAX_REFS} tasks.`
           ) : (
-            `${source === 'linear' ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
+            `${source ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
           )}
         </p>
       )}
@@ -229,9 +230,7 @@ export function AddCardForm({
   )
 }
 
-type CardTab = 'keys' | 'linear' | 'caldav'
-
-/** The card form, with a tab for a Linear query and for CalDAV lists once the person has connected them. */
+/** The card form, with a tab for each connected tracker that has a query of its own and for CalDAV lists. */
 export function CardSources({
   onAdd,
   onDone,
@@ -243,11 +242,13 @@ export function CardSources({
 }) {
   const caldav = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
   const tracker = useQuery({ queryKey: ['tracker'], queryFn: getTracker })
-  const [tab, setTab] = useState<CardTab>('keys')
-  const tabs: [CardTab, string][] = [
+  const [tab, setTab] = useState('keys')
+  const queries = QUERY_SOURCES.filter(({ id }) => tracker.data?.tokens[id] === 'set')
+  const query = queries.find(({ id }) => id === tab)
+  const tabs = [
     ['keys', 'Keys and queries'],
-    ...(tracker.data?.tokens.linear === 'set' ? [['linear', 'Linear'] as [CardTab, string]] : []),
-    ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV'] as [CardTab, string]] : []),
+    ...queries.map(({ id, name }) => [id, name]),
+    ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV']] : []),
   ]
   if (tabs.length === 1) return <AddCardForm onAdd={onAdd} onDone={onDone} listBelow={listBelow} />
   const picker = (
@@ -256,7 +257,7 @@ export function CardSources({
       variant="outline"
       size="sm"
       value={tab}
-      onValueChange={(value) => value && setTab(value as CardTab)}
+      onValueChange={(value) => value && setTab(value)}
       aria-label="Add cards from"
     >
       {tabs.map(([value, label]) => (
@@ -269,13 +270,13 @@ export function CardSources({
   const form =
     tab === 'caldav' ? (
       <CalDavPicker onAdd={onAdd} onDone={onDone} />
-    ) : tab === 'linear' ? (
+    ) : query ? (
       <AddCardForm
-        key="linear"
+        key={query.id}
         onAdd={onAdd}
         onDone={onDone}
-        source="linear"
-        placeholder="team = ENG AND cycle in openSprints()"
+        source={query.id}
+        placeholder={query.example}
         listBelow={listBelow}
       />
     ) : (

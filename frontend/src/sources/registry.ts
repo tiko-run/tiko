@@ -38,6 +38,9 @@ type Source = {
   /** What the prefix of a bare key like `ENG-12` names in it, said in the prefix dialog. */
   prefixNoun?: string
   token?: TokenForm
+  /** How many tasks are found at once, as the tracker's support sheet says; `example` is the
+   *  hint in the query field of its own tab. */
+  search: { by: 'query'; example?: string } | { by: 'titles' } | null
 }
 
 const GITHUB_REPO = '[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+'
@@ -45,7 +48,7 @@ const LINEAR_ID = '[A-Za-z][A-Za-z0-9_]*-[1-9]\\d*'
 
 /** The trackers tiko reads tasks from, as the web app names and marks them. */
 const SOURCES: Record<string, Source> = {
-  jira: { name: 'Jira', mark: jiraMark, prefixNoun: 'a project' },
+  jira: { name: 'Jira', mark: jiraMark, prefixNoun: 'a project', search: { by: 'query' } },
   github: {
     name: 'GitHub',
     mark: githubMark,
@@ -64,12 +67,14 @@ const SOURCES: Record<string, Source> = {
       guide: 'https://docs.tiko.run/github-issues/#your-own-token',
       guideLabel: 'Which token to create',
     },
+    search: null,
   },
   caldav: {
     name: 'CalDAV',
     // By its list: a CalDAV id is long and means nothing to people.
     shortKey: (_key, listName) => listName || 'Task',
     credential: 'account',
+    search: { by: 'titles' },
   },
   linear: {
     name: 'Linear',
@@ -91,8 +96,9 @@ const SOURCES: Record<string, Source> = {
       guide: 'https://docs.tiko.run/linear/#your-api-key',
       guideLabel: 'How to create a key',
     },
+    search: { by: 'query', example: 'team = ENG AND cycle in openSprints()' },
   },
-  demo: { name: 'the demo tracker' },
+  demo: { name: 'the demo tracker', search: { by: 'query' } },
 }
 
 export function sourceName(id: string) {
@@ -148,4 +154,14 @@ export const OWN_LINK_PATTERNS = Object.values(SOURCES).flatMap((s) =>
 /** The trackers a person connects with one token of their own, in the order Connections lists them. */
 export const TOKEN_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
   s.token ? [{ id, name: s.name, ...s.token }] : [],
+)
+
+/** Trackers with a query tab of their own in the card tool; the instance's tracker is asked in the first tab. */
+export const QUERY_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
+  s.token && s.search?.by === 'query' ? [{ id, name: s.name, example: s.search.example }] : [],
+)
+
+/** Trackers that take a bare key like `ENG-12` on any instance, next to the instance's own. */
+export const PREFIX_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
+  s.token && s.prefixNoun ? [id] : [],
 )

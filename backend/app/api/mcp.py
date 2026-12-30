@@ -251,7 +251,7 @@ def create(app: FastAPI) -> TikoMCP:
     def search_tasks(
         ctx: Context,
         source: Annotated[
-            Literal[tuple(s.id for s in SOURCES.values() if s.search)],
+            Literal[tuple(s.id for s in SOURCES.values() if s.search_by)],
             Field(
                 description="The tracker: jira and linear take JQL (linear also a saved view"
                 " link), caldav words of the title."

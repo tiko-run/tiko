@@ -1,6 +1,7 @@
 import type { APIRoute, GetStaticPaths } from 'astro'
 import { getCollection, type CollectionEntry } from 'astro:content'
 import { byNewest } from '../lib/releases.mjs'
+import { markdown as trackerTable } from '../lib/trackers'
 
 type Props = { entry: CollectionEntry<'docs'>; releases: string }
 
@@ -35,6 +36,7 @@ export const GET: APIRoute<Props> = ({ props: { entry, releases }, site }) => {
       return [`### ${area ? `${area}: ` : ''}${title}`, href && `[Read in the guide](${link(href)})`].filter(Boolean).join('\n\n') + '\n'
     })
     .replace(/<ReleaseList\s*\/>/g, releases)
+    .replace(/<TrackerTable\s*\/>/g, trackerTable)
     // A tab's content follows its label, so every system's steps stay in the twin.
     .replace(/<TabItem\b[^>]*>/g, (tag) => `**${attrs(tag).label}**\n`)
     .replace(/<\/?(Feature|Details?|Card|CardGrid|Tabs|TabItem|Steps)\b[^>]*>/g, '')
