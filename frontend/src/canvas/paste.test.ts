@@ -3,6 +3,7 @@ import {
   CLIPBOARD_MARKER,
   classifyPaste,
   isEditable,
+  isTaken,
   readPasteAs,
   writePasteAs,
 } from '@/canvas/paste'
@@ -109,6 +110,30 @@ describe('isEditable', () => {
     expect(isEditable(document.createElement('input'))).toBe(true)
     expect(isEditable(inner)).toBe(true)
     expect(isEditable(document.body)).toBe(false)
+  })
+})
+
+describe('isTaken', () => {
+  const paste = (target: HTMLElement, handle?: (event: Event) => void) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    if (handle) target.addEventListener('paste', handle)
+    target.dispatchEvent(event)
+    return event
+  }
+
+  it('leaves a paste the text editor handled, even when its words are gone from the page', () => {
+    const words = document.createElement('p')
+    const event = paste(words, (e) => {
+      e.preventDefault()
+      words.remove()
+    })
+    expect(isEditable(event.target)).toBe(false)
+    expect(isTaken(event)).toBe(true)
+  })
+
+  it('leaves a paste into a field and takes the one over the board', () => {
+    expect(isTaken(paste(document.createElement('input')))).toBe(true)
+    expect(isTaken(paste(document.createElement('div')))).toBe(false)
   })
 })
 

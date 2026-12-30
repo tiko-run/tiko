@@ -98,11 +98,12 @@ export const FarSticky = memo(function FarSticky({
         ...turned(data.rotation),
       }}
       data-text-align={data.align}
+      data-text-valign={data.valign}
     >
       {far ? (
         <Bars count={lines(data.text)} />
       ) : (
-        <div className="h-full overflow-hidden">
+        <div className="sticky-text h-full overflow-hidden">
           <Words data={data} />
         </div>
       )}
@@ -147,6 +148,7 @@ export const FarShape = memo(function FarShape({
           <div
             className="shape-text"
             data-text-align={data.align}
+            data-text-valign={data.valign}
             style={{
               inset: textInset(data.shape),
               fontSize: textPx('shape', data.size, data.font),
@@ -187,6 +189,7 @@ export const FarText = memo(function FarText({ data, selected }: NodeProps<TextN
         fontWeight: data.bold ? 600 : undefined,
       }}
       data-text-align={data.align}
+      data-text-valign={data.valign}
     >
       {far ? <Bars count={lines(data.text)} /> : <Words data={data} />}
     </div>

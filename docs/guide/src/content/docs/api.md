@@ -118,7 +118,7 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 
 What people made stays theirs: a key moves and restyles any element, but changes the text of, and removes, only what was added through the API by you, unless it has full access (below). Text people wrote never changes behind their back, and nothing they made disappears. During a vote, the elements in it keep their words and look.
 
-`font_size` (pixels, 8 to 144) and `align` (`left`, `center`, `right`) on notes, texts and shapes; `hidden` on a frame; `stack` on a note. `font_size` wins over `size`, and a later `size` takes it off. On a note it is the largest size, as the text shrinks to fit. A hidden frame still answers with what it holds: `hidden` tells you people do not see it.
+`font_size` (pixels, 8 to 144), `align` (`left`, `center`, `right`) and `valign` (`top`, `middle`, `bottom`) on notes, texts and shapes; `hidden` on a frame; `stack` on a note. `font_size` wins over `size`, and a later `size` takes it off. On a note it is the largest size, as the text shrinks to fit. A hidden frame still answers with what it holds: `hidden` tells you people do not see it.
 
 Notes, texts and shapes take `markdown` in place of `text`: `**bold**`, `*italic*`, `~~struck~~`, `[words](https://…)`, and lines that start with `- ` or `1. `. Other Markdown is shown as typed, and a backslash makes a sign literal. Reads give `text` as the words alone, always, and `markdown` when there are marks. Changing `text` takes the marks off. A note written earlier with `**` in its `text` stays as it is: send it again as `markdown`.
 

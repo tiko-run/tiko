@@ -112,6 +112,7 @@ class NoteIn(BaseModel):
         "shrinks to fit.",
     )
     align: Literal["left", "center", "right"] | None = None
+    valign: Literal["top", "middle", "bottom"] | None = None
     stack: bool | None = Field(
         default=None,
         description="A note only: a pile people drag new empty notes off, its text the label.",
@@ -621,8 +622,8 @@ def create(app: FastAPI) -> TikoMCP:
         moves with it: `on` puts it on another element, `on: null` frees it, and a free one
         takes a place and a frame. `done` ticks a reminder done or brings it back; a repeating
         one is not ticked: give it a new `at` instead. Restyles any element: colour, bold, text
-        size (a word, or `font_size` in pixels), align, opacity, rotation, a shape's stroke and
-        dash, a code block's language, folding, line numbers and marked lines. `hidden: true`
+        size (a word, or `font_size` in pixels), align, valign, opacity, rotation, a shape's stroke
+        and dash, a code block's language, folding, line numbers and marked lines. `hidden: true`
         on a frame keeps what it holds out of sight for everyone until `false`; `stack: true`
         makes a note a pile people drag new notes off. `markdown` in place of `text` gives a
         note, text or shape **bold**, *italic*, ~~struck~~, [words](address) and lists; `text`

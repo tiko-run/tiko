@@ -25,6 +25,7 @@ from app.domain.boards import (
     ShapeKind,
     TextAlign,
     TextSize,
+    TextValign,
 )
 from app.domain.errors import (
     Conflict,
@@ -83,19 +84,20 @@ _MARKED = {"sticky", "text", "shape"}
 # The look each stored type takes, as the web app's style bar offers it; a key may set these on
 # any element, its person's included.
 _STYLES = {
-    "sticky": {"color", "bold", "font", "align", "opacity", "rotation", "stack"},
+    "sticky": {"color", "bold", "font", "align", "valign", "opacity", "rotation", "stack"},
     "shape": {
         "color",
         "bold",
         "size",
         "font",
         "align",
+        "valign",
         "opacity",
         "rotation",
         "stroke",
         "dash",
     },
-    "text": {"bold", "size", "font", "align", "opacity", "rotation"},
+    "text": {"bold", "size", "font", "align", "valign", "opacity", "rotation"},
     "frame": {"color", "opacity", "hidden"},
 }
 _STYLE_FIELDS = (
@@ -103,6 +105,7 @@ _STYLE_FIELDS = (
     "size",
     "font_size",
     "align",
+    "valign",
     "opacity",
     "rotation",
     "stroke",
@@ -171,6 +174,7 @@ class _Styled(BaseModel):
     # Pixels; wins over `size`. On a note the largest its text gets.
     font_size: FontSize | None = None
     align: TextAlign | None = None
+    valign: TextValign | None = None
     opacity: Opacity | None = None
     rotation: float | None = Field(default=None, ge=-100_000, le=100_000)
     stroke: Literal[1, 1.5, 3] | None = None

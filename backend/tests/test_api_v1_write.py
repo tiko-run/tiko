@@ -803,6 +803,7 @@ def test_retro_looks_are_written_and_read_back(setup):
             "stack": True,
             "font_size": 24,
             "align": "center",
+            "valign": "middle",
         },
         {"id": "plain", "kind": "text", "text": "Title", "size": "large"},
     )
@@ -815,12 +816,15 @@ def test_retro_looks_are_written_and_read_back(setup):
         24,
         "center",
     )
+    assert (now["pile"]["valign"], now["plain"]["valign"]) == ("middle", None)
     assert (now["plain"]["size"], now["plain"]["font_size"]) == ("large", None)
     assert now["f1"]["hidden"] is True and now["n1"]["stack"] is False
     for odd in (
         {"id": "f1", "stack": True},
         {"id": "n1", "font_size": 200},
         {"id": "n1", "align": "justify"},
+        {"id": "n1", "valign": "center"},
+        {"id": "f1", "valign": "top"},
         {"id": "f1", "hidden": None},
     ):
         assert key.patch(url, json={"changes": [odd]}).status_code == 422, odd
