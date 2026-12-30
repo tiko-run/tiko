@@ -68,6 +68,8 @@ const STILL_MS = 7
 const MOVING_MS = 2
 // While the board moves, what comes near is looked for this often, not in each frame.
 const LOOK_EVERY_MS = 80
+// How many elements turn back into HTML between two looks at the clock.
+const LAND = 4
 const STAYS: Point = { x: 0, y: 0 }
 
 const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
@@ -117,6 +119,8 @@ export function createStage(store: Store, live: LiveView) {
     marks: HTMLElement[]
   } | null = null
   let carriedOn = false
+  // Let go, and pictures still: a few turn into HTML in each frame, not all of them in one.
+  const landed = new Set<string>()
   const carryListeners = new Set<() => void>()
 
   /** Under the board's HTML. React may make that anew, and then the canvas goes with the old one. */
@@ -391,7 +395,7 @@ export function createStage(store: Store, live: LiveView) {
     return Boolean(item && item.view && !item.cannot && !item.floor && item.taken === item.version)
   }
   const isCarried = (id: string) =>
-    Boolean(carried?.pictures && carried.shifts.has(id) && isPicture(id))
+    Boolean((landed.has(id) || (carried?.pictures && carried.shifts.has(id))) && isPicture(id))
 
   /** Around the selection as a whole. React places these too, so they move by a style of ours. */
   const moveMarks = (marks: HTMLElement[], by: Point | null) =>
@@ -430,6 +434,16 @@ export function createStage(store: Store, live: LiveView) {
     carryListeners.forEach((listener) => listener())
   }
 
+  const land = (until: number) => {
+    while (landed.size && performance.now() < until) {
+      const some = [...landed].slice(0, LAND)
+      some.forEach((id) => landed.delete(id))
+      flushSync(() => some.forEach((id) => items.get(id)?.redraw()))
+    }
+    if (landed.size) return
+    flushSync(() => arrows.forEach((arrow) => arrow.redraw()))
+  }
+
   /** With what is inside the frames in hand, and what hangs on it. */
   const withChildren = (moved: Shifts): Shifts => {
     const all = new Map(moved)
@@ -455,6 +469,7 @@ export function createStage(store: Store, live: LiveView) {
       carriedOn = false
       moveCarried()
     }
+    if (landed.size && !carrying) land(now + STILL_MS)
     const until = now + (moving || carrying ? MOVING_MS : STILL_MS)
     let more = false
     const [x, y, z] = live.get()
@@ -523,7 +538,7 @@ export function createStage(store: Store, live: LiveView) {
     world.position.set(Math.round(x * r) / r, Math.round(y * r) / r)
     world.scale.set(z)
     app.render()
-    if (more || moving || skipped) wake()
+    if (more || moving || skipped || landed.size) wake()
   }
 
   return {
@@ -648,7 +663,7 @@ export function createStage(store: Store, live: LiveView) {
     shiftOf,
     isCarried,
     /** Several elements are in hand: picked arrows are drawn on the canvas as well. */
-    carriesPictures: () => carried?.pictures ?? false,
+    carriesPictures: () => (carried?.pictures ?? false) || landed.size > 0,
     /** After each step of a drag that React is not told of. */
     onCarry(listener: () => void) {
       carryListeners.add(listener)
@@ -674,8 +689,11 @@ export function createStage(store: Store, live: LiveView) {
           ]
           // One element comes off the board with a shadow and stays HTML; several go as pictures.
           carried = { shifts, pictures: moved.size > 1, boxes, marks }
+          const left = [...landed]
+          landed.clear()
           flushSync(() => {
             shifts.forEach((_, id) => isCarried(id) && items.get(id)?.redraw())
+            left.forEach((id) => shifts.has(id) || items.get(id)?.redraw())
             arrows.forEach((arrow) => arrow.html && arrow.redraw())
           })
           // A copy on its way is see-through, by a class of its element.
@@ -704,14 +722,13 @@ export function createStage(store: Store, live: LiveView) {
         }
       })
       for (const arrow of arrows.values()) {
-        // Picked arrows go back to HTML too, wherever their ends are.
         arrow.g?.position.set(0, 0)
-        if (pictures.length || shifts.has(arrow.source) || shifts.has(arrow.target)) arrow.redraw()
+        if (shifts.has(arrow.source) || shifts.has(arrow.target)) arrow.redraw()
       }
       for (const id of pictures) {
         const item = items.get(id)
         if (item?.view) item.view.alpha = 1
-        item?.redraw()
+        landed.add(id)
       }
       misplaced = true
       wake()
