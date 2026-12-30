@@ -31,8 +31,23 @@ def issue(identifier: str, **fields) -> dict:
 
 
 def asked(issue: dict, query: str) -> dict:
-    """The issue with only the fields the query names, as GraphQL answers."""
-    return {name: value for name, value in issue.items() if re.search(rf"\b{name}\b", query)}
+    """The issue with only the fields the query selects on it, as GraphQL answers."""
+    names = selected(query)
+    return {name: value for name, value in issue.items() if name in names}
+
+
+def selected(query: str) -> set[str]:
+    """The fields of the issue itself: not those of its parent, nor names in a filter."""
+    bare = re.sub(r"\([^()]*\)", "", query)
+    start = re.search(r"\bissues?\s*\{(\s*nodes\s*\{)?", bare)
+    names, depth = set(), 0
+    for token in re.findall(r"\w+|[{}]", bare[start.end() :] if start else ""):
+        depth += {"{": 1, "}": -1}.get(token, 0)
+        if depth < 0:
+            break
+        if depth == 0 and token != "}":
+            names.add(token)
+    return names
 
 
 class FakeLinear:
@@ -131,7 +146,9 @@ class FakeLinear:
         if "issues(" in query and "parent: {id:" in query:
             wanted = set(variables["ids"])
             found = [
-                i for i in issues.values() if (i.get("parent") or {}).get("identifier") in wanted
+                i
+                for name, i in issues.items()
+                if (self.issues[name].get("parent") or {}).get("identifier") in wanted
             ]
             # The cursor is just where the next page starts.
             start = int(variables.get("after") or 0)

@@ -3,6 +3,7 @@
 import pytest
 
 from app.domain.sources import SOURCES
+from app.domain.support import Works
 from tests.trackers.bench import SECRET
 from tests.trackers.benches import BENCHES, NO_CREDENTIAL, NO_REQUESTS, on_benches
 
@@ -88,6 +89,10 @@ def test_a_task_one_person_reads_never_reaches_another(bench):
     seen, _ = bench.refresh(bench.ann, board)
     assert seen[bench.private]["summary"] == SECRET
     assert bench.resolve(bench.ann, bench.private).json()["task"]["summary"] == SECRET
+    sheet = SOURCES[bench.source].support
+    found = bench.find(bench.ann, bench.finds_private)
+    assert (SECRET in found.text) == isinstance(sheet.search, Works)
+    assert (SECRET in bench.related(bench.ann).text) == isinstance(sheet.children, Works)
     asks = [
         lambda who: who.get(f"/api/boards/{board}"),
         lambda who: who.post(f"/api/boards/{board}/refresh"),

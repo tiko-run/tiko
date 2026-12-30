@@ -6,7 +6,7 @@ from dataclasses import fields, replace
 import pytest
 
 from app.domain.errors import InvalidJql, ValidationFailed
-from app.domain.ports import KnowsFields, KnowsPrefixes
+from app.domain.ports import KnowsFields, KnowsPrefixes, KnowsRelations
 from app.domain.sources import SOURCES
 from app.domain.support import NotYet, Search, Support, Works
 from tests.test_support_sheet import ASSIGNED, OWN
@@ -82,6 +82,11 @@ def related(kind: str, wanted: str) -> Callable[[Bench], bool]:
     """Tasks one level away from the rich one."""
 
     def probe(bench: Bench) -> bool:
+        if not bench.ask(lambda provider: isinstance(provider, KnowsRelations)):
+            return False
+        if not (bench.under or bench.linked):
+            # The bench has no such tasks to show, so the port alone says it is there.
+            return True
         response = bench.related(bench.ann)
         assert response.status_code == 200, response.json()
         [groups] = [t["groups"] for t in response.json()["sources"].get(bench.source, [])] or [[]]

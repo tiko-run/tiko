@@ -25,7 +25,7 @@ What the card tool takes for each tracker is in [What you can add](../what-you-c
 
 ## What works with each tracker
 
-Every card shows the title, the status and a link to the task. The rest depends on what the tracker offers and on what tiko reads from it so far. "Not yet" links to the issue where you can follow it or help.
+Every card shows the title and the status, and links to the task where the tracker has a page for it. The rest depends on what the tracker offers and on what tiko reads from it so far. "Not yet" links to the issue where you can follow it or help.
 
 <TrackerTable />
 
@@ -44,7 +44,7 @@ tiko talks to trackers through one provider interface, so a new tracker does not
 2. **API and terms:** check that a person can get a token of their own, what the request limits are, and that the terms allow a client like tiko.
 3. **Support sheet:** describe the tracker in `backend/app/domain/sources.py`. Every capability gets an answer: works, not yet with an issue, or no with a reason.
 4. **Fake and bench:** write a made-up version of the tracker's API that answers only what a request asks for, and a bench for it in `backend/tests/trackers/`. The shared scenarios then run against your tracker.
-5. **Adapter:** write it in `backend/app/adapters/tasks/` until the scenarios pass. tiko only reads.
+5. **Adapter:** write it in `backend/app/adapters/tasks/`, make its reader in `backend/app/main.py` and give it to requests in `providers` of `backend/app/api/deps.py`. It is ready when the scenarios pass. tiko only reads.
 6. **Web app:** add the name, the logo and the connection form to `frontend/src/sources/registry.ts`.
 7. **Guide:** run `make trackers` for the table above and write a page on how to connect.
 8. **Real account:** try it on one, since a fake does not notice what the real API does differently.

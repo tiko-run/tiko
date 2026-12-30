@@ -34,6 +34,18 @@ class Login:
     body: dict = field(default_factory=dict)
 
 
+class LogLines(logging.Handler):
+    """The log as it was written: a secret is masked only from when the app knows it."""
+
+    def __init__(self, formatter: logging.Formatter) -> None:
+        super().__init__()
+        self.setFormatter(formatter)
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(self.format(record))
+
+
 class Bench:
     """One tracker with an agreed set of tasks. Ann reads all of them, Bob not the private one,
     Carl connected nothing."""
@@ -91,7 +103,11 @@ class Bench:
         self.refused: set[str] = set()
         self._asking: Callable[[TaskProvider], Any] | None = None
         self.app = self.make_app(httpx.MockTransport(self._handle), lambda: self.now)
-        self.log_format = logging.getLogger().handlers[0].formatter
+        # The app sets up logging anew, which drops the handlers of pytest.
+        root = logging.getLogger()
+        self.log = LogLines(root.handlers[0].formatter)
+        root.addHandler(self.log)
+        root.setLevel(logging.DEBUG)
 
         @self.app.get("/api/bench")
         def bench(request: Request) -> dict:
@@ -247,11 +263,11 @@ class Bench:
                 " tells the truth."
             )
 
-    def check_leaks(self, records: list[logging.LogRecord]) -> None:
+    def check_leaks(self) -> None:
         """No answer and no log line holds a credential, raw or as it was sent."""
         texts = [r.text for r in self.responses]
         texts += [value for r in self.responses for value in r.headers.values()]
-        texts += [self.log_format.format(record) for record in records]
+        texts += self.log.lines
         for login in self.logins():
             for secret in (login.secret, login.header.rpartition(" ")[2]):
                 assert not [t for t in texts if secret in t], "a credential got out"

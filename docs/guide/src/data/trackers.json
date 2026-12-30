@@ -166,7 +166,7 @@
         },
         "assignee": {
           "answer": "no",
-          "text": "Task apps do not save an assignee."
+          "text": "Most task apps do not save an assignee."
         },
         "priority": {
           "answer": "works",
@@ -190,7 +190,7 @@
         },
         "links": {
           "answer": "no",
-          "text": "Task apps save a task's parent, but no other links."
+          "text": "Most task apps save only a task's parent."
         },
         "fields": {
           "answer": "no",
