@@ -176,7 +176,7 @@ export function AddCardForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
       <label htmlFor="card-ref" className="sr-only">
-        Issue keys, links or JQL
+        {hasOwnLanguage(source) ? 'Task links or a filter' : 'Issue keys, links or JQL'}
       </label>
       <JqlInput
         id="card-ref"
@@ -208,7 +208,7 @@ export function AddCardForm({
               `${keys} ${keys === 1 ? 'card' : 'cards'} from the range.`
             ) : (
               <>
-                Keys, links or a query.{' '}
+                {hasOwnLanguage(source) ? 'Links or a filter.' : 'Keys, links or a query.'}{' '}
                 <a
                   href={WHAT_YOU_CAN_ADD}
                   target="_blank"
@@ -225,7 +225,7 @@ export function AddCardForm({
             matchCount(count.data.total, count.data.estimated, count.data.more) ||
             `Query, up to ${MAX_REFS} tasks.`
           ) : (
-            `${source ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
+            `${hasOwnLanguage(source) ? 'Filter' : source ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
           )}
         </p>
       )}

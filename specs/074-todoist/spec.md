@@ -61,14 +61,14 @@ What another person's task answers was not tried: it needs a second account. Dec
 ### Reading
 
 11. **A task that is missing from the list is asked for by itself.** Completed reads Done, open stays open, and `400`, `403` or `404` reads "not found". Every other failure follows Decision 13.
-    - Every id stays in the list request, and what the list says replaces what a single request said. So a reopened task is back at once and nothing has to be asked again soon: a missing task is asked once, then hourly.
-    - Order: tasks that just left the list, then those never read, then the hourly ones.
-12. **Pace.** Each refresh asks for the cards of its own board. A task read less than 25 seconds ago is served from memory; a new one is asked for at once. One list request per 200 tasks, and up to 20 single requests per person in 25 seconds, over all their boards. Until a task was read, its card keeps what it last showed; while some wait, the sync list says how many are still being checked.
+    - Every id stays in the list request, and what the list says replaces what a single request said. So a reopened task is back at once. "Done" and "not found" are asked again hourly. "Open" outside the list is asked again after a minute, then in longer pauses up to ten minutes: the list may be ahead of the task.
+    - Order: tasks that just left the list, then those never read. Repeated requests have a small share of their own and hold nothing back.
+12. **Pace.** Each refresh asks for the cards of its own board. A task read less than 25 seconds ago is served from memory; a new one is asked for at once. One list request per 200 tasks, and up to 20 single requests per person in 25 seconds, over all their boards, plus 5 repeated ones. Until a task was read, its card keeps what it last showed; while some wait, the sync list says how many are still being checked.
 13. **Failures.**
     - `429` and no network: the cards keep their last data, the sync list says so, and tiko waits as long as Todoist asks.
     - `401`: the sync list says Todoist rejected the token and where to enter a new one; the cards keep their last data.
     - A single task that cannot be read is skipped until its next turn; what was read before it is kept.
-    - tiko checks the form of an id before sending it. If a list is refused all the same, tiko halves it until the refused id is found. That id reads "not found" and stays out of later lists.
+    - tiko checks the form of an id before sending it. If a list is refused all the same, tiko halves it until the refused id is found. That id reads "not found", stays out of later lists and is asked by itself hourly. A list refused for every id, or with any status but `400`, is a failure of Todoist and not of the ids.
 14. **Names** of projects and sections are read once an hour, two requests, and once more when a task names a new one; one still unknown then waits for the hour. Without its name a project shows as "Task" and a section row is left out.
 15. **Read only, by construction.** The adapter can only send `GET`. It follows no redirects, takes only the name from `GET /user`, and trusts a single answer only when its id is the one asked.
 16. **The mark** is Todoist's logomark from its brand assets, unchanged: in color on light, white on dark, without a frame. tiko draws marks at 14px today; this one is drawn at 16px everywhere. The guide says that tiko is not created by, affiliated with, or supported by Todoist.

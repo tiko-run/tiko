@@ -1,5 +1,6 @@
 """Spec 074: what is Todoist's own; what every tracker must do is in tests/trackers."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import httpx
@@ -7,8 +8,18 @@ import pytest
 
 from app.adapters.tasks.todoist import FRESH_S, MAX_SPLIT, RECHECK_S, SINGLES, TodoistReaders, plain
 from app.adapters.tasks.todoist import to_task as read
-from app.domain.errors import InvalidJql, TaskNotFound, TrackerRateLimited, ValidationFailed
+from app.config import Settings
+from app.domain.errors import (
+    InvalidJql,
+    TaskNotFound,
+    TrackerRateLimited,
+    TrackerUnavailable,
+    ValidationFailed,
+)
 from app.domain.tasks import todoist_key
+from app.main import create_app
+from tests.conftest import signed_in
+from tests.test_api_keys import make_key, with_key
 from tests.todoist_fake import PROJECT, SECTION, TOKEN, FakeTodoist, due, item, tid
 
 
@@ -76,25 +87,45 @@ def test_a_completed_task_is_done_and_a_deleted_one_is_gone(ann, fake, clock):
     assert states(ann.poll(keys))[keys[0]] == "Done"
 
 
-def test_a_missing_task_is_asked_once_and_then_hourly(ann, fake, clock):
-    keys = board(fake, 4)
+def test_what_is_done_or_gone_is_asked_once_and_then_hourly(ann, fake, clock):
+    keys = board(fake, 3)
     fake.items[keys[0]]["checked"] = True
-    fake.archived = {keys[1]}
-    del fake.items[keys[2]]
+    del fake.items[keys[1]]
     for _ in range(10):
         ann.poll(keys)
         clock.now += 30
-    assert sorted(fake.singles()) == sorted(keys[:3])
-    assert states(ann.poll(keys))[keys[1]] == "To do"
+    assert sorted(fake.singles()) == sorted(keys[:2])
     clock.now += RECHECK_S
     ann.poll(keys)
-    assert len(fake.singles()) == 6
+    assert len(fake.singles()) == 4
+
+
+def test_an_open_task_outside_the_list_is_asked_in_longer_pauses(ann, fake, clock):
+    [key] = board(fake, 1)
+    fake.archived = {key}
+    asked = []
+    for minute in range(0, 61):
+        assert states(ann.poll([key])) == {key: "To do"}
+        asked += [minute] * (len(fake.singles()) - len(asked))
+        clock.now += 60
+    assert asked == [0, 1, 3, 7, 15, 25, 35, 45, 55]
+
+
+def test_a_list_ahead_of_the_task_is_right_within_a_minute(ann, fake, clock):
+    [key] = board(fake, 1)
+    ann.poll([key])
+    # The list has dropped the task, the single answer does not know yet that it is completed.
+    fake.archived = {key}
+    clock.now += 30
+    assert states(ann.poll([key])) == {key: "To do"}
+    fake.items[key]["checked"] = True
+    clock.now += 60
+    assert states(ann.poll([key])) == {key: "Done"}
 
 
 def test_twenty_completed_at_once_are_done_in_the_next_refresh(ann, fake, clock):
     keys = board(fake, 60)
     ann.poll(keys)
-    # Thirty old completed ones wait for a reader that just started; new ones go first.
     for key in keys[:45]:
         fake.items[key]["checked"] = True
     done = []
@@ -125,6 +156,64 @@ def test_a_task_that_just_left_the_list_goes_before_the_rest(ann, fake, clock):
         fake.items[key]["checked"] = True
     clock.now += 30
     assert states(ann.poll([*keys[1:], keys[0]]))[keys[0]] == "Done"
+
+
+def test_hourly_requests_hold_back_no_fresh_completion(ann, fake, clock):
+    keys = board(fake, 120)
+    old, new = keys[:100], keys[100:]
+    for key in old:
+        fake.items[key]["checked"] = True
+    ann.poll(new)
+    for _ in range(6):
+        ann.poll(old)
+        clock.now += 30
+    clock.now += RECHECK_S - 200
+    for key in new:
+        fake.items[key]["checked"] = True
+    ann.poll(new[:1])
+    clock.now += 200
+    ann.poll(old)
+    assert set(states(ann.poll(new)).values()) == {"Done"}
+
+
+def test_the_note_counts_the_tasks_of_the_board_that_asks(ann, fake, clock):
+    keys = board(fake, 35)
+    for key in keys[:30]:
+        fake.items[key]["checked"] = True
+    ann.poll(keys[:30])
+    assert ann.source_note == "10 tasks are still being checked"
+    ann.poll(keys[30:])
+    assert ann.source_note is None
+    ann.poll(keys[:30])
+    assert ann.source_note == "10 tasks are still being checked"
+
+
+def test_a_task_nobody_asks_about_is_forgotten(ann, fake, clock):
+    keys = board(fake, 5)
+    ann.poll(keys)
+    clock.now += 1800
+    ann.poll(keys[:1])
+    clock.now += 1900
+    ann.poll(keys[:1])
+    assert set(ann._known) == set(keys[:1])
+
+
+def test_a_slow_todoist_does_not_hold_the_refresh(ann, fake, clock):
+    keys = board(fake, 20)
+    for key in keys:
+        fake.items[key]["checked"] = True
+    answer = fake.__call__
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.now += 1
+        return answer(request)
+
+    ann._api._client = httpx.Client(transport=httpx.MockTransport(slow))
+    assert len(ann.poll(keys)) < 6
+    for _ in range(5):
+        clock.now += 30
+        found = ann.poll(keys)
+    assert len(found) == 20
 
 
 def test_a_big_board_costs_two_lists_and_two_reads_of_names(ann, fake, clock):
@@ -166,6 +255,25 @@ def test_one_refused_id_does_not_stop_the_board(ann, fake, clock):
     clock.now += 30
     ann.poll(keys)
     assert len(fake.asked("/tasks")) == before + 1
+    # Asked by itself after an hour, and back when it was no fault of the id.
+    fake.not_ids.clear()
+    clock.now += RECHECK_S
+    assert states(ann.poll(keys))[keys[77]] == "To do"
+
+
+@pytest.mark.parametrize("status", [400, 403, 404, 500])
+def test_a_list_refused_for_every_id_loses_no_task(ann, fake, clock, status):
+    keys = board(fake, 10)
+    ann.poll(keys)
+    working = ann._api._client
+    down = httpx.MockTransport(lambda _: httpx.Response(status, json={}))
+    ann._api._client = httpx.Client(transport=down)
+    clock.now += 30
+    with pytest.raises(TrackerUnavailable):
+        ann.poll(keys)
+    ann._api._client = working
+    clock.now += 30
+    assert set(states(ann.poll(keys)).values()) == {"To do"}
 
 
 def test_a_string_that_is_not_an_id_is_never_sent(ann, fake):
@@ -228,6 +336,55 @@ def test_names_are_read_hourly_and_never_hold_a_task_back(ann, fake, clock):
     assert ann.poll([tid(1), tid(2)])[1].type_name == "Work"
 
 
+def test_a_failed_read_of_names_keeps_the_known_ones(ann, fake, clock):
+    working = ann._api._client
+    ann.poll([tid(1)])
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/projects"):
+            return httpx.Response(403, json={})
+        return fake(request)
+
+    ann._api._client = httpx.Client(transport=httpx.MockTransport(flaky))
+    fake.items[tid(2)] |= {"project_id": "6NewProject00001"}
+    fake.projects.append({"id": "6NewProject00001", "name": "Work"})
+    clock.now += 30
+    assert [t.type_name for t in ann.poll([tid(1), tid(2)])] == ["Home", ""]
+    ann._api._client = working
+    clock.now += 60
+    assert [t.type_name for t in ann.poll([tid(1), tid(2)])] == ["Home", "Work"]
+
+
+def test_a_person_asks_from_two_boards_at_once(ann, fake):
+    keys = board(fake, 40)
+    for key in keys:
+        fake.items[key]["checked"] = True
+    with ThreadPoolExecutor(8) as pool:
+        polls = [pool.submit(ann.poll, keys) for _ in range(4)]
+        found = [pool.submit(ann.search, "search: task", 50) for _ in range(4)]
+        assert all(p.result() is not None for p in [*polls, *found])
+    assert len(fake.singles()) == SINGLES
+
+
+def test_the_api_adds_more_completed_tasks_than_one_turn_reads(fake):
+    keys = board(fake, 30)
+    for key in keys:
+        fake.items[key]["checked"] = True
+    settings = Settings(db_path=":memory:", tiko_secret_key="test-secret-key")
+    app = create_app(settings, todoist_transport=httpx.MockTransport(fake))
+    admin = signed_in(app)
+    saved = admin.put("/api/me/tracker", json={"token": TOKEN, "source": "todoist"})
+    assert saved.status_code == 200
+    board_id = admin.post("/api/boards", json={"name": "Week"}).json()["id"]
+    key = with_key(app, make_key(admin, scope="write")["token"])
+    cards = [{"kind": "card", "ref": f"todoist:{k}"} for k in keys]
+    added = key.post(f"/api/v1/boards/{board_id}/elements", json={"elements": cards})
+    assert added.status_code in (200, 201), added.json()
+    cards = [{"kind": "card", "ref": f"todoist:{tid(999)}"}]
+    missing = key.post(f"/api/v1/boards/{board_id}/elements", json={"elements": cards})
+    assert missing.json()["error"]["code"] == "task_not_found"
+
+
 def test_only_the_name_is_taken_from_the_account(fake, clock):
     readers = TodoistReaders(httpx.Client(transport=httpx.MockTransport(fake)), clock)
     assert readers.login(TOKEN) == "Ann Example"
@@ -274,6 +431,7 @@ def test_priority_counts_the_other_way_round():
     [
         ("Call **Ann** about [the plan](https://example.com/x)", "Call Ann about the plan"),
         ("* Groceries", "Groceries"),
+        ("[wiki](https://en.wikipedia.org/wiki/A_(b)) page", "wiki page"),
         ("_soon_ and *now*, `make check`, ~~never~~", "soon and now, make check, never"),
         ("rename snake_case_name to 2 * 3 * 4", "rename snake_case_name to 2 * 3 * 4"),
         ("__init__ files", "init files"),

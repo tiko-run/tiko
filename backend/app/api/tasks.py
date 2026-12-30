@@ -16,7 +16,8 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
 class ResolveIn(BaseModel):
-    ref: str = Field(max_length=500)
+    # A Todoist link carries the task's name, percent-encoded.
+    ref: str = Field(max_length=4000)
     # The tracker a bare key belongs to, picked when two trackers know its prefix.
     source: str | None = Field(default=None, pattern=SOURCE_PATTERN)
 

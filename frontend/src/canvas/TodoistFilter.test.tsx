@@ -52,7 +52,7 @@ async function open() {
     fetchMock.mock.calls
       .filter(([url]) => url === path)
       .map(([, init]) => JSON.parse(String(init?.body)))
-  return { field: screen.getByLabelText('Issue keys, links or JQL'), onAdd, sent, fetchMock }
+  return { field: screen.getByLabelText('Task links or a filter'), onAdd, sent, fetchMock }
 }
 
 test.each(['today', '#Work & 7 days', 'search: word', 'p1 | overdue'])(
