@@ -1,4 +1,5 @@
 import type { Task } from '@/api/tasks'
+import { isOpaqueKey } from '@/sources/registry'
 
 /** Tasks of one project, or of a whole tracker that has no projects here. */
 export type Project = { id: string; name: string; count: number }
@@ -6,11 +7,11 @@ export type Tracker = { source: string; count: number; projects: Project[] }
 
 /**
  * What the key already says of a task's project: a Jira project, a GitHub repository, a Linear
- * team. A CalDAV task has none: its list's name is private, and what is switched off is saved
- * on a board others read.
+ * team. A task whose key is a bare id has none: the name of its list is private, and what is
+ * switched off is saved on a board others read.
  */
 function projectOf({ source, key }: Task): { id: string; name: string } | null {
-  if (source === 'caldav') return null
+  if (isOpaqueKey(source)) return null
   const path = source === 'github' ? key.split('#')[0] : key.slice(0, key.lastIndexOf('-'))
   if (!path) return null
   // A Linear key starts with its workspace: `acme/ENG-12`.

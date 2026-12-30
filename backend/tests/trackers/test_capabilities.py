@@ -169,6 +169,7 @@ UNFED = {
         "start": "in an answer tiko does not ask for (#489)",
     },
     "linear": {"start": "Linear has no such field"},
+    "todoist": {"assignee": "a task names its assignee by id only (#500)"},
 }
 
 

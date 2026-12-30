@@ -1,5 +1,5 @@
 import { hiddenIds } from '@/canvas/hidden'
-import { shortKey } from '@/sources/registry'
+import { isOpaqueKey, shortKey } from '@/sources/registry'
 import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
 import type { AppEdge, AppNode, FrameData, ModuleData } from '@/canvas/types'
@@ -8,9 +8,9 @@ import { holderLabel } from '@/timers/attach'
 import { normalize, rank, type Searchable } from './match'
 import { compileFilters, FIELDS, passes, type Facets, type Filter } from './query'
 
-/** A card's key as search lists it; a CalDAV task by its list, its id means nothing. */
+/** A card's key as search lists it; one that means nothing gives way to the task's list. */
 function cardLabel(source: string | undefined, key: string, task: Task | undefined) {
-  return source === 'caldav' ? shortKey(source, key, task?.type_name) : key
+  return isOpaqueKey(source) ? shortKey(source, key, task?.type_name) : key
 }
 
 export type EntryKind =

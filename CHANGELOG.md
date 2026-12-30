@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Put your own plans next to your team's work: connect **Todoist** with your API token in Settings → Connections, then paste a link or add a whole week with a filter like `#Work & 7 days`. Cards turn to Done by themselves, and tiko never changes your tasks. API v1 and AI agents read them too. See [Todoist](https://docs.tiko.run/todoist/).
 - See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, from a single day to a year, or on dates of your own, such as a sprint. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
 - Know what works with your tracker before you connect it: [Task trackers](https://docs.tiko.run/trackers/#what-works-with-each-tracker) says what tiko does with Jira, GitHub, Linear and CalDAV tasks, what it does not do yet and why.
 - See what is late without opening a card: an open task past its due day says how many days late it is.

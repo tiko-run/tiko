@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
-import { sourceName } from '@/sources/registry'
+import { isOpaqueKey, shortKey, sourceName } from '@/sources/registry'
 import { SourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 import { formatDate, parseDay } from '@/modules/gantt/timeline'
@@ -53,10 +53,10 @@ export function CardDetails({ task, planned }: Props) {
   const linkProps = useTaskLinkProps()
   const done = task.status_category === 'done'
   const updated = relativeTime(task.updated)
-  // A CalDAV task has no assignee, and its list stands where other trackers show the key.
-  const caldav = task.source === 'caldav'
+  // Personal tasks have no assignee, and their list stands where other trackers show the key.
+  const personal = isOpaqueKey(task.source)
   const rows: [string, string | null][] = [
-    ...(caldav && !task.assignee_name
+    ...(personal && !task.assignee_name
       ? []
       : [['Assignee', task.assignee_name ?? 'Unassigned'] as [string, string]]),
     // A tracker without priorities gets no empty row.
@@ -76,7 +76,7 @@ export function CardDetails({ task, planned }: Props) {
           <TypeIcon typeName={task.type_name} />
         </span>
         <span className={cn('text-primary font-mono text-xs tabular-nums', done && 'line-through')}>
-          {caldav ? task.type_name : task.key}
+          {personal ? shortKey(task.source, task.key, task.type_name) : task.key}
         </span>
         <StatusLozenge task={task} />
       </div>

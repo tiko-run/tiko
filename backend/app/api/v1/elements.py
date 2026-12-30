@@ -74,7 +74,8 @@ from app.domain.tasks import Task, task_ref
 
 router = APIRouter(prefix="/boards", tags=["writing"], dependencies=[Depends(write_budget)])
 
-# A card named by its tracker outright: CalDAV tasks have neither a short key nor a link.
+# A card named by its tracker outright: CalDAV tasks have neither a short key nor a link, and a
+# Todoist id means nothing by itself.
 _EXPLICIT = re.compile(rf"^({'|'.join(SOURCES)}):(.+)$")
 _RANK = {"new": 0, "indeterminate": 1, "done": 2}
 

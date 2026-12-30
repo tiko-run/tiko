@@ -17,7 +17,7 @@ import type { Row } from '@/modules/gantt/rows'
 import { INDENT } from '@/modules/gantt/drag'
 import { cn } from '@/lib/utils'
 import { BoardSourcesContext } from '@/sources/board-sources'
-import { credentialName, shortKey, sourceName } from '@/sources/registry'
+import { credentialName, keyInText, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 import { useReadOnly } from '@/canvas/readonly'
@@ -90,7 +90,7 @@ export function GanttLabel({
   }
 
   const done = task?.status_category === 'done'
-  const name = row.key ?? (row.title || 'row')
+  const name = row.key ? keyInText(row.source, row.key) : row.title || 'row'
   return (
     <div
       onPointerDown={down}

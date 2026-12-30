@@ -1,5 +1,5 @@
 from collections.abc import Callable, Mapping
-from typing import Annotated
+from typing import Annotated, Protocol
 
 from fastapi import Depends, Request
 
@@ -22,7 +22,7 @@ from app.domain.refresh import RefreshService
 from app.domain.sessions import Sessions
 from app.domain.settings import Provider, SettingsService
 from app.domain.sources import SOURCES, jira_not_connected
-from app.domain.tasks import GITHUB, LINEAR, NotConnected, linear_url
+from app.domain.tasks import GITHUB, LINEAR, TODOIST, NotConnected, linear_url, todoist_url
 from app.domain.workspaces import Memberships
 
 
@@ -69,9 +69,10 @@ def token_stamps(request: Request) -> dict[str, str | None]:
 
 
 def providers(request: Request) -> dict[str, TaskProvider]:
-    """Every tracker this request can read, by source id: the demo tasks, GitHub, CalDAV and
-    Linear always, and Jira with the signed-in person's own token when the instance is set to it."""
-    builders = (demo, _github, caldav_source, _linear)
+    """Every tracker this request can read, by source id: the demo tasks, GitHub, CalDAV,
+    Linear and Todoist always, and Jira with the signed-in person's own token when the instance
+    is set to it."""
+    builders = (demo, _github, caldav_source, _linear, _todoist)
     found = {p.source_id: p for p in (build(request) for build in builders)}
     if tracker(request) == "jira":
         settings: SettingsService = request.app.state.settings
@@ -102,19 +103,29 @@ def token_checks(request: Request) -> Mapping[str, Callable[[str], str]]:
     return request.app.state.token_checks
 
 
-def _linear(request: Request) -> TaskProvider:
-    """Linear with the person's own key; without one, cards say how to connect it."""
-    state = request.app.state
+class _Readers(Protocol):
+    def of(self, user_id: str, token: str) -> TaskProvider: ...
+
+
+def _own(
+    request: Request, source: str, what: str, readers: _Readers, link: Callable[[str], str]
+) -> TaskProvider:
+    """A tracker read only with the person's own token; without one, cards say how to connect."""
     person = current_person(request)
-    if not is_visitor(request) and (key := state.settings.source_token(person.id, LINEAR)):
-        return state.linear_readers.of(person.id, key.get_secret_value())
-    name = SOURCES[LINEAR].name
-    return NotConnected(
-        LINEAR,
-        name,
-        ValidationFailed(f"Connect your {name} key in Settings → Connections."),
-        linear_url,
-    )
+    token = None if is_visitor(request) else settings(request).source_token(person.id, source)
+    if token:
+        return readers.of(person.id, token.get_secret_value())
+    name = SOURCES[source].name
+    reason = ValidationFailed(f"Connect your {name} {what} in Settings → Connections.")
+    return NotConnected(source, name, reason, link)
+
+
+def _linear(request: Request) -> TaskProvider:
+    return _own(request, LINEAR, "key", request.app.state.linear_readers, linear_url)
+
+
+def _todoist(request: Request) -> TaskProvider:
+    return _own(request, TODOIST, "token", request.app.state.todoist_readers, todoist_url)
 
 
 def _github(request: Request) -> TaskProvider:

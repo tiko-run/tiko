@@ -78,8 +78,9 @@ _GROUP = Field(
 
 class CardIn(BaseModel):
     ref: str = Field(
-        description="A task key such as PROJ-12, a link to the task, linear:<workspace>/ENG-12"
-        " or caldav:<uid>. A bare key whose prefix two trackers know needs jira: or linear:."
+        description="A task key such as PROJ-12, a link to the task, linear:<workspace>/ENG-12,"
+        " caldav:<uid> or todoist:<id>. A bare key whose prefix two trackers know needs jira: or"
+        " linear:."
     )
     id: str | None = Field(default=None, description="Your own id for the card.")
     group: str | None = _GROUP
@@ -254,7 +255,8 @@ def create(app: FastAPI) -> TikoMCP:
             Literal[tuple(s.id for s in SOURCES.values() if s.search_by)],
             Field(
                 description="The tracker: jira and linear take JQL (linear also a saved view"
-                " link), caldav words of the title."
+                " link), todoist a Todoist filter, caldav"
+                " words of the title."
             ),
         ],
         query: Annotated[str, Field(description="The search in that tracker's terms.")],

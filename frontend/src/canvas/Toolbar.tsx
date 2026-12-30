@@ -24,7 +24,7 @@ import { MoreTools } from '@/canvas/MoreTools'
 import { StickerPicker } from '@/canvas/StickerPicker'
 import type { StickerChoice } from '@/canvas/stickers'
 import { SHAPES, shapePath, type ShapeKind } from '@/canvas/shapes'
-import { QUERY_SOURCES } from '@/sources/registry'
+import { hasOwnLanguage, QUERY_SOURCES } from '@/sources/registry'
 import {
   errorMessage,
   hasRange,
@@ -96,6 +96,9 @@ function matchCount(total: number | null, estimated: boolean, more: boolean) {
 }
 
 function isQuery(input: string, source?: string) {
+  if (hasOwnLanguage(source)) {
+    return input.trim() !== '' && !splitRefs(input).every((ref) => /^https?:\/\//i.test(ref))
+  }
   return isJql(input) || (source === 'linear' && LINEAR_VIEW.test(input.trim()))
 }
 
@@ -145,7 +148,7 @@ export function AddCardForm({
     },
   })
   const jql = isQuery(input, source)
-  const count = useJqlCount(input, jql && !resolve.isPending, source)
+  const count = useJqlCount(input, jql && !resolve.isPending && !hasOwnLanguage(source), source)
   const keys = jql ? 0 : splitRefs(input).length
   const tooMany = keys > MAX_REFS
 

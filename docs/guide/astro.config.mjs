@@ -133,7 +133,7 @@ export default defineConfig({
                     'focus-and-reminders',
                   ],
                 },
-                { label: 'Trackers', items: ['trackers', 'jira-data-center', 'jira-cloud', 'github-issues', 'linear', 'caldav'] },
+                { label: 'Trackers', items: ['trackers', 'jira-data-center', 'jira-cloud', 'github-issues', 'linear', 'todoist', 'caldav'] },
                 { label: 'API', items: ['ai-agents', 'api', 'api-keys', 'webhooks'] },
                 {
                   label: 'Self-hosting',

@@ -6,10 +6,20 @@ from tests.trackers.demo import DemoBench
 from tests.trackers.github import GitHubBench
 from tests.trackers.jira import JiraCloudBench, JiraDcBench
 from tests.trackers.linear import LinearBench
+from tests.trackers.todoist import TodoistBench
 
 # Every tracker in `SOURCES` needs one; Jira has two, which share a sheet.
 BENCHES: dict[str, type[Bench]] = {
-    b.id: b for b in (JiraDcBench, JiraCloudBench, GitHubBench, LinearBench, CalDavBench, DemoBench)
+    b.id: b
+    for b in (
+        JiraDcBench,
+        JiraCloudBench,
+        GitHubBench,
+        LinearBench,
+        CalDavBench,
+        TodoistBench,
+        DemoBench,
+    )
 }
 
 # Scenarios that cannot exist for a tracker, and why.

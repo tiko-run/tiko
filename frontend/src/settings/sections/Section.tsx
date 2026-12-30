@@ -64,9 +64,14 @@ export function Group({
   )
 }
 
-function Mark({ children }: { children: ReactNode }) {
+function Mark({ alone, children }: { alone?: boolean; children: ReactNode }) {
   return (
-    <span className="bg-card border-(--edge) flex size-8 shrink-0 items-center justify-center rounded-lg border [&_svg]:size-4">
+    <span
+      className={cn(
+        'flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4',
+        !alone && 'bg-card border-(--edge) border',
+      )}
+    >
       {children}
     </span>
   )
@@ -112,6 +117,7 @@ export function Item({
 /** A row that opens for its details and closes again; the details are drawn only while open. */
 export function Fold({
   mark,
+  markAlone,
   title,
   hint,
   status,
@@ -121,6 +127,8 @@ export function Fold({
   children,
 }: {
   mark?: ReactNode
+  /** The mark stands without a frame, as its owner asks. */
+  markAlone?: boolean
   title: string
   hint?: ReactNode
   /** Said with a green dot when there is something connected. */
@@ -139,7 +147,7 @@ export function Fold({
         onClick={() => onOpen(!open)}
         className="group -mx-2 -my-1 flex min-h-12 items-center gap-3 rounded-lg px-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
-        {mark && <Mark>{mark}</Mark>}
+        {mark && <Mark alone={markAlone}>{mark}</Mark>}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-ui leading-5 font-medium">{title}</span>
           {hint && <span className="text-muted-foreground truncate text-caption">{hint}</span>}

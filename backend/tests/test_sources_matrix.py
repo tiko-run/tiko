@@ -44,6 +44,7 @@ def providers() -> dict[str, Stub]:
         "github": Stub("github"),
         "caldav": Stub("caldav"),
         "linear": Stub("linear", "linear.app"),
+        "todoist": Stub("todoist", "app.todoist.com"),
     }
 
 
@@ -68,6 +69,11 @@ ROUTES = [
     ),
     ("https://linear.app/acme/issue/ENG-1/fix-it", "jira", ("linear", "acme/ENG-1")),
     ("acme/ENG-2", "demo", ("linear", "acme/ENG-2")),
+    (
+        "https://app.todoist.com/app/task/buy-milk-6X7rM8997g3RQmvh",
+        "jira",
+        ("todoist", "6X7rM8997g3RQmvh"),
+    ),
 ]
 
 REFUSED = [
@@ -99,6 +105,7 @@ V1_ROUTES = [
     ("github:octo/widgets#3", "jira", ("github", "octo/widgets#3")),
     ("caldav:2f1e-uid@example.com", "jira", ("caldav", "2f1e-uid@example.com")),
     ("linear:acme/ENG-3", "jira", ("linear", "acme/ENG-3")),
+    ("todoist:6X7rM8997g3RQmvh", "jira", ("todoist", "6X7rM8997g3RQmvh")),
 ]
 
 V1_REFUSED = [
@@ -106,6 +113,8 @@ V1_REFUSED = [
     ("caldav:has space", "jira", InvalidRef),
     ("github:DEV-1", "jira", InvalidRef),
     ("other:DEV-1", "jira", InvalidRef),
+    ("todoist:2995104339", "jira", InvalidRef),
+    ("6X7rM8997g3RQmvh", "jira", InvalidRef),
 ]
 
 
@@ -141,6 +150,8 @@ KEYS = [
     ("caldav", "", False),
     ("linear", "acme/ENG-1", True),
     ("linear", "ENG-1", False),
+    ("todoist", "6X7rM8997g3RQmvh", True),
+    ("todoist", "../projects", False),
     ("something-new", "DEV-1", True),
     ("something-new", "octo/widgets#1", False),
 ]
@@ -160,6 +171,7 @@ def test_a_guest_gets_open_tasks_in_full_and_a_link_for_the_rest():
         "github:octo/widgets#4",
         "caldav:2f1e-uid@example.com",
         "linear:acme/ENG-1",
+        "todoist:6X7rM8997g3RQmvh",
     ]
     tasks, failed = guest_tasks(refs, open_sources, "https://jira.example.com")
     assert failed == {}
@@ -170,6 +182,10 @@ def test_a_guest_gets_open_tasks_in_full_and_a_link_for_the_rest():
         "github:octo/widgets#4": ("private", "https://github.com/octo/widgets/issues/4"),
         "caldav:2f1e-uid@example.com": ("private", ""),
         "linear:acme/ENG-1": ("private", "https://linear.app/acme/issue/ENG-1"),
+        "todoist:6X7rM8997g3RQmvh": (
+            "private",
+            "https://app.todoist.com/app/task/6X7rM8997g3RQmvh",
+        ),
     }
 
 
@@ -185,7 +201,13 @@ def test_a_guest_gets_no_link_for_a_tracker_this_version_does_not_know():
 
 def test_every_personal_credential_has_a_stamp():
     app = create_app(Settings(db_path=":memory:", tiko_secret_key="test-secret-key"))
-    assert set(app.state.settings.token_stamps("nobody")) == {"jira", "github", "caldav", "linear"}
+    assert set(app.state.settings.token_stamps("nobody")) == {
+        "jira",
+        "github",
+        "caldav",
+        "linear",
+        "todoist",
+    }
 
 
 def test_my_tracker_answers_the_state_of_each_token():
@@ -195,6 +217,6 @@ def test_my_tracker_answers_the_state_of_each_token():
         "base_url": None,
         "kind": None,
         "email": None,
-        "tokens": {"jira": "none", "caldav": "none", "github": "none", "linear": "none"},
+        "tokens": dict.fromkeys(["jira", "caldav", "github", "linear", "todoist"], "none"),
         "connected_as": None,
     }

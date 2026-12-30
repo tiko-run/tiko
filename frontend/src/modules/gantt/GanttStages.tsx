@@ -1,3 +1,4 @@
+import { rowName } from '@/modules/gantt/rows'
 import { useQueryClient } from '@tanstack/react-query'
 import { OctagonAlert, Plus, TriangleAlert, Trash2, Users } from 'lucide-react'
 import {
@@ -359,7 +360,7 @@ function StageBar({
             tabIndex={0}
             aria-haspopup={readOnly ? undefined : 'dialog'}
             aria-expanded={readOnly ? undefined : open}
-            aria-label={`${name} stage of ${row.title || row.key || 'row'}`}
+            aria-label={`${name} stage of ${rowName(row)}`}
             aria-description={[
               formatSpan(span, days),
               flag &&
@@ -680,9 +681,7 @@ function StageForm({
     <div className="flex flex-col gap-2.5 text-ui">
       <div className="font-semibold">
         Stage{' '}
-        <span className="text-muted-foreground text-caption font-normal">
-          in {row.title || row.key}
-        </span>
+        <span className="text-muted-foreground text-caption font-normal">in {rowName(row)}</span>
       </div>
       <div role="group" aria-label="Stage type" className="flex flex-wrap gap-1">
         {active.map((t) => (
