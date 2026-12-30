@@ -2,7 +2,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createDetail } from '@/canvas/detail'
 import { createLiveView, SETTLE_MS } from '@/canvas/live-view'
 
-type Box = { x: number; type?: string; dragging?: boolean }
+type Box = {
+  x: number
+  type?: string
+  dragging?: boolean
+  height?: number
+  data?: { rotation: number }
+}
 
 // The part of xyflow's store the detail reads: a screen of 1000 by 1000 and elements in a row.
 function board(boxes: Record<string, Box>, zoom = 1) {
@@ -14,11 +20,11 @@ function board(boxes: Record<string, Box>, zoom = 1) {
     nodes: [],
     transform: [0, 0, zoom],
     nodeLookup: new Map(
-      Object.entries(boxes).map(([id, { x, ...rest }]) => [
+      Object.entries(boxes).map(([id, { x, height = 100, ...rest }]) => [
         id,
         {
           ...rest,
-          measured: { width: 100, height: 100 },
+          measured: { width: 100, height },
           internals: { positionAbsolute: { x, y: 0 } },
         },
       ]),
@@ -54,6 +60,13 @@ function board(boxes: Record<string, Box>, zoom = 1) {
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 const settle = () => vi.advanceTimersByTime(SETTLE_MS * 3)
+
+test('a turned element is where it is seen, not where it would be upright', () => {
+  // Turned, it covers 650 to 4650 and 1950 to 2050 of a board shown at half its size.
+  const long = { x: 2600, height: 4000 }
+  const { full } = board({ upright: long, turned: { ...long, data: { rotation: 90 } } }, 0.5)
+  expect(full()).toEqual(['turned'])
+})
 
 test('the first view is full at once, then what is just off screen', () => {
   const { full } = board({ seen: { x: 0 }, near: { x: 1300 }, away: { x: 5000 } })

@@ -2,8 +2,9 @@ import { useStoreApi } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
-import { PAINTED } from '@/canvas/paint/enabled'
-import type { AppEdge, AppNode } from '@/canvas/types'
+import { PAINTED, SAFARI } from '@/canvas/paint/enabled'
+import { turnedBounds } from '@/canvas/turn'
+import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 
 // At 20% and below text is under 3 screen pixels: elements are drawn as blocks.
 export const FAR_ZOOM = 0.2
@@ -52,14 +53,19 @@ export function createDetail(store: Store, live: LiveView) {
     const node = store.getState().nodeLookup.get(id)
     if (!node) return null
     const [tx, ty, zoom] = live.get()
-    const { x, y } = node.internals.positionAbsolute
-    const left = x * zoom + tx
-    const top = y * zoom + ty
+    const flat = {
+      ...node.internals.positionAbsolute,
+      width: node.measured.width ?? node.width ?? 0,
+      height: node.measured.height ?? node.height ?? 0,
+    }
+    const box = turnedBounds(flat, (node.data as Turned | undefined)?.rotation ?? 0)
+    const left = box.x * zoom + tx
+    const top = box.y * zoom + ty
     return {
       left,
       top,
-      right: left + (node.measured.width ?? node.width ?? 0) * zoom,
-      bottom: top + (node.measured.height ?? node.height ?? 0) * zoom,
+      right: left + box.width * zoom,
+      bottom: top + box.height * zoom,
     }
   }
 
@@ -83,17 +89,21 @@ export function createDetail(store: Store, live: LiveView) {
   }
 
   /** Marks what is far away for index.css. On the elements themselves: React has no part in it. */
-  const skipFar = (reveal = false) => {
+  const skipFar = (reveal = false, moving = reveal) => {
     marked = live.get()
-    // Drawn by the GPU, elements leave empty boxes: there is nothing to skip.
-    if (PAINTED) return
+    // Drawn by the GPU, elements leave empty boxes, and only Safari minds them: over the canvas
+    // each takes a layer of its own, and with 2000 any change of the page takes 50 ms.
+    if (PAINTED && !SAFARI) return
     const { domNode, edgeLookup } = store.getState()
     const mark = (element: Element, away: boolean) => {
       if (away !== element.hasAttribute('data-away') && !(away && reveal))
         element.toggleAttribute('data-away', away)
     }
     for (const element of domNode?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [])
-      mark(element, !within(element.dataset.id ?? '', SHOWN))
+      // On the move the boxes of what is drawn are out of the way already (canvas/paint/stage.ts).
+      if (!(PAINTED && moving && element.hasAttribute('data-drawn')))
+        mark(element, !within(element.dataset.id ?? '', SHOWN))
+    if (PAINTED && moving) return
     for (const element of domNode?.querySelectorAll<SVGElement>('.react-flow__edge') ?? []) {
       const edge = edgeLookup.get(element.dataset.id ?? '')
       const from = edge && spanOf(edge.source)
@@ -149,7 +159,7 @@ export function createDetail(store: Store, live: LiveView) {
       return wakeIn(PAN_EVERY_MS - (now - drawnAt))
     // In a frame of its own: together with new elements it would not fit in one.
     if (moving && strayed()) {
-      skipFar()
+      skipFar(false, true)
       return wake()
     }
     if (!moving) skipFar()

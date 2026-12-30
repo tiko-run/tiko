@@ -1,11 +1,12 @@
 import { useStore, type NodeProps } from '@xyflow/react'
 import { ImageOff, ImagePlus, RotateCcw } from 'lucide-react'
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useContext, useEffect, useState, type ReactNode } from 'react'
 import { fileUrl } from '@/api/files'
 import { stickerUrl } from '@/api/stickers'
 import { useReducedMotion } from '@/lib/motion'
 import { useImagePicker } from '@/canvas/ImagePicker'
-import { copyWidth, PAST_COPIES } from '@/canvas/images'
+import { copyWidth, lastShown, PAST_COPIES } from '@/canvas/images'
+import { StageContext } from '@/canvas/paint/stage'
 import { Handles } from '@/canvas/nodes/Handles'
 import { MIN_SIZE } from '@/canvas/min-size'
 import { Resizer } from '@/canvas/nodes/Resizer'
@@ -52,7 +53,9 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
   const playing = Boolean(data.moving) && large && !calm
   // Zooming out a little keeps the sharper copy already loaded; far out, a smaller one takes
   // its place, so a board of big pictures does not hold every original in memory.
-  const [loadedWidth, setLoadedWidth] = useState(0)
+  const [had] = useState(() => lastShown.get(id))
+  const known = had && had.of === (data.file ?? data.sticker) ? had : null
+  const [loadedWidth, setLoadedWidth] = useState(known?.width ?? 0)
   const step = wanted * STEP_DOWN <= loadedWidth ? wanted : Math.max(loadedWidth, wanted)
   const local = upload?.local
   // A built-in sticker is drawn by the server by its code: there is nothing to upload.
@@ -60,7 +63,7 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
   const stale = useStale(uploading && !local, data.since)
   const picker = useImagePicker((files) => again?.(id, files[0]))
   // The last copy that loaded stays under the next one until that one has loaded too.
-  const [shown, setShown] = useState<string | null>(null)
+  const [shown, setShown] = useState<string | null>(known?.src ?? null)
   const [failure, setFailure] = useState<{ src: string; count: number } | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -81,8 +84,20 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
     return () => clearTimeout(timer)
   }, [failing])
 
+  // Drawn on the canvas once it shows what it should (canvas/paint).
+  const stage = useContext(StageContext)
+  const waits = src !== null && shown !== src && !broken
+  const talks = broken || uploading || Boolean(upload?.error)
+  useEffect(() => {
+    if (!waits) stage?.retry()
+  }, [stage, waits, talks])
+
   return (
-    <div className="relative h-full w-full" style={turned(data.rotation)}>
+    <div
+      className="relative h-full w-full"
+      style={turned(data.rotation)}
+      data-picture={talks ? 'never' : waits ? 'later' : undefined}
+    >
       <Resizer
         isVisible={selected && !readOnly}
         rotation={data.rotation}
@@ -108,8 +123,12 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
             hidden={shown !== src}
             onLoad={() => {
               setShown(src)
+              const of = data.file ?? data.sticker
+              if (of) lastShown.set(id, { of, src, width: playing ? loadedWidth : step })
               if (!playing) setLoadedWidth(step)
               uploads?.forget(id)
+              // One shown before, and loaded at a second try, changes nothing else here.
+              stage?.retry(id)
             }}
             onError={() =>
               setFailure((was) => ({ src, count: was?.src === src ? was.count + 1 : 1 }))
@@ -186,7 +205,8 @@ function Picture({
       src={src}
       alt=""
       draggable={false}
-      decoding="async"
+      // One shown before is there at once, or it would blink as the element comes back.
+      decoding={hidden ? 'async' : 'sync'}
       className={cn('absolute inset-0 size-full', hidden && 'opacity-0')}
       // Loaded is not yet decoded: shown at once, the copy it replaces would be gone a frame
       // before it is drawn, and the picture blinks.

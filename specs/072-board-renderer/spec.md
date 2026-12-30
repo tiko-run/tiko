@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 and 2 are built, off by default.
+**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 to 3 are built, off by default.
 
 **Input**: Early users with big boards find a swipe and a zoom uneven, and lose the words on the way. Other whiteboards move evenly with every word readable. A prototype with 2000 elements, plans in HTML and real overlaps did the same.
 
@@ -29,7 +29,7 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 ### What draws what
 
 1. **The GPU draws elements at rest:** cards, sticky notes, shapes, texts, code, frames, still pictures, and arrows with their labels. PixiJS with WebGL2.
-2. **HTML stays for what is an interface:** Gantt, Calendar and any later module, reminders, moving pictures, and the element being edited.
+2. **HTML stays for what is an interface:** Gantt, Calendar and any later module, reminders, moving pictures, a pile of notes, what is being voted on, a picture with something to say of its upload, an element too large for the GPU at this zoom, and the element being edited.
 3. **Grips, arrow dots and the button to add a reaction exist only on the element under the pointer or selected alone.** Several selected elements stay pictures with an outline and have no grips: they are moved, styled or removed together, and one is resized after it is selected alone. They are HTML over the canvas. While an arrow is drawn, the elements near its end have their dots too. Where an arrow meets an element is computed from its size and turn.
 4. **The picture is taken of the element's own HTML.** An element is laid out once as HTML; its boxes, icons and lines of text are read from the browser and painted, and then the HTML goes. So there is one look to keep, not two, and one fallback: HTML, with the grey blocks it has today, for a browser without WebGL2.
 
@@ -82,7 +82,7 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 
 1. `renderer-proof` (done): cards, notes, shapes, texts and arrows as pictures inside the real board, behind `?renderer=canvas`. **Gate:** the numbers of Done when for swipe and zoom, and a try by hand on a 120 Hz screen. If it fails, stop.
 2. `renderer-stacking` (done but the bench): Decisions 8 and 9, frames, labels and free ends, a click on an arrow; the bench gets a board of overlaps and a drag of 200.
-3. `renderer-elements`: code, pictures, turned elements, reactions, votes, search, other people's selection; picture tests in Chromium.
+3. `renderer-elements` (done but the picture tests): code, pictures, turned elements, reactions, votes, search, other people's selection; picture tests in Chromium.
 4. `renderer-access`: names, keyboard, links, touch, a lost context, memory; picture tests in Firefox and WebKit; the switch in Settings.
 5. `renderer-default`: on by default.
 6. `renderer-cleanup`, a release later: the switch goes.

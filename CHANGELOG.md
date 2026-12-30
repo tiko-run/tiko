@@ -39,6 +39,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.
 - What you search for in a tracker no longer appears in the server's log.
+- On a board you can only view, a code block you unfold stays unfolded while you move around the board.
+- A long element you turned stays on screen while you move along it at a close zoom.
 
 ## [2026.12.3] - 2026-12-25
 

@@ -613,6 +613,13 @@
   pointer-events: none;
 }
 
+/* The empty boxes of what is drawn, while the board moves or something is in hand: over the canvas
+   Safari gives each a layer of its own. */
+.drawn-away [data-drawn],
+.drawn-away [data-drawn] * {
+  visibility: hidden !important;
+}
+
 /* Several picked elements are pictures with an outline; those that stay HTML look the same. */
 .several-selected .board-paint ~ .react-flow__viewport .react-flow__resize-control {
   display: none;

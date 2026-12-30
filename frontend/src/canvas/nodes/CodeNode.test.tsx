@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider, useNodesState } from '@xyflow/react'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
@@ -100,6 +100,18 @@ test('a viewer unfolds a block for themselves only and can copy it', async () =>
   expect(writeText).toHaveBeenCalledWith('secret = 1')
   fireEvent.doubleClick(screen.getByText('secret = 1'))
   expect(screen.queryByRole('textbox')).toBeNull()
+
+  // The element comes and goes as the canvas draws it.
+  act(() => setCurrent((nodes) => nodes.map((n) => ({ ...n, hidden: true }))))
+  expect(screen.queryByText('secret = 1')).toBeNull()
+  act(() => setCurrent((nodes) => nodes.map((n) => ({ ...n, hidden: false }))))
+  // jsdom never measures it again, so it stays out of sight.
+  expect(screen.getByRole('button', { name: 'Fold code', hidden: true })).toBeTruthy()
+
+  // A copy of the board has the same ids and folds of its own.
+  cleanup()
+  show({ text: 'secret = 1', language: 'plain', collapsed: true }, { readOnly: true })
+  expect(screen.getByRole('button', { name: 'Unfold code' })).toBeTruthy()
 })
 
 test('a folded block shows its title instead of its first line', () => {
