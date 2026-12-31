@@ -364,7 +364,10 @@ def presence(client: int, clock: int, state: str) -> bytes:
     encoder = Encoder()
     for value in (1, client, clock):
         encoder.write_var_uint(value)
-    encoder.write_var_string(state)
+    # As browsers write it: the length is in bytes.
+    raw = state.encode()
+    encoder.write_var_uint(len(raw))
+    encoder.stream.append(raw)
     return create_awareness_message(encoder.to_bytes())
 
 
@@ -381,6 +384,15 @@ def test_presence_is_relayed_handed_to_newcomers_and_cleared_on_leave(world):
                 assert hello in bob.received
         assert ann.read() == presence(7, 2, "null")
     assert world.stored(board_id)["doc"]["nodes"] == []
+
+
+@pytest.mark.parametrize("name", ["Zoë", "Анна", "王秀英", "🦊 Fox"])
+def test_presence_keeps_a_name_beyond_ascii_whole(world, name):
+    hello = presence(7, 1, f'{{"user":{{"name":"{name}"}}}}')
+    board_id = world.board()
+    with world.tab("ann", board_id) as ann, world.tab("carl", board_id) as carl:
+        carl.send(hello)
+        assert ann.read() == hello
 
 
 def test_a_quiet_room_keeps_every_socket_alive(world, monkeypatch):

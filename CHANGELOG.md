@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - What you search for in a tracker no longer appears in the server's log.
 - On a board you can only view, a code block you unfold stays unfolded while you move around the board.
 - A long element you turned stays on screen while you move along it at a close zoom.
+- You see everyone who is on the board with you, cursors included, whatever alphabet their name is in. Before, a person with a letter like "ë" or "Я" in their name was missing for the others.
 
 ## [2026.12.3] - 2026-12-25
 

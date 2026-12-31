@@ -557,7 +557,10 @@ def _presence_message(states: dict[int, tuple[int, str]]) -> bytes:
     for client, (clock, state) in states.items():
         encoder.write_var_uint(client)
         encoder.write_var_uint(clock)
-        encoder.write_var_string(state)
+        # pycrdt's write_var_string counts characters, not bytes, and cuts any name beyond ASCII.
+        raw = state.encode()
+        encoder.write_var_uint(len(raw))
+        encoder.stream.append(raw)
     return create_awareness_message(encoder.to_bytes())
 
 
