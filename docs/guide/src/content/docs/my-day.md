@@ -7,7 +7,7 @@ description: Your open tasks from every tracker in one place, with what is late 
 My day is not in a released version yet.
 :::
 
-Press `D` on any board or on Home to see what is on you today. My day slides up over the page with your open tasks from every tracker you connected, whether or not they are on a board. Press `D` again, and you are back where you were. The calendar button at the top left opens it too.
+Press `D` on any board or on Home to see what is on you today. My day slides up over the page with your open tasks from every tracker you connected, whether or not they are on a board. Press `D` again, and you are back where you were. The calendar button at the top left of a board and **My day** at the top left of Home open it too.
 
 Only you see your My day. tiko never changes anything in your tracker from here.
 

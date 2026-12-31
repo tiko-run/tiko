@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { loadPage } from '@/lib/page-load'
@@ -121,6 +121,7 @@ test('a person in one workspace sees neither its address nor a switcher', async 
   fireEvent.keyDown(screen.getByRole('button', { name: 'Main menu' }), { key: 'Enter' })
   await screen.findByRole('menuitem', { name: 'Sign out' })
   expect(screen.queryByRole('menuitem', { name: 'Birch' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Workspace/ })).toBeNull()
 })
 
 test('a board opens in its own workspace, whatever the address or the last one says', async () => {
@@ -172,14 +173,18 @@ test('Back from a board of one workspace to Home of the other keeps that address
   expect(here()).toBe('/w/acme')
 })
 
-test('the menu names the open workspace and switches on its second page', async () => {
+test('Home names the open workspace at the top and switches to another one', async () => {
   server([acme, birch])
   open('/')
   await screen.findByRole('link', { name: /Roadmap/ })
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Main menu' }), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Acme' }))
-  expect(screen.getByRole('menuitem', { name: /Acme/ })).toHaveTextContent('Acme')
-  expect(screen.getByLabelText('Open now')).toBeInTheDocument()
+  const names = screen.getByRole('button', { name: 'Workspace: Acme' })
+  fireEvent.keyDown(names, { key: 'Enter' })
+  const acmeRow = await screen.findByRole('menuitem', { name: /Acme/ })
+  expect(within(acmeRow).getByLabelText('Open now')).toBeInTheDocument()
+  fireEvent.click(acmeRow)
+  expect(loadPage).not.toHaveBeenCalled()
+  fireEvent.keyDown(names, { key: 'Enter' })
+  await screen.findByRole('menuitem', { name: 'Birch' })
   fireEvent.click(screen.getByRole('menuitem', { name: 'Birch' }))
   expect(loadPage).toHaveBeenCalledWith('/w/birch')
 })

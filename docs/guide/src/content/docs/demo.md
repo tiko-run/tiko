@@ -37,7 +37,7 @@ The visitor becomes a regular member on the spot: the same workspace, boards, Pl
 
 - sign in from any device and turn on public links;
 - keep the workspace to themselves, so Share finds nobody to add;
-- can join the default workspace by an invite and switch between the two in the main menu;
+- can join the default workspace by an invite and switch between the two at the top left of Home;
 - add their own token in **Settings → Connections**, if the instance is connected to a tracker, and put its tasks next to the demo cards they already have.
 
 How many boards a person with an account may own is up to you: set `TIKO_BOARD_LIMIT`, for example `TIKO_BOARD_LIMIT=3` to keep the visitor's three. Without it there is no limit after sign-up. Admins are never limited.
