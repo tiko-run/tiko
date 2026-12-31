@@ -178,15 +178,35 @@ test('Home names the open workspace at the top and switches to another one', asy
   open('/')
   await screen.findByRole('link', { name: /Roadmap/ })
   const names = screen.getByRole('button', { name: 'Workspace: Acme' })
-  fireEvent.keyDown(names, { key: 'Enter' })
-  const acmeRow = await screen.findByRole('menuitem', { name: /Acme/ })
+  fireEvent.click(names)
+  const acmeRow = await screen.findByRole('option', { name: /Acme/ })
   expect(within(acmeRow).getByLabelText('Open now')).toBeInTheDocument()
   fireEvent.click(acmeRow)
   expect(loadPage).not.toHaveBeenCalled()
-  fireEvent.keyDown(names, { key: 'Enter' })
-  await screen.findByRole('menuitem', { name: 'Birch' })
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Birch' }))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  fireEvent.click(names)
+  fireEvent.click(await screen.findByRole('option', { name: 'Birch' }))
   expect(loadPage).toHaveBeenCalledWith('/w/birch')
+})
+
+test('typing narrows the workspaces, arrows move and Enter opens', async () => {
+  server([acme, birch, { id: 'birch-ops', name: 'Birch Operations', role: 'member' }])
+  open('/')
+  await screen.findByRole('link', { name: /Roadmap/ })
+  fireEvent.click(screen.getByRole('button', { name: 'Workspace: Acme' }))
+  const field = await screen.findByRole('combobox', { name: 'Find a workspace' })
+  fireEvent.change(field, { target: { value: 'cedar' } })
+  expect(screen.getByText('No such workspace')).toBeInTheDocument()
+  fireEvent.keyDown(field, { key: 'Enter' })
+  expect(loadPage).not.toHaveBeenCalled()
+  fireEvent.change(field, { target: { value: 'BIR' } })
+  expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
+    'Birch',
+    'Birch Operations',
+  ])
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  expect(loadPage).toHaveBeenCalledWith('/w/birch-ops')
 })
 
 test('an address of a workspace that is not theirs opens nothing by itself', async () => {
