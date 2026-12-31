@@ -172,12 +172,13 @@ export function GanttLabel({
         >
           {task && task.state !== 'private' && <TypeIcon typeName={task.type_name} />}
           {/* A viewer has no hover actions, so the key itself opens the task. */}
+          {/* The key gives up the room of the icon and its gap, or a long one runs out of the column. */}
           {readOnly && url ? (
             <a
               href={url}
               {...linkProps}
               className={cn(
-                'pointer-events-auto max-w-full shrink-0 truncate font-medium hover:underline',
+                'pointer-events-auto max-w-[calc(100%-1.125rem)] shrink-0 truncate font-medium hover:underline',
                 done && 'line-through',
               )}
             >
@@ -185,7 +186,10 @@ export function GanttLabel({
             </a>
           ) : (
             <span
-              className={cn('max-w-full shrink-0 truncate font-medium', done && 'line-through')}
+              className={cn(
+                'max-w-[calc(100%-1.125rem)] shrink-0 truncate font-medium',
+                done && 'line-through',
+              )}
             >
               {shortKey(task?.source ?? row.source, row.key, task?.type_name)}
             </span>
