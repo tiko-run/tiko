@@ -224,6 +224,9 @@ test('a note takes a size as a number or a word, and a side', () => {
   expect(button('Text left').getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(button('Text centered'))
   expect(on.onStyle).toHaveBeenLastCalledWith({ align: 'center' })
+  expect(button('Text at the top').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(button('Text in the middle'))
+  expect(on.onStyle).toHaveBeenLastCalledWith({ valign: 'middle' })
 })
 
 test('a module brings its own controls into the bar', () => {

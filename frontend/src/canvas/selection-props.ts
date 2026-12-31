@@ -6,6 +6,7 @@ import {
   type AppNode,
   type Stroke,
   type TextAlign,
+  type TextValign,
   type TextSize,
 } from '@/canvas/types'
 
@@ -58,6 +59,7 @@ export type Style = {
   size?: TextSize
   font?: number
   align?: TextAlign
+  valign?: TextValign
   stack?: boolean
 }
 export type StyleProp = Exclude<keyof Style, 'color'>
@@ -71,11 +73,12 @@ const TAKES: Record<StyleProp, readonly string[]> = {
   size: ['sticky', 'shape', 'text'],
   font: ['sticky', 'shape', 'text'],
   align: ['sticky', 'shape', 'text'],
+  valign: ['sticky', 'shape', 'text'],
   stack: ['sticky'],
 }
 
 // What a field left out means: the look elements had before they took the property.
-const STYLE_DEFAULTS: Required<Pick<Style, Exclude<StyleProp, 'font' | 'align'>>> = {
+const STYLE_DEFAULTS: Required<Pick<Style, Exclude<StyleProp, 'font' | 'align' | 'valign'>>> = {
   opacity: 100,
   stroke: 1.5,
   dash: false,
@@ -128,7 +131,9 @@ export function styleOf<P extends StyleProp>(node: AppNode, prop: P): Required<S
         ? sizeOf(kind, data)
         : prop === 'align'
           ? (data.align ?? (kind === 'shape' ? 'center' : 'left'))
-          : (data[prop] ?? STYLE_DEFAULTS[prop as keyof typeof STYLE_DEFAULTS])
+          : prop === 'valign'
+            ? (data.valign ?? (kind === 'shape' ? 'middle' : 'top'))
+            : (data[prop] ?? STYLE_DEFAULTS[prop as keyof typeof STYLE_DEFAULTS])
   return value as Required<Style>[P]
 }
 

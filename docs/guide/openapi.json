@@ -2456,6 +2456,19 @@
             ],
             "title": "Align"
           },
+          "valign": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ]
+              }
+            ],
+            "title": "Valign"
+          },
           "opacity": {
             "anyOf": [
               {
@@ -3011,6 +3024,17 @@
               }
             ],
             "title": "Align"
+          },
+          "valign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valign"
           },
           "opacity": {
             "anyOf": [
@@ -4251,6 +4275,22 @@
               }
             ],
             "title": "Align"
+          },
+          "valign": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valign"
           },
           "opacity": {
             "anyOf": [

@@ -62,3 +62,11 @@ export function isEditable(target: EventTarget | null) {
     target.closest('[role="dialog"]') !== null
   )
 }
+
+/**
+ * A copy, cut or paste that is not the board's. The text editor may have replaced the words it
+ * was aimed at by now: a target out of the page is no field, only the handled event tells.
+ */
+export function isTaken(event: Event) {
+  return event.defaultPrevented || isEditable(event.target)
+}
