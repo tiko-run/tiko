@@ -79,15 +79,15 @@ class Counts:
     def boards_active(self, since: str) -> int:
         return 0
 
-    def sources(self) -> set[str]:
-        return {"jira", "github", "something-new"}
+    def sources(self) -> set[tuple[str, str | None]]:
+        return {("jira", "dc"), ("jira", "cloud"), ("github", None), ("something-new", None)}
 
 
 def test_trackers_are_named_kinds_without_urls():
     sender = MockStatsSender()
     stats = Privacy(Repo(), Counts(), sender, "1", "compose", "arm64", updater=True)
     ping = stats.ping()
-    assert ping.trackers == ["github", "jira_dc"]
+    assert ping.trackers == ["github", "jira_cloud", "jira_dc"]
     assert (ping.people, ping.boards, ping.updater) == ("2-5", "0", True)
 
 

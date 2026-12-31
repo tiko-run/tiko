@@ -16,6 +16,8 @@ from app.domain.sessions import Sessions
 from app.main import create_app
 from tests.conftest import PASSWORD
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 NOW = 1_800_000_000.0
 LONG = "long-enough-password"
 

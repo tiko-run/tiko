@@ -288,6 +288,7 @@ def test_a_merge_that_breaks_the_rules_is_repaired_for_everyone(world):
     BoardDoc.model_validate(doc)
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_board_from_before_live_opens_with_the_same_content_and_keeps_its_history(world):
     board_id = world.board()
     boards = world.app.state.boards

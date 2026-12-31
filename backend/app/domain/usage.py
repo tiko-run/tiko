@@ -102,11 +102,8 @@ class Privacy:
         usage_env: bool | None = None,
         errors_env: bool | None = None,
         errors_dsn: str = "",
-        trackers: SettingsRepo | None = None,
     ) -> None:
         self._repo = repo
-        # The tracker settings live in the workspace; the switches and the id on the server.
-        self._trackers = trackers or repo
         self._counts = counts
         self._sender = sender
         self._version = version
@@ -145,12 +142,11 @@ class Privacy:
 
     def ping(self) -> Ping:
         since = datetime.now(UTC) - timedelta(days=ACTIVE_DAYS)
-        # Cards of both kinds of Jira are stored as `jira`; the instance's kind tells them apart.
-        cloud = self._trackers.get_all().get("jira_kind") == "cloud"
+        # Cards of both kinds of Jira are stored as `jira`; the workspace's kind tells them apart.
         trackers = sorted(
             {
-                "jira_cloud" if s == "jira" and cloud else _TRACKERS[s]
-                for s in self._counts.sources()
+                "jira_cloud" if s == "jira" and kind == "cloud" else _TRACKERS[s]
+                for s, kind in self._counts.sources()
                 if s in _TRACKERS
             }
         )

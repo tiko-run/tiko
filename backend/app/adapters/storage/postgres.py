@@ -54,7 +54,7 @@ from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
 from app.domain.webhooks import Deliveries, Delivery, StoredHook, Webhook
-from app.domain.workspaces import current_workspace
+from app.domain.workspaces import Place, WorkspaceMissing, current_workspace
 from app.observability import DB_HELD, DB_HELD_BY_KIND, DB_WAIT
 
 log = logging.getLogger(__name__)
@@ -279,12 +279,20 @@ class _Repo:
 
     @property
     def _ws(self) -> str:
-        # Given at construction, else the request's or job's, else the default one.
-        return self._fixed or current_workspace.get() or self._db.default_workspace
+        # Given at construction, else the request's or job's. Never a default one: a forgotten
+        # workspace would then read and write another team's rows.
+        workspace = self._fixed or current_workspace.get()
+        if workspace is None:
+            raise WorkspaceMissing("storage was asked for rows without a workspace")
+        return workspace
 
     def _tx(self):
         # Named after the repository method, so a slow kind of work can be told from the rest.
         return self._db.transaction(self._ws, sys._getframe(1).f_code.co_qualname)
+
+    def _server_tx(self):
+        """For global tables, before a workspace is known: no workspace's rows are seen."""
+        return self._db.transaction(None, sys._getframe(1).f_code.co_qualname)
 
 
 class PgWorkspaces:
@@ -307,16 +315,15 @@ class PgWorkspaces:
             ).fetchone()
         return row["workspace_id"] if row else None
 
-    def of_person(self, user_id: str) -> str | None:
-        # One workspace per account in spec 032; the oldest wins once there may be more.
+    def of_person(self, user_id: str) -> list[Place]:
         with self._db.transaction(None) as conn:
-            row = conn.execute(
-                "SELECT m.workspace_id FROM memberships m"
+            rows = conn.execute(
+                "SELECT w.id, w.name, m.role FROM memberships m"
                 " JOIN workspaces w ON w.id = m.workspace_id"
-                " WHERE m.user_id = %s ORDER BY w.created_at LIMIT 1",
+                " WHERE m.user_id = %s ORDER BY lower(w.name), w.id",
                 (user_id,),
-            ).fetchone()
-        return row["workspace_id"] if row else None
+            ).fetchall()
+        return [Place(**row) for row in rows]
 
     def role_in(self, user_id: str, workspace: str) -> Role | None:
         with self._db.transaction(None) as conn:
@@ -1448,7 +1455,7 @@ class PgPlanningPeopleRepo(_Repo):
 class PgUsageCounts:
     """Counts of the whole server, for usage stats and metrics."""
 
-    def __init__(self, db: Database, workspace: str | None = None) -> None:
+    def __init__(self, db: Database) -> None:
         self._db = db
 
     def people(self) -> int:
@@ -1470,19 +1477,25 @@ class PgUsageCounts:
                 (since,),
             ).fetchone()["n"]
 
-    def sources(self) -> set[str]:
+    def sources(self) -> set[tuple[str, str | None]]:
         with self._db.jobs() as conn:
-            rows = conn.execute("SELECT DISTINCT source FROM task_snapshots").fetchall()
-        return {row["source"] for row in rows}
+            rows = conn.execute(
+                "SELECT DISTINCT t.source, s.value AS jira_kind FROM task_snapshots t"
+                " JOIN workspaces w ON w.id = t.workspace_id AND w.kind <> 'demo'"
+                " LEFT JOIN settings s ON s.workspace_id = w.id AND s.key = 'jira_kind'"
+            ).fetchall()
+        return {(row["source"], row["jira_kind"]) for row in rows}
 
 
-# The role is the person's in the request's workspace; %s there is the workspace id.
-_PERSON = (
-    "u.id, u.username, u.name, m.role, u.disabled_at, u.server_admin, u.demo_expires_at,"
+# Read before a workspace is known: the role in it is looked up once it is.
+_SIGNED_IN = (
+    "u.id, u.username, u.name, u.disabled_at, u.server_admin, u.demo_expires_at,"
     " u.must_change_password"
 )
-_PERSON_FROM = "users u LEFT JOIN memberships m ON m.user_id = u.id AND m.workspace_id = %s"
-# Only the workspace's members: an account elsewhere is not found here, so no admin reaches it.
+# The role is the person's in the request's workspace.
+_PERSON = f"{_SIGNED_IN}, m.role"
+# Only the members of the workspace in %s: an account elsewhere is not found here, so no admin
+# reaches it.
 _MEMBER_FROM = "users u JOIN memberships m ON m.user_id = u.id AND m.workspace_id = %s"
 # A demo visitor who changed nothing: at most the welcome board, as it was made, no task
 # status of their own and no change to their Planning lists. A rename leaves the version alone,
@@ -1504,7 +1517,7 @@ def _person(row: dict) -> Person:
         id=row["id"],
         username=row["username"],
         name=row["name"],
-        role=row["role"] or "member",
+        role=row.get("role") or "member",
         disabled=row["disabled_at"] is not None,
         server_admin=row["server_admin"],
         demo_expires_at=row["demo_expires_at"],
@@ -1520,6 +1533,7 @@ def _account(row: dict) -> Account:
         server_admin=row["server_admin"],
         disabled=row["disabled_at"] is not None,
         in_workspace=row["in_workspace"],
+        must_change_password=row["must_change_password"],
         last_sign_in_at=row["last_sign_in_at"],
         created_at=row["created_at"],
     )
@@ -1527,6 +1541,7 @@ def _account(row: dict) -> Account:
 
 _ACCOUNT = (
     "id, username, name, server_admin, disabled_at, last_sign_in_at, created_at,"
+    " must_change_password,"
     " EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = users.id) AS in_workspace"
 )
 
@@ -1563,7 +1578,7 @@ class PgUserRepo(_Repo):
         self._changed_until: str | None = None
 
     def count(self) -> int:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             return conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
 
     def add(self, person: Person, password_hash: str) -> None:
@@ -1619,17 +1634,17 @@ class PgUserRepo(_Repo):
         return workspace
 
     def find(self, username: str) -> tuple[Person, str] | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
-                f"SELECT {_PERSON}, u.password_hash FROM {_PERSON_FROM}"
+                f"SELECT {_SIGNED_IN}, u.password_hash FROM users u"
                 " WHERE lower(u.username) = lower(%s)",
-                (self._ws, username),
+                (username,),
             ).fetchone()
         return (_person(row), row["password_hash"]) if row else None
 
     def update(self, person: Person) -> None:
         try:
-            with self._tx() as conn:
+            with self._server_tx() as conn:
                 conn.execute(
                     "UPDATE users SET name = %s, username = %s WHERE id = %s",
                     (person.name, person.username, person.id),
@@ -1638,7 +1653,7 @@ class PgUserRepo(_Repo):
             raise UsernameTaken("This username is taken.") from error
 
     def set_password(self, user_id: str, password_hash: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "UPDATE users SET password_hash = %s, must_change_password = false WHERE id = %s",
                 (password_hash, user_id),
@@ -1695,7 +1710,7 @@ class PgUserRepo(_Repo):
         return True
 
     def set_disabled(self, user_id: str, disabled: bool) -> Literal["server", "workspace"] | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             if disabled:
                 # Two admins disabled at once must not both see the other still active.
                 _lock_key(conn, "server admins")
@@ -1768,7 +1783,7 @@ class PgUserRepo(_Repo):
         return [row["board_id"] for row in boards]
 
     def accounts(self) -> "list[Account]":
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             rows = conn.execute(
                 f"SELECT {_ACCOUNT} FROM users WHERE demo_expires_at IS NULL"
                 " ORDER BY lower(name), lower(username)"
@@ -1776,7 +1791,7 @@ class PgUserRepo(_Repo):
         return [_account(row) for row in rows]
 
     def account(self, user_id: str) -> Account | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 f"SELECT {_ACCOUNT} FROM users WHERE id = %s AND demo_expires_at IS NULL",
                 (user_id,),
@@ -1784,13 +1799,13 @@ class PgUserRepo(_Repo):
         return _account(row) if row else None
 
     def touch_sign_in(self, user_id: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "UPDATE users SET last_sign_in_at = %s WHERE id = %s", (now_iso(), user_id)
             )
 
     def touch_demo(self, user_id: str, until: str) -> bool:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             cursor = conn.execute(
                 "UPDATE users SET demo_expires_at = %s"
                 " WHERE id = %s AND demo_expires_at IS NOT NULL",
@@ -1800,7 +1815,7 @@ class PgUserRepo(_Repo):
 
     def sign_up_demo(self, user_id: str, username: str, name: str, password_hash: str) -> bool:
         try:
-            with self._tx() as conn:
+            with self._server_tx() as conn:
                 # Only a row that still has an expiry: the cleanup or a second sign-up got there
                 # first otherwise.
                 cursor = conn.execute(
@@ -1829,7 +1844,7 @@ class PgUserRepo(_Repo):
             return user_ids, _delete_people(conn, user_ids)
 
     def demo_alive(self, now: str) -> int:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             return conn.execute(
                 "SELECT COUNT(*) AS n FROM users WHERE demo_expires_at > %s", (now,)
             ).fetchone()["n"]
@@ -1885,7 +1900,7 @@ class PgDemoStatusRepo(_Repo):
 
 class PgAttempts(_Repo):
     def recent(self, scope: str, key: str, since: float) -> tuple[int, float]:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 "SELECT COUNT(*) AS n, MIN(at) AS oldest FROM attempts"
                 " WHERE scope = %s AND key = %s AND at > %s",
@@ -1894,14 +1909,14 @@ class PgAttempts(_Repo):
         return row["n"], row["oldest"] or 0.0
 
     def add(self, scope: str, key: str, at: float, since: float) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM attempts WHERE scope = %s AND at <= %s", (scope, since))
             conn.execute(
                 "INSERT INTO attempts (scope, key, at) VALUES (%s, %s, %s)", (scope, key, at)
             )
 
     def add_under(self, scope: str, key: str, limit: int, at: float, since: float) -> float | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             _lock_key(conn, "attempts", scope, key)
             conn.execute("DELETE FROM attempts WHERE scope = %s AND at <= %s", (scope, since))
             row = conn.execute(
@@ -1917,13 +1932,13 @@ class PgAttempts(_Repo):
         return None
 
     def forget(self, scope: str, before: float) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "DELETE FROM attempt_windows WHERE scope = %s AND opened <= %s", (scope, before)
             )
 
     def spend(self, scope: str, key: str, limit: int, window_s: float, at: float) -> float | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             _lock_key(conn, "windows", scope, key)
             row = conn.execute(
                 "SELECT opened, used FROM attempt_windows WHERE scope = %s AND key = %s",
@@ -1949,13 +1964,13 @@ class PgAttempts(_Repo):
         return None
 
     def drop(self, scope: str, key: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM attempt_windows WHERE scope = %s AND key = %s", (scope, key))
 
 
 class PgKnownBrowsers(_Repo):
     def add(self, token_hash: str, user_id: str, at: float, since: float) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM known_browsers WHERE created_at <= %s", (since,))
             conn.execute(
                 "INSERT INTO known_browsers (token_hash, user_id, created_at)"
@@ -1971,7 +1986,7 @@ class PgKnownBrowsers(_Repo):
             )
 
     def owner(self, token_hash: str, since: float) -> str | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 "SELECT user_id FROM known_browsers WHERE token_hash = %s AND created_at > %s",
                 (token_hash, since),
@@ -1979,13 +1994,13 @@ class PgKnownBrowsers(_Repo):
         return row["user_id"] if row else None
 
     def forget(self, user_id: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM known_browsers WHERE user_id = %s", (user_id,))
 
 
 class PgSessionRepo(_Repo):
     def add(self, token_hash: str, user_id: str, expires_at: str, created_at: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "INSERT INTO sessions (token_hash, user_id, expires_at, created_at)"
                 " VALUES (%s, %s, %s, %s)",
@@ -1993,27 +2008,27 @@ class PgSessionRepo(_Repo):
             )
 
     def get(self, token_hash: str) -> tuple[Person, str] | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
-                f"SELECT {_PERSON}, s.expires_at FROM sessions s"
-                f" JOIN {_PERSON_FROM} ON u.id = s.user_id WHERE s.token_hash = %s",
-                (self._ws, token_hash),
+                f"SELECT {_SIGNED_IN}, s.expires_at FROM sessions s"
+                " JOIN users u ON u.id = s.user_id WHERE s.token_hash = %s",
+                (token_hash,),
             ).fetchone()
         return (_person(row), row["expires_at"]) if row else None
 
     def delete(self, token_hash: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
 
     def delete_for_user(self, user_id: str, keep: str | None) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "DELETE FROM sessions WHERE user_id = %s AND token_hash IS DISTINCT FROM %s",
                 (user_id, keep),
             )
 
     def delete_expired(self, now: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM sessions WHERE expires_at <= %s", (now,))
 
 
@@ -2229,8 +2244,8 @@ class PgWebhookRepo:
                 (hook_id, hook_id, keep),
             )
 
-    def deliveries(self, hook_id: str) -> Deliveries:
-        with self._tx(current_workspace.get()) as conn:
+    def deliveries(self, hook_id: str, workspace: str) -> Deliveries:
+        with self._tx(workspace) as conn:
             rows = conn.execute(
                 "SELECT at, code, summary FROM webhook_deliveries WHERE webhook_id = %s"
                 " ORDER BY id DESC",
@@ -2393,7 +2408,8 @@ _OPEN = "used_at IS NULL AND revoked_at IS NULL AND expires_at > %s"
 
 class PgInviteRepo(_Repo):
     def add(self, invite: Invite, token_hash: str, created_by: str) -> None:
-        with self._tx() as conn:
+        # A password reset is the account's, not a workspace's.
+        with self._server_tx() if invite.kind == "reset" else self._tx() as conn:
             if invite.kind == "reset":
                 conn.execute(
                     "INSERT INTO password_resets (id, token_hash, user_id, created_by,"
@@ -2423,7 +2439,7 @@ class PgInviteRepo(_Repo):
             )
 
     def find_open(self, token_hash: str, now: str) -> Invite | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 f"{_INVITE} WHERE i.token_hash = %s AND i.{_OPEN}", (token_hash, now)
             ).fetchone()
@@ -2438,7 +2454,8 @@ class PgInviteRepo(_Repo):
         tables = [("invites", " AND workspace_id = %s")]
         if not own:
             tables.append(("password_resets", ""))
-        with self._tx() as conn:
+        # Revoking names the workspace; whoever holds a link needs none.
+        with self._tx() if own else self._server_tx() as conn:
             for table, scope in tables:
                 scope = scope if own else ""
                 ws = (self._ws,) if scope else ()

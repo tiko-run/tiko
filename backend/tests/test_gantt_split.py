@@ -1,3 +1,4 @@
+import pytest
 from pycrdt import Map
 
 from app.adapters.storage import gantt_split
@@ -23,6 +24,7 @@ def _old_state(doc: BoardDoc) -> bytes:
     return live.state()
 
 
+@pytest.mark.usefixtures("in_default")
 def test_stored_gantts_are_split_once_keeping_version_and_time(store):
     mod, db = store
     repo = mod.BoardRepo(db)

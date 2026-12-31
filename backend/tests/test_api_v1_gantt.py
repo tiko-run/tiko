@@ -85,6 +85,7 @@ def test_the_outline_lists_modules(admin, key):
     }
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_gantt_reads_as_the_web_app_draws_it(app, admin, key):
     board_id = board(admin, "Plan", DOC)
     before = app.state.boards.get(board_id).doc.model_dump()

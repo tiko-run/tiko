@@ -100,7 +100,7 @@ async def serve(
     allowed: Callable[[], bool],
     ended: int,
 ) -> None:
-    """Carries an accepted socket until either side leaves. `allowed` is asked once a minute;
+    """Carries an accepted socket until either side leaves. `allowed` is asked now and every minute;
     when it says no, the socket is closed with `ended`."""
 
     async def read() -> None:
@@ -132,11 +132,10 @@ async def serve(
             live_message("out", item)
 
     async def watch() -> None:
-        while True:
+        # First at once: the session may have ended while this socket was on the way in.
+        while await anyio.to_thread.run_sync(allowed):
             await asyncio.sleep(SESSION_CHECK_S)
-            if not await anyio.to_thread.run_sync(allowed):
-                listener.kick(ended)
-                return
+        listener.kick(ended)
 
     tasks = reader, writer, _ = [asyncio.create_task(job()) for job in (read, write, watch)]
     for task in tasks:

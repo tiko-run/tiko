@@ -15,8 +15,11 @@ from app.domain.refresh import SourceError, SourceStatus, pause_after
 from app.domain.sources import SOURCES
 from app.domain.support import Works
 from app.domain.tasks import MyTasks, Task, now_iso
+from app.domain.workspaces import current_workspace
 
 LIMIT = 200
+# The workspace, the person, the tracker and the stamp of the token.
+_Key = tuple[str | None, str, str, str | None]
 # What nobody asked for this long is forgotten.
 IDLE_S = 3600
 
@@ -82,10 +85,10 @@ class MyTasksService:
         # The pause the boards' refresh of a tracker and a person is in.
         self._board_pause = board_pause
         self._clock = clock
-        self._kept: dict[tuple[str, str, str | None], _Kept] = {}
+        self._kept: dict[_Key, _Kept] = {}
         self._guard = threading.Lock()
 
-    def _of(self, key: tuple[str, str, str | None]) -> _Kept:
+    def _of(self, key: _Key) -> _Kept:
         now = self._clock()
         with self._guard:
             for idle in [k for k, kept in self._kept.items() if now - kept.used > IDLE_S]:
@@ -106,7 +109,7 @@ class MyTasksService:
         provider = providers.get(source_id)
         if not isinstance(provider, KnowsMine):
             raise NotFound("This tracker is not connected.")
-        kept = self._of((person_id, source_id, stamp))
+        kept = self._of((current_workspace.get(), person_id, source_id, stamp))
         with kept.lock:
             error = kept.error
             now = self._clock()

@@ -2,6 +2,7 @@
 
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -224,6 +225,7 @@ def test_time_off_rules(client: TestClient, monkeypatch) -> None:
     assert client.post(path, json=week).status_code == 422
 
 
+@pytest.mark.usefixtures("in_default")
 def test_the_time_off_limit_holds_at_the_store(store) -> None:
     mod, db = store
     people = mod.PlanningPeopleRepo(db)
@@ -333,6 +335,7 @@ def test_view_rules(client: TestClient, monkeypatch) -> None:
     assert client.post(views, json=web | {"name": "Ops"}).status_code == 422
 
 
+@pytest.mark.usefixtures("in_default")
 def test_the_view_name_holds_at_the_store(store) -> None:
     from app.domain.planning import SavedView
 

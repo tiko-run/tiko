@@ -73,12 +73,14 @@ def ok(response) -> dict:
 def fill(client: TestClient, tag: str, day: str) -> dict:
     """Rows of every kind in the client's workspace, named by `tag`; returns their ids."""
     me = client.get("/api/auth/status").json()["me"]
-    if me["role"] == "admin":
+    here = getattr(client, "workspace", None) or me["workspace"]["id"]
+    if {place["id"]: place["role"] for place in me["workspaces"]}[here] == "admin":
         client.patch("/api/planning", json={"enabled": True})
         board_id = ok(client.post("/api/boards", json={"name": f"board-{tag}"}))["id"]
         invite = ok(client.post("/api/invites", json={"role": "member"}))["invite"]["id"]
     else:
-        board_id = ok(client.get("/api/boards"))["boards"][0]["id"]
+        boards = ok(client.get("/api/boards"))["boards"]
+        board_id = (boards or [ok(client.post("/api/boards", json={"name": "b"}))])[0]["id"]
         ok(client.patch(f"/api/boards/{board_id}", json={"name": f"board-{tag}"}))
         invite = "none"
     sticky = STICKY | {"data": {"text": f"note-{tag}", "color": "yellow"}}
@@ -116,7 +118,7 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         )
     )
     # Copies come from a key with full access, which a demo instance offers none of.
-    token_ws = current_workspace.set(me["workspace"]["id"])
+    token_ws = current_workspace.set(here)
     try:
         copies = client.app.state.copies
         copy_id = copies.add(board_id, client.app.state.boards.get(board_id).doc, None, "key")
@@ -147,7 +149,7 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         # Task sources are the instance's, not a workspace's: any one walks its routes.
         "source": "demo",
         "token": token,
-        "workspace": me["workspace"]["id"],
+        "workspace": here,
         "markers": [
             f"board-{tag}",
             f"note-{tag}",

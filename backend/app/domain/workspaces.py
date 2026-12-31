@@ -1,14 +1,14 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from app.domain.accounts import LAST_ADMIN, Person, Role
 from app.domain.errors import LastAdmin, NotFound, ValidationFailed
 from app.domain.ports import LiveBoards, UserRepo
 from app.domain.sessions import Sessions
 
-# The workspace the current request or job works in. Storage reads it; None: the default one.
+# The workspace the current request or job works in. Storage reads it, and fails without one.
 # Threads of anyio and asyncio timers inherit it from where they were started.
 current_workspace: ContextVar[str | None] = ContextVar("current_workspace", default=None)
 
@@ -22,6 +22,18 @@ def in_workspace(workspace: str | None) -> Iterator[None]:
         current_workspace.reset(token)
 
 
+class WorkspaceMissing(RuntimeError):
+    """A mistake in the code: work inside a workspace started without naming it."""
+
+
+class Place(NamedTuple):
+    """A workspace as a member sees it."""
+
+    id: str
+    name: str
+    role: Role
+
+
 class WorkspaceLookup(Protocol):
     """Finds the workspace of a request before anything in it is read."""
 
@@ -29,32 +41,15 @@ class WorkspaceLookup(Protocol):
 
     def of_public_token(self, token: str) -> str | None: ...
 
-    def of_person(self, user_id: str) -> str | None: ...
+    def of_person(self, user_id: str) -> list[Place]:
+        """Every workspace the person is in, by name."""
+        ...
 
     def role_in(self, user_id: str, workspace: str) -> Role | None:
         """The person's role in the workspace, None when they are not a member."""
         ...
 
     def name(self, workspace: str) -> str | None: ...
-
-
-class NoWorkspaces:
-    """Storage without workspaces: every request works in the one database."""
-
-    def of_board(self, board_id: str) -> str | None:
-        return None
-
-    def of_public_token(self, token: str) -> str | None:
-        return None
-
-    def of_person(self, user_id: str) -> str | None:
-        return None
-
-    def role_in(self, user_id: str, workspace: str) -> Role | None:
-        return None
-
-    def name(self, workspace: str) -> str | None:
-        return None
 
 
 class Memberships:
@@ -82,10 +77,10 @@ class Memberships:
         boards = self._users.remove_member(user_id, by.id)
         if boards is None:
             raise LastAdmin(LAST_ADMIN)
-        self._sessions.forget(user_id)
+        workspace = current_workspace.get()
+        # Their tabs here read the account again; a board of another workspace stays open.
+        self._sessions.forget(user_id, workspace)
         if self._on_removed:
-            self._on_removed(user_id, current_workspace.get())
-        # Their tabs read the account again and find no workspace.
-        self._live.recheck_person(user_id)
+            self._on_removed(user_id, workspace)
         for board_id in boards:
             self._live.recheck_board(board_id)

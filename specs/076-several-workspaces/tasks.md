@@ -2,12 +2,12 @@
 
 ## Slice 1: workspace-scope (US2)
 
-- [ ] T001 A test fixture with a person in two ordinary workspaces
-- [ ] T002 Storage without a default to fall back to; the methods that run without a workspace, and the test that lists them
-- [ ] T003 The prefix and the three kinds of routes; `workspaces` in `me`
-- [ ] T004 Readers, refresh pauses and `recheck_person` by workspace; the usage report
-- [ ] T005 The walk: ids of the other workspace, no workspace named, sockets, `/api/v1`, signed out, in no workspace (SC-001, SC-002)
-- [ ] T006 Upgrade of a made-up stack: counts, board and public links, an API key, a webhook (SC-004); `make check`, `make smoke`
+- [x] T001 A test fixture with a person in two ordinary workspaces
+- [x] T002 Storage without a default to fall back to; the methods that run without a workspace, and the test that lists them
+- [x] T003 The prefix and the three kinds of routes; `workspaces` in `me`
+- [x] T004 Readers, refresh pauses and `recheck_person` by workspace; the usage report
+- [x] T005 The walk: ids of the other workspace, no workspace named, sockets, `/api/v1`, signed out, in no workspace (SC-001, SC-002)
+- [x] T006 Upgrade of a made-up stack: counts, board and public links, an API key, a webhook (SC-004); `make check`, `make smoke`
 
 ## Slice 2: workspace-switch (US1)
 

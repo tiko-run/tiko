@@ -465,6 +465,7 @@ def test_a_board_without_a_list_of_nodes_does_not_stop_the_cleanup(client):
     assert clean(client, LATER) == 1
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_saved_board_copy_holds_its_pictures(client):
     board_id = board(client)
     kept = upload(client, board_id, picture()).json()["id"]

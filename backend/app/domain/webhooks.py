@@ -124,7 +124,7 @@ class Webhooks:
 
     def deliveries(self, workspace: str, hook_id: str) -> Deliveries:
         self._own(workspace, hook_id)
-        return self._repo.deliveries(hook_id)
+        return self._repo.deliveries(hook_id, workspace)
 
     def resolve(self, hook_id: str, token: str) -> StoredHook | None:
         """The webhook a delivery names, found by its secret first; None for anything else."""

@@ -28,6 +28,8 @@ Every route is of one of three kinds. A test fails when a route is of none.
 
 The prefix on a route of the first two kinds answers `404 not_found`.
 
+The socket of a board the person cannot reach, or of a wrong public link, is accepted and closed with `4403`, as when access ends. With the prefix it is refused.
+
 ```json
 {"error": {"code": "workspace_needed", "message": "Say which workspace this is for."}}
 {"error": {"code": "workspace_not_found", "message": "There is no such workspace, or you are not in it."}}
