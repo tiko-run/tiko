@@ -105,6 +105,7 @@ def test_folder_names_and_changes_are_checked(world):
     assert ann.get("/api/folders").json()["folders"][1]["name"] == "Team"
 
 
+@pytest.mark.usefixtures("in_default")
 def test_folder_limit(world):
     app, ann, _, _, _ = world
     user = me(ann)

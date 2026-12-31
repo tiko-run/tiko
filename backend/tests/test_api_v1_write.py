@@ -264,6 +264,7 @@ def test_a_removal_never_takes_a_persons_arrow(app, admin, setup):
     assert (response.status_code, code(response)) == (409, "keeps_people_work")
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_batch_is_all_or_nothing(app, setup):
     board_id, key = setup
     before = elements(key, board_id)

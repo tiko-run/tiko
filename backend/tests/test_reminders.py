@@ -12,7 +12,7 @@ from app.domain.batch import Batch, NewElement
 from app.domain.boards import BoardDoc
 from app.domain.reminders import moved_to
 from app.domain.tasks import Task
-from app.domain.workspaces import in_workspace
+from app.domain.workspaces import current_workspace, in_workspace
 from tests.conftest import PASSWORD, run_sql
 from tests.jira_fake import TOKEN, issue
 from tests.test_live import World, eventually, sticky
@@ -372,6 +372,7 @@ def test_a_status_reminder_goes_off_on_a_board_somebody_has_open(world):
         assert tab.live.read()[0]["t"]["data"]["dueAt"]
 
 
+@pytest.mark.usefixtures("in_default")
 def test_the_tracker_is_asked_once_and_spared_when_it_fails(jira_client, fake_jira):
     fake_jira.issues["DEV-1"] = issue("DEV-1", "In Progress")
     jira_client.put(
@@ -410,7 +411,7 @@ def test_the_tracker_is_asked_once_and_spared_when_it_fails(jira_client, fake_ji
     assert check(jira_client) == 0 and searches() == before + 1
     fake_jira.fail = None
     fake_jira.issues["DEV-1"] = issue("DEV-1", "Done", "done")
-    jira_client.app.state.refresher.reset()
+    jira_client.app.state.refresher.reset(current_workspace.get())
     assert check(jira_client) == 2 and searches() == before + 2
 
 

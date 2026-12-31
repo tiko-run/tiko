@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 
+import pytest
+
 from app.adapters.tasks.demo import DemoTaskProvider
 from app.domain import planning_sample as sample
 from app.domain.accounts import Person
@@ -8,6 +10,8 @@ from app.domain.boards import BoardDoc, check_doc, list_boards, task_refs
 from app.domain.modules.gantt import GanttContent
 from app.domain.tasks import split_ref
 from app.domain.welcome import WELCOME_NAME, welcome_doc
+
+pytestmark = pytest.mark.usefixtures("in_default")
 
 NOW = datetime(2026, 10, 7, 9, 30, tzinfo=UTC)
 
@@ -80,7 +84,8 @@ def test_someone_who_made_a_board_is_never_welcomed(store):
 
 def test_concurrent_first_reads_create_one_board(store):
     mod, db = store
-    repo, admin = mod.BoardRepo(db), person(store)
+    # Named for the threads, which do not take the workspace of the test.
+    repo, admin = mod.BoardRepo(db, db.default_workspace), person(store)
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda _: list_boards(admin, repo, NOW), range(8)))
     assert len(repo.listing(admin.id)) == 1

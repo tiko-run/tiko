@@ -181,6 +181,7 @@ def test_only_a_full_key_restores(app, admin, full):
     assert missing.status_code == 404
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_board_keeps_its_newest_copies(app, full):
     board_id, key = full
     repo = app.state.copies

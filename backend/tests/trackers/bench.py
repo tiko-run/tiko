@@ -112,7 +112,7 @@ class Bench:
         root.addHandler(self.log)
         root.setLevel(logging.DEBUG)
 
-        @self.app.get("/api/bench")
+        @self.app.get("/api/tasks/bench")
         def bench(request: Request) -> dict:
             self._answer = self._asking(deps.providers(request)[self.source])
             return self._answer if isinstance(self._answer, dict) else {}
@@ -242,7 +242,7 @@ class Bench:
     def put(self, client: TestClient, question: Callable[[TaskProvider], Any]) -> httpx.Response:
         """The same as a request of any person, errors answered as the app answers them."""
         self._asking = question
-        return client.get("/api/bench")
+        return client.get("/api/tasks/bench")
 
     # The tracker's side.
 

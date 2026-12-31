@@ -199,6 +199,7 @@ def test_a_guest_gets_no_link_for_a_tracker_this_version_does_not_know():
     assert tasks["newer:DEV-1"].url == ""
 
 
+@pytest.mark.usefixtures("in_default")
 def test_every_personal_credential_has_a_stamp():
     app = create_app(Settings(db_path=":memory:", tiko_secret_key="test-secret-key"))
     assert set(app.state.settings.token_stamps("nobody")) == {

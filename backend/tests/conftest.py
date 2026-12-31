@@ -1,5 +1,7 @@
 import os
 import time
+import uuid
+from functools import partial
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -7,7 +9,9 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.workspace import kind_of
 from app.config import Settings
+from app.domain.accounts import hash_password
 from app.main import create_app
 from tests.jira_fake import FakeJira
 
@@ -119,6 +123,17 @@ def store(pg_url):
     return postgres, postgres.shared(pg_url)
 
 
+@pytest.fixture
+def in_default(pg_url):
+    """For a test that calls the storage itself: its calls work in the default workspace, as a
+    request would. Requests to an app name theirs as always."""
+    from app.adapters.storage import postgres
+    from app.domain.workspaces import in_workspace
+
+    with in_workspace(postgres.shared(pg_url).default_workspace):
+        yield
+
+
 def add_person(store, user_id: str) -> str:
     """An account to own rows: the reference is checked."""
     from app.domain.accounts import Person
@@ -126,6 +141,52 @@ def add_person(store, user_id: str) -> str:
     mod, db = store
     mod.UserRepo(db).add(Person(id=user_id, username=user_id, name=user_id, role="member"), "x")
     return user_id
+
+
+def add_workspace(app, name: str) -> str:
+    """An ordinary workspace: nothing in tiko makes a second one yet."""
+    db, workspace = app.state.boards._db, uuid.uuid4().hex
+    with db.transaction(workspace) as conn:
+        conn.execute(
+            "INSERT INTO workspaces (id, name, kind, created_at) VALUES (%s, %s, 'regular', now())",
+            (workspace, name),
+        )
+    db.seed(workspace)
+    return workspace
+
+
+def add_account(app, username: str, places: dict[str, str]) -> TestClient:
+    """Someone with a role in each of the workspaces, signed in."""
+    db, user_id = app.state.boards._db, uuid.uuid4().hex
+    with db.transaction(None) as conn:
+        conn.execute(
+            "INSERT INTO users (id, username, name, password_hash, created_at, welcomed_at)"
+            " VALUES (%s, %s, %s, %s, now(), now())",
+            (user_id, username, f"{username.title()} Example", hash_password(PASSWORD)),
+        )
+        for workspace, role in places.items():
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
+                (workspace, user_id, role),
+            )
+    return signed_in(app, username)
+
+
+class Inside:
+    """A client whose requests name one workspace where the contract wants one, as the web
+    app's do."""
+
+    def __init__(self, client: TestClient, workspace: str) -> None:
+        self.client, self.app, self.workspace = client, client.app, workspace
+
+    def request(self, method: str, url: str, **kwargs):
+        if kind_of(method, url.partition("?")[0]) == "workspace":
+            url = f"/api/w/{self.workspace}{url.removeprefix('/api')}"
+        return self.client.request(method, url, **kwargs)
+
+    def __getattr__(self, method: str):
+        assert method in ("get", "post", "put", "patch", "delete"), method
+        return partial(self.request, method.upper())
 
 
 def run_sql(app, statement: str, params: tuple = ()) -> None:

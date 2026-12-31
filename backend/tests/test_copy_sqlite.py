@@ -19,6 +19,8 @@ from app.main import create_app
 from tests.conftest import signed_in
 from tests.test_live import sticky
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 DOC = {"nodes": [sticky("n1", "Plan")]}
 T = "2026-03-01T09:00:00+00:00"
 

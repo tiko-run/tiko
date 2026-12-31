@@ -262,6 +262,7 @@ def test_the_v1_contract_matches_what_is_served(app):
     )
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_demo_instance_offers_no_keys(app, admin):
     keys: ApiKeys = app.state.api_keys
     demo = ApiKeys(keys._repo, keys._users, keys._password._attempts, lambda: True, offered=False)

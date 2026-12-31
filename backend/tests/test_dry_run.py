@@ -11,6 +11,8 @@ from tests.test_api_v1_read import board
 from tests.test_full_key import PEOPLE, allow
 from tests.test_mcp import gantt_node
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 
 @pytest.fixture
 def app():

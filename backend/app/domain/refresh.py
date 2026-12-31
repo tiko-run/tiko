@@ -18,6 +18,7 @@ from app.domain.errors import (
 )
 from app.domain.ports import BoardRepo, SnapshotRepo, TaskProvider
 from app.domain.tasks import Task, now_iso, split_ref, task_ref
+from app.domain.workspaces import current_workspace
 
 MAX_BACKOFF_S = 300
 
@@ -61,26 +62,34 @@ def pause_after(exc: DomainError, fails: int, interval_s: int) -> int | None:
     return min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**fails))
 
 
+def _key(source_id: str, owner: str) -> tuple[str | None, str, str]:
+    # The same person has another token in each workspace.
+    return current_workspace.get(), source_id, owner
+
+
 class RefreshService:
-    """One batched poll per tracker per call; backoff is per tracker and shared by all boards."""
+    """One batched poll per tracker per call; backoff is per tracker, person and workspace, and
+    shared by the boards there."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._sources: dict[str, _Source] = {}
+        self._sources: dict[tuple[str | None, str, str], _Source] = {}
         # Sync routes run on a threadpool; two tabs must not both pass the backoff check.
         self._lock = threading.Lock()
 
-    def reset(self) -> None:
-        """Called when settings change: a fixed URL or token deserves an immediate try."""
+    def reset(self, workspace: str | None) -> None:
+        """Called when the workspace's settings change: a fixed URL or token deserves an
+        immediate try."""
         with self._lock:
-            for source in self._sources.values():
-                source.fails = 0
-                source.backoff_until = 0.0
+            for (where, _, _), source in self._sources.items():
+                if where == workspace:
+                    source.fails = 0
+                    source.backoff_until = 0.0
 
     def pause(self, source_id: str, owner: str) -> SourceError | None:
         """Why the person's boards leave the tracker alone now, and for how long. Takes no lock:
         the one of a poll is held while trackers are asked."""
-        source = self._sources.get(f"{source_id}:{owner}")
+        source = self._sources.get(_key(source_id, owner))
         left = source.backoff_until - self._clock() if source else 0
         error = source.error if source else None
         if left <= 0 or error is None:
@@ -165,7 +174,7 @@ class RefreshService:
                 if provider is None:
                     tasks += _unknown(source_id, source_keys)
                     continue
-                source = self._sources.setdefault(f"{source_id}:{owner}", _Source())
+                source = self._sources.setdefault(_key(source_id, owner), _Source())
                 if source_keys:
                     tasks += self._poll(source, source_keys, interval_s, provider)
                 statuses.append(

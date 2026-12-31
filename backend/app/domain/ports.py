@@ -341,17 +341,18 @@ class LiveBoards(Protocol):
         """Closes the person's sockets, except those of the session to keep."""
         ...
 
-    def recheck_person(self, user_id: str) -> None:
-        """The person's account changed: their sockets reconnect with the new rights."""
+    def recheck_person(self, user_id: str, workspace: str | None = None) -> None:
+        """The person's account changed, or their place in `workspace`: their sockets, there or
+        everywhere, reconnect with the new rights."""
         ...
 
     def recheck_board(self, board_id: str) -> None:
         """Access to the board changed: sockets whose role is no longer the same are closed."""
         ...
 
-    def end_public(self, board_id: str | None = None) -> None:
-        """The public link of the board, or of every board, stopped working: its guests'
-        sockets are closed."""
+    def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
+        """The public link of the board, or of every board of the workspace, stopped working:
+        its guests' sockets are closed."""
         ...
 
     def planning_changed(self, workspace: str | None = None) -> None:
@@ -538,7 +539,7 @@ class WebhookRepo(Protocol):
         """Logs a delivery and keeps the webhook's last `keep`."""
         ...
 
-    def deliveries(self, hook_id: str) -> list[Delivery]:
+    def deliveries(self, hook_id: str, workspace: str) -> list[Delivery]:
         """Newest first."""
         ...
 
@@ -621,8 +622,9 @@ class UsageCounts(Protocol):
         """Boards changed by someone after `since`; a board as it was made does not count."""
         ...
 
-    def sources(self) -> set[str]:
-        """Trackers the cards on this instance were read from."""
+    def sources(self) -> set[tuple[str, str | None]]:
+        """Trackers the cards on this instance were read from, demo workspaces aside, each with
+        the kind of Jira its workspace has. Nothing tells which workspace it was."""
         ...
 
 

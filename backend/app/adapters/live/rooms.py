@@ -50,7 +50,7 @@ from app.domain.live import (
 )
 from app.domain.members import role_on
 from app.domain.ports import BoardCopies, BoardRepo, MemberRepo
-from app.domain.workspaces import NoWorkspaces, WorkspaceLookup, in_workspace
+from app.domain.workspaces import WorkspaceLookup, in_workspace
 from app.observability import LIVE_CHECK, LIVE_NODES, LIVE_SAVE
 
 log = logging.getLogger(__name__)
@@ -120,7 +120,7 @@ class Room:
         doc: BoardDoc,
         version: int,
         state: bytes | None,
-        workspace: str | None = None,
+        workspace: str,
     ) -> None:
         self._rooms = rooms
         self.board_id = board_id
@@ -577,12 +577,10 @@ SETTLE_S = 2.0
 class LiveRooms:
     """Opens, finds and closes rooms; the `LiveBoards` port of the domain."""
 
-    def __init__(
-        self, boards: BoardRepo, members: MemberRepo, workspaces: WorkspaceLookup | None = None
-    ) -> None:
+    def __init__(self, boards: BoardRepo, members: MemberRepo, workspaces: WorkspaceLookup) -> None:
         self.boards = boards
         self._members = members
-        self._workspaces = workspaces or NoWorkspaces()
+        self._workspaces = workspaces
         self._rooms: dict[str, Room] = {}
         self._opening: dict[str, asyncio.Future[Room | None]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -625,8 +623,10 @@ class LiveRooms:
         room = None
         try:
             workspace = await anyio.to_thread.run_sync(self._workspaces.of_board, board_id)
-            with in_workspace(workspace):
-                found = await anyio.to_thread.run_sync(self.boards.load, board_id)
+            found = None
+            if workspace is not None:
+                with in_workspace(workspace):
+                    found = await anyio.to_thread.run_sync(self.boards.load, board_id)
             if found is not None:
                 record, state = found
                 room = self._rooms[board_id] = Room(
@@ -682,13 +682,19 @@ class LiveRooms:
             room.stop()
         self._rooms.clear()
 
+    def _workspace(self, board_id: str) -> str:
+        found = self._workspaces.of_board(board_id)
+        if found is None:
+            raise NotFound("board not found")
+        return found
+
     def put(self, board_id: str, version: int, doc: BoardDoc) -> int:
         loop = self._loop
         if loop and loop.is_running() and (board_id in self._rooms or board_id in self._opening):
             return asyncio.run_coroutine_threadsafe(self._put(board_id, version, doc), loop).result(
                 30
             )
-        with in_workspace(self._workspaces.of_board(board_id)):
+        with in_workspace(self._workspace(board_id)):
             found = self.boards.load(board_id)
             if found is None:
                 raise NotFound("board not found")
@@ -712,7 +718,7 @@ class LiveRooms:
         if loop and loop.is_running() and (board_id in self._rooms or board_id in self._opening):
             return asyncio.run_coroutine_threadsafe(self._apply(board_id, batch), loop).result(30)
         # Nobody has the board open in this process: the stored state takes the batch.
-        with in_workspace(self._workspaces.of_board(board_id)):
+        with in_workspace(self._workspace(board_id)):
             found = self.boards.load(board_id)
             if found is None:
                 raise NotFound("board not found")
@@ -814,17 +820,20 @@ class LiveRooms:
             lambda _, c: c.kick(SESSION_ENDED),
         )
 
-    def recheck_person(self, user_id: str) -> None:
-        self._each(lambda _, c: c.person.id == user_id, lambda _, c: c.kick(ACCESS_CHANGED))
+    def recheck_person(self, user_id: str, workspace: str | None = None) -> None:
+        self._each(
+            lambda room, c: c.person.id == user_id and workspace in (None, room.workspace),
+            lambda _, c: c.kick(ACCESS_CHANGED),
+        )
 
-    def end_public(self, board_id: str | None = None) -> None:
+    def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
         loop = self._loop
         if loop is None or not loop.is_running():
             return
 
         def run() -> None:
             for room in list(self._rooms.values()):
-                if board_id in (None, room.board_id):
+                if board_id in (None, room.board_id) and workspace in (None, room.workspace):
                     for guest in list(room.guests):
                         guest.kick(ACCESS_CHANGED)
 

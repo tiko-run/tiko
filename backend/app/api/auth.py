@@ -10,7 +10,7 @@ from app.domain.accounts import BROWSER_TTL_S, Person
 from app.domain.demo import DemoVisitors
 from app.domain.errors import NotFound
 from app.domain.sessions import SESSION_TTL_S
-from app.domain.workspaces import WorkspaceLookup, current_workspace
+from app.domain.workspaces import WorkspaceLookup
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -21,17 +21,18 @@ class SignInRequest(BaseModel):
 
 
 def me(request: Request, person: Person) -> dict:
-    fields = {"id", "username", "name", "role", "server_admin", "must_change_password"}
+    fields = {"id", "username", "name", "server_admin", "must_change_password"}
     # Only a demo instance tells who is a demo visitor.
     if request.app.state.visitors is not None:
         fields.add("demo_expires_at")
     view = person.model_dump(include=fields)
-    workspace = current_workspace.get()
     lookup: WorkspaceLookup = request.app.state.workspaces
-    name = lookup.name(workspace) if workspace else None
-    view["workspace"] = {"id": workspace, "name": name} if workspace and name else None
-    if view["workspace"] is None:
-        view["role"] = None
+    places = lookup.of_person(person.id)
+    # For tabs from before spec 076, which know of one workspace.
+    only = places[0] if len(places) == 1 else None
+    view["role"] = only.role if only else None
+    view["workspace"] = {"id": only.id, "name": only.name} if only else None
+    view["workspaces"] = [place._asdict() for place in places]
     return view
 
 

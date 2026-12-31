@@ -309,6 +309,7 @@ def test_a_demo_instance_has_no_everyone_role(app):
     assert admin.put(f"/api/boards/{board_id}/public", json={"public": True}).json()["public"]
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_board_shared_with_everyone_before_the_demo_stays_closed_to_visitors(app):
     admin = signed_in(app)
     board_id = admin.post("/api/boards", json={"name": "Roadmap"}).json()["id"]
@@ -710,6 +711,7 @@ def test_an_ordinary_instance_still_shares_statuses(client):
     assert task["status_name"] == "Done"
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_board_list_stays_fast_among_many_strangers(app):
     boards = app.state.boards
     users = app.state.accounts._users
@@ -746,6 +748,7 @@ def sign_up(client: TestClient, username: str = "ann", password: str = LONG):
     return client.post("/api/auth/signup", json=body)
 
 
+@pytest.mark.usefixtures("in_default")
 def test_sign_up_keeps_the_person_their_boards_and_the_session(app):
     ann = visitor(app)
     before_id = me(ann)["id"]
@@ -764,6 +767,7 @@ def test_sign_up_keeps_the_person_their_boards_and_the_session(app):
         "role": "member",
         "server_admin": False,
         "workspace": me(ann)["workspace"],
+        "workspaces": [me(ann)["workspace"] | {"role": "member"}],
         "demo_expires_at": None,
         "must_change_password": False,
     }
@@ -944,6 +948,7 @@ def test_the_workload_counts_the_visitors_own_boards(app):
         assert {s["board"] for s in load.json()["stages"]} == {board_id}
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_visitor_from_before_workspaces_goes_from_the_default_one(app):
     # Visitors made before workspaces live in the default one until they go.
     person = demo.Person(
@@ -960,6 +965,7 @@ def test_a_visitor_from_before_workspaces_goes_from_the_default_one(app):
     assert board_id not in left and person.id not in left
 
 
+@pytest.mark.usefixtures("in_default")
 def test_people_of_a_demo_from_before_workspaces_each_get_one(app):
     admin = signed_in(app)
     users, boards, db = app.state.accounts._users, app.state.boards, app.state.boards._db
