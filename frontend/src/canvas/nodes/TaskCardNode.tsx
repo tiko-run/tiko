@@ -94,6 +94,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                 {shortKey(task?.source ?? data.source, data.key, task?.type_name)}
               </a>
             )}
+            {/* A long first word goes under the key instead of breaking the key at its hyphen. */}
+            <wbr />
             {!task && <span className="text-muted-foreground">Loading…</span>}
             {task?.state === 'not_found' && (
               <span className="text-muted-foreground">Not found or no access</span>

@@ -274,6 +274,7 @@ function CardWords({
       >
         {shortKey(task.source ?? data.source, data.key, task.type_name)}
       </span>
+      <wbr />
       {!data.collapsed && (
         <span className={cn('mr-1.5', done && 'text-muted-foreground')}>{clip(task.summary)}</span>
       )}

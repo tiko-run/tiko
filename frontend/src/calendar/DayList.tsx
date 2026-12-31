@@ -70,11 +70,20 @@ export function TaskRow({ task, place, chips }: RowProps) {
       className="hover:bg-accent flex h-8 w-full items-center gap-2 rounded-md px-2 text-left"
     >
       <BoardSourceMark source={task.source} />
-      <span className={cn('text-primary font-mono text-xs', done && 'line-through')}>{key}</span>
+      <span
+        className={cn(
+          'text-primary max-w-1/3 shrink-0 truncate font-mono text-xs',
+          done && 'line-through',
+        )}
+      >
+        {key}
+      </span>
       <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted-foreground')}>
         {task.summary}
       </span>
-      <StatusLozenge task={task} />
+      <span className="max-w-2/5 shrink-0 truncate *:inline">
+        <StatusLozenge task={task} />
+      </span>
     </TaskChip>
   )
 }
