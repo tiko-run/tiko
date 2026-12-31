@@ -342,7 +342,9 @@ test('a signed-in person without access keeps the guest view, with no Sign in', 
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
   // Their own reminders reach them here too.
   await waitFor(() =>
-    expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/me/reminders?'))).toBe(true),
+    expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/w/w1/me/reminders?'))).toBe(
+      true,
+    ),
   )
 })
 

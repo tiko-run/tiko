@@ -11,13 +11,13 @@
 
 ## Slice 2: workspace-switch (US1)
 
-- [ ] T010 `join` into a second workspace, the invite's workspace, naming, the workspace of a board and of a public link
-- [ ] T011 `lib/workspace.ts` and `apiPath()` for everyone, with the test for addresses that go around it (SC-003)
-- [ ] T012 `/w/…`, board links across workspaces, Back and Forward, the last one used, "no such workspace"
-- [ ] T013 The switcher in the main menu, the name in Settings, the invite page
-- [ ] T014 Lock, channel and recent inputs by workspace; US1.8 in a test
-- [ ] T015 Two workspaces in two tabs in a browser; light and dark, 390px and wide
-- [ ] T016 `DESIGN.md`; the guide, with "one workspace at a time" in `security.md`; `CHANGELOG.md` names only what a person can do today
+- [x] T010 `join` into a second workspace, the invite's workspace, naming, the workspace of a board and of a public link
+- [x] T011 `lib/workspace.ts` and `apiPath()` for everyone, with the test for addresses that go around it (SC-003)
+- [x] T012 `/w/…`, board links across workspaces, Back and Forward, the last one used, "no such workspace"
+- [x] T013 The switcher in the main menu, the name in Settings, the invite page
+- [x] T014 Lock, channel and recent inputs by workspace; US1.8 in a test
+- [x] T015 Two workspaces in two tabs in a browser; light and dark, 390px and wide
+- [x] T016 `DESIGN.md`; the guide, with "one workspace at a time" in `security.md`; `CHANGELOG.md` names only what a person can do today
 
 ## Slice 3: workspace-owner (US3)
 

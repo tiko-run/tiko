@@ -148,6 +148,10 @@ class InWorkspace(DomainError):
     code = "in_workspace"
 
 
+class SignUpFirst(DomainError):
+    code = "sign_up_first"
+
+
 class InviteExpired(DomainError):
     code = "invite_expired"
 

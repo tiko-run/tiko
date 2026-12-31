@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import { readRecentInputs, rememberInput } from '@/lib/recent-inputs'
+import { setWorkspace } from '@/lib/workspace'
 
 beforeEach(() => localStorage.clear())
 
@@ -29,4 +30,18 @@ test('another tracker keeps its own list', () => {
   rememberInput('team = ENG', 'linear')
   expect(readRecentInputs()).toEqual(['DEMO-1'])
   expect(readRecentInputs('linear')).toEqual(['team = ENG'])
+})
+
+test('each workspace keeps its own list, and the first one opened takes the old one', () => {
+  localStorage.setItem('tiko.card.recent', JSON.stringify(['OLD-1']))
+  localStorage.setItem('tiko.card.recent.linear', JSON.stringify(['team = ENG']))
+  setWorkspace({ id: 'acme', person: 'u1', several: true })
+  expect(readRecentInputs()).toEqual(['OLD-1'])
+  expect(readRecentInputs('linear')).toEqual(['team = ENG'])
+  rememberInput('ACME-1')
+  setWorkspace({ id: 'birch', person: 'u1', several: true })
+  expect(readRecentInputs()).toEqual([])
+  expect(readRecentInputs('linear')).toEqual([])
+  setWorkspace({ id: 'acme', person: 'u1', several: true })
+  expect(readRecentInputs()).toEqual(['ACME-1', 'OLD-1'])
 })

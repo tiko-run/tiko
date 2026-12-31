@@ -1,4 +1,5 @@
 import { goTo, setElement } from '@/lib/navigation'
+import { workspaceInAddress } from '@/lib/workspace'
 
 /** Where an address of this tiko leads: a board or its public page, and one element there. */
 export type BoardLink = { board?: string; token?: string; element?: string; href: string }
@@ -18,7 +19,7 @@ export function parseBoardLink(text: string): BoardLink | null {
   const token = PUBLIC.exec(url.pathname)?.[1]
   if (token) return { token, element, href: rebuilt(url.origin, `/p/${token}`, { element }) }
   const board = url.searchParams.get('board') ?? undefined
-  if (url.pathname !== '/' || !board) return null
+  if ((url.pathname !== '/' && !workspaceInAddress(url.pathname)) || !board) return null
   return { board, element, href: rebuilt(url.origin, '/', { board, element }) }
 }
 

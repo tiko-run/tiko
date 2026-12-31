@@ -9,11 +9,14 @@ type ItemProps = {
 /** The items of the menu the pages are in: a dropdown's or a context menu's. */
 export type MenuKit = { Item: ComponentType<ItemProps>; Separator: ComponentType }
 
+const pageOf = (item: Element) => item.querySelector<HTMLElement>('[data-page]')?.dataset.page
+
 type Props = {
   kit: MenuKit
-  /** What each page holds, by its name; `more` on the first page opens one. */
+  /** What each page holds, by its name; `more` on the first page opens one, under another label
+   * when it says what is chosen there. */
   pages: Record<string, ReactNode>
-  children: (more: (page: string, icon?: ReactNode) => ReactNode) => ReactNode
+  children: (more: (page: string, icon?: ReactNode, label?: string) => ReactNode) => ReactNode
 }
 
 /**
@@ -34,7 +37,7 @@ export function MenuPages({ kit: { Item, Separator }, pages, children }: Props) 
     const items = [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
     const target =
       page === null
-        ? items.find((item) => item.querySelector('[data-page]')?.textContent === left.current)
+        ? items.find((item) => pageOf(item) === left.current)
         : (items.slice(1).find((item) => !item.hasAttribute('data-disabled')) ?? items[0])
     target?.focus()
   }, [page])
@@ -43,10 +46,12 @@ export function MenuPages({ kit: { Item, Separator }, pages, children }: Props) 
     event.preventDefault()
     go(next)
   }
-  const more = (name: string, icon?: ReactNode) => (
+  const more = (name: string, icon?: ReactNode, label = name) => (
     <Item onSelect={turn(name)}>
       {icon}
-      <span data-page>{name}</span>
+      <span data-page={name} className="min-w-0 truncate">
+        {label}
+      </span>
       <ChevronRight strokeWidth={1.75} className="ml-auto" />
     </Item>
   )
@@ -60,7 +65,7 @@ export function MenuPages({ kit: { Item, Separator }, pages, children }: Props) 
       }
       onKeyDown={(event) => {
         const item = (event.target as HTMLElement).closest('[role^="menuitem"]')
-        const opens = item?.querySelector('[data-page]')?.textContent
+        const opens = item && pageOf(item)
         if (event.key === 'ArrowRight' && shown === null && opens) go(opens)
         else if (event.key === 'ArrowLeft' && shown !== null) go(null)
         else return

@@ -34,6 +34,7 @@ import { Input } from '@/components/ui/input'
 import { copyLink } from '@/lib/copy'
 import { toastError } from '@/lib/toast'
 import { Permissions } from '@/settings/sections/Sharing'
+import { WorkspaceName } from '@/settings/sections/WorkspaceName'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
 import { formatDue } from '@/timers/time'
 
@@ -291,6 +292,7 @@ export function People({ me }: { me: Me }) {
           )}
         </>
       )}
+      <WorkspaceName me={me} />
       <Permissions />
       <RemoveDialog person={removing} onOpenChange={(open) => !open && setRemoving(null)} />
     </div>

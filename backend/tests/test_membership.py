@@ -192,7 +192,9 @@ def test_a_removed_person_joins_back_by_invite(app, admin):
     run_sql(app, "UPDATE users SET last_sign_in_at = NULL WHERE id = ?", (ann_id,))
 
     assert ann.get(f"/api/invites/{token}").json()["kind"] == "invite"
-    assert ann.post(f"/api/invites/{token}/join").status_code == 204
+    joined = ann.post(f"/api/invites/{token}/join")
+    assert joined.status_code == 200
+    assert joined.json() | {"id": ""} == {"id": "", "name": "Default", "role": "admin"}
     assert people(admin)["ann"]["last_sign_in_at"] is not None
     me = ann.get("/api/auth/status").json()["me"]
     assert (me["role"], me["workspace"]["name"]) == ("admin", "Default")
@@ -200,7 +202,7 @@ def test_a_removed_person_joins_back_by_invite(app, admin):
     assert ann.post(f"/api/invites/{token}/join").status_code == 410
 
 
-def test_someone_in_a_workspace_cannot_join_another(app, admin):
+def test_an_invite_to_the_workspace_they_are_in_stays_unused(app, admin):
     member = join(app, invite(admin))
     token = invite(admin)
     response = member.post(f"/api/invites/{token}/join")

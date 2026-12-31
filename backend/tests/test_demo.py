@@ -1054,3 +1054,17 @@ def test_a_visitor_who_only_changed_planning_is_kept(app):
     assert app.state.visitors.cleanup(time.time() + 2 * 3600) == 1
     assert planner.get("/api/boards").status_code == 200
     assert idle.get("/api/boards").status_code == 401
+
+
+def test_a_visitor_signs_up_before_joining_a_workspace(app):
+    admin = signed_in(app)
+    url = admin.post("/api/invites", json={"role": "member"}).json()["url"]
+    token = url.split("=", 1)[1]
+    ann = visitor(app)
+    refused = ann.post(f"/api/invites/{token}/join")
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "sign_up_first")
+    assert sign_up(ann).status_code == 200
+    # The link was not used up, and the demo workspace they keep is still theirs.
+    assert ann.post(f"/api/invites/{token}/join").status_code == 200
+    names = [place["name"] for place in ann.get("/api/auth/status").json()["me"]["workspaces"]]
+    assert names == ["Default", "Demo"]

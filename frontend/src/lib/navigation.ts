@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { homePath, inApp } from '@/lib/workspace'
 
 const NAVIGATED = 'tiko:navigate'
 
@@ -54,6 +55,8 @@ export function goTo(
   { replace = false, rename = false, element }: Options = {},
 ) {
   const url = new URL(window.location.href)
+  // A board's address names no workspace: the board knows its own.
+  if (inApp()) url.pathname = board ? '/' : homePath()
   if (board) url.searchParams.set('board', board)
   else url.searchParams.delete('board')
   if (rename) url.searchParams.set('rename', '1')
@@ -68,7 +71,7 @@ export function goTo(
 
 /** Opens a board at an element from any page; a public link's page is left for good. */
 export function openAt(board: string, element: string) {
-  if (window.location.pathname === '/') goTo(board, { element })
+  if (inApp()) goTo(board, { element })
   else window.location.assign(boardHref(board, element))
 }
 

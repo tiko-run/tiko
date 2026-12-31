@@ -51,13 +51,15 @@ The first account has both roles, so on a server you run alone nothing changes.
 
 A workspace admin opens **Settings → People and access** and presses **Invite**, which gives a link to send in a chat. The link works once and expires in 7 days. The person picks a username, a name and a password and is signed in. tiko sends no mail.
 
-An account is in one workspace at a time. Someone already in a workspace who opens an invite is told so.
+The invite says which workspace it is to, once an admin has named it: **Settings → People and access → Workspace**. Whoever has the link sees that name.
+
+Someone who has an account signs in from the invite and joins with it. An account can be in more than one workspace; tiko itself has no way to make a second one, so on your server everyone shares the one it came with. Where a person is in several, the main menu names the open one and switches between them, each browser tab keeps its own, and a role, tracker tokens, API keys and folders in one say nothing about another.
 
 ### Change or remove a person
 
 From a person's menu a workspace admin makes them admin or member, or removes them from the workspace. A removed person:
 
-- keeps their account and can still sign in, but sees no boards until an invite brings them back. Opening an invite while signed in joins with the same account;
+- keeps their account and can still sign in, but sees no boards of this workspace until an invite brings them back. Opening an invite while signed in joins with the same account;
 - hands their boards to the admin who removed them, with their other members kept, boards in their trash too;
 - loses their tracker tokens and cached tasks, and their open boards close at once.
 

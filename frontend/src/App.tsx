@@ -3,11 +3,12 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { toast } from 'sonner'
 import { getAuthStatus } from '@/api/auth'
 import { listBoards } from '@/api/boards'
-import { AUTH_REQUIRED_EVENT, PASSWORD_CHANGE_EVENT } from '@/api/client'
+import { AUTH_REQUIRED_EVENT, PASSWORD_CHANGE_EVENT, WORKSPACE_GONE_EVENT } from '@/api/client'
 import { boardByPublicLink, readPublicToken } from '@/api/public'
 import { AcceptInvite, readInviteLink } from '@/auth/AcceptInvite'
 import { NoWorkspace } from '@/auth/NoWorkspace'
 import { NewPassword } from '@/auth/NewPassword'
+import { OtherWorkspace } from '@/auth/OtherWorkspace'
 import { SignIn } from '@/auth/SignIn'
 import { SettingsDialog } from '@/settings/SettingsDialog'
 import { PrefixDialog } from '@/canvas/PrefixDialog'
@@ -37,7 +38,10 @@ import {
 } from '@/lib/navigation'
 import { ERROR_MS } from '@/lib/toast'
 import { startErrorReports } from '@/lib/errorReports'
+import { loadPage } from '@/lib/page-load'
 import { useBoardTitle } from '@/lib/page-title'
+import { useBoardWorkspace, useWorkspace } from '@/lib/use-workspace'
+import { openWorkspace, placesOf } from '@/lib/workspace'
 
 const RELOADED = 'tiko.reloadedForChunk'
 
@@ -93,8 +97,9 @@ export default function App() {
   const held = auth.data?.me?.must_change_password === true
   const signedIn = auth.data?.signed_in === true && !held
   const serverAdmin = auth.data?.me?.server_admin ?? false
+  const places = auth.data?.me ? placesOf(auth.data.me) : []
   // Removed from the workspace: the account still signs in, but has no boards to open.
-  const outside = signedIn && !!auth.data?.me && !auth.data.me.workspace
+  const outside = signedIn && !!auth.data?.me && places.length === 0
   const behindLink = useQuery({
     queryKey: ['by-public', linkToken],
     queryFn: () => boardByPublicLink(linkToken ?? ''),
@@ -102,6 +107,13 @@ export default function App() {
     retry: false,
   })
   const linkedBoard = behindLink.data?.id
+  const where = useWorkspace(signedIn ? auth.data?.me : null, {
+    board: boardId,
+    linked: behindLink.data?.workspace_id,
+    waiting: !!inviteLink || (!!linkToken && !outside && behindLink.isPending),
+  })
+  // An answer without a person, as from an old server, has no workspace to wait for.
+  const working = signedIn && (where === 'open' || !auth.data?.me)
   // Once the board behind the link is known, the page is that board's.
   const publicToken = linkedBoard ? null : linkToken
   useEffect(() => {
@@ -110,7 +122,7 @@ export default function App() {
   const boards = useQuery({
     queryKey: ['boards'],
     queryFn: listBoards,
-    enabled: mounted && signedIn && !outside && !publicToken,
+    enabled: mounted && working && !publicToken,
     // Home shows other people's changes too: its previews follow a board within a minute.
     refetchInterval: boardId ? false : 30_000,
   })
@@ -143,7 +155,14 @@ export default function App() {
   useEffect(() => {
     if (atHome) void loadCanvas().catch(() => {})
   }, [atHome])
-  const missing = !!boardId && !!boards.data && !current && !boards.isFetching
+  const absent = !!boardId && !!boards.data && !current && !boards.isFetching
+  // Someone in several may have followed a link into another one: the page is loaded there.
+  const elsewhere = useBoardWorkspace(boardId, absent && places.length > 1)
+  const away = !!elsewhere.data && elsewhere.data !== openWorkspace()
+  const missing = absent && !(places.length > 1 && (elsewhere.isPending || away))
+  useEffect(() => {
+    if (absent && away) loadPage()
+  }, [absent, away])
 
   useEffect(() => {
     // A board never opened here shows the no-access screen and keeps its address instead.
@@ -168,9 +187,11 @@ export default function App() {
     const recheck = () => void queryClient.invalidateQueries({ queryKey: ['auth'] })
     window.addEventListener(AUTH_REQUIRED_EVENT, signedOut)
     window.addEventListener(PASSWORD_CHANGE_EVENT, recheck)
+    window.addEventListener(WORKSPACE_GONE_EVENT, recheck)
     return () => {
       window.removeEventListener(AUTH_REQUIRED_EVENT, signedOut)
       window.removeEventListener(PASSWORD_CHANGE_EVENT, recheck)
+      window.removeEventListener(WORKSPACE_GONE_EVENT, recheck)
     }
   }, [queryClient])
 
@@ -210,7 +231,7 @@ export default function App() {
           </Suspense>
         )}
         {/* Somebody else's board, but the reminders are still their own. */}
-        {signedIn && !outside && meId && (
+        {working && meId && (
           <>
             <ReminderWatch person={meId} />
             <ElsewhereNotes />
@@ -261,6 +282,15 @@ export default function App() {
     )
   }
 
+  if (signedIn && (where === 'unknown' || where === 'lost')) {
+    return (
+      <main className="bg-background relative h-dvh w-full overflow-hidden">
+        <h1 className="sr-only">tiko</h1>
+        <OtherWorkspace lost={where === 'lost'} places={places} />
+      </main>
+    )
+  }
+
   const error = auth.error ?? boards.error
   const help = (home: boolean) => (
     <div
@@ -276,7 +306,7 @@ export default function App() {
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
       <h1 className="sr-only">tiko</h1>
-      {(!mounted || auth.isPending || (signedIn && boards.isPending)) && (
+      {(!mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)) && (
         <Skeleton className="absolute inset-0 rounded-none" />
       )}
       {error && (
@@ -302,14 +332,14 @@ export default function App() {
         </div>
       )}
       {missing && <NoAccess />}
-      {signedIn && missing && help(false)}
+      {working && missing && help(false)}
       {signedIn && focusVisible && <FocusCapsule />}
       {signedIn && <UpdatedNotice />}
       {serverAdmin && <UpdateBanner />}
-      {signedIn && <SettingsDialog />}
-      {signedIn && <PrefixDialog />}
-      {signedIn && meId && <ReminderWatch person={meId} />}
-      {signedIn && meId && <MyDay key={meId} person={meId} />}
+      {working && <SettingsDialog />}
+      {working && <PrefixDialog />}
+      {working && meId && <ReminderWatch person={meId} />}
+      {working && meId && <MyDay key={meId} person={meId} />}
     </main>
   )
 }

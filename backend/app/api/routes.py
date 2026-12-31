@@ -22,12 +22,14 @@ from app.api import (
     transfer,
     version,
     votes,
+    workspaces,
 )
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)
 router.include_router(me.router)
 router.include_router(people.router)
+router.include_router(workspaces.router)
 router.include_router(accounts.router)
 router.include_router(planning.router)
 router.include_router(hooks.router)

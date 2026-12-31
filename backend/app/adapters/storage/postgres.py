@@ -263,11 +263,15 @@ def _seed(conn: psycopg.Connection, workspace: str) -> None:
     )
 
 
+# What the default workspace is called until an admin names it.
+_UNNAMED = "Default"
+
+
 def _default_workspace(conn: psycopg.Connection) -> str:
     conn.execute(
-        "INSERT INTO workspaces (id, name, kind, created_at) VALUES (%s, 'Default', 'default', %s)"
+        "INSERT INTO workspaces (id, name, kind, created_at) VALUES (%s, %s, 'default', %s)"
         " ON CONFLICT DO NOTHING",
-        (uuid.uuid4().hex, now_iso()),
+        (uuid.uuid4().hex, _UNNAMED, now_iso()),
     )
     return conn.execute("SELECT id FROM workspaces WHERE kind = 'default'").fetchone()["id"]
 
@@ -337,6 +341,18 @@ class PgWorkspaces:
         with self._db.transaction(None) as conn:
             row = conn.execute("SELECT name FROM workspaces WHERE id = %s", (workspace,)).fetchone()
         return row["name"] if row else None
+
+    def given_name(self, workspace: str) -> str | None:
+        with self._db.transaction(None) as conn:
+            row = conn.execute(
+                "SELECT name FROM workspaces WHERE id = %s AND (kind, name) <> ('default', %s)",
+                (workspace, _UNNAMED),
+            ).fetchone()
+        return row["name"] if row else None
+
+    def rename(self, workspace: str, name: str) -> None:
+        with self._db.transaction(None) as conn:
+            conn.execute("UPDATE workspaces SET name = %s WHERE id = %s", (name, workspace))
 
 
 def _lock_workspace(conn: psycopg.Connection, workspace: str) -> None:
@@ -1736,15 +1752,37 @@ class PgUserRepo(_Repo):
         return None
 
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
+        seen = self._seen_first(user_id)
         with self._db.transaction(workspace) as conn:
-            _lock_key(conn, "join", user_id)
-            if conn.execute("SELECT 1 FROM memberships WHERE user_id = %s", (user_id,)).fetchone():
-                return False
-            conn.execute(
-                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
+            joined = conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)"
+                " ON CONFLICT DO NOTHING",
                 (workspace, user_id, role),
-            )
-        return True
+            ).rowcount
+            if joined and seen:
+                conn.execute(
+                    "INSERT INTO onboarding (workspace_id, user_id, state)"
+                    " VALUES (%s, %s, %s::jsonb) ON CONFLICT DO NOTHING",
+                    (workspace, user_id, seen),
+                )
+        return joined == 1
+
+    def _seen_first(self, user_id: str) -> str | None:
+        """The onboarding marks of the person's oldest workspace, read inside it."""
+        with self._db.transaction(None) as conn:
+            oldest = conn.execute(
+                "SELECT m.workspace_id FROM memberships m"
+                " JOIN workspaces w ON w.id = m.workspace_id"
+                " WHERE m.user_id = %s ORDER BY w.created_at, w.id LIMIT 1",
+                (user_id,),
+            ).fetchone()
+        if oldest is None:
+            return None
+        with self._db.transaction(oldest["workspace_id"]) as conn:
+            row = conn.execute(
+                "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
+            ).fetchone()
+        return row["state"] if row else None
 
     def remove_member(self, user_id: str, by_id: str) -> "list[str] | None":
         ws = self._ws

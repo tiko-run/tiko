@@ -54,7 +54,9 @@ def test_invite_link_makes_a_signed_in_member(app, admin):
     token = invite(admin)
     anonymous = TestClient(app)
     info = anonymous.get(f"/api/invites/{token}").json()
+    where = info.pop("workspace")
     assert info == {"kind": "invite", "role": "member", "username": None}
+    assert where["name"] is None
     member = join(app, token)
     me = member.get("/api/auth/status").json()["me"]
     assert (me["username"], me["name"], me["role"]) == ("ann", "Ann Lee", "member")
@@ -235,7 +237,7 @@ def test_reset_link_sets_a_new_password(app, admin):
     token = token_of(response.json()["url"])
     assert response.json()["url"].startswith("/?reset=")
     info = TestClient(app).get(f"/api/invites/{token}").json()
-    assert info == {"kind": "reset", "role": None, "username": "ann"}
+    assert info == {"kind": "reset", "role": None, "username": "ann", "workspace": None}
     fresh = TestClient(app)
     accepted = fresh.post(f"/api/invites/{token}/accept", json={"password": "brand-new-password"})
     assert accepted.status_code == 204

@@ -17,6 +17,8 @@ import {
   SquareChevronRight,
   AlarmClock,
   CalendarCheck,
+  Check,
+  Building2,
   Sun,
   SunMoon,
   Timer,
@@ -72,7 +74,9 @@ import { openSettings } from '@/settings/store'
 import { useDuplicateBoard, useNewBoard } from '@/home/actions'
 import { readBeforeHome } from '@/home/reminders'
 import { useFolders, usePlace, useStar } from '@/home/organize'
+import { MenuPages } from '@/components/MenuPages'
 import { clearRename, goTo } from '@/lib/navigation'
+import { placesOf, switchWorkspace } from '@/lib/workspace'
 import { topOverlay } from '@/lib/overlays'
 import { Scroller } from '@/components/Scroller'
 
@@ -100,6 +104,9 @@ const themes = [
   { value: 'dark', label: 'Dark', Icon: Moon },
   { value: 'system', label: 'System', Icon: Monitor },
 ] as const
+
+const WORKSPACES = 'Workspaces'
+const MENU = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator }
 
 type Props = {
   boards: BoardSummary[]
@@ -138,6 +145,8 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   }, [renameOnOpen, current])
 
   const me = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me
+  const places = me ? placesOf(me) : []
+  const otherPlaces = places.filter((place) => place.id !== me?.workspace?.id)
   // The same query as the board's: shown once the board has a vote to look back at.
   const boardId = current?.id ?? ''
   const votes = useQuery({
@@ -160,6 +169,10 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   const [signingUp, setSigningUp] = useState(false)
   // A reload drops every cached board and task along with the session.
   const logout = useMutation({ mutationFn: signOut, onSuccess: () => window.location.reload() })
+
+  const switchTo = (id: string) => {
+    if (id !== me?.workspace?.id) switchWorkspace(id)
+  }
 
   useShortcut('help', () => setShortcutsOpen(true))
   useShortcut('settings', () => openSettings())
@@ -251,6 +264,14 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       keywords: 'create add',
       run: () => newBoard.mutate(),
     },
+    ...otherPlaces.map((place) => ({
+      id: `app:workspace:${place.id}`,
+      title: `Switch to ${place.name}`,
+      group: 'Commands' as const,
+      Icon: Building2,
+      keywords: 'workspace team',
+      run: () => switchWorkspace(place.id),
+    })),
     ...(current
       ? [
           {
@@ -303,77 +324,103 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
-          {me && (
-            <>
-              <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-                <span className="truncate font-medium">{me.name}</span>
-                {!demoUntil && (
-                  <span className="text-muted-foreground truncate text-caption">{me.username}</span>
-                )}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {current && (
-            <DropdownMenuItem onSelect={() => setSearchOpen(true)}>
-              <Search strokeWidth={1.75} />
-              Search
-              <DropdownMenuShortcut>{formatShortcut('search')[0]}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-          )}
-          {current && (
-            <DropdownMenuItem onSelect={() => setSearchOpen(true, COMMANDS_PREFIX)}>
-              <SquareChevronRight strokeWidth={1.75} />
-              Commands
-              <DropdownMenuShortcut>{formatShortcut('commands')[0]}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => openSettings()}>
-            <Settings strokeWidth={1.75} />
-            Settings
-            <DropdownMenuShortcut>{formatShortcut('settings')[0]}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
-            <Keyboard strokeWidth={1.75} />
-            Keyboard shortcuts
-            <DropdownMenuShortcut>{formatShortcut('help')[0]}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <div className="flex items-center gap-2 py-1 pr-1 pl-2 text-ui">
-            <SunMoon className="size-4" strokeWidth={1.75} />
-            Theme
-            <DropdownMenuRadioGroup
-              aria-label="Theme"
-              value={theme}
-              onValueChange={(value) => setTheme(value as Theme)}
-              className="bg-foreground/7 ml-auto flex rounded-md p-0.5"
-            >
-              {themes.map(({ value, label, Icon }) => (
-                <DropdownMenuRadioItem
-                  key={value}
-                  value={value}
-                  aria-label={label}
-                  title={label}
-                  // Stays open: the menu itself shows what the choice looks like.
-                  onSelect={(event) => event.preventDefault()}
-                  className="data-[state=checked]:bg-card data-[state=checked]:shadow-raised text-muted-foreground data-[state=checked]:text-foreground size-6 justify-center rounded-[5px] p-0 [&>[data-slot$=indicator]]:hidden"
-                >
-                  <Icon strokeWidth={1.75} />
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </div>
-          <DropdownMenuCheckboxItem checked={focusVisible} onCheckedChange={setFocusVisible}>
-            <Timer strokeWidth={1.75} />
-            Focus timer
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() => (demoUntil ? setLeaving(true) : logout.mutate())}
-            disabled={logout.isPending}
+          <MenuPages
+            kit={MENU}
+            pages={{
+              [WORKSPACES]: places.map((place) => (
+                <DropdownMenuItem key={place.id} onSelect={() => switchTo(place.id)}>
+                  <span className="min-w-0 flex-1 truncate">{place.name}</span>
+                  {place.id === me?.workspace?.id && (
+                    <Check strokeWidth={1.75} aria-label="Open now" />
+                  )}
+                </DropdownMenuItem>
+              )),
+            }}
           >
-            <LogOut strokeWidth={1.75} />
-            Sign out
-          </DropdownMenuItem>
+            {(more) => (
+              <>
+                {me && (
+                  <>
+                    <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+                      <span className="truncate font-medium">{me.name}</span>
+                      {!demoUntil && (
+                        <span className="text-muted-foreground truncate text-caption">
+                          {me.username}
+                        </span>
+                      )}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {otherPlaces.length > 0 && me?.workspace && (
+                  <>
+                    {more(WORKSPACES, <Building2 strokeWidth={1.75} />, me.workspace.name)}
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {current && (
+                  <DropdownMenuItem onSelect={() => setSearchOpen(true)}>
+                    <Search strokeWidth={1.75} />
+                    Search
+                    <DropdownMenuShortcut>{formatShortcut('search')[0]}</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                )}
+                {current && (
+                  <DropdownMenuItem onSelect={() => setSearchOpen(true, COMMANDS_PREFIX)}>
+                    <SquareChevronRight strokeWidth={1.75} />
+                    Commands
+                    <DropdownMenuShortcut>{formatShortcut('commands')[0]}</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={() => openSettings()}>
+                  <Settings strokeWidth={1.75} />
+                  Settings
+                  <DropdownMenuShortcut>{formatShortcut('settings')[0]}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                  <Keyboard strokeWidth={1.75} />
+                  Keyboard shortcuts
+                  <DropdownMenuShortcut>{formatShortcut('help')[0]}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+                <div className="flex items-center gap-2 py-1 pr-1 pl-2 text-ui">
+                  <SunMoon className="size-4" strokeWidth={1.75} />
+                  Theme
+                  <DropdownMenuRadioGroup
+                    aria-label="Theme"
+                    value={theme}
+                    onValueChange={(value) => setTheme(value as Theme)}
+                    className="bg-foreground/7 ml-auto flex rounded-md p-0.5"
+                  >
+                    {themes.map(({ value, label, Icon }) => (
+                      <DropdownMenuRadioItem
+                        key={value}
+                        value={value}
+                        aria-label={label}
+                        title={label}
+                        // Stays open: the menu itself shows what the choice looks like.
+                        onSelect={(event) => event.preventDefault()}
+                        className="data-[state=checked]:bg-card data-[state=checked]:shadow-raised text-muted-foreground data-[state=checked]:text-foreground size-6 justify-center rounded-[5px] p-0 [&>[data-slot$=indicator]]:hidden"
+                      >
+                        <Icon strokeWidth={1.75} />
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </div>
+                <DropdownMenuCheckboxItem checked={focusVisible} onCheckedChange={setFocusVisible}>
+                  <Timer strokeWidth={1.75} />
+                  Focus timer
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => (demoUntil ? setLeaving(true) : logout.mutate())}
+                  disabled={logout.isPending}
+                >
+                  <LogOut strokeWidth={1.75} />
+                  Sign out
+                </DropdownMenuItem>
+              </>
+            )}
+          </MenuPages>
         </DropdownMenuContent>
       </DropdownMenu>
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
