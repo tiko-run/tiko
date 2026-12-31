@@ -2,7 +2,7 @@ import { Handle, Position } from '@xyflow/react'
 import { useContext } from 'react'
 import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
 
-const SIDES = [
+export const SIDES = [
   { id: 't', position: Position.Top },
   { id: 'r', position: Position.Right },
   { id: 'b', position: Position.Bottom },

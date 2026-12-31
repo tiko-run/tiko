@@ -3,11 +3,38 @@ import { useContext, useEffect, useMemo, useReducer, useState, type ComponentTyp
 import type { LiveView } from '@/canvas/live-view'
 import { createStage, StageContext } from '@/canvas/paint/stage'
 import { PAINTED } from '@/canvas/paint/enabled'
+import { SIDES } from '@/canvas/nodes/Handles'
 import { turned } from '@/canvas/nodes/Rotator'
 import { FarContext } from '@/canvas/readonly'
+import { sideInset } from '@/canvas/shapes'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+
+/**
+ * The arrow dots of an element while xyflow needs them in the page: to catch the end of an arrow
+ * near it, or to measure where they are. Not its `Handle`, which listens to the store.
+ */
+function Dots({ id, data, seen }: { id: string; data: object; seen: boolean }) {
+  const flow = useStoreApi().getState().rfId
+  const { shape } = data as { shape?: Parameters<typeof sideInset>[0] }
+  const inset = shape ? `${sideInset(shape)}%` : undefined
+  return (
+    <div className={cn('contents', !seen && 'invisible')}>
+      {SIDES.map(({ id: side, position }) => (
+        <div
+          key={side}
+          data-id={`${flow}-${id}-${side}-source`}
+          data-nodeid={id}
+          data-handleid={side}
+          data-handlepos={position}
+          className={`react-flow__handle react-flow__handle-${position} source connectable connectableend`}
+          style={inset ? { l: { left: inset }, r: { right: inset } }[side as 'l' | 'r'] : undefined}
+        />
+      ))}
+    </div>
+  )
+}
 
 /**
  * An element that is a picture on the canvas at rest and the full one in hand. `Light` is what
@@ -44,6 +71,7 @@ export function paintedView<P extends NodeProps, L = null>(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new object whenever one changes
     const version = useMemo(() => ({}), [data, width, height, look, resolved])
     const { rotation } = data as Turned
+    const dots = stage?.dotsOf(id)
     // One in hand is HTML, to work on. Several are only moved, styled or removed: they stay
     // pictures, and picking or letting go of a hundred of them changes no element.
     const pack = Boolean(selected && !html && !floor && stage?.several())
@@ -74,6 +102,7 @@ export function paintedView<P extends NodeProps, L = null>(
           className={rotation ? undefined : 'pointer-events-none'}
         >
           {spot && <div className="pointer-events-auto absolute" style={spot} />}
+          {dots && <Dots id={id} data={data} seen={dots === 'seen'} />}
         </div>
       )
     const Shown = rotation || inFull(props, look) ? Full : Light
@@ -82,6 +111,7 @@ export function paintedView<P extends NodeProps, L = null>(
         <div className="pointer-events-none contents">
           {/* The picture is taken without the outline, which is drawn over it. */}
           <Shown {...props} selected={selected && !(pack && !current)} />
+          {dots && Shown !== Full && <Dots id={id} data={data} seen={dots === 'seen'} />}
         </div>
       </FarContext.Provider>
     )
@@ -106,20 +136,13 @@ export function useStage(live: LiveView) {
   }, [store])
   useEffect(() => {
     if (!stage || !mounted) return
-    let end = () => {}
-    stage.start().then(
-      (stop) => (end = stop),
-      (error: unknown) => {
-        console.error('The board is drawn in HTML: PixiJS did not start', error)
-        stage.fail()
-      },
-    )
+    stage.start().catch((error: unknown) => {
+      console.error('The board is drawn in HTML: PixiJS did not start', error)
+      stage.fail()
+    })
     // For scripts/load/zoom, which cannot read a canvas.
     Object.assign(window, { tikoStage: stage })
-    return () => {
-      end()
-      stage.stop()
-    }
+    return () => stage.stop()
   }, [stage, mounted])
   return stage
 }
