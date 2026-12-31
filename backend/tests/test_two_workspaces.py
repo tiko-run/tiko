@@ -297,6 +297,15 @@ def test_a_board_or_a_server_route_takes_no_workspace(filled):
     assert wrong == []
 
 
+def test_no_redirect_loses_the_workspace(two):
+    # Ann is in one workspace: a redirect to the address without it would work in that one.
+    for method, path in (("GET", "settings/"), ("POST", "boards/")):
+        url = f"/api/w/{two.birch}/{path}"
+        for client in (two.mira, two.ann):
+            answer = client.request(method, url, json={"name": "Lost"}, follow_redirects=False)
+            assert (answer.status_code, answer.json()["error"]["code"]) == (404, "not_found")
+
+
 def test_a_key_works_in_its_workspace_only(filled):
     two, acme, birch = filled
     paths = TestClient(two.app).get("/api/v1/openapi.json").json()["paths"]

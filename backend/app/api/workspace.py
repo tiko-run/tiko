@@ -111,7 +111,8 @@ class WorkspaceAddress:
         named = _NAMED.fullmatch(scope["path"]) if scope["type"] != "lifespan" else None
         if named:
             path = f"/api/{named[2]}"
-            if kind_of(scope.get("method", ""), path) != "workspace":
+            # A slash at the end would be answered with a redirect to the address without `/w/`.
+            if path.endswith("/") or kind_of(scope.get("method", ""), path) != "workspace":
                 await _refuse(NO_ROUTE, scope, receive, send)
                 return
             scope["path"], scope["raw_path"] = path, quote(path).encode()

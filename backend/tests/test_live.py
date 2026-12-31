@@ -1,3 +1,4 @@
+import threading
 import time
 from contextlib import contextmanager
 
@@ -15,6 +16,7 @@ from pycrdt import (
 from starlette.websockets import WebSocketDisconnect
 
 from app.adapters.live.rooms import KEEPALIVE_S
+from app.api.live import SESSION_CHECK_S
 from app.config import Settings
 from app.domain.boards import BoardDoc
 from app.domain.live import PLANNING_CHANGED, LiveDoc, stored_node
@@ -541,6 +543,35 @@ def test_access_changes_reach_open_sockets(world):
     with world.tab("ann", board_id) as ann:
         ann_rest.delete(f"/api/boards/{board_id}")
         assert closed_with(ann) == 4403
+
+
+def test_signing_out_while_the_board_opens_closes_the_socket(world, monkeypatch):
+    board_id = world.board()
+    ann = signed_in(world.app, "ann", LONG)
+    loading, goes_on = threading.Event(), threading.Event()
+    load = world.rooms.boards.load
+
+    def slow(asked: str):
+        if asked == board_id:
+            loading.set()
+            assert goes_on.wait(10)
+        return load(asked)
+
+    monkeypatch.setattr(world.rooms.boards, "load", slow)
+    headers = {"cookie": f"tiko_session={ann.cookies.get('tiko_session')}"}
+    url = f"/api/boards/{board_id}/live?shape=2"
+    with world.sockets.websocket_connect(url, headers=headers) as socket:
+        try:
+            assert loading.wait(10)
+            assert ann.post("/api/auth/logout-all").status_code == 204
+        finally:
+            goes_on.set()
+        released = time.monotonic()
+        assert closed_with(Tab(socket)) == 4401
+        # Not left to the check a minute later.
+        assert time.monotonic() - released < SESSION_CHECK_S / 2
+    # The other tests go on with a session of hers.
+    world.clients["ann"] = signed_in(world.app, "ann", LONG)
 
 
 def test_ended_sessions_close_sockets(world):
