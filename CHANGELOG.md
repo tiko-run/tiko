@@ -39,6 +39,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Long names stay in their place: a link or an error name in a task's title no longer runs over the next card, a frame's long title takes one line, and My day on a phone shows the title next to a long key or status. Point at a cut value in a Gantt column or at a frame's title to read it whole.
 - A list in a text aligned left or right follows that side instead of staying in the middle.
 - Pasting over selected words in a text, a sticky note or a shape no longer adds a second element to the board, and cutting all the words no longer deletes the element with them.
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.

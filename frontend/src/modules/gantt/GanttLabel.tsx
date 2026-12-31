@@ -177,14 +177,16 @@ export function GanttLabel({
               href={url}
               {...linkProps}
               className={cn(
-                'pointer-events-auto shrink-0 font-medium hover:underline',
+                'pointer-events-auto max-w-full shrink-0 truncate font-medium hover:underline',
                 done && 'line-through',
               )}
             >
               {shortKey(task?.source ?? row.source, row.key, task?.type_name)}
             </a>
           ) : (
-            <span className={cn('shrink-0 font-medium', done && 'line-through')}>
+            <span
+              className={cn('max-w-full shrink-0 truncate font-medium', done && 'line-through')}
+            >
               {shortKey(task?.source ?? row.source, row.key, task?.type_name)}
             </span>
           )}

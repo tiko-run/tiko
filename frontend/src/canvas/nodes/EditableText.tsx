@@ -113,7 +113,12 @@ export function EditableText({
     return (
       <div
         onDoubleClick={start}
-        className={cn('break-words whitespace-pre-wrap', !value && 'opacity-50', className)}
+        title={singleLine && value ? value : undefined}
+        className={cn(
+          !singleLine && 'break-words whitespace-pre-wrap',
+          !value && 'opacity-50',
+          className,
+        )}
       >
         {field === 'text' && value ? (
           // One box: a shape centers what it holds, and pieces of a text are not to be spread.
