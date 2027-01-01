@@ -52,6 +52,7 @@ from app.domain.errors import (
     VoteRunning,
     WeakPassword,
 )
+from app.extensions import Refused
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +106,8 @@ _STATUS = {
 
 
 def _status(exc: DomainError) -> int:
+    if isinstance(exc, Refused):
+        return exc.status
     # Subclasses (JiraUnavailable → DependencyUnavailable) share their parent's status.
     for cls in type(exc).__mro__:
         if cls in _STATUS:

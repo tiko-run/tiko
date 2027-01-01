@@ -120,6 +120,9 @@ class Database:
             self.default_workspace = _default_workspace(conn)
         self._app = self._pool(APP_ROLE, pool_size)
         self._jobs = self._pool(JOBS_ROLE, 2)
+        # Apart from the requests, so an extension neither takes their connections nor leaves
+        # anything behind on them.
+        self._extensions: ConnectionPool | None = None
         self.seed(self.default_workspace)
 
     def seed(self, workspace: str) -> None:
@@ -145,11 +148,13 @@ class Database:
         )
 
     def allow_extensions(self) -> None:
-        """Makes the role extensions work as. Called only when one is loaded, so a server
-        without them stays as it is."""
+        """Makes the role extensions work as and their pool. Called only when one is loaded, so
+        a server without them stays as it is."""
         with _connect(self._url) as conn, _migrating(conn):
             _extension_role(conn)
             _refuse_bypass(conn, EXT_ROLE)
+        if self._extensions is None:
+            self._extensions = self._pool(EXT_ROLE, 2)
 
     def migrate_extension(self, name: str, folder: Traversable) -> None:
         """Applies an extension's new files to its schema, each in a transaction of its own."""
@@ -203,6 +208,8 @@ class Database:
     def close(self) -> None:
         self._app.close()
         self._jobs.close()
+        if self._extensions:
+            self._extensions.close()
 
     def lock(self, name: str) -> "Lock":
         """One holder at a time across the processes on this database, for work that takes
@@ -216,6 +223,14 @@ class Database:
     def jobs(self):
         """One transaction as tiko_jobs, for work that crosses workspaces."""
         return self._tx(self._jobs, None, sys._getframe(1).f_code.co_qualname)
+
+    @contextmanager
+    def extension(self, name: str) -> Iterator[psycopg.Connection]:
+        """One transaction on the tables of one extension."""
+        schema = f"ext_{name}"
+        with self._tx(self._extensions, None, schema) as conn:
+            conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+            yield conn
 
     @contextmanager
     def _tx(self, pool: ConnectionPool, workspace: str | None, kind: str) -> Iterator:

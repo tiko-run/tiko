@@ -1,20 +1,17 @@
 """Spec 077: the role extensions work as (SC-002), who may make it, and their migrations."""
 
-import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Barrier
-from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
 import pytest
-from psycopg import sql
 from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.adapters.storage import postgres as pg
-from tests.conftest import PG_SERVER
+from tests.conftest import run
 from tests.extensions.notes import extension as notes
 
 CHANGES = (
@@ -24,53 +21,6 @@ CHANGES = (
     "DELETE FROM {table}",
     "TRUNCATE {table} CASCADE",
 )
-
-
-def run(conn, statement: str, **names: str):
-    return conn.execute(
-        sql.SQL(statement).format(**{key: sql.Identifier(name) for key, name in names.items()})
-    )
-
-
-@pytest.fixture
-def admin():
-    with psycopg.connect(PG_SERVER, autocommit=True) as conn:
-        yield conn
-
-
-@pytest.fixture
-def ext_role(admin, monkeypatch) -> str:
-    """A role no other test has made: roles belong to the whole Postgres server."""
-    role = f"tiko_ext_{uuid.uuid4().hex[:8]}"
-    monkeypatch.setattr(pg, "EXT_ROLE", role)
-    yield role
-    run(admin, "DROP ROLE IF EXISTS {role}", role=role)
-
-
-@pytest.fixture
-def owned(admin, pg_url, ext_role):
-    """Makes databases whose owner is no superuser, like tiko_owner in docker-compose.yml."""
-    made, opened = [], []
-
-    def make(rights: str) -> tuple[pg.Database, str]:
-        name = f"tiko_own_{uuid.uuid4().hex[:8]}"
-        made.append(name)
-        run(admin, f"CREATE ROLE {{name}} LOGIN {rights} PASSWORD 'own'", name=name)
-        # Here the other two roles are older than this owner; in compose the owner makes them.
-        run(admin, "GRANT tiko_app, tiko_jobs TO {name} WITH ADMIN TRUE", name=name)
-        run(admin, "CREATE DATABASE {name} OWNER {name}", name=name)
-        server = urlsplit(PG_SERVER)
-        place = f"{name}:own@{server.hostname}:{server.port or 5432}"
-        db = pg.Database(urlunsplit(server._replace(netloc=place, path=f"/{name}")))
-        opened.append(db)
-        return db, name
-
-    yield make
-    for db in opened:
-        db.close()
-    for name in made:
-        run(admin, "DROP DATABASE IF EXISTS {name} WITH (FORCE)", name=name)
-        run(admin, "DROP ROLE {name}", name=name)
 
 
 def test_an_extension_reaches_no_table_of_tiko(pg_url):
@@ -120,16 +70,16 @@ def test_an_owner_like_the_one_in_compose_makes_the_role(owned, ext_role):
         assert conn.execute("SELECT count(*) FROM ext_notes.notes").fetchone() == (0,)
 
 
-def test_an_owner_who_may_not_make_roles_is_told_what_to_run(owned, admin, ext_role):
+def test_an_owner_who_may_not_make_roles_is_told_what_to_run(owned, pg_admin, ext_role):
     db, _ = owned("NOCREATEROLE")
     with pytest.raises(RuntimeError, match="As a superuser run: ") as refused:
         db.allow_extensions()
-    admin.execute(str(refused.value).split("As a superuser run: ")[1])
+    pg_admin.execute(str(refused.value).split("As a superuser run: ")[1])
     db.allow_extensions()
 
 
-def test_a_role_that_bypasses_policies_is_refused(pg_url, admin, ext_role):
-    run(admin, "CREATE ROLE {role} BYPASSRLS", role=ext_role)
+def test_a_role_that_bypasses_policies_is_refused(pg_url, pg_admin, ext_role):
+    run(pg_admin, "CREATE ROLE {role} BYPASSRLS", role=ext_role)
     db = pg.shared(pg_url)
     try:
         with pytest.raises(RuntimeError, match=f"{ext_role} must exist, not be a superuser"):
@@ -139,9 +89,9 @@ def test_a_role_that_bypasses_policies_is_refused(pg_url, admin, ext_role):
             run(conn, "DROP OWNED BY {role}", role=ext_role)
 
 
-def test_without_extensions_the_role_is_not_made(owned, admin, ext_role):
+def test_without_extensions_the_role_is_not_made(owned, pg_admin, ext_role):
     owned("CREATEROLE")
-    found = admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (ext_role,)).fetchone()
+    found = pg_admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (ext_role,)).fetchone()
     assert found is None
 
 

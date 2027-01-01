@@ -1,0 +1,114 @@
+"""Finds the installed extensions and starts them (spec 077)."""
+
+import inspect
+import logging
+import re
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
+from importlib.metadata import entry_points
+from typing import Any, NamedTuple, NoReturn
+
+import psycopg
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.routing import APIRoute, iter_route_contexts
+
+from app.adapters.storage.postgres import Database
+from app.domain.workspaces import WorkspaceLookup
+from app.extensions import CONTRACTS, Extension, Place, Started, Who
+
+log = logging.getLogger(__name__)
+
+GROUP = "tiko.extensions"
+_NAME = re.compile(r"[a-z][a-z0-9_]{0,30}")
+
+
+class Found(NamedTuple):
+    name: str
+    extension: Extension
+    version: str
+
+
+def _refuse(name: str, why: str, error: Exception | None = None) -> NoReturn:
+    """Ends the process with one line in the log: running on without a part of itself, the
+    server would hide that the part is missing."""
+    log.error("extension %s: %s; tiko does not start", name, why, exc_info=error)
+    raise SystemExit(1)
+
+
+def find() -> list[Found]:
+    found = []
+    for point in entry_points(group=GROUP):
+        try:
+            extension = point.load()
+        except Exception as error:
+            _refuse(point.name, f"cannot be imported: {error!r}", error)
+        found.append(Found(point.name, extension, point.dist.version if point.dist else "?"))
+    return found
+
+
+def checked(found: Sequence[Found]) -> Sequence[Found]:
+    names = set()
+    for name, extension, _ in found:
+        if not _NAME.fullmatch(name):
+            _refuse(name, "a name is up to 31 of a-z, 0-9 and _, starting with a letter")
+        if name in names:
+            _refuse(name, "two installed packages have this name")
+        names.add(name)
+        if not isinstance(extension, Extension):
+            _refuse(name, "its entry point is not an app.extensions.Extension")
+        if extension.contract not in CONTRACTS:
+            known = ", ".join(map(str, sorted(CONTRACTS)))
+            _refuse(name, f"made for contract {extension.contract}, this server knows {known}")
+    return found
+
+
+class _Host:
+    """`app.extensions.Host` for one extension."""
+
+    def __init__(self, name: str, db: Database, lookup: WorkspaceLookup) -> None:
+        self._name = name
+        self._db = db
+        self._lookup = lookup
+
+    def person(self, request: Request) -> Who:
+        person = request.state.person
+        return Who(
+            id=person.id,
+            name=person.name,
+            server_admin=person.server_admin,
+            visitor=person.demo_expires_at is not None,
+        )
+
+    def places(self, user_id: str) -> list[Place]:
+        return self._lookup.of_person(user_id)
+
+    def transaction(self) -> AbstractContextManager[psycopg.Connection[dict[str, Any]]]:
+        return self._db.extension(self._name)
+
+
+def _check_routes(router: APIRouter) -> None:
+    # Goes into the routers inside this one too.
+    for context in iter_route_contexts(router.routes):
+        route = context.original_route
+        path = context.path or getattr(route, "path", "?")
+        if not isinstance(route, APIRoute):
+            raise RuntimeError(f"{path} is not an ordinary HTTP route")
+        if inspect.iscoroutinefunction(route.endpoint):
+            raise RuntimeError(f"{path} is async def; the host needs def")
+
+
+def start(app: FastAPI, db: Database, lookup: WorkspaceLookup, found: Sequence[Found]) -> None:
+    for name, extension, version in found:
+        try:
+            db.allow_extensions()
+            if extension.migrations is not None:
+                db.migrate_extension(name, extension.migrations)
+            started = extension.start(_Host(name, db, lookup))
+            if not isinstance(started, Started):
+                raise RuntimeError("start did not return an app.extensions.Started")
+            if started.router is not None:
+                _check_routes(started.router)
+                app.include_router(started.router, prefix=f"/api/ext/{name}", tags=[name])
+        except Exception as error:
+            _refuse(name, str(error) or repr(error), error)
+        log.info("extension %s %s started", name, version)
