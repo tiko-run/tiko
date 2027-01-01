@@ -108,7 +108,10 @@ function Body({ create, busy, onClose }: BodyProps) {
           aria-label="Name"
           placeholder="Name, for example your team"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (create.isError) create.reset()
+          }}
           maxLength={64}
           required
         />
