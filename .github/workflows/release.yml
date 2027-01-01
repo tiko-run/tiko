@@ -77,4 +77,4 @@ jobs:
           test -n "$WEBHOOK" || { echo "no webhook, skipped"; exit 0; }
           jq -n --arg role "$ROLE" --arg tag "$GITHUB_REF_NAME" --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
             '{content: "<@&\($role)> **tiko \($tag)** is out.\nRelease notes: \($url)\nHow to update: <https://docs.tiko.run/updates/>", allowed_mentions: {roles: [$role]}}' |
-            curl -fsS --retry 3 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
+            curl -fsS --connect-timeout 10 --max-time 30 --retry 3 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
