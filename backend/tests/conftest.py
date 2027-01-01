@@ -169,6 +169,7 @@ def add_account(app, username: str, places: dict[str, str]) -> TestClient:
                 "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
                 (workspace, user_id, role),
             )
+    app.state.accounts._users.settle_owners()
     return signed_in(app, username)
 
 

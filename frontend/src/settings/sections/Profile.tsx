@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { updateMe, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { LeaveWorkspace } from '@/settings/sections/LeaveWorkspace'
 import { Item, Panel, SectionHeader } from '@/settings/sections/Section'
 import { SignIn } from '@/settings/sections/Security'
 
@@ -68,6 +69,7 @@ export function Profile({ me }: { me: Me }) {
         </Button>
       </form>
       <SignIn me={me} />
+      <LeaveWorkspace me={me} />
     </div>
   )
 }

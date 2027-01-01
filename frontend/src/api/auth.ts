@@ -6,6 +6,8 @@ export const placeSchema = z.object({
   id: z.string(),
   name: z.string(),
   role: z.enum(['admin', 'member']),
+  // Answers for the workspace; nobody does in a demo one.
+  owner: z.boolean().optional(),
 })
 /** A workspace the person is in, and their role there. */
 export type Place = z.infer<typeof placeSchema>
@@ -87,4 +89,30 @@ export function renameWorkspace(name: string) {
     method: 'PATCH',
     body: JSON.stringify({ name }),
   })
+}
+
+/** The owner makes another member the owner; they stay an admin. */
+export function handOver(userId: string) {
+  return fetchJson('/api/workspace/owner', z.null(), {
+    method: 'PUT',
+    body: JSON.stringify({ user_id: userId }),
+  })
+}
+
+const leavingSchema = z.object({
+  // Boards that would pass to the owner, the trash included.
+  boards: z.number(),
+  // Null in a demo workspace, which nobody leaves.
+  owner_id: z.string().nullable(),
+  owner_name: z.string().nullable(),
+  // Nobody else is there to hand the workspace to.
+  alone: z.boolean(),
+})
+
+export function readLeaving() {
+  return fetchJson('/api/me/workspace', leavingSchema)
+}
+
+export function leaveWorkspace() {
+  return fetchJson('/api/me/workspace', z.null(), { method: 'DELETE' })
 }

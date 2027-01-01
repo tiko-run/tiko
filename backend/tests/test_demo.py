@@ -767,7 +767,7 @@ def test_sign_up_keeps_the_person_their_boards_and_the_session(app):
         "role": "member",
         "server_admin": False,
         "workspace": me(ann)["workspace"],
-        "workspaces": [me(ann)["workspace"] | {"role": "member"}],
+        "workspaces": [me(ann)["workspace"] | {"role": "member", "owner": False}],
         "demo_expires_at": None,
         "must_change_password": False,
     }

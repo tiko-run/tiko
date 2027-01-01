@@ -32,6 +32,7 @@ WITHOUT_WORKSPACE = {
         "update",
         "set_password",
         "set_disabled",
+        "settle_owners",
         "accounts",
         "account",
         "touch_sign_in",
@@ -45,7 +46,7 @@ WITHOUT_WORKSPACE = {
         "join",
     },
     # Whoever holds a link has no workspace yet.
-    "PgInviteRepo": {"find_open", "consume", "unconsume"},
+    "PgInviteRepo": {"find_open", "led_to", "consume", "unconsume"},
     # Keys and webhooks are found by their secret; the workspace is an argument of the rest.
     "PgApiKeyRepo": {
         "add",

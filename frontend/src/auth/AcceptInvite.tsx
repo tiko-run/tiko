@@ -207,15 +207,15 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
     retry: false,
   })
   const me = auth.data?.signed_in ? auth.data.me : null
-  // Someone who joined already and clicks the invite again is let in, not told it expired.
-  const usedByMe =
-    link.kind === 'invite' &&
-    !!me &&
-    placesOf(me).length > 0 &&
-    info.error instanceof ApiError &&
-    info.error.code === 'invite_expired'
+  // Someone who joined already and clicks the invite again is let in, not told it expired. The
+  // server names the workspace only to people who are in it.
+  const led =
+    me && info.error instanceof ApiError && info.error.code === 'invite_expired'
+      ? info.error.details.workspace
+      : undefined
+  const usedByMe = typeof led === 'string' ? led : null
   useEffect(() => {
-    if (usedByMe) leave()
+    if (usedByMe) enter({ id: usedByMe })
   }, [usedByMe])
   if (signingIn && !me) {
     return (
@@ -242,7 +242,7 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
           <p className="text-body">{info.error.message}</p>
           <div>
             <Button variant="outline" size="sm" onClick={leave}>
-              Go to sign in
+              {me ? 'Open tiko' : 'Go to sign in'}
             </Button>
           </div>
         </div>

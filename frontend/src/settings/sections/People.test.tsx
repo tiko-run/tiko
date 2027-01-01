@@ -34,12 +34,12 @@ const seen = { disabled: false, last_sign_in_at: null, created_at: '' }
 
 afterEach(() => vi.unstubAllGlobals())
 
-function mockApi(revoke = () => new Response(null, { status: 204 })) {
+function mockApi(revoke = () => new Response(null, { status: 204 }), owner = 'u1') {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/people')
       return Response.json({
         people: [{ id: 'u1', username: 'admin', name: 'Admin', role: 'admin' }, ann].map(
-          (person, i) => (i === 0 ? { ...person, ...seen } : person),
+          (person, i) => ({ ...person, ...(i === 0 ? seen : {}), owner: person.id === owner }),
         ),
         invites: [invite],
       })
@@ -49,6 +49,7 @@ function mockApi(revoke = () => new Response(null, { status: 204 })) {
       return Response.json({ ...ann, ...JSON.parse(String(init.body)) })
     if (url === '/api/people/u2' && init?.method === 'DELETE')
       return new Response(null, { status: 204 })
+    if (url === '/api/workspace/owner') return new Response(null, { status: 204 })
     if (url === '/api/invites/i1') return revoke()
     return Response.json({}, { status: 404 })
   })
@@ -129,9 +130,30 @@ test('removes a person from the workspace after asking', async () => {
 })
 
 test('an admin is not offered to remove themselves', async () => {
-  mockApi()
+  mockApi(undefined, 'u2')
   await screen.findByText('Ann Lee')
   fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Admin' }), { key: 'Enter' })
   await screen.findByRole('menuitem', { name: 'Make member' })
   expect(screen.queryByRole('menuitem', { name: 'Remove from workspace' })).not.toBeInTheDocument()
+  // Nor to choose the owner, when they are not the owner.
+  expect(screen.queryByRole('menuitem', { name: 'Make owner…' })).not.toBeInTheDocument()
+})
+
+test('the owner is named and has no actions', async () => {
+  mockApi(undefined, 'u1')
+  expect(await screen.findByText('Owner')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Actions for Admin' })).toBeNull()
+})
+
+test('the owner hands the workspace over after a question', async () => {
+  const fetchMock = mockApi()
+  await screen.findByText('Ann Lee')
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Ann Lee' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Make owner…' }))
+  expect(await screen.findByText('Make Ann Lee the owner?')).toBeInTheDocument()
+  expect(methods(fetchMock)).not.toContain('PUT /api/workspace/owner')
+  fireEvent.click(screen.getByRole('button', { name: 'Make owner' }))
+  expect(await screen.findByText('Ann Lee is now the owner')).toBeInTheDocument()
+  const call = fetchMock.mock.calls.find(([url]) => url === '/api/workspace/owner')
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({ user_id: 'u2' })
 })

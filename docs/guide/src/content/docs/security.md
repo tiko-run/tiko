@@ -38,14 +38,15 @@ That password sat in a log, a file or a hosting variable, so the first sign-in a
 
 ## People
 
-Two roles keep the people who use tiko apart from the person who runs it:
+Three roles keep the people who use tiko apart from the person who runs it:
 
 | Role | What it does | Where |
 |---|---|---|
 | **Workspace admin** | Sets the task source, sharing and Planning; invites people and makes them admin or member | **Settings → Workspace**, **Settings → People and access** |
+| **Workspace owner** | One of the admins, who answers for the workspace. Other admins cannot remove them or make them a member, and only they choose the next owner | **Settings → People and access** |
 | **Server admin** | The first account. Updates tiko, sets Privacy, manages accounts; the only one who can disable an account or make a password reset link | **Settings → Server**, **Settings → Accounts** |
 
-The first account has both roles, so on a server you run alone nothing changes.
+The first account has all three, so on a server you run alone nothing changes.
 
 ### Invite people
 
@@ -63,13 +64,17 @@ From a person's menu a workspace admin makes them admin or member, or removes th
 - hands their boards to the admin who removed them, with their other members kept, boards in their trash too;
 - loses their tracker tokens and cached tasks of this workspace, and its boards they have open close at once.
 
-The workspace always keeps at least one active admin: the last one cannot become a member, be removed or be disabled.
+The owner has to hand the workspace over before they become a member or leave. They open the other person's menu and press **Make owner…**; that person becomes an admin too, and the old owner stays one.
+
+### Leave a workspace
+
+**Settings → Profile → Leave workspace** takes you out of the workspace that is open. Before you confirm, tiko says how many of your boards pass to its owner. You keep your account and your other workspaces; your API keys and tracker tokens in this one are deleted. An invite brings you back, but not your boards.
 
 ### Accounts and password resets
 
 The server admin sees every account in **Settings → Accounts**. From an account's menu they:
 
-- **disable** it: the person is signed out at once and cannot sign in. The server admin cannot be disabled;
+- **disable** it: the person is signed out at once and cannot sign in. A workspace they own goes to its other admin with the oldest account, and tiko says to whom before you confirm. The server admin and the last active admin of a workspace cannot be disabled;
 - **create a password reset link** that works once within 24 hours.
 
 Only the hash of a link's token is stored, so a link is shown once. Unused links are listed under **Open links** and can be revoked.
@@ -80,7 +85,7 @@ In the tiko folder run `docker compose exec api python -m app.reset_password adm
 
 ### Hand tiko over
 
-Whoever deploys tiko can hand the workspace over: invite the business owner **As admin**, then make yourself a member. To hand over the server too, give them the first account and let them change its username and password. Set the tracker in the environment first (`TIKO_TRACKER`, `JIRA_BASE_URL`) so it stays as deployed.
+Whoever deploys tiko can hand the workspace over: invite the business owner, press **Make owner…** in their menu, then make yourself a member or leave. To hand over the server too, give them the first account and let them change its username and password. Set the tracker in the environment first (`TIKO_TRACKER`, `JIRA_BASE_URL`) so it stays as deployed.
 
 ## Sharing boards
 
