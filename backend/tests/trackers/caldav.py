@@ -18,7 +18,6 @@ def login(user: str, password: str) -> Login:
 
 class CalDavBench(Bench):
     id = source = "caldav"
-    # Requests go to the checked IP address; the name is in the Host header.
     hosts = {HOST}
     reads = [("PROPFIND", r"/.*"), ("REPORT", r"/remote\.php/dav/calendars/.*")]
     ann_login, bob_login = login("ann", P_ANN), login("bob", P_BOB)
@@ -53,7 +52,7 @@ class CalDavBench(Bench):
         bob.lists["personal"].items = {"b1.ics": todo("bob-1", "Another task")}
         self.accounts = {self.ann_login.header: ann, self.bob_login.header: bob}
         return create_app(
-            self.settings(), caldav_transport=transport, caldav_resolver=resolver(), clock=clock
+            self.settings(), caldav_transport=transport, resolver=resolver(), clock=clock
         )
 
     def answer(self, request: httpx.Request) -> httpx.Response:

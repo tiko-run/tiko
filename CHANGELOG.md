@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Let newcomers see where an invite leads: give your workspace a name in Settings → People and access, and the invite says it. Someone who has an account already joins with it. See [Invite people](https://docs.tiko.run/security/#invite-people).
 - Ask a question, show your board or hear about a new release on [Discord](https://tiko.run/discord).
 - Know who answers for your workspace, and pass it on when that changes: it has an **Owner** other admins cannot remove, and the owner makes someone else one in Settings → People and access. Anyone else can leave from Settings → Profile; tiko says first who gets their boards. See [Leave a workspace](https://docs.tiko.run/security/#leave-a-workspace).
+- Run tiko on a public address without opening your own network to it: `TIKO_PRIVATE_NETWORK=deny` keeps Jira and CalDAV connections on the public internet. Without it nothing changes, and a Jira behind your firewall works as before. A demo instance denies by default. See [Configuration](https://docs.tiko.run/configuration/#limits-and-the-demo).
 
 ### Changed
 
@@ -53,6 +54,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - On a board you can only view, a code block you unfold stays unfolded while you move around the board.
 - A long element you turned stays on screen while you move along it at a close zoom.
 - You see everyone who is on the board with you, cursors included, whatever alphabet their name is in. Before, a person with a letter like "ë" or "Я" in their name was missing for the others.
+- A mistyped Jira URL, such as one with two ports, is refused when you save it, instead of breaking boards later. Keep a user name and password out of the address.
+- A slow Jira or CalDAV server holds cards up for less: reading an answer stops after a minute or 20 MB.
 
 ## [2026.12.3] - 2026-12-25
 

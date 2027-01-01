@@ -80,9 +80,20 @@ class Settings(BaseSettings):
     tiko_board_limit: int | None = Field(default=None, ge=1)
     # Megabytes of pictures a workspace may keep. Empty: no limit, or 20 on a demo instance.
     tiko_files_quota_mb: int | None = Field(default=None, ge=1)
-    # Whether a person's CalDAV account may be on a private network, such as a home Nextcloud.
+    # Whether Jira and CalDAV may be on a private network, such as a company's own.
     # Empty: allow, or deny on a demo instance.
+    tiko_private_network: Literal["allow", "deny"] | None = None
+    # The same for CalDAV alone, such as a home Nextcloud. Empty: as the line above.
     tiko_caldav_private_network: Literal["allow", "deny"] | None = None
+
+    @property
+    def jira_private(self) -> bool:
+        return (self.tiko_private_network or ("deny" if self.tiko_demo else "allow")) == "allow"
+
+    @property
+    def caldav_private(self) -> bool:
+        own = self.tiko_caldav_private_network
+        return own == "allow" if own else self.jira_private
 
     @model_validator(mode="after")
     def _database_set(self) -> Self:

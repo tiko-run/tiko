@@ -118,7 +118,7 @@ def app(request):
         caldav_transport=down,
         linear_transport=down,
         todoist_transport=down,
-        caldav_resolver=lambda _host, _port: ["203.0.113.7"],
+        resolver=lambda _host, _port: ["203.0.113.7"],
         extensions=getattr(request, "param", None),
     )
 
@@ -175,8 +175,9 @@ def two(app) -> Two:
 
 @pytest.fixture
 def filled(two) -> tuple[Two, dict, dict]:
-    acme = two.fill(two.acme, "acme", "2027-03-03", two.ann)
-    birch = two.fill(two.birch, "birch", "2027-04-04", two.bob)
+    # Dates far ahead: the demo tasks sit around today and would meet nearer ones one day.
+    acme = two.fill(two.acme, "acme", "2099-03-03", two.ann)
+    birch = two.fill(two.birch, "birch", "2099-04-04", two.bob)
     hook = {"name": "hook-birch"}
     birch["hook_id"] = ok(two.bob.post("/api/webhooks", json=hook))["webhook"]["id"]
     acme["hook_id"] = ok(two.inside(two.acme).post("/api/webhooks", json={"name": "hook-acme"}))[

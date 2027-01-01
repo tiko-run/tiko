@@ -2,9 +2,7 @@
 PROPFIND, REPORT and GET are ever sent."""
 
 import base64
-import ipaddress
 import re
-import socket
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -17,6 +15,14 @@ from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 import httpx
 from icalendar import Calendar
 
+from app.adapters.network import (
+    AddressRefused,
+    AnswerTooBig,
+    Resolver,
+    is_public,
+    read_whole,
+    resolve_host,
+)
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.caldav import CalDavAccount, ListTasks, TaskList, no_account
 from app.domain.errors import (
@@ -47,8 +53,6 @@ APPLE = "http://apple.com/ns/ical/"
 _NS = f'xmlns:d="{DAV}" xmlns:c="{CAL}" xmlns:cs="{CS}" xmlns:a="{APPLE}"'
 
 MAX_REDIRECTS = 5
-# A server answer bigger than this is refused rather than read into memory.
-MAX_BODY = 20 * 1024 * 1024
 # A list is asked whether it changed at most this often, however many boards show it.
 MIN_POLL_S = 30
 # A person's reader no board asked for this long is dropped.
@@ -66,18 +70,6 @@ _STATUS: dict[str, tuple[str, StatusCategory]] = {
 _HEX = re.compile(r"^#?([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$")
 
 
-Resolver = Callable[[str, int], list[str]]
-
-
-def resolve_host(host: str, port: int) -> list[str]:
-    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    return list(dict.fromkeys(str(info[4][0]) for info in infos))
-
-
-# NAT64 addresses carry an IPv4 address inside; the private one hides behind a global prefix.
-_NAT64 = ipaddress.ip_network("64:ff9b::/96")
-
-
 def same_site(host: str, home: str) -> bool:
     """Whether the password typed for `home` may go to `host`: the same host or a sibling one,
     as iCloud moves an account from caldav.icloud.com to pNN-caldav.icloud.com."""
@@ -89,7 +81,7 @@ def same_site(host: str, home: str) -> bool:
 
 
 class CalDavHttp:
-    """Requests to a person's server, pinned to the address that was checked."""
+    """Requests to a person's server; each redirect is checked like the address itself."""
 
     def __init__(
         self,
@@ -101,9 +93,8 @@ class CalDavHttp:
         self._allow_private = allow_private
         self._resolver = resolver
 
-    def _pinned(self, url: str) -> tuple[str, str, str]:
-        # The host is resolved once and the request goes to that address, so a name cannot
-        # turn into another address between the check and the connection.
+    def _checked(self, url: str) -> tuple[str, str, str]:
+        """The URL to ask, without a user name of its own, its Host header and its host."""
         parts = urlsplit(url)
         host = parts.hostname or ""
         if parts.scheme not in ("http", "https") or not host:
@@ -112,27 +103,32 @@ class CalDavHttp:
             given = parts.port
         except ValueError as exc:
             raise CalDavAddressRefused("address: the port is not a number tiko can use") from exc
-        port = given or (443 if parts.scheme == "https" else 80)
+        port = f":{given}" if given else ""
+        named = target = f"[{host}]" if ":" in host else host
+        if self._allow_private:
+            ip = self._reachable(
+                host, given or (443 if parts.scheme == "https" else 80), parts.scheme
+            )
+            if parts.scheme == "http":
+                # Nothing but the address proves where plain http goes, so it is the checked one.
+                target = f"[{ip}]" if ":" in ip else ip
+        # A name and password in a redirect would take the place of the person's own.
+        asked = urlunsplit((parts.scheme, target + port, parts.path or "/", parts.query, ""))
+        return asked, named + port, host
+
+    def _reachable(self, host: str, port: int, scheme: str) -> str:
+        # Where private networks are off, the transport checks the address as it connects.
         try:
-            found = [ipaddress.ip_address(a.split("%")[0]) for a in self._resolver(host, port)]
+            found = self._resolver(host, port)
+            public = any(is_public(address) for address in found)
         except (OSError, ValueError) as exc:
             raise TrackerUnreachable(f"The CalDAV server {host} was not found.") from exc
         if not found:
             raise TrackerUnreachable(f"The CalDAV server {host} was not found.")
-        private = any(not ip.is_global or (ip.version == 6 and ip in _NAT64) for ip in found)
-        if private and not self._allow_private:
-            raise CalDavAddressRefused(
-                f"address: {host} is on a private network, which this tiko does not connect to"
-            )
-        if not private and parts.scheme != "https":
+        if public and scheme != "https":
             # Every request carries the password; on a public network only TLS keeps it.
             raise CalDavAddressRefused("address: a server on the internet needs https://")
-        ip = found[0]
-        literal = f"[{ip}]" if ip.version == 6 else str(ip)
-        netloc = f"{literal}:{given}" if given else literal
-        named = f"[{host}]" if ":" in host else host
-        target = urlunsplit((parts.scheme, netloc, parts.path or "/", parts.query, ""))
-        return target, f"{named}:{given}" if given else named, host
+        return found[0]
 
     def request(
         self,
@@ -146,10 +142,10 @@ class CalDavHttp:
         """The answer and the URL that gave it, after redirects; `home` is the host the
         password was typed for."""
         for _ in range(MAX_REDIRECTS + 1):
-            target, host_header, sni = self._pinned(url)
-            if not same_site(sni, home):
+            target, host_header, host = self._checked(url)
+            if not same_site(host, home):
                 raise CalDavAddressRefused(
-                    f"address: the server sent tiko on to {sni}, another server, and the"
+                    f"address: the server sent tiko on to {host}, another server, and the"
                     " password stays with the one it was typed for"
                 )
             headers = {"Host": host_header}
@@ -157,13 +153,15 @@ class CalDavHttp:
                 headers["Depth"] = depth
             if body is not None:
                 headers["Content-Type"] = "application/xml; charset=utf-8"
-            request = self._client.build_request(
-                method,
-                target,
-                headers=headers,
-                content=body.encode() if body is not None else None,
-                extensions={"sni_hostname": sni},
-            )
+            try:
+                request = self._client.build_request(
+                    method,
+                    target,
+                    headers=headers,
+                    content=body.encode() if body is not None else None,
+                )
+            except (httpx.InvalidURL, ValueError) as exc:
+                raise CalDavAddressRefused(f"address: {host} is not a server name") from exc
             token = base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode()
             request.headers["Authorization"] = f"Basic {token}"
             # One client serves everyone: a cookie from one person's session must never ride
@@ -171,39 +169,24 @@ class CalDavHttp:
             request.headers.pop("cookie", None)
             try:
                 response = self._client.send(request, stream=True)
+                if response.is_redirect and (location := response.headers.get("location")):
+                    response.close()
+                    url = _join(url, location)
+                    continue
+                read = read_whole(response)
+            except AddressRefused as exc:
+                raise CalDavAddressRefused(f"address: {exc}") from exc
+            except AnswerTooBig as exc:
+                raise TrackerUnavailable("The CalDAV server sent too much at once.") from exc
             except httpx.TimeoutException as exc:
                 raise TrackerUnreachable(
-                    f"The CalDAV server {sni} did not answer in time."
+                    f"The CalDAV server {host} did not answer in time."
                 ) from exc
-            except httpx.TransportError as exc:
-                raise TrackerUnreachable(f"The CalDAV server {sni} could not be reached.") from exc
-            try:
-                if response.is_redirect and (location := response.headers.get("location")):
-                    url = urljoin(url, location)
-                    continue
-                size = 0
-                chunks = []
-                for chunk in response.iter_bytes():
-                    size += len(chunk)
-                    if size > MAX_BODY:
-                        raise TrackerUnavailable("The CalDAV server sent too much at once.")
-                    chunks.append(chunk)
-            except httpx.TransportError as exc:
-                raise TrackerUnreachable(f"The CalDAV server {sni} could not be reached.") from exc
+            except httpx.HTTPError as exc:
+                raise TrackerUnreachable(f"The CalDAV server {host} could not be reached.") from exc
             finally:
-                response.close()
                 self._client.cookies.clear()
-            _raise_for(response)
-            # The body is already decoded, so the answer keeps no header that would decode it
-            # again.
-            kept = [
-                (name, value)
-                for name, value in response.headers.items()
-                if name.lower() not in ("content-encoding", "content-length", "transfer-encoding")
-            ]
-            read = httpx.Response(
-                response.status_code, headers=kept, content=b"".join(chunks), request=request
-            )
+            _raise_for(read)
             return read, url
         raise TrackerUnavailable("The CalDAV server redirected too many times.")
 
@@ -251,12 +234,19 @@ def _multistatus(response: httpx.Response, base: str) -> list[_Resource]:
                     props[child.tag] = child
         if not item.findall(f"{{{DAV}}}propstat"):
             status = 200 if _ok(item.findtext(f"{{{DAV}}}status")) else 404
-        absolute = urljoin(base, href)
+        absolute = _join(base, href)
         # A task or list lives on the server that answered; a link elsewhere is not followed.
         if _origin(absolute) != _origin(base):
             continue
         found.append(_Resource(href=absolute, status=status, props=props))
     return found
+
+
+def _join(base: str, href: str) -> str:
+    try:
+        return urljoin(base, href)
+    except ValueError as exc:
+        raise TrackerUnavailable("The CalDAV server sent an address tiko cannot read.") from exc
 
 
 def _origin(url: str) -> tuple[str, str, int | None]:
@@ -275,7 +265,7 @@ def _ok(status_line: str | None) -> bool:
 def _href_of(props: dict[str, ET.Element], tag: str, base: str) -> str | None:
     element = props.get(tag)
     href = element.findtext(f"{{{DAV}}}href") if element is not None else None
-    return urljoin(base, href.strip()) if href and href.strip() else None
+    return _join(base, href.strip()) if href and href.strip() else None
 
 
 _PRINCIPAL = f"""<?xml version="1.0" encoding="utf-8"?>
@@ -523,8 +513,8 @@ class CalDavReader:
         starts = [address]
         if parts.path in ("", "/"):
             starts = [
-                urljoin(address, "/.well-known/caldav"),
-                urljoin(address, "/remote.php/dav/"),
+                _join(address, "/.well-known/caldav"),
+                _join(address, "/remote.php/dav/"),
                 address,
             ]
         principal = None

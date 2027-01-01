@@ -10,7 +10,7 @@ tiko supports Jira Data Center and Server 8.14 and later. It uses your own perso
 ## Before you start
 
 - Jira Data Center or Server 8.14 or later.
-- The host running tiko can reach Jira. Jira Data Center is usually reachable only from the corporate network. For a corporate certificate authority, see `JIRA_CA_BUNDLE` in [Configuration](../configuration/).
+- The host running tiko can reach Jira. Jira Data Center is usually reachable only from the corporate network. For a corporate certificate authority, see `JIRA_CA_BUNDLE` in [Configuration](../configuration/). An instance with `TIKO_PRIVATE_NETWORK=deny` connects only to a Jira on the public internet.
 
 ## Connect Jira
 

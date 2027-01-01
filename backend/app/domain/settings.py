@@ -39,7 +39,12 @@ def normalize_base_url(value: str) -> str:
 
 def origin(url: str) -> tuple[str, str, int | None]:
     parsed = urlparse(url)
-    return parsed.scheme, (parsed.hostname or "").lower(), parsed.port
+    try:
+        port = parsed.port
+    except ValueError:
+        # Saved by a version that did not check the port.
+        port = -1
+    return parsed.scheme, (parsed.hostname or "").lower(), port
 
 
 def _clean(token: SecretStr | None) -> str | None:
@@ -151,10 +156,13 @@ class SettingsService:
         on_token_change: Callable[[str, str], None] = lambda _user, _source: None,
         env: dict[LockedField, str] | None = None,
         find_kind: Callable[[str], tuple[JiraKind, bool]] = lambda _url: ("dc", True),
+        check_address: Callable[[str], None] = lambda _url: None,
     ) -> None:
         self._env = env or {}
         # Asks the site which Jira it is: (kind, whether the site answered).
         self._find_kind = find_kind
+        # Raises ValidationFailed for a Jira URL this instance does not connect to.
+        self._check_address = check_address
         self._guessed: dict[str, tuple[JiraKind, float]] = {}
         self._repo = repo
         self._credentials = credentials
@@ -292,6 +300,9 @@ class SettingsService:
         if changes_locked:
             raise ValidationFailed("This is set by the server in the environment.")
         if change.jira is not None:
+            # The form sends the saved URL along with every other field.
+            if change.jira.base_url != current.get("jira_base_url"):
+                self._check_address(change.jira.base_url)
             self._require_https_for_cloud(change.jira.base_url)
         values: dict[str, str | None] = {}
         if change.provider is not None:
@@ -436,6 +447,8 @@ class SettingsService:
             url = normalize_base_url(base_url) if base_url else stored_url
         except ValueError as exc:
             raise ValidationFailed(str(exc)) from exc
+        if url and url != stored_url:
+            self._check_address(url)
         plain = _clean(token)
         stored_email: str | None = None
         if plain is not None:

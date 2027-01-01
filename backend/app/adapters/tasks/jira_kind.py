@@ -2,7 +2,37 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.adapters.network import (
+    AddressRefused,
+    Resolver,
+    public_addresses,
+    read_whole,
+    require_https,
+)
+from app.domain.errors import TrackerAddressRefused, ValidationFailed
 from app.domain.settings import JiraKind
+
+
+def check_site(url: str, public_only: Resolver | None) -> None:
+    """Refuses a Jira URL no request could use, and with `public_only` one off the internet."""
+    try:
+        # The parser the requests use; it is stricter than urllib's, and some names fail only
+        # when the host is read.
+        parsed = httpx.URL(url)
+        _ = parsed.host
+        host = parsed.raw_host.decode("ascii")
+        port = urlparse(url).port
+    except (httpx.InvalidURL, ValueError) as exc:
+        raise ValidationFailed("Expected an address like https://jira.example.com.") from exc
+    if parsed.userinfo:
+        raise ValidationFailed("Leave the user name and password out of the address.")
+    if public_only is None:
+        return
+    try:
+        require_https(parsed.scheme)
+        public_addresses(host, port or 443, public_only)
+    except AddressRefused as exc:
+        raise TrackerAddressRefused(str(exc)) from exc
 
 
 def _by_host(base_url: str) -> JiraKind:
@@ -17,9 +47,11 @@ def find_kind(client: httpx.Client, base_url: str) -> tuple[JiraKind, bool]:
     login page, which still proves the site is up and is not Cloud.
     """
     try:
-        response = client.get(
-            f"{base_url}/rest/api/2/serverInfo", headers={"Accept": "application/json"}
+        request = client.build_request(
+            "GET", f"{base_url}/rest/api/2/serverInfo", headers={"Accept": "application/json"}
         )
+        request.headers.pop("cookie", None)
+        response = read_whole(client.send(request, stream=True))
     except Exception:  # noqa: BLE001 — a failed probe must never break the settings page
         return _by_host(base_url), False
     try:
