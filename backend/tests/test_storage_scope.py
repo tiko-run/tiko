@@ -11,7 +11,15 @@ from app.domain.workspaces import WorkspaceMissing
 # Global tables, or jobs over the whole server. A method goes here only when it reads and writes
 # no workspace's rows, or means those of all of them.
 WITHOUT_WORKSPACE = {
-    "PgWorkspaces": {"of_board", "of_public_token", "of_person", "role_in", "name"},
+    "PgWorkspaces": {
+        "of_board",
+        "of_public_token",
+        "of_person",
+        "role_in",
+        "name",
+        "given_name",
+        "rename",
+    },
     "PgServerSettingsRepo": {"get_all", "set_many"},
     "PgUsageCounts": {"people", "boards", "boards_active", "sources"},
     "PgAttempts": {"recent", "add", "add_under", "forget", "spend", "drop"},
@@ -33,6 +41,8 @@ WITHOUT_WORKSPACE = {
         "delete_unused_members",
         "delete_expired_demo",
         "evict_untouched_demo",
+        # Reads the oldest workspace of the person, then names the one it writes to.
+        "join",
     },
     # Whoever holds a link has no workspace yet.
     "PgInviteRepo": {"find_open", "consume", "unconsume"},

@@ -42,15 +42,15 @@ Workspace, member, server admin and default workspace are as in spec 032. New he
 ## What stays, goes and moves
 
 - **Stays**: Home, boards and settings of a person in one workspace.
-- **Added**: the switcher at the top of the main menu, only with two or more workspaces; the workspace's name in Settings, which its admins can change; "Owner" in People; "Leave workspace" in Profile.
+- **Added**: the switcher at the top left of Home, only with two or more workspaces; the workspace's name in Settings, which its admins can change; "Owner" in People; "Leave workspace" in Profile.
 - **Goes**: "You are already in a workspace" on an invite. Joining is offered instead.
-- **Moves**: nothing.
+- **Moves**: My day on Home, from the top bar to the first row of the side column.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Work in two workspaces (Priority: P1) 🎯
 
-Mira is in "Acme" and gets an invite to "Birch". She joins with the account she has and lands in Birch. The main menu now shows both. She keeps Acme in one tab and Birch in another.
+Mira is in "Acme" and gets an invite to "Birch". She joins with the account she has and lands in Birch. The top of Home now names Birch and offers both. She keeps Acme in one tab and Birch in another.
 
 **Independent Test**: one person in two workspaces, a tab for each. A board made in either tab appears only in that tab's workspace, also after both are reloaded.
 
