@@ -67,6 +67,8 @@ MAX_CLOSED = 3
 class Closing(BaseModel):
     """What the owner is told before they close the workspace."""
 
+    # The default workspace and a demo one stay.
+    allowed: bool
     boards: int
     trashed: int
     # Without the owner.

@@ -2055,11 +2055,12 @@ class PgUserRepo(_Repo):
         ws = self._ws
         with self._tx() as conn:
             row = conn.execute(
-                "SELECT (SELECT COUNT(*) FROM boards WHERE deleted_at IS NULL) AS boards,"
+                "SELECT (SELECT kind = 'regular' FROM workspaces WHERE id = %s) AS allowed,"
+                " (SELECT COUNT(*) FROM boards WHERE deleted_at IS NULL) AS boards,"
                 " (SELECT COUNT(*) FROM boards WHERE deleted_at IS NOT NULL) AS trashed,"
                 " (SELECT COUNT(*) FROM memberships m JOIN workspaces w ON w.id = m.workspace_id"
                 " WHERE w.id = %s AND m.user_id IS DISTINCT FROM w.owner_id) AS people",
-                (ws,),
+                (ws, ws),
             ).fetchone()
         return Closing(**row)
 

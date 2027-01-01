@@ -1,22 +1,26 @@
 import { Check, ChevronsUpDown, Plus, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { Place } from '@/api/auth'
+import type { ClosedPlace, Place } from '@/api/auth'
 import { Scroller } from '@/components/Scroller'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useRestore } from '@/home/useRestore'
 import { restoreFocusForKeyboard } from '@/lib/input-modality'
+import { hoursLeft } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { switchWorkspace } from '@/lib/workspace'
 
 type Props = {
   places: Place[]
   open: Place
+  /** Deleted ones the person can restore. */
+  closed?: ClosedPlace[]
   /** Missing where people cannot create a workspace. */
   onCreate?: () => void
 }
 
 /** Names the open workspace at the top of Home and opens another one. */
-export function WorkspaceMenu({ places, open, onCreate }: Props) {
+export function WorkspaceMenu({ places, open, closed = [], onCreate }: Props) {
   const [shown, setShown] = useState(false)
   const creating = useRef(false)
   return (
@@ -48,6 +52,7 @@ export function WorkspaceMenu({ places, open, onCreate }: Props) {
       >
         <WorkspaceList
           places={places}
+          closed={closed}
           open={open}
           onCreate={
             onCreate &&
@@ -63,7 +68,13 @@ export function WorkspaceMenu({ places, open, onCreate }: Props) {
 }
 
 /** Typing narrows the list, arrows move, Enter opens. */
-function WorkspaceList({ places, open, onCreate, onDone }: Props & { onDone: () => void }) {
+function WorkspaceList({
+  places,
+  open,
+  closed = [],
+  onCreate,
+  onDone,
+}: Props & { onDone: () => void }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(() => places.findIndex((place) => place.id === open.id))
   const list = useRef<HTMLDivElement>(null)
@@ -71,10 +82,11 @@ function WorkspaceList({ places, open, onCreate, onDone }: Props & { onDone: () 
   const optionId = (i: number) => `${id}-${i}`
 
   const words = query.toLowerCase().split(/\s+/)
-  const found = places.filter((place) => {
-    const name = place.name.toLowerCase()
-    return words.every((word) => name.includes(word))
-  })
+  const matches = ({ name }: { name: string }) =>
+    words.every((word) => name.toLowerCase().includes(word))
+  const found = places.filter(matches)
+  const gone = closed.filter(matches)
+  const restore = useRestore()
 
   useEffect(() => {
     const option = list.current?.querySelector('[aria-selected="true"]')
@@ -82,13 +94,17 @@ function WorkspaceList({ places, open, onCreate, onDone }: Props & { onDone: () 
   }, [active, query])
 
   // One of them leaves nothing to look for.
-  const searchable = places.length > 1
+  const searchable = places.length + closed.length > 1
   // "New workspace" comes after those found, whatever is typed.
-  const rows = found.length + (onCreate ? 1 : 0)
+  const last = found.length + gone.length
+  const rows = last + (onCreate ? 1 : 0)
 
   const pick = (place: Place) => {
     onDone()
     if (place.id !== open.id) switchWorkspace(place.id)
+  }
+  const bringBack = (place: ClosedPlace) => {
+    if (!restore.isPending && !restore.isSuccess) restore.mutate(place.id, { onError: onDone })
   }
   const create = () => {
     onDone()
@@ -103,6 +119,7 @@ function WorkspaceList({ places, open, onCreate, onDone }: Props & { onDone: () 
     } else if (event.key === 'Enter' && active < rows) {
       event.preventDefault()
       if (found[active]) pick(found[active])
+      else if (active < last) bringBack(gone[active - found.length])
       else create()
     }
   }
@@ -158,16 +175,34 @@ function WorkspaceList({ places, open, onCreate, onDone }: Props & { onDone: () 
               )}
             </Row>
           ))}
-          {found.length === 0 && (
+          {gone.map((place, i) => (
+            <Row
+              key={place.id}
+              id={optionId(found.length + i)}
+              label={`Restore ${place.name}, ${hoursLeft(place.erased_at)}`}
+              on={active === found.length + i}
+              onOver={() => setActive(found.length + i)}
+              onPick={() => bringBack(place)}
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-muted-foreground line-clamp-2 break-words">{place.name}</span>
+                <span className="text-muted-foreground text-caption">
+                  Deleted, {hoursLeft(place.erased_at).toLowerCase()}
+                </span>
+              </span>
+              <span className="shrink-0 font-medium">Restore</span>
+            </Row>
+          ))}
+          {last === 0 && (
             <p className="text-muted-foreground px-2 py-1.5 text-ui">No such workspace</p>
           )}
         </Scroller>
         {onCreate && (
           <div className="shrink-0 border-t p-1">
             <Row
-              id={optionId(found.length)}
-              on={active === found.length}
-              onOver={() => setActive(found.length)}
+              id={optionId(last)}
+              on={active === last}
+              onOver={() => setActive(last)}
               onPick={create}
             >
               <Plus className="text-muted-foreground size-4 shrink-0" strokeWidth={1.75} />
@@ -182,17 +217,19 @@ function WorkspaceList({ places, open, onCreate, onDone }: Props & { onDone: () 
 
 type RowProps = {
   id: string
+  label?: string
   on: boolean
   onOver: () => void
   onPick: () => void
   children: ReactNode
 }
 
-function Row({ id, on, onOver, onPick, children }: RowProps) {
+function Row({ id, label, on, onOver, onPick, children }: RowProps) {
   return (
     <div
       id={id}
       role="option"
+      aria-label={label}
       aria-selected={on}
       onPointerMove={onOver}
       // Keeps the focus in the field.

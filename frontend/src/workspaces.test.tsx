@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
+import { Toaster } from '@/components/ui/sonner'
 import { loadPage } from '@/lib/page-load'
 import { setWorkspace } from '@/lib/workspace'
 
@@ -34,6 +35,7 @@ function server(places: { id: string; name: string; role: string }[]) {
     person: 'u1',
     canCreate: undefined as boolean | undefined,
     refusal: null as object | null,
+    closed: undefined as { id: string; name: string; erased_at: string }[] | undefined,
   }
   const refuse = (status: number, code: string) =>
     Response.json({ error: { code, message: code } }, { status })
@@ -52,9 +54,14 @@ function server(places: { id: string; name: string; role: string }[]) {
           workspace: only && { id: only.id, name: only.name },
           workspaces: state.places,
           can_create_workspace: state.canCreate,
+          closed_workspaces: state.closed,
         },
       })
     }
+    if (path.startsWith('/api/workspaces/'))
+      return state.refusal
+        ? Response.json({ error: state.refusal }, { status: 409 })
+        : new Response(null, { status: 204 })
     if (path === '/api/workspaces')
       return state.refusal
         ? Response.json({ error: state.refusal }, { status: 409 })
@@ -86,6 +93,7 @@ function open(address: string) {
   render(
     <QueryClientProvider client={client}>
       <App />
+      <Toaster />
     </QueryClientProvider>,
   )
 }
@@ -322,9 +330,13 @@ test('tabs on two workspaces each lead for their own reminders', async () => {
 })
 
 /** Home of someone who may create a workspace, with the menu open. */
-async function openMenu(places: { id: string; name: string; role: string }[]) {
+async function openMenu(
+  places: { id: string; name: string; role: string }[],
+  closed?: { id: string; name: string; erased_at: string }[],
+) {
   const served = server(places)
   served.state.canCreate = true
+  served.state.closed = closed
   open('/')
   fireEvent.click(await screen.findByRole('button', { name: /^Workspace: / }))
   return { ...served, row: await screen.findByRole('option', { name: 'New workspace' }) }
@@ -437,4 +449,44 @@ test('a workspace on its way is not left behind by Cancel, Esc or a second try',
   answer()
   await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/cedar'))
   expect(fetch.mock.calls.filter(([url]) => url === '/api/workspaces')).toHaveLength(1)
+})
+
+const oak = () => ({
+  id: 'oak',
+  name: 'Oak',
+  erased_at: new Date(Date.now() + 30.5 * 3600 * 1000).toISOString(),
+})
+
+test('a deleted workspace waits in the menu, and a click brings it back', async () => {
+  const { fetch } = await openMenu([acme], [oak()])
+  const row = screen.getByRole('option', { name: 'Restore Oak, 31 hours left' })
+  expect(row).toHaveTextContent('Deleted, 31 hours left')
+  fireEvent.click(row)
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/oak'))
+  const sent = fetch.mock.calls.find(([url]) => url === '/api/workspaces/oak/reopen')
+  expect(sent?.[1]?.method).toBe('POST')
+})
+
+test('the keyboard goes through the deleted ones too, and a refusal is told', async () => {
+  const { state } = await openMenu([acme], [oak()])
+  state.refusal = { code: 'workspace_limit', message: 'One more needs a word with us.' }
+  const field = screen.getByRole('combobox', { name: 'Find a workspace' })
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  expect(screen.getByRole('option', { name: /^Restore Oak/, selected: true })).toBeInTheDocument()
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  expect(screen.getByRole('option', { name: 'New workspace', selected: true })).toBeInTheDocument()
+  fireEvent.keyDown(field, { key: 'ArrowUp' })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+  expect(await screen.findByText('One more needs a word with us.')).toBeInTheDocument()
+  expect(loadPage).not.toHaveBeenCalled()
+})
+
+test('someone whose only workspace is deleted can restore it', async () => {
+  const { state } = server([])
+  state.canCreate = true
+  state.closed = [oak()]
+  open('/')
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore Oak' }))
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/oak'))
 })

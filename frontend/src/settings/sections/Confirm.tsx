@@ -18,6 +18,9 @@ type Props = {
   /** The verb on the button. */
   action: string
   destructive?: boolean
+  /** Holds the button back, such as until a name is typed in `field`. */
+  disabled?: boolean
+  field?: ReactNode
   pending: boolean
   onConfirm: () => void
 }
@@ -30,6 +33,8 @@ export function Confirm({
   children,
   action,
   destructive = true,
+  disabled = false,
+  field,
   pending,
   onConfirm,
 }: Props) {
@@ -40,13 +45,14 @@ export function Confirm({
           <DialogTitle className="break-words">{title}</DialogTitle>
           <DialogDescription className="break-words">{children}</DialogDescription>
         </DialogHeader>
+        {field}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
             variant={destructive ? 'destructive' : 'default'}
-            disabled={pending}
+            disabled={pending || disabled}
             onClick={onConfirm}
           >
             {action}

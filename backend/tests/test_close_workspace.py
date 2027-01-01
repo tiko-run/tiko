@@ -146,6 +146,7 @@ def test_no_other_way_in_finds_it(filled, server):
 def test_who_sees_it_while_it_waits(two, limits):
     bob = me(two.bob)["id"]
     assert ok(two.bob.get(f"/api/w/{two.birch}/workspace/closing")) == {
+        "allowed": True,
         "boards": 0,
         "trashed": 0,
         "people": 1,
@@ -183,7 +184,10 @@ def test_only_its_owner_closes_it_and_by_its_name(app, two):
     assert refusal(Inside(two.mira, two.birch).get("/api/workspace/closing")) == (403, "forbidden")
     for name in ("birch", "", "Acme"):
         assert refusal(close(two.bob, two.birch, name)) == (422, "validation_failed")
-    assert refusal(close(signed_in(app), two.default, "Default")) == (403, "forbidden")
+    admin = signed_in(app)
+    told = ok(Inside(admin, two.default).get("/api/workspace/closing"))
+    assert told["allowed"] is False
+    assert refusal(close(admin, two.default, "Default")) == (403, "forbidden")
     assert refusal(two.ann.post(f"/api/w/{two.birch}/workspace/close", json={"name": "Birch"})) == (
         404,
         "workspace_not_found",
