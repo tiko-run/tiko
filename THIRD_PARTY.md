@@ -40,6 +40,7 @@
 | IBM Plex Sans (@fontsource-variable/ibm-plex-sans) | OFL-1.1 | UI font; outlined in the logo and covers in `brand/` |
 | JetBrains Mono (@fontsource-variable/jetbrains-mono) | OFL-1.1 | Monospace font for task keys |
 | fake-indexeddb | Apache-2.0 | IndexedDB in frontend tests (dev only) |
+| Playwright (@playwright/test) | Apache-2.0 | Browsers that compare the two ways of drawing the board, in `scripts/pictures` (dev only) |
 | typing-extensions | PSF-2.0 | Protocol checks in backend tests on Python 3.12 (dev only) |
 | class-variance-authority | Apache-2.0 | Component variants |
 | TanStack Query | MIT | Server state |

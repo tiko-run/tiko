@@ -22,6 +22,7 @@ make up           # whole stack in Docker
 make dev-api      # API with hot reload on :8000, on a local Postgres in Docker (make dev-db)
 make dev-web      # UI with hot reload on :3000
 make check        # lint + tests, the gate CI runs; the backend tests start a throwaway Postgres
+make pictures     # the PixiJS board against the HTML one in three browsers; needs make up and PASSWORD
 make help         # all commands
 ```
 
