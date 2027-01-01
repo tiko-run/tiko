@@ -175,6 +175,25 @@ def test_handing_over_stays_within_the_limit(app, limits):
     assert "nobody" not in limits.asked
 
 
+def test_someone_joining_during_the_transfer_gets_nothing_past_the_limit(app, limits, monkeypatch):
+    acme, oak = add_workspace(app, "Acme"), add_workspace(app, "Oak")
+    dan = add_account(app, "dan", {acme: "admin"})
+    mira = add_account(app, "mira", {oak: "admin"})
+    limits.limit, mira_id, users = 1, me(mira)["id"], app.state.memberships._users
+    looked_up = users.get
+
+    def joins_right_after(user_id):
+        found = looked_up(user_id)
+        if user_id == mira_id:
+            users.join(mira_id, acme, "member")
+        return found
+
+    monkeypatch.setattr(users, "get", joins_right_after)
+    answer = Inside(dan, acme).put("/api/workspace/owner", json={"user_id": mira_id})
+    assert refusal(answer) == (404, "not_found")
+    assert [place["name"] for place in me(mira)["workspaces"] if place["owner"]] == ["Oak"]
+
+
 def test_creating_and_receiving_at_once(app, limits):
     limits.limit = 1
     acme = add_workspace(app, "Acme")

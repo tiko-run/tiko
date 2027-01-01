@@ -133,8 +133,10 @@ class Memberships:
         self._end(person.id, self._users.remove_member(person.id, None))
 
     def hand_over(self, by: Person, user_id: str) -> None:
-        known = self._users.get(user_id) is not None
-        self._users.hand_over(by.id, user_id, self._owns_up_to(user_id) if known else None)
+        # Not left to the transfer: someone joining in between would get it past their limit.
+        if self._users.get(user_id) is None:
+            raise NotFound("person not found")
+        self._users.hand_over(by.id, user_id, self._owns_up_to(user_id))
         # They may have been a member until now.
         self._sessions.forget(user_id, workspace_here())
 

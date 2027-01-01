@@ -375,6 +375,8 @@ test('a refusal without an action has only Close, and another error keeps the na
   const dialog = await askFor('Cedar')
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Try again.')
   expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveValue('Cedar')
+  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Cedar 2' } })
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull())
   state.refusal = { code: 'workspace_limit', message: 'No more.' }
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
   expect(await within(dialog).findByText('No more.')).toBeInTheDocument()

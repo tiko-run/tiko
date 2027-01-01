@@ -69,7 +69,7 @@ class Ownership:
 
     def create(self, person: Person, name: str) -> Place:
         """A new workspace the person owns, with nobody else in it."""
-        assert self.rules, "the route is closed without rules"
+        assert self.rules is not None, "the route is closed without rules"
         if person.demo_expires_at:
             raise SignUpFirst("Sign up to create a workspace.")
         name = workspace_name(name)
@@ -84,7 +84,7 @@ class Ownership:
 
     def limit(self, user_id: str) -> int | None:
         """How many workspaces the person may own; None for any number."""
-        return self.rules.quota(user_id).limit if self.rules else None
+        return None if self.rules is None else self.rules.quota(user_id).limit
 
     def _tell(self, event: WorkspaceEvent) -> None:
         try:
