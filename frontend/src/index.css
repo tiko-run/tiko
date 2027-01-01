@@ -1181,6 +1181,24 @@
 }
 
 /* A done Gantt bar: stripes in its own text colour, over an inline background as well. */
+/* A list cut by its frame: the edge with more behind it fades, the other stays whole. */
+@utility fade-edges {
+  --above: 0px;
+  --below: 0px;
+  mask-image: linear-gradient(
+    transparent,
+    black var(--above),
+    black calc(100% - var(--below)),
+    transparent
+  );
+  &[data-more-above] {
+    --above: 24px;
+  }
+  &[data-more-below] {
+    --below: 24px;
+  }
+}
+
 @utility done-hatch {
   text-decoration-line: line-through;
   &::after {

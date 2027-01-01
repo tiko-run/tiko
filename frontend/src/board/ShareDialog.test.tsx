@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BoardRole } from '@/api/boards'
 import { ShareDialog } from '@/board/ShareDialog'
@@ -86,6 +86,28 @@ test('Enter adds the only person found', async () => {
   await waitFor(() => expect(calls(fetchMock)).toContain('PUT /api/boards/b1/members/u3'))
 })
 
+test('a search also finds who is on the board already, and asks for people of this board', async () => {
+  const fetchMock = show('owner')
+  const field = await screen.findByLabelText('Add people')
+  fireEvent.change(field, { target: { value: 'b' } })
+  await screen.findByRole('list', { name: 'Matching people' })
+  const board = screen.getByRole('list', { name: 'People on the board' })
+  expect(board).toHaveTextContent('Bob')
+  expect(board).not.toHaveTextContent('Ann')
+  expect(calls(fetchMock)).toContain('GET /api/people/directory?q=b&board=b1')
+})
+
+test('without a clipboard the address shows, selected, to copy by hand', async () => {
+  show('owner')
+  // The field for people takes the focus when it comes; wait for it.
+  await screen.findByLabelText('Add people')
+  const address = screen.getByLabelText('Board link address')
+  expect(address).toHaveClass('sr-only')
+  fireEvent.click(screen.getByRole('button', { name: /Copy link/ }))
+  await waitFor(() => expect(address).not.toHaveClass('sr-only'))
+  expect(address).toHaveFocus()
+})
+
 test('the owner lets everyone view the board', async () => {
   const fetchMock = show('owner')
   fireEvent.keyDown(await screen.findByRole('button', { name: /No access/ }), { key: 'Enter' })
@@ -139,6 +161,19 @@ test('taking access away asks first', async () => {
   expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(false)
   fireEvent.click(screen.getByRole('button', { name: 'Remove access' }))
   await waitFor(() => expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(true))
+})
+
+test('someone removed during a search is looked up again, to add them back', async () => {
+  const fetchMock = show('owner')
+  fireEvent.change(await screen.findByLabelText('Add people'), { target: { value: 'b' } })
+  await screen.findByRole('list', { name: 'Matching people' })
+  const lookups = () => calls(fetchMock).filter((call) => call.includes('/directory')).length
+  expect(lookups()).toBe(1)
+  const board = screen.getByRole('list', { name: 'People on the board' })
+  fireEvent.keyDown(within(board).getByRole('button', { name: /Can edit/ }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove access…' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove access' }))
+  await waitFor(() => expect(lookups()).toBe(2))
 })
 
 test('an editor sees that the board is public, without the link', async () => {

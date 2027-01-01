@@ -171,8 +171,10 @@ const directorySchema = z.object({
   people: z.array(z.object({ id: z.string(), username: z.string(), name: z.string() })),
 })
 
-export function findPeople(query: string) {
-  return fetchJson(`/api/people/directory?q=${encodeURIComponent(query)}`, directorySchema)
+/** People of the workspace who are not on the board yet. */
+export function findPeople(query: string, boardId: string) {
+  const params = new URLSearchParams({ q: query, board: boardId })
+  return fetchJson(`/api/people/directory?${params}`, directorySchema)
 }
 
 export function createBoard(name: string) {
