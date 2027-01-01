@@ -88,13 +88,25 @@ test('someone who joined already is let in, not told the link expired', async ()
   const me = { ...ann, role: 'member' as const, workspace: { id: 'w1', name: 'Default' } }
   const fetchMock = show(
     'invite',
-    Response.json({ error: { code: 'invite_expired', message } }, { status: 410 }),
+    Response.json({ error: { code: 'invite_expired', message, workspace: 'w1' } }, { status: 410 }),
     { isPending: false, data: { signed_in: true, me } },
   )
-  await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await waitFor(() => expect(replacePage).toHaveBeenCalledWith('/w/w1'))
+  expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(screen.queryByText(message)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Go to sign in' })).toBeNull()
+})
+
+test('an expired invite into another workspace says so, and never opens their own', async () => {
+  const message = 'This invite link has expired. Ask your admin for a new one.'
+  const me = { ...ann, workspaces: [{ id: 'w1', name: 'Acme', role: 'member' as const }] }
+  show('invite', Response.json({ error: { code: 'invite_expired', message } }, { status: 410 }), {
+    isPending: false,
+    data: { signed_in: true, me },
+  })
+  expect(await screen.findByText(message)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Open tiko' })).toBeInTheDocument()
+  expect(replacePage).not.toHaveBeenCalled()
 })
 
 test('a signed-in person outside a workspace joins with their account', async () => {

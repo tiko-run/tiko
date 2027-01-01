@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from app.api.deps import AccountsDep, CurrentServerAdmin, InvitesDep
 from app.api.people import InviteLink, link
-from app.domain.accounts import Account
+from app.domain.accounts import Account, PassesOn
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -19,6 +19,8 @@ class AccountView(BaseModel):
     in_workspace: bool
     last_sign_in_at: str | None
     created_at: str
+    # What disabling the account would hand over, and to whom.
+    passes_on: list[PassesOn]
 
 
 class AccountList(BaseModel):
