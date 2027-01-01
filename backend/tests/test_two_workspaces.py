@@ -16,6 +16,7 @@ from app.domain.tasks import Task, now_iso
 from app.domain.workspaces import in_workspace
 from app.main import create_app
 from tests.conftest import PASSWORD, Inside, add_account, add_workspace, signed_in
+from tests.extensions.limits import Limits
 from tests.test_live import Tab, closed_with
 from tests.test_workspace_walk import bodies, fill, ok, workspace_rows
 
@@ -97,7 +98,7 @@ def routes(app, *kinds: str) -> list[tuple[str, str]]:
 
 
 @pytest.fixture
-def app():
+def app(request):
     down = httpx.MockTransport(lambda _: httpx.Response(503))
     return create_app(
         Settings(db_path=":memory:", tiko_secret_key="test-secret-key-of-thirty-two-ch"),
@@ -107,6 +108,7 @@ def app():
         linear_transport=down,
         todoist_transport=down,
         caldav_resolver=lambda _host, _port: ["203.0.113.7"],
+        extensions=getattr(request, "param", None),
     )
 
 
@@ -117,10 +119,15 @@ class Two:
         self.app = app
         signed_in(app)
         self.default = app.state.boards._db.default_workspace
-        self.acme, self.birch = add_workspace(app, "Acme"), add_workspace(app, "Birch")
+        self.acme = add_workspace(app, "Acme")
+        if app.state.ownership.rules:
+            self.bob = add_account(app, "bob", {})
+            self.birch = ok(self.bob.post("/api/workspaces", json={"name": "Birch"}))["id"]
+        else:
+            self.birch = add_workspace(app, "Birch")
+            self.bob = add_account(app, "bob", {self.birch: "admin"})
         self.mira = add_account(app, "mira", {self.acme: "admin", self.birch: "member"})
         self.ann = add_account(app, "ann", {self.acme: "member"})
-        self.bob = add_account(app, "bob", {self.birch: "admin"})
         # What a member may not switch on; Mira fills both.
         ok(self.bob.put("/api/settings", json={"api_keys": True}))
         ok(self.bob.patch("/api/planning", json={"enabled": True}))
@@ -194,6 +201,7 @@ def test_the_web_app_knows_the_same_kinds(app):
     assert {f"{m} {path}": kind_of(m, path) for m, path in known} == KINDS
 
 
+@pytest.mark.parametrize("app", [None, [Limits().found()]], ids=["", "created"], indirect=True)
 @pytest.mark.parametrize("through", ["acme", "birch"])
 def test_no_route_of_one_workspace_reaches_the_other(filled, through):
     two, acme, birch = filled

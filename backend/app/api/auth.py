@@ -33,6 +33,9 @@ def me(request: Request, person: Person) -> dict:
     view["role"] = only.role if only else None
     view["workspace"] = {"id": only.id, "name": only.name} if only else None
     view["workspaces"] = [place._asdict() for place in places]
+    if request.app.state.ownership.rules is not None:
+        # Also for someone at their limit: the refusal tells them why.
+        view["can_create_workspace"] = person.demo_expires_at is None
     return view
 
 

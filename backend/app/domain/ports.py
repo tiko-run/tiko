@@ -688,9 +688,15 @@ class UserRepo(Protocol):
         """Raises OwnerMustStay when it would make the workspace's owner a member."""
         ...
 
-    def hand_over(self, by_id: str, user_id: str) -> None:
+    def create_workspace(self, user_id: str, name: str, limit: int | None) -> str | None:
+        """Adds a workspace the person owns, with its Planning fields and what the tour has
+        shown them; returns its id, None when they own `limit` already."""
+        ...
+
+    def hand_over(self, by_id: str, user_id: str, limit: int | None = None) -> None:
         """The workspace's owner makes another active member its owner and admin. Raises
-        Forbidden for anyone else and in a demo workspace, NotFound and ValidationFailed."""
+        Forbidden for anyone else and in a demo workspace, NotFound, ValidationFailed, and
+        WorkspaceLimit when the other one owns `limit` already."""
         ...
 
     def settle_owners(self) -> None:

@@ -85,12 +85,16 @@ class WorkspaceLookup(Protocol):
 MAX_NAME = 64
 
 
-def rename(lookup: WorkspaceLookup, by: Person, workspace: str, value: str) -> Place:
-    """An admin's change of the name people see on invites and in the menu."""
+def workspace_name(value: str) -> str:
     name = value.strip()
     if not name or len(name) > MAX_NAME:
         raise ValidationFailed(f"name: 1 to {MAX_NAME} characters")
-    lookup.rename(workspace, name)
+    return name
+
+
+def rename(lookup: WorkspaceLookup, by: Person, workspace: str, value: str) -> Place:
+    """An admin's change of the name people see on invites and in the menu."""
+    lookup.rename(workspace, workspace_name(value))
     return next(place for place in lookup.of_person(by.id) if place.id == workspace)
 
 
@@ -103,12 +107,15 @@ class Memberships:
         sessions: Sessions,
         live: LiveBoards,
         on_removed: Callable[[str, str | None], None] | None = None,
+        owns_up_to: Callable[[str], int | None] = lambda _: None,
     ) -> None:
         self._users = users
         self._sessions = sessions
         self._live = live
         # Gets the person and the workspace they left: their API keys there end.
         self._on_removed = on_removed
+        # How many workspaces a person may own, None for any number.
+        self._owns_up_to = owns_up_to
 
     def remove(self, by: Person, user_id: str) -> None:
         if user_id == by.id:
@@ -126,7 +133,8 @@ class Memberships:
         self._end(person.id, self._users.remove_member(person.id, None))
 
     def hand_over(self, by: Person, user_id: str) -> None:
-        self._users.hand_over(by.id, user_id)
+        known = self._users.get(user_id) is not None
+        self._users.hand_over(by.id, user_id, self._owns_up_to(user_id) if known else None)
         # They may have been a member until now.
         self._sessions.forget(user_id, workspace_here())
 

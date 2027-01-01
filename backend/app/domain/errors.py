@@ -152,6 +152,14 @@ class InWorkspace(DomainError):
     code = "in_workspace"
 
 
+class WorkspaceLimit(DomainError):
+    code = "workspace_limit"
+
+    def __init__(self, message: str, action: dict[str, str] | None = None) -> None:
+        super().__init__(message)
+        self.details = {"action": action} if action else {}
+
+
 class SignUpFirst(DomainError):
     code = "sign_up_first"
 

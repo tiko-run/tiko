@@ -32,6 +32,7 @@ _SERVER = {
     "mcp",
     "hooks",
     "ext",
+    "workspaces",
 }
 _WORKSPACE = {
     "demo",
