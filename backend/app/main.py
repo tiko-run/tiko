@@ -41,7 +41,7 @@ from app.api import mcp, v1
 from app.api.errors import register_error_handlers
 from app.api.gate import PasswordGate
 from app.api.routes import router
-from app.api.workspace import WorkspaceScope
+from app.api.workspace import WorkspaceAddress, WorkspaceScope
 from app.config import DEFAULT_DB_PATH, Settings, get_settings
 from app.domain import demo, usage
 from app.domain.accounts import Accounts
@@ -80,7 +80,7 @@ from app.domain.upgrade import adopt_orphans, bootstrap_admin
 from app.domain.usage import Deploy, HostOs, Privacy
 from app.domain.voting import Voting
 from app.domain.webhooks import Webhooks
-from app.domain.workspaces import Memberships, current_workspace
+from app.domain.workspaces import Memberships, current_workspace, in_workspace
 from app.observability import (
     DEMO_LIMIT,
     DEMO_VISITORS,
@@ -373,12 +373,15 @@ def create_app(
     art = LottieStickers(Path(settings.sticker_cache))
     app.state.stickers = Stickers(art, storage.StickerPack(db), app.state.files)
     app.state.invites = Invites(storage.InviteRepo(db), app.state.accounts, app.state.sessions)
-    created = bootstrap_admin(app.state.accounts, users, lambda: _password(settings))
+    # The first admin and everything left from before accounts belong to the default workspace.
+    with in_workspace(db.default_workspace):
+        created = bootstrap_admin(app.state.accounts, users, lambda: _password(settings))
     env_password = settings.tiko_password and settings.tiko_password.get_secret_value()
     if not created and env_password:
         log.info("TIKO_PASSWORD is not used once people exist; each signs in with their own")
     credentials = storage.CredentialRepo(db)
-    adopt_orphans(users, member_repo, credentials)
+    with in_workspace(db.default_workspace):
+        adopt_orphans(users, member_repo, credentials)
     app.state.members = Members(member_repo, users, app.state.live)
     app.state.voting = Voting(
         storage.VoteRepo(db),
@@ -411,6 +414,8 @@ def create_app(
         attempts=attempts,
         webhooks=app.state.webhooks,
     )
+    # Outside the gate, which knows the paths without a workspace in them.
+    app.add_middleware(WorkspaceAddress)
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
 
@@ -422,9 +427,10 @@ def create_app(
     app.state.my_tasks = MyTasksService(app.state.refresher.pause, clock)
 
     def tracker_changed() -> None:
-        app.state.refresher.reset()
+        workspace = current_workspace.get()
+        app.state.refresher.reset(workspace)
         if workers:
-            workers.tell("tracker_changed")
+            workers.tell("tracker_changed", workspace)
 
     if workers:
         workers.heard("tracker_changed", app.state.refresher.reset)
@@ -436,7 +442,7 @@ def create_app(
         secret_key_configured=bool(key),
         on_token=register_secret,
         on_change=tracker_changed,
-        on_public_off=app.state.live.end_public,
+        on_public_off=lambda: app.state.live.end_public(workspace=current_workspace.get()),
         on_token_change=lambda user_id, source: app.state.snapshots.scoped(user_id).forget(source),
         env=_tracker_env(settings),
         find_kind=lambda url: find_kind(client, url),
@@ -454,9 +460,10 @@ def create_app(
     # A new install starts with Planning on, as people come for the Gantt; an instance that had
     # people before keeps its own choice.
     if created:
-        app.state.planning.set_enabled(True)
-        # API keys too; on an instance that existed before, the admin decides (spec 046).
-        service.set_api_keys(True)
+        with in_workspace(db.default_workspace):
+            app.state.planning.set_enabled(True)
+            # API keys too; on an instance that existed before, the admin decides (spec 046).
+            service.set_api_keys(True)
     # None unless the instance takes demo visitors; routes and dependencies read the switch here.
     app.state.visitors = (
         demo.DemoVisitors(
@@ -562,7 +569,6 @@ def create_app(
         usage_env=settings.tiko_usage_stats,
         errors_env=settings.tiko_error_reports,
         errors_dsn=settings.tiko_error_reports_dsn,
-        trackers=storage.SettingsRepo(db, db.default_workspace),
     )
     # Turned off in the environment, the SDK is not even started.
     app.state.error_tunnel = None

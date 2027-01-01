@@ -18,6 +18,8 @@ from tests.conftest import PASSWORD, PG_SERVER, signed_in
 from tests.test_live import Tab, closed_with, sticky
 from tests.test_public import publish
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 # Global lookups that carry workspace_id without holding workspace content.
 GLOBAL_WITH_WORKSPACE = {"api_keys", "board_index", "invites", "memberships", "webhooks"}
 

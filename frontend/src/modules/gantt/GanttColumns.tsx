@@ -321,6 +321,8 @@ function Cell({
       inputMode={field?.type === 'number' ? 'decimal' : undefined}
       value={draft ?? value}
       placeholder={inherited}
+      // A long value is cut to the column: a number must be readable whole.
+      title={(draft ?? value) || inherited || undefined}
       maxLength={MAX_VALUE}
       onFocus={() => setDraft(value)}
       onChange={(event) => setDraft(event.target.value)}

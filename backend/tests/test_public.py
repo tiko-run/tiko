@@ -344,6 +344,7 @@ def test_upgrade_leaves_every_board_private(client):
     assert client.get(f"/api/boards/{board_id}").json()["public"] is False
 
 
+@pytest.mark.usefixtures("in_default")
 def test_two_owners_turning_the_link_on_get_the_same_link(client):
     """Whoever comes second gets the link that is stored, not one of their own."""
     boards = client.app.state.boards

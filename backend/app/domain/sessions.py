@@ -126,11 +126,12 @@ class Sessions:
         if self._live:
             self._live.end_person(user_id, keep_token)
 
-    def forget(self, user_id: str) -> None:
-        """The person's record changed: the next request and their sockets read it fresh."""
+    def forget(self, user_id: str, workspace: str | None = None) -> None:
+        """The person's record changed, or only their place in `workspace`: the next request
+        and their sockets there read it fresh."""
         self._forget(user_id)
         if self._live:
-            self._live.recheck_person(user_id)
+            self._live.recheck_person(user_id, workspace)
 
     def _forget(self, user_id: str) -> None:
         with self._lock:

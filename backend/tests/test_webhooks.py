@@ -112,6 +112,7 @@ def test_a_webhook_takes_its_deliveries_an_hour(app, admin, monkeypatch):
     assert late.status_code == 429 and int(late.headers["retry-after"]) > 0
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_delivery_lands_only_in_its_webhooks_workspace(app, admin):
     other = add_workspace(app.state.boards._db)
     with in_workspace(other):
@@ -175,6 +176,7 @@ def test_name_and_teams_belong_to_the_webhook(app, admin):
     assert freed.status_code == 200 and people(admin)["Ann Lee"]["from_hook"] is None
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_hand_edit_read_before_a_delivery_claimed_the_person_is_refused(app, admin):
     assert admin.post("/api/planning/people", json={"name": "Ann Lee"}).status_code == 200
     ann = people(admin)["Ann Lee"]

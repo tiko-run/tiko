@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.api.deps import AccountsDep, CurrentPerson, InvitesDep, MembershipsDep, WorkspaceAdmin
 from app.domain.accounts import PersonRecord
 from app.domain.invites import Invite
+from app.domain.workspaces import current_workspace
 
 router = APIRouter(tags=["people"])
 
@@ -56,7 +57,7 @@ def list_people(_: WorkspaceAdmin, accounts: AccountsDep, invites: InvitesDep) -
 def change_person(
     user_id: str, body: PersonChange, _: WorkspaceAdmin, accounts: AccountsDep
 ) -> PersonView:
-    return _view(accounts.change_role(user_id, body.role))
+    return _view(accounts.change_role(user_id, body.role, current_workspace.get()))
 
 
 @router.delete("/people/{user_id}", status_code=204)

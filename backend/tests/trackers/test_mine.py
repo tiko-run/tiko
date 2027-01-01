@@ -1,5 +1,6 @@
 """My tasks of My day on every tracker (spec 071, contracts/my-tasks.md)."""
 
+import contextvars
 import threading
 
 import pytest
@@ -110,6 +111,7 @@ def test_a_changed_credential_starts_from_nothing(bench):
     assert bench.my_tasks(bench.ann).status_code == 404
 
 
+@pytest.mark.usefixtures("in_default")
 @on_benches(NO_REQUESTS)
 def test_a_board_does_not_wait_for_a_slow_answer_here(bench):
     """SC-004: the request of My day hangs in the tracker while a board refreshes."""
@@ -123,7 +125,8 @@ def test_a_board_does_not_wait_for_a_slow_answer_here(bench):
     def slow() -> None:
         found.append(service.read(person, bench.source, "x", {bench.source: provider}, 30))
 
-    reader = threading.Thread(target=slow)
+    # In the workspace of the test, as a request's thread would be.
+    reader = threading.Thread(target=contextvars.copy_context().run, args=(slow,))
 
     def wait(request):
         if threading.current_thread() is reader:

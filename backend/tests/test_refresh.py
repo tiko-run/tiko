@@ -13,7 +13,10 @@ from app.domain.errors import (
 )
 from app.domain.refresh import RefreshService
 from app.domain.settings import SettingsService
+from app.domain.workspaces import current_workspace
 from tests.conftest import add_person
+
+pytestmark = pytest.mark.usefixtures("in_default")
 
 DOC = BoardDoc.model_validate(
     {
@@ -171,7 +174,7 @@ def test_missing_board(repos):
 def test_reset_clears_backoff(repos):
     service = RefreshService(Clock())
     poll(service, repos, Flaky(JiraUnavailable("down")))
-    service.reset()
+    service.reset(current_workspace.get())
     tasks, _ = poll(service, repos, Flaky())
     assert tasks
 

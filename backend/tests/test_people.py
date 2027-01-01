@@ -106,6 +106,7 @@ def test_revoked_invite_stops_working(app, admin):
     assert TestClient(app).get(f"/api/invites/{token}").status_code == 410
 
 
+@pytest.mark.usefixtures("in_default")
 def test_invites_expire_after_seven_days(store):
     mod, db = store
     users = mod.UserRepo(db)

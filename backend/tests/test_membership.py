@@ -100,10 +100,10 @@ def test_a_removed_person_loses_the_live_board(app, admin):
         url = f"/api/boards/{board_id}/live?shape=2"
         with (
             pytest.raises(WebSocketDisconnect) as closed,
-            sockets.websocket_connect(url, headers=headers),
+            sockets.websocket_connect(url, headers=headers) as again,
         ):
-            pass
-        assert closed.value.code == 1008
+            again.receive_bytes()
+        assert closed.value.code == 4403
 
 
 def test_boards_of_a_removed_person_go_to_the_admin(app, admin):
@@ -122,6 +122,7 @@ def test_boards_of_a_removed_person_go_to_the_admin(app, admin):
     }
 
 
+@pytest.mark.usefixtures("in_default")
 def test_a_removed_person_takes_their_tokens_and_caches(app, admin):
     join(app, invite(admin))
     ann_id = people(admin)["ann"]["id"]
@@ -140,6 +141,7 @@ def test_an_admin_cannot_remove_themselves(admin):
     assert admin.delete(f"/api/people/{me}").status_code == 422
 
 
+@pytest.mark.usefixtures("in_default")
 def test_removal_keeps_the_last_active_admin(app):
     db = app.state.boards._db
     users = pg.PgUserRepo(db)
@@ -159,10 +161,12 @@ def test_a_person_of_another_workspace_is_not_removed(app, admin):
     assert pg.PgUserRepo(db, other_ws).get(bob.id) is not None
 
 
+@pytest.mark.usefixtures("in_default")
 def test_two_admins_stepping_down_at_once_leave_one(app, admin):
     join(app, invite(admin, "admin"))
     found = people(admin)
-    users = pg.PgUserRepo(app.state.boards._db)
+    db = app.state.boards._db
+    users = pg.PgUserRepo(db, db.default_workspace)
     start = threading.Barrier(2)
     results: list[bool] = []
 
