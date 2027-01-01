@@ -419,3 +419,22 @@ test('a server that does not say so offers nothing', async () => {
   expect(await screen.findAllByRole('option')).toHaveLength(2)
   expect(screen.queryByText('New workspace')).toBeNull()
 })
+
+test('a workspace on its way is not left behind by Cancel, Esc or a second try', async () => {
+  const { fetch, row } = await openMenu([birch])
+  fireEvent.click(row)
+  const served = fetch.getMockImplementation()!
+  let answer = () => {}
+  fetch.mockImplementation(async (url, init) => {
+    if (url === '/api/workspaces') await new Promise<void>((done) => (answer = done))
+    return served(url, init)
+  })
+  const dialog = await askFor('Cedar')
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled())
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+  expect(screen.getByRole('dialog', { name: 'New workspace' })).toBeInTheDocument()
+  answer()
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/cedar'))
+  expect(fetch.mock.calls.filter(([url]) => url === '/api/workspaces')).toHaveLength(1)
+})

@@ -1,7 +1,7 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, type UseMutationResult } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { createWorkspace } from '@/api/auth'
+import { createWorkspace, type Place } from '@/api/auth'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,8 +23,20 @@ type Props = { open: boolean; onOpenChange: (open: boolean) => void }
 /** Asks for a name and opens the new workspace, or says why there cannot be one more. */
 export function NewWorkspace({ open, onOpenChange }: Props) {
   const from = useRef<Element | null>(null)
+  const create = useMutation({
+    mutationFn: createWorkspace,
+    // A full load: nothing read in the workspace before may stay.
+    onSuccess: (made) => switchWorkspace(made.id),
+  })
+  // What was sent cannot be taken back, so the dialog waits for it and for the page it leads to.
+  const busy = create.isPending || create.isSuccess
+  const change = (next: boolean) => {
+    if (busy) return
+    create.reset()
+    onOpenChange(next)
+  }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={change}>
       <DialogContent
         className="sm:max-w-sm"
         // Radix gives the focus back only to a trigger of its own, and there is none here.
@@ -38,19 +50,20 @@ export function NewWorkspace({ open, onOpenChange }: Props) {
           if (from.current instanceof HTMLElement) from.current.focus()
         }}
       >
-        <Body onClose={() => onOpenChange(false)} />
+        <Body create={create} busy={busy} onClose={() => change(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function Body({ onClose }: { onClose: () => void }) {
+type BodyProps = {
+  create: UseMutationResult<Place, Error, string>
+  busy: boolean
+  onClose: () => void
+}
+
+function Body({ create, busy, onClose }: BodyProps) {
   const [name, setName] = useState('')
-  const create = useMutation({
-    mutationFn: createWorkspace,
-    // A full load: nothing read in the workspace before may stay.
-    onSuccess: (made) => switchWorkspace(made.id),
-  })
   const refused =
     create.error instanceof ApiError && create.error.code === 'workspace_limit'
       ? create.error
@@ -106,11 +119,10 @@ function Body({ onClose }: { onClose: () => void }) {
         )}
       </div>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
-        {/* Stays off while the new workspace loads. */}
-        <Button type="submit" disabled={!name.trim() || create.isPending || create.isSuccess}>
+        <Button type="submit" disabled={!name.trim() || busy}>
           Create
         </Button>
       </DialogFooter>

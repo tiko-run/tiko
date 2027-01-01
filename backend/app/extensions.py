@@ -1,4 +1,5 @@
-"""All an extension may import from tiko; specs/077-extension-point/contracts/extension.md."""
+"""All an extension may import from tiko. Routes, tables and jobs:
+specs/077-extension-point/contracts/extension.md; rules for workspaces: app/domain/ownership.py."""
 
 from __future__ import annotations
 

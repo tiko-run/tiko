@@ -47,10 +47,12 @@ class WorkspaceEvent:
 
 
 class WorkspaceRules(Protocol):
-    """Lets people create workspaces. Both functions are plain `def` and may use the database."""
+    """Lets people create workspaces; given as `Started.workspaces`, by one extension of a server
+    at most. Both functions are plain `def` and may use the database."""
 
     def quota(self, user_id: str) -> Quota:
-        """Asked before a workspace is created for the person or handed to them."""
+        """Asked before a workspace is created for the person or handed to them. An error here
+        answers 500 and changes nothing."""
         ...
 
     def happened(self, event: WorkspaceEvent) -> None:
