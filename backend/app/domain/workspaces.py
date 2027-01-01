@@ -3,8 +3,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import NamedTuple, Protocol
 
-from app.domain.accounts import LAST_ADMIN, Person, Role
-from app.domain.errors import LastAdmin, NotFound, ValidationFailed
+from pydantic import BaseModel
+
+from app.domain.accounts import Person, Role
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.ports import LiveBoards, UserRepo
 from app.domain.sessions import Sessions
 
@@ -40,6 +42,20 @@ class Place(NamedTuple):
     id: str
     name: str
     role: Role
+    # Answers for the workspace; nobody does in a demo one.
+    owner: bool = False
+
+
+class Leaving(BaseModel):
+    """What the person is told before they leave the workspace."""
+
+    # Theirs here, the trash included: they go to the owner.
+    boards: int
+    # None in a demo workspace, which nobody leaves.
+    owner_id: str | None
+    owner_name: str | None
+    # Nobody else active is in it, so the owner has nobody to hand it to.
+    alone: bool
 
 
 class WorkspaceLookup(Protocol):
@@ -75,7 +91,7 @@ def rename(lookup: WorkspaceLookup, by: Person, workspace: str, value: str) -> P
     if not name or len(name) > MAX_NAME:
         raise ValidationFailed(f"name: 1 to {MAX_NAME} characters")
     lookup.rename(workspace, name)
-    return Place(workspace, name, by.role)
+    return next(place for place in lookup.of_person(by.id) if place.id == workspace)
 
 
 class Memberships:
@@ -100,10 +116,22 @@ class Memberships:
         person = self._users.get(user_id)
         if person is None or person.demo_expires_at:
             raise NotFound("person not found")
-        boards = self._users.remove_member(user_id, by.id)
-        if boards is None:
-            raise LastAdmin(LAST_ADMIN)
-        workspace = current_workspace.get()
+        self._end(user_id, self._users.remove_member(user_id, by.id))
+
+    def leaving(self, person: Person) -> Leaving:
+        return self._users.leaving(person.id)
+
+    def leave(self, person: Person) -> None:
+        """Their boards go to the workspace's owner, who has to hand it over first."""
+        self._end(person.id, self._users.remove_member(person.id, None))
+
+    def hand_over(self, by: Person, user_id: str) -> None:
+        self._users.hand_over(by.id, user_id)
+        # They may have been a member until now.
+        self._sessions.forget(user_id, workspace_here())
+
+    def _end(self, user_id: str, boards: list[str]) -> None:
+        workspace = workspace_here()
         # Their tabs here read the account again; a board of another workspace stays open.
         self._sessions.forget(user_id, workspace)
         if self._on_removed:

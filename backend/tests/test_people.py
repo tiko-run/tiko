@@ -208,10 +208,10 @@ def test_make_admin_and_back(app, admin):
     assert member.get("/api/people").status_code == 403
 
 
-def test_the_last_admin_stays(admin):
+def test_the_owner_stays_an_admin(admin):
     me = people(admin)["admin"]
     response = admin.patch(f"/api/people/{me['id']}", json={"role": "member"})
-    assert (response.status_code, response.json()["error"]["code"]) == (409, "last_admin")
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "owner_must_stay")
 
 
 def test_the_server_admin_cannot_be_disabled(app, admin):
@@ -224,6 +224,9 @@ def test_the_server_admin_cannot_be_disabled(app, admin):
 def test_disabling_keeps_an_admin_in_the_workspace(app, admin):
     join(app, invite(admin, "admin"))
     found = people(admin)
+    workspace = admin.get("/api/auth/status").json()["me"]["workspace"]["id"]
+    hand_over = {"user_id": found["ann"]["id"]}
+    assert admin.put(f"/api/w/{workspace}/workspace/owner", json=hand_over).is_success
     assert admin.patch(f"/api/people/{found['admin']['id']}", json={"role": "member"}).is_success
     response = admin.patch(f"/api/accounts/{found['ann']['id']}", json={"disabled": True})
     assert (response.status_code, response.json()["error"]["code"]) == (409, "last_admin")

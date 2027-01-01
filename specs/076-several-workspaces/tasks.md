@@ -21,6 +21,6 @@
 
 ## Slice 3: workspace-owner (US3)
 
-- [ ] T020 The owner at start; the lock; handing over, leaving, removing, roles and disabling, with tests of two changes at once
-- [ ] T021 "Owner" and "Make owner" in People, "Leave workspace" in Profile, who gets what before disabling an account
-- [ ] T022 `DESIGN.md`; the guide, with "Hand tiko over" in `security.md`; `CHANGELOG.md`
+- [x] T020 The owner at start; the lock; handing over, leaving, removing, roles and disabling, with tests of two changes at once
+- [x] T021 "Owner" and "Make owner" in People, "Leave workspace" in Profile, who gets what before disabling an account
+- [x] T022 `DESIGN.md`; the guide, with "Hand tiko over" in `security.md`; `CHANGELOG.md`

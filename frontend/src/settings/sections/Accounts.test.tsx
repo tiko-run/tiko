@@ -41,9 +41,10 @@ const reset = {
 
 afterEach(() => vi.unstubAllGlobals())
 
-function mockApi() {
+function mockApi(change: object = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/accounts') return Response.json({ accounts: [account, dan] })
+    if (url === '/api/accounts')
+      return Response.json({ accounts: [account, { ...dan, ...change }] })
     if (url === '/api/accounts/u2' && init?.method === 'PATCH')
       return Response.json({ ...dan, ...JSON.parse(String(init.body)) })
     if (url === '/api/accounts/u2/reset')
@@ -82,6 +83,18 @@ test('disables an account', async () => {
     ),
   )
   expect(await screen.findByText('Dan Example disabled')).toBeInTheDocument()
+})
+
+test('says who gets the workspaces of an owner before disabling them', async () => {
+  const fetchMock = mockApi({ passes_on: [{ workspace: 'Birch', to: 'Eve Example' }] })
+  const sent = () => fetchMock.mock.calls.some(([url, init]) => url === '/api/accounts/u2' && init)
+  await screen.findByText('Dan Example')
+  openMenu('Dan Example')
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Disable…' }))
+  expect(await screen.findByText('Eve Example becomes the owner of Birch.')).toBeInTheDocument()
+  expect(sent()).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Disable' }))
+  await waitFor(() => expect(sent()).toBe(true))
 })
 
 test('makes a reset link and shows it once, in focus so a long list scrolls to it', async () => {

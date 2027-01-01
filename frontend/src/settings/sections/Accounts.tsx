@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { toastError } from '@/lib/toast'
 import { LinkBox, lastSeen, type Link } from '@/settings/sections/People'
+import { Confirm } from '@/settings/sections/Confirm'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const ACCOUNTS = ['accounts']
@@ -30,6 +31,7 @@ function AccountRow({
   onLink: (link: Link) => void
 }) {
   const queryClient = useQueryClient()
+  const [asking, setAsking] = useState(false)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ACCOUNTS })
     // A reset link shows among the open links of People too.
@@ -40,8 +42,12 @@ function AccountRow({
     onSuccess: (changed) =>
       toast.success(`${account.name} ${changed.disabled ? 'disabled' : 'enabled'}`),
     onError: toastError,
-    onSettled: refresh,
+    onSettled: () => {
+      setAsking(false)
+      refresh()
+    },
   })
+  const passesOn = (!account.disabled && account.passes_on) || []
   const reset = useMutation({
     mutationFn: () => createResetLink(account.id),
     onSuccess: (link) => {
@@ -84,14 +90,30 @@ function AccountRow({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant={account.disabled ? 'default' : 'destructive'}
-                onSelect={() => toggle.mutate()}
+                onSelect={() => (passesOn.length > 0 ? setAsking(true) : toggle.mutate())}
               >
-                {account.disabled ? 'Enable' : 'Disable'}
+                {account.disabled ? 'Enable' : passesOn.length > 0 ? 'Disable…' : 'Disable'}
               </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <Confirm
+        open={asking}
+        onOpenChange={setAsking}
+        title={`Disable ${account.name}?`}
+        action="Disable"
+        pending={toggle.isPending}
+        onConfirm={() => toggle.mutate()}
+      >
+        {passesOn.map(({ workspace, to }, i) => (
+          // Two workspaces may have the same name.
+          <span key={i} className="block">
+            {to} becomes the owner of {workspace}.
+          </span>
+        ))}
+        Enabling the account again does not give {passesOn.length > 1 ? 'them' : 'it'} back.
+      </Confirm>
     </li>
   )
 }

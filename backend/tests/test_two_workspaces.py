@@ -36,9 +36,9 @@ REFUSED = {
 }
 REMINDER = {"due_at": None, "snoozed_until": None, "done": False}
 # They change the workspace itself and have no form without it in the address.
-ONLY_NAMED = {"/api/workspace"}
-# Last, as nothing on the board can be asked for after it.
-LAST = ("DELETE", "/api/boards/{board_id}")
+ONLY_NAMED = {"/api/workspace", "/api/workspace/owner", "/api/me/workspace"}
+# Last, as nothing on the board, or in the workspace, can be asked for after them.
+LAST = [("DELETE", "/api/boards/{board_id}"), ("DELETE", "/api/me/workspace")]
 
 
 def valid(other: dict) -> dict:
@@ -78,6 +78,7 @@ def valid(other: dict) -> dict:
         ("POST", "/api/tasks/caldav"): {"query": "a"},
         ("PUT", "/api/settings"): {"public_links": True},
         ("PATCH", "/api/workspace"): {"name": "Renamed"},
+        ("PUT", "/api/workspace/owner"): {"user_id": other["user_id"]},
         ("POST", "/api/settings/jira/test"): {
             "base_url": "https://jira.example.com",
             "token": "made-up",
@@ -92,7 +93,7 @@ def routes(app, *kinds: str) -> list[tuple[str, str]]:
         for method in methods
         if kind_of(method.upper(), path) in kinds
     ]
-    return sorted(found, key=lambda route: route == LAST)
+    return sorted(found, key=lambda route: LAST.index(route) if route in LAST else -1)
 
 
 @pytest.fixture
@@ -398,8 +399,8 @@ def test_leaving_one_workspace_closes_the_tabs_of_that_one(filled):
 def test_me_lists_the_workspaces_by_name(two):
     me = two.mira.get("/api/auth/status").json()["me"]
     assert me["workspaces"] == [
-        {"id": two.acme, "name": "Acme", "role": "admin"},
-        {"id": two.birch, "name": "Birch", "role": "member"},
+        {"id": two.acme, "name": "Acme", "role": "admin", "owner": True},
+        {"id": two.birch, "name": "Birch", "role": "member", "owner": False},
     ]
     assert (me["role"], me["workspace"]) == (None, None)
     ann = two.ann.get("/api/auth/status").json()["me"]
@@ -481,10 +482,10 @@ def test_a_member_joins_a_second_workspace_with_the_same_account(two):
     token = invite(Inside(two.bob, two.birch), "admin")
     seen = ok(two.ann.get(f"/api/invites/{token}"))
     assert seen["workspace"] == {"id": two.birch, "name": "Birch"}
-    joined = {"id": two.birch, "name": "Birch", "role": "admin"}
+    joined = {"id": two.birch, "name": "Birch", "role": "admin", "owner": False}
     assert ok(two.ann.post(f"/api/invites/{token}/join")) == joined
     places = two.ann.get("/api/auth/status").json()["me"]["workspaces"]
-    assert places == [{"id": two.acme, "name": "Acme", "role": "member"}, joined]
+    assert places == [{"id": two.acme, "name": "Acme", "role": "member", "owner": False}, joined]
     # The tour does not start again, and nothing else came along.
     birch = Inside(two.ann, two.birch)
     assert ok(birch.get("/api/me/onboarding"))["tour_seen"] is True
@@ -506,6 +507,16 @@ def test_coming_back_keeps_the_marks_of_both_workspaces(two):
     assert set(marks["done"]) == {"focus", "add_card"}
 
 
+def test_a_used_invite_says_where_it_led_only_to_people_there(two):
+    token = invite(Inside(two.bob, two.birch))
+    ok(two.ann.post(f"/api/invites/{token}/join"))
+    carl = add_account(two.app, "carl", {two.acme: "member"})
+    for client, place in ((two.ann, two.birch), (carl, None), (TestClient(two.app), None)):
+        answer = client.get(f"/api/invites/{token}")
+        assert answer.status_code == 410
+        assert answer.json()["error"].get("workspace") == place
+
+
 def test_an_invite_to_their_own_workspace_is_not_used_up(two):
     token = invite(Inside(two.bob, two.birch))
     refused = two.mira.post(f"/api/invites/{token}/join")
@@ -519,7 +530,7 @@ def test_an_unnamed_workspace_is_not_named_on_its_invite(two):
     token = invite(inside)
     assert ok(admin.get(f"/api/invites/{token}"))["workspace"] == {"id": two.default, "name": None}
     named = ok(inside.patch("/api/workspace", json={"name": "  Core team "}))
-    assert named == {"id": two.default, "name": "Core team", "role": "admin"}
+    assert named == {"id": two.default, "name": "Core team", "role": "admin", "owner": True}
     assert ok(TestClient(two.app).get(f"/api/invites/{token}"))["workspace"]["name"] == "Core team"
     for bad in ("", "   ", "x" * 65):
         assert inside.patch("/api/workspace", json={"name": bad}).status_code == 422

@@ -382,6 +382,7 @@ def create_app(
     credentials = storage.CredentialRepo(db)
     with in_workspace(db.default_workspace):
         adopt_orphans(users, member_repo, credentials)
+    users.settle_owners()
     app.state.members = Members(member_repo, users, app.state.live)
     app.state.voting = Voting(
         storage.VoteRepo(db),

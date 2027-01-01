@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
     from app.domain.webhooks import Delivery, StoredHook, Webhook
+    from app.domain.workspaces import Leaving
 
 
 class TaskProvider(Protocol):
@@ -683,12 +684,25 @@ class UserRepo(Protocol):
 
     def list(self) -> list[PersonRecord]: ...
 
-    def set_role(self, user_id: str, role: Role) -> bool:
-        """False, with nothing changed, when the workspace would lose its last active admin."""
+    def set_role(self, user_id: str, role: Role) -> None:
+        """Raises OwnerMustStay when it would make the workspace's owner a member."""
         ...
 
+    def hand_over(self, by_id: str, user_id: str) -> None:
+        """The workspace's owner makes another active member its owner and admin. Raises
+        Forbidden for anyone else and in a demo workspace, NotFound and ValidationFailed."""
+        ...
+
+    def settle_owners(self) -> None:
+        """Gives every ordinary workspace without an owner who is an active admin of it one:
+        the server admin for the default workspace, or the admin with the oldest account."""
+        ...
+
+    def leaving(self, user_id: str) -> Leaving: ...
+
     def set_disabled(self, user_id: str, disabled: bool) -> Literal["server", "workspace"] | None:
-        """What disabling would leave without an active admin; then nothing changes."""
+        """What disabling would leave without an active admin; then nothing changes. The
+        workspaces the person owns go to the other admin of each with the oldest account."""
         ...
 
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
@@ -696,10 +710,11 @@ class UserRepo(Protocol):
         shown them in their oldest workspace counts as shown here too."""
         ...
 
-    def remove_member(self, user_id: str, by_id: str) -> list[str] | None:
+    def remove_member(self, user_id: str, by_id: str | None) -> list[str]:
         """Takes the person out of the workspace with their board memberships, tokens and task
-        caches; boards they owned go to `by_id`. The boards whose access changed, or None, with
-        nothing changed, when they are its last active admin. Raises NotFound."""
+        caches; boards they owned go to the admin `by_id`, or to the workspace's owner when
+        they leave by themselves. The boards whose access changed. Raises NotFound,
+        OwnerMustStay and Forbidden."""
         ...
 
     def accounts(self) -> list[Account]:
@@ -841,6 +856,10 @@ class InviteRepo(Protocol):
     def find_open(self, token_hash: str, now: str) -> Invite | None:
         """Not used, not revoked and not expired, in any workspace: the person opening it is
         not in the invite's one yet."""
+        ...
+
+    def led_to(self, token_hash: str) -> str | None:
+        """The workspace of an invite, also of one that is used or expired."""
         ...
 
     def consume(self, invite_id: str, now: str) -> bool:

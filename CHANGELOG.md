@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - See what is late without opening a card: an open task past its due day says how many days late it is.
 - Put the words where they read best: text in a sticky note, a text or a shape sits at the top, in the middle or at the bottom, next to left, center and right under **Text** in the bar. The API and AI agents set it too, as `valign`. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
 - Let newcomers see where an invite leads: give your workspace a name in Settings → People and access, and the invite says it. Someone who has an account already joins with it. See [Invite people](https://docs.tiko.run/security/#invite-people).
+- Know who answers for your workspace, and pass it on when that changes: it has an **Owner** other admins cannot remove, and the owner makes someone else one in Settings → People and access. Anyone else can leave from Settings → Profile; tiko says first who gets their boards. See [Leave a workspace](https://docs.tiko.run/security/#leave-a-workspace).
 
 ### Changed
 
