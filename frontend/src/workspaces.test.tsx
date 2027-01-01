@@ -28,7 +28,7 @@ const BOARDS: Record<string, ReturnType<typeof board>[]> = {
 
 /** A server with two workspaces; `places` is what Mira is in, and may change under the page. */
 function server(places: { id: string; name: string; role: string }[]) {
-  const state = { places, lookupDown: false }
+  const state = { places, lookupDown: false, person: 'u1' }
   const refuse = (status: number, code: string) =>
     Response.json({ error: { code, message: code } }, { status })
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
@@ -38,7 +38,7 @@ function server(places: { id: string; name: string; role: string }[]) {
       return Response.json({
         signed_in: true,
         me: {
-          id: 'u1',
+          id: state.person,
           username: 'mira',
           name: 'Mira',
           server_admin: false,
@@ -198,6 +198,20 @@ test.each(['/?board=b1', '/w/acme'])(
     else expect(await screen.findByText('Canvas of b1')).toBeInTheDocument()
   },
 )
+
+test('another account on this tab sees nothing of the last one while a lookup fails', async () => {
+  const { state } = server([acme, birch])
+  open('/?board=a1')
+  await screen.findByText('Canvas of a1')
+  expect(screen.getByRole('button', { name: 'Roadmap' })).toBeInTheDocument()
+  state.person = 'u2'
+  state.lookupDown = true
+  await act(() => client.refetchQueries({ queryKey: ['auth'] }))
+  await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 })
+  expect(screen.queryByRole('button', { name: 'Roadmap' })).toBeNull()
+  expect(screen.queryByText('Canvas of a1')).toBeNull()
+  expect(client.getQueryData(['boards'])).toBeUndefined()
+})
 
 test('Back from a board of one workspace to Home of the other keeps that address', async () => {
   server([acme, birch])

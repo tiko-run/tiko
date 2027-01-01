@@ -131,8 +131,10 @@ export default function App() {
     if (signedIn) void startErrorReports().catch(() => undefined)
   }, [signedIn])
 
-  const mine = boards.data?.boards
-  const others = boards.data?.all
+  // Until this person's workspace is open, the list may still be the last account's.
+  const listed = working ? boards.data : undefined
+  const mine = listed?.boards
+  const others = listed?.all
   const current = boardId
     ? [...(mine ?? []), ...(others ?? [])].find((b) => b.id === boardId)
     : undefined
@@ -155,10 +157,10 @@ export default function App() {
   useEffect(() => {
     if (atHome) void loadCanvas().catch(() => {})
   }, [atHome])
-  const absent = !!boardId && !!boards.data && !current && !boards.isFetching
+  const absent = !!boardId && !!listed && !current && !boards.isFetching
   // A link may lead into another workspace, also one they joined in another tab since this page
   // was loaded: the page is loaded there.
-  const elsewhere = useBoardWorkspace(boardId, absent && places.length > 0)
+  const elsewhere = useBoardWorkspace(meId, boardId, absent && places.length > 0)
   const away = !!elsewhere.data && elsewhere.data !== openWorkspace()
   const missing =
     absent && !(places.length > 0 && (elsewhere.isPending || elsewhere.failed || away))

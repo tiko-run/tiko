@@ -10,6 +10,7 @@ vi.mock('@/lib/page-load', () => ({ replacePage: vi.fn() }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.mocked(replacePage).mockClear()
   window.history.replaceState(null, '', '/')
 })
 

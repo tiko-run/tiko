@@ -24,13 +24,19 @@ import {
  */
 export type Where = 'asking' | 'open' | 'none' | 'unknown' | 'lost'
 
+const LOOKUP = 'board-workspace'
+
 const notFound = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
 
 /** The workspace of the board in the address, for someone who may have it in another one.
  * `failed`: nobody knows yet, which is not the same as no access. */
-export function useBoardWorkspace(board: string | null, enabled: boolean) {
+export function useBoardWorkspace(
+  person: string | undefined,
+  board: string | null,
+  enabled: boolean,
+) {
   const query = useQuery({
-    queryKey: ['board-workspace', board],
+    queryKey: [LOOKUP, person, board],
     queryFn: () => boardWorkspace(board ?? ''),
     enabled: enabled && board !== null,
     staleTime: Infinity,
@@ -67,7 +73,7 @@ export function useWorkspace(
   const several = places.length > 1
   const opened = !!me && id !== null && person === me.id
   const named = typeof window === 'undefined' ? null : workspaceInAddress()
-  const asked = useBoardWorkspace(board, !!me && !opened && !waiting && several && !linked)
+  const asked = useBoardWorkspace(me?.id, board, !!me && !opened && !waiting && several && !linked)
 
   let where: Where = 'asking'
   let next: string | undefined
@@ -86,12 +92,16 @@ export function useWorkspace(
   const meId = me?.id
   useEffect(() => {
     if (!meId) return
-    if (next) {
-      // Another account signed in on this tab: nothing the last one read is left for them.
-      if (openedFor() !== null && openedFor() !== meId)
-        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' })
-      setWorkspace({ id: next, person: meId, several })
-    } else if (opened && id) setWorkspace({ id, person: meId, several })
+    // Another account signed in on this tab: nothing the last one read is left for them, also
+    // while their own workspace is still being looked up.
+    if (openedFor() !== null && openedFor() !== meId) {
+      // A lookup names its person, and theirs is already on its way.
+      const kept: unknown[] = ['auth', LOOKUP]
+      queryClient.removeQueries({ predicate: (query) => !kept.includes(query.queryKey[0]) })
+      setWorkspace(null)
+    }
+    if (next) setWorkspace({ id: next, person: meId, several })
+    else if (opened && id) setWorkspace({ id, person: meId, several })
     else return
     queryClient.setQueryData(['auth'], (was: { me: Me | null } | undefined) =>
       was?.me ? { ...was, me: seenHere(was.me) } : was,
