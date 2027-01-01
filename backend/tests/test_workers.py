@@ -22,7 +22,7 @@ from app.adapters.live.workers import owner
 from app.config import Settings
 from app.domain.accounts import PER_USERNAME_FAILURES
 from app.domain.attempts import MemoryAttempts
-from app.domain.live import GOING_AWAY, SESSION_ENDED
+from app.domain.live import ACCESS_CHANGED, GOING_AWAY, SESSION_ENDED
 from tests.conftest import PASSWORD, empty_tables, query_on
 from tests.test_live import Tab, sticky
 
@@ -92,10 +92,11 @@ class Instance:
         assert client.post("/api/auth/login", json=body).status_code == 204
         return client
 
-    def board(self, client: httpx.Client, worker: int) -> str:
+    def board(self, client: httpx.Client, worker: int, workspace: str | None = None) -> str:
         """A board whose room belongs to this process."""
+        boards = f"/api/w/{workspace}/boards" if workspace else "/api/boards"
         for _ in range(200):
-            board_id = client.post("/api/boards", json={"name": "Sprint"}).json()["id"]
+            board_id = client.post(boards, json={"name": "Sprint"}).json()["id"]
             if owner(board_id, 2) == worker:
                 return board_id
         raise RuntimeError("no board for the process")
@@ -136,8 +137,16 @@ def instance(request, tmp_path_factory, pg_url):
     empty_tables(pg_url)
     # Not pytest's own directory: the path of a Unix socket has to stay short.
     sockets = tempfile.mkdtemp(prefix="tiko") if "unix" in request.param else ""
+    # A package that lets people create workspaces, as if installed.
+    package = tmp_path_factory.mktemp("package")
+    info = package / "limits-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: limits\nVersion: 1.0\n")
+    entry = "[tiko.extensions]\nlimits = tests.extensions.limits:extension\n"
+    (info / "entry_points.txt").write_text(entry)
     env = {
         **os.environ,
+        "PYTHONPATH": str(package),
         "TIKO_WORKERS": "2",
         "TIKO_SOCKET_DIR": sockets,
         "DB_PATH": str(tmp_path_factory.mktemp("workers") / "app.db"),
@@ -178,6 +187,24 @@ def test_signing_out_everywhere_closes_a_socket_in_the_other_process(instance):
         assert admin.post("/api/auth/logout-all").status_code == 204
         assert _close_code(conn) == SESSION_ENDED
     assert not other.get("/api/auth/status").json()["me"]
+
+
+@pytest.mark.shared_rows
+def test_closing_a_workspace_closes_its_sockets_in_the_other_process(instance):
+    admin = instance.sign_in(0)
+    made = admin.post("/api/workspaces", json={"name": "Birch"})
+    assert made.status_code == 201, made.text
+    birch = made.json()["id"]
+    board_id = instance.board(admin, 1, birch)
+    with instance.socket(1, board_id, admin.cookies["tiko_session"]) as conn:
+        Tab(_Socket(conn))
+        closed = admin.post(f"/api/w/{birch}/workspace/close", json={"name": "Birch"})
+        assert closed.status_code == 204
+        assert _close_code(conn) == ACCESS_CHANGED
+    # Asked of the other process: nothing there remembers it.
+    other = instance.client(1)
+    other.cookies.set("tiko_session", admin.cookies["tiko_session"])
+    assert other.get(f"/api/boards/{board_id}").status_code == 404
 
 
 @pytest.mark.shared_rows
