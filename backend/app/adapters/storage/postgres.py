@@ -454,6 +454,7 @@ _IN_OPEN = "JOIN workspaces w ON w.id = i.workspace_id AND w.closed_at IS NULL"
 # Until then the owner can take a closed workspace `w` back, and only after it is it erased: the
 # two never want the same row. By the clock of the database.
 _KEPT = f"w.closed_at > now() - interval '{KEEP_CLOSED_H} hours'"
+_OVER = f"w.closed_at IS NOT NULL AND NOT {_KEPT}"
 
 
 def _is_open(conn: psycopg.Connection, workspace: str) -> bool:
@@ -2101,18 +2102,17 @@ class PgUserRepo(_Repo):
             ).fetchall()
         return [ClosedWorkspace(**row) for row in rows]
 
-    def erase_closed(self) -> "Iterator[str]":
-        due = f"w.closed_at IS NOT NULL AND NOT {_KEPT}"
+    def closed_for_good(self) -> "list[str]":
         with self._db.jobs() as conn:
-            rows = conn.execute(f"SELECT w.id FROM workspaces w WHERE {due}").fetchall()
-        for row in rows:
-            # One at a time: what was done stays done when the server stops.
-            with self._db.jobs() as conn:
-                gone = conn.execute(
-                    f"DELETE FROM workspaces w WHERE w.id = %s AND {due}", (row["id"],)
-                ).rowcount
-            if gone:
-                yield row["id"]
+            rows = conn.execute(f"SELECT w.id FROM workspaces w WHERE {_OVER}").fetchall()
+        return [row["id"] for row in rows]
+
+    def erase_workspace(self, workspace: str) -> bool:
+        with self._db.jobs() as conn:
+            gone = conn.execute(
+                f"DELETE FROM workspaces w WHERE w.id = %s AND {_OVER}", (workspace,)
+            )
+        return gone.rowcount == 1
 
     def settle_owners(self) -> None:
         with self._server_tx() as conn:

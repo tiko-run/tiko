@@ -117,9 +117,11 @@ class Ownership:
         if self.rules is None:
             return 0
         erased = 0
-        for workspace in self._users.erase_closed():
-            self._tell("erased", workspace, None)
-            erased += 1
+        # Each on its own: what was done stays done when the server stops.
+        for workspace in self._users.closed_for_good():
+            if self._users.erase_workspace(workspace):
+                self._tell("erased", workspace, None)
+                erased += 1
         return erased
 
     def _tell(self, action: _Happened, workspace: str, user_id: str | None) -> None:

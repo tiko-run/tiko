@@ -16,6 +16,7 @@ WITHOUT_WORKSPACE = {
         "of_public_token",
         "of_person",
         "role_in",
+        "is_open",
         "name",
         "given_name",
         "rename",
@@ -45,6 +46,11 @@ WITHOUT_WORKSPACE = {
         # These read the oldest workspace of the person, then name the one they write to.
         "create_workspace",
         "join",
+        # A closed workspace is in no address: its owner names it, or its time is over.
+        "reopen_workspace",
+        "closed_workspaces",
+        "closed_for_good",
+        "erase_workspace",
     },
     # Whoever holds a link has no workspace yet.
     "PgInviteRepo": {"find_open", "led_to", "consume", "unconsume"},

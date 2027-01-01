@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
@@ -721,8 +721,12 @@ class UserRepo(Protocol):
         """Those the person can take back, the first to be erased first."""
         ...
 
-    def erase_closed(self) -> Iterator[str]:
-        """Erases those whose time is over, one at a time; the id of each once it is gone."""
+    def closed_for_good(self) -> list[str]:
+        """The closed workspaces whose time is over."""
+        ...
+
+    def erase_workspace(self, workspace: str) -> bool:
+        """Erases one of them with everything in it; False when it is gone already."""
         ...
 
     def settle_owners(self) -> None:
