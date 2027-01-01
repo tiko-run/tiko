@@ -686,6 +686,8 @@ export function BoardCanvas({
         show: stage.carry,
       }),
   )
+  // The canvas went in the middle of a drag: React takes it on from where the hand is.
+  useEffect(() => stage?.whenReady(() => void (stage.ready() || carry?.settle())), [stage, carry])
   const [box] = useState(
     () => stage && createBox(() => store.getState().userSelectionRect !== null),
   )
