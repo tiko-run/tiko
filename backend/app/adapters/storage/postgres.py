@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import sys
 import threading
 import time
@@ -8,6 +9,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -149,6 +151,38 @@ class Database:
             _extension_role(conn)
             _refuse_bypass(conn, EXT_ROLE)
 
+    def migrate_extension(self, name: str, folder: Traversable) -> None:
+        """Applies an extension's new files to its schema, each in a transaction of its own."""
+        steps = _extension_steps(folder)
+        schema = f"ext_{name}"
+        with _connect(self._url) as conn, _migrating(conn):
+            conn.execute(
+                sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
+                    sql.Identifier(schema), sql.Identifier(EXT_ROLE)
+                )
+            )
+            with conn.transaction():
+                _work_in(conn, schema)
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS schema_migrations"
+                    " (number integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+                )
+                done = {r["number"] for r in conn.execute("SELECT number FROM schema_migrations")}
+            for number, step in steps:
+                if number in done:
+                    continue
+                try:
+                    with conn.transaction():
+                        _work_in(conn, schema)
+                        conn.execute(step.read_text(encoding="utf-8"))
+                        _refuse_blocking_keys(conn, schema, step.name)
+                        conn.execute(
+                            "INSERT INTO schema_migrations (number) VALUES (%s)", (number,)
+                        )
+                except psycopg.Error as error:
+                    raise RuntimeError(f"migration {step.name} failed: {error}") from error
+                log.info("extension %s migrated to %s", name, number)
+
     @staticmethod
     def _migrate(conn: psycopg.Connection) -> None:
         # The table too: IF NOT EXISTS does not make two creations at once safe.
@@ -253,6 +287,44 @@ def _extension_role(conn: psycopg.Connection) -> None:
     # Every time: a database restored from before the first extension lacks them.
     conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(role))
     conn.execute(sql.SQL("GRANT REFERENCES (id) ON users, workspaces TO {}").format(role))
+
+
+def _extension_steps(folder: Traversable) -> list[tuple[int, Traversable]]:
+    steps: dict[int, Traversable] = {}
+    for file in folder.iterdir():
+        if not file.name.endswith(".sql"):
+            continue
+        named = re.fullmatch(r"(\d+)_.+\.sql", file.name)
+        if named is None:
+            raise RuntimeError(f"migration {file.name} has no number, as in 001_init.sql")
+        number = int(named[1])
+        if number in steps:
+            raise RuntimeError(f"migrations {steps[number].name} and {file.name} share a number")
+        steps[number] = file
+    return sorted(steps.items(), key=lambda step: step[0])
+
+
+def _work_in(conn: psycopg.Connection, schema: str) -> None:
+    """The rest of the transaction is an extension's, in its own schema."""
+    conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(EXT_ROLE)))
+    conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+
+
+def _refuse_blocking_keys(conn: psycopg.Connection, schema: str, file: str) -> None:
+    """A foreign key of an extension must not keep tiko from deleting its own row."""
+    row = conn.execute(
+        "SELECT c.conname, t.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid"
+        " JOIN pg_class target ON target.oid = c.confrelid"
+        " WHERE c.contype = 'f' AND c.confdeltype NOT IN ('c', 'n')"
+        " AND t.relnamespace = %s::regnamespace"
+        " AND target.relnamespace = 'public'::regnamespace ORDER BY c.conname LIMIT 1",
+        (schema,),
+    ).fetchone()
+    if row:
+        raise RuntimeError(
+            f"migration {file}: {row['conname']} of {row['relname']} needs"
+            " ON DELETE CASCADE or ON DELETE SET NULL"
+        )
 
 
 def _refuse_bypass(conn: psycopg.Connection, *roles: str) -> None:
