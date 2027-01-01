@@ -64,10 +64,11 @@ Put the name of your dump from `data/backups/` in place of `daily-20261022-12000
    docker compose cp ./data/backups/daily-20261022-120000.dump db:/tmp/tiko.dump
    ```
 
-3. Empty the database and load the dump:
+3. Make the database anew and load the dump:
 
    ```bash
-   docker compose exec db psql -U postgres -d tiko -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION tiko_owner;"
+   docker compose exec db dropdb -U postgres --force tiko
+   docker compose exec db createdb -U postgres -O tiko_owner tiko
    docker compose exec db pg_restore -U postgres -d tiko --exit-on-error /tmp/tiko.dump
    docker compose exec db rm /tmp/tiko.dump
    ```

@@ -21,7 +21,18 @@ BY_PUBLIC = "/api/boards/by-public/"
 PUBLIC = "/api/public/"
 _NAMED = re.compile(r"/api/w/([^/]+)/(.+)", re.DOTALL)
 # By the first word of the path after /api/. Boards, invites and me hold routes of two kinds.
-_SERVER = {"auth", "accounts", "privacy", "version", "update", "public", "v1", "mcp", "hooks"}
+_SERVER = {
+    "auth",
+    "accounts",
+    "privacy",
+    "version",
+    "update",
+    "public",
+    "v1",
+    "mcp",
+    "hooks",
+    "ext",
+}
 _WORKSPACE = {
     "demo",
     "folders",

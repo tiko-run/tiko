@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import sys
 import threading
 import time
@@ -8,6 +9,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -72,6 +74,8 @@ MIGRATIONS = sorted(
     for path in (Path(__file__).parent / "pg_migrations").glob("*.sql")
 )
 APP_ROLE, JOBS_ROLE = "tiko_app", "tiko_jobs"
+# Extensions work as it: no rights on the tables here, only to refer to two of them (spec 077).
+EXT_ROLE = "tiko_ext"
 # Any constant works; it only has to be the same in every process of this app.
 _MIGRATION_LOCK = 0x7469_6B6F
 
@@ -112,10 +116,13 @@ class Database:
         self._url = url
         with _connect(url) as conn:
             self._migrate(conn)
-            _refuse_bypass(conn)
+            _refuse_bypass(conn, APP_ROLE, JOBS_ROLE)
             self.default_workspace = _default_workspace(conn)
         self._app = self._pool(APP_ROLE, pool_size)
         self._jobs = self._pool(JOBS_ROLE, 2)
+        # Apart from the requests, so an extension neither takes their connections nor leaves
+        # anything behind on them.
+        self._extensions: ConnectionPool | None = None
         self.seed(self.default_workspace)
 
     def seed(self, workspace: str) -> None:
@@ -140,12 +147,51 @@ class Database:
             open=True,
         )
 
+    def allow_extensions(self) -> None:
+        """Makes the role extensions work as and their pool. Called only when one is loaded, so
+        a server without them stays as it is."""
+        with _connect(self._url) as conn, _migrating(conn):
+            _extension_role(conn)
+            _refuse_bypass(conn, EXT_ROLE)
+        if self._extensions is None:
+            self._extensions = self._pool(EXT_ROLE, 2)
+
+    def migrate_extension(self, name: str, folder: Traversable) -> None:
+        """Applies an extension's new files to its schema, each in a transaction of its own."""
+        steps = _extension_steps(folder)
+        schema = f"ext_{name}"
+        with _connect(self._url) as conn, _migrating(conn):
+            conn.execute(
+                sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
+                    sql.Identifier(schema), sql.Identifier(EXT_ROLE)
+                )
+            )
+            with conn.transaction():
+                _work_in(conn, schema)
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS schema_migrations"
+                    " (number integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+                )
+                done = {r["number"] for r in conn.execute("SELECT number FROM schema_migrations")}
+            for number, step in steps:
+                if number in done:
+                    continue
+                try:
+                    with conn.transaction():
+                        _work_in(conn, schema)
+                        conn.execute(step.read_text(encoding="utf-8"))
+                        _refuse_blocking_keys(conn, schema, step.name)
+                        conn.execute(
+                            "INSERT INTO schema_migrations (number) VALUES (%s)", (number,)
+                        )
+                except psycopg.Error as error:
+                    raise RuntimeError(f"migration {step.name} failed: {error}") from error
+                log.info("extension %s migrated to %s", name, number)
+
     @staticmethod
     def _migrate(conn: psycopg.Connection) -> None:
-        # Several processes start together; one applies, the others find it done. The table too:
-        # IF NOT EXISTS does not make two creations at once safe.
-        conn.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_LOCK,))
-        try:
+        # The table too: IF NOT EXISTS does not make two creations at once safe.
+        with _migrating(conn):
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS schema_migrations"
                 " (number integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
@@ -158,12 +204,12 @@ class Database:
                     conn.execute(path.read_text())
                     conn.execute("INSERT INTO schema_migrations (number) VALUES (%s)", (number,))
                 log.info("database migrated to %s", number)
-        finally:
-            conn.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_LOCK,))
 
     def close(self) -> None:
         self._app.close()
         self._jobs.close()
+        if self._extensions:
+            self._extensions.close()
 
     def lock(self, name: str) -> "Lock":
         """One holder at a time across the processes on this database, for work that takes
@@ -177,6 +223,14 @@ class Database:
     def jobs(self):
         """One transaction as tiko_jobs, for work that crosses workspaces."""
         return self._tx(self._jobs, None, sys._getframe(1).f_code.co_qualname)
+
+    @contextmanager
+    def extension(self, name: str) -> Iterator[psycopg.Connection]:
+        """One transaction on the tables of one extension."""
+        schema = f"ext_{name}"
+        with self._tx(self._extensions, None, schema) as conn:
+            conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+            yield conn
 
     @contextmanager
     def _tx(self, pool: ConnectionPool, workspace: str | None, kind: str) -> Iterator:
@@ -216,8 +270,83 @@ def shared(url: str) -> Database:
     return Database(url)
 
 
-def _refuse_bypass(conn: psycopg.Connection) -> None:
-    for role in (APP_ROLE, JOBS_ROLE):
+@contextmanager
+def _migrating(conn: psycopg.Connection) -> Iterator[None]:
+    """Several processes start together; one changes the schema, the others find it done."""
+    conn.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_LOCK,))
+    try:
+        yield
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_LOCK,))
+
+
+def _extension_role(conn: psycopg.Connection) -> None:
+    role = sql.Identifier(EXT_ROLE)
+    # Each only when missing: an owner who may not do it can have had it done by an admin.
+    exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (EXT_ROLE,)).fetchone()
+    try:
+        if not exists:
+            conn.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(role))
+        may = conn.execute("SELECT pg_has_role(%s, 'SET') AS may", (EXT_ROLE,)).fetchone()["may"]
+        if not may:
+            conn.execute(
+                sql.SQL("GRANT {} TO CURRENT_USER WITH SET TRUE, INHERIT FALSE").format(role)
+            )
+    except psycopg.errors.InsufficientPrivilege as error:
+        owner = conn.info.user
+        raise RuntimeError(
+            f"extensions need the database role {EXT_ROLE}, and {owner} may not set it up."
+            f" As a superuser run: CREATE ROLE {EXT_ROLE} NOLOGIN;"
+            f' GRANT {EXT_ROLE} TO "{owner}" WITH SET TRUE, INHERIT FALSE;'
+        ) from error
+    # Every time: a database restored from before the first extension lacks them.
+    conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(role))
+    conn.execute(sql.SQL("GRANT REFERENCES (id) ON users, workspaces TO {}").format(role))
+
+
+def _extension_steps(folder: Traversable) -> list[tuple[int, Traversable]]:
+    steps: dict[int, Traversable] = {}
+    for file in folder.iterdir():
+        if not file.name.endswith(".sql"):
+            continue
+        named = re.fullmatch(r"(\d+)_.+\.sql", file.name)
+        if named is None:
+            raise RuntimeError(f"migration {file.name} has no number, as in 001_init.sql")
+        number = int(named[1])
+        if number in steps:
+            raise RuntimeError(f"migrations {steps[number].name} and {file.name} share a number")
+        steps[number] = file
+    return sorted(steps.items(), key=lambda step: step[0])
+
+
+def _work_in(conn: psycopg.Connection, schema: str) -> None:
+    """The rest of the transaction is an extension's, in its own schema."""
+    conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(EXT_ROLE)))
+    conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+
+
+def _refuse_blocking_keys(conn: psycopg.Connection, schema: str, file: str) -> None:
+    """A foreign key of an extension must not keep tiko from deleting its own row."""
+    row = conn.execute(
+        "SELECT c.conname, t.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid"
+        " JOIN pg_class target ON target.oid = c.confrelid"
+        " WHERE c.contype = 'f' AND (c.confdeltype NOT IN ('c', 'n')"
+        # Nothing can be set to NULL in a column that must have a value.
+        " OR (c.confdeltype = 'n' AND EXISTS (SELECT 1 FROM pg_attribute a"
+        " WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) AND a.attnotnull)))"
+        " AND t.relnamespace = %s::regnamespace"
+        " AND target.relnamespace = 'public'::regnamespace ORDER BY c.conname LIMIT 1",
+        (schema,),
+    ).fetchone()
+    if row:
+        raise RuntimeError(
+            f"migration {file}: {row['conname']} of {row['relname']} needs"
+            " ON DELETE CASCADE, or ON DELETE SET NULL on a column that may be empty"
+        )
+
+
+def _refuse_bypass(conn: psycopg.Connection, *roles: str) -> None:
+    for role in roles:
         row = conn.execute(
             "SELECT r.rolsuper, r.rolbypassrls,"
             " EXISTS (SELECT 1 FROM pg_class c WHERE c.relowner = r.oid"

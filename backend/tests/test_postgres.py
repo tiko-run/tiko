@@ -65,14 +65,18 @@ def test_every_workspace_table_forces_its_policy(pg_url):
         assert name in policies, name
 
 
-def test_the_start_refuses_a_request_role_that_bypasses_policies(db, pg_url):
+def test_the_start_refuses_a_request_role_that_bypasses_policies(pg_url, monkeypatch):
+    # A role of its own: tiko_app is shared by every database on the server, so changing it
+    # would open the policies to test runs beside this one.
+    role = f"tiko_app_{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(pg, "APP_ROLE", role)
     with psycopg.connect(PG_SERVER, autocommit=True) as conn:
-        conn.execute("ALTER ROLE tiko_app BYPASSRLS")
+        conn.execute(f"CREATE ROLE {role} BYPASSRLS")
         try:
-            with pytest.raises(RuntimeError, match="BYPASSRLS"):
+            with pytest.raises(RuntimeError, match=f"{role} must exist.*BYPASSRLS"):
                 pg.Database(pg_url)
         finally:
-            conn.execute("ALTER ROLE tiko_app NOBYPASSRLS")
+            conn.execute(f"DROP ROLE {role}")
 
 
 def test_a_query_without_a_filter_sees_its_workspace_only(db, other):

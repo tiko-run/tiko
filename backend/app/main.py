@@ -4,7 +4,7 @@ import platform
 import random
 import ssl
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sentry_sdk.transport import Transport
 
+from app import extending
 from app.adapters import password_file
 from app.adapters.errors import sentry as error_reports
 from app.adapters.live.rooms import LiveRooms
@@ -192,6 +193,7 @@ def create_app(
     stats_sender: StatsSender | None = None,
     error_transport: type[Transport] | None = None,
     clock: Callable[[], float] = time.time,
+    extensions: Sequence[extending.Found] | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
@@ -281,6 +283,11 @@ def create_app(
             if settings.tiko_worker == 0
             else None
         )
+        repeating = (
+            [asyncio.create_task(extending.repeat(*job)) for job in extension_jobs]
+            if settings.tiko_worker == 0
+            else []
+        )
         if workers:
             await workers.listen()
         # Each process counts its own, so each has a port: Prometheus reads them all.
@@ -307,12 +314,16 @@ def create_app(
             keeper.cancel()
         if forgetter:
             forgetter.cancel()
+        for task in repeating:
+            task.cancel()
         if workers:
             await workers.close()
         # Open boards are saved and their sockets told to come back.
         await rooms.shutdown()
 
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
+    # Before the database changes: a server that will not start must leave it as it was.
+    found = extending.checked(extending.find() if extensions is None else extensions)
     db = storage.shared(settings.database_url)
     # Before anything reads or makes accounts: the first admin would be made anew.
     copy_sqlite.copy_once(db, settings.db_path)
@@ -585,6 +596,7 @@ def create_app(
             transport=error_transport,
         )
     app.include_router(router)
+    extension_jobs = extending.start(app, db, app.state.workspaces, found)
     app.mount("/api/v1", v1.create(app.state))
     app.state.mcp = mcp.mount(app)
 
