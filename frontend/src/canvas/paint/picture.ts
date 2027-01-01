@@ -1,4 +1,4 @@
-import { SAFARI } from '@/canvas/paint/enabled'
+import { CHROMIUM, SAFARI } from '@/canvas/paint/enabled'
 
 /**
  * A picture of an element taken from its own HTML: the browser has laid it out already, so
@@ -21,6 +21,8 @@ type Step =
       alpha: number
     }
   | ({ kind: 'text'; text: string; x: number; y: number; w: number; h: number } & Look & {
+        /** From the top of the text to its baseline; without it `y` and `h` are a line's. */
+        ascent?: number
         font: string
         dir: CanvasDirection
         line: 'under' | 'through' | null
@@ -74,6 +76,34 @@ const ruler = document.createElement('canvas').getContext('2d')
 const px = (value: string) => Number.parseFloat(value) || 0
 const words = new Intl.Segmenter(undefined, { granularity: 'word' })
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+const ascents = new Map<string, number>()
+/**
+ * Asked of the page, not of the canvas: Safari and Firefox put a baseline between whole pixels,
+ * and each engine measures a font its own way.
+ */
+function ascentOf(font: string) {
+  const known = ascents.get(font)
+  if (known !== undefined) return known
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:0;top:0'
+  probe.style.font = font
+  const text = document.createTextNode('x')
+  // An empty inline box stands on the baseline.
+  const mark = document.createElement('span')
+  mark.style.display = 'inline-block'
+  probe.append(text, mark)
+  document.body.append(probe)
+  const range = document.createRange()
+  range.selectNodeContents(text)
+  const top = range.getClientRects?.()[0]?.top
+  const ascent = top === undefined ? 0 : mark.getBoundingClientRect().top - top
+  probe.remove()
+  ascents.set(font, ascent)
+  return ascent
+}
+/** A font that has come measures differently from the one that stood in for it. */
+export const forgetFonts = () => ascents.clear()
 
 function geometry(el: SVGElement): Path2D | null {
   const n = (name: string) => px(el.getAttribute(name) ?? '0')
@@ -146,6 +176,7 @@ export function takePicture(
     const upper = style.textTransform === 'uppercase'
     const collapses = !/^(pre$|pre-wrap|break-spaces)/.test(style.whiteSpace)
     let run: Extract<Step, { kind: 'text' }> | null = null
+    const runs: Extract<Step, { kind: 'text' }>[] = []
     // Cut by the box with dots at the end: the letters that fit, and the dots.
     const cuts =
       style.textOverflow === 'ellipsis' &&
@@ -203,16 +234,27 @@ export function takePicture(
         run.w = right - run.x
         return
       }
-      run = { kind: 'text', text: upper ? text.toUpperCase() : text, x, y, w, h, ...look }
+      const ascent = ascentOf(look.font)
+      run = { kind: 'text', text: upper ? text.toUpperCase() : text, x, y, w, h, ascent, ...look }
       steps.push(run)
+      runs.push(run)
     }
     for (const word of words.segment(node.data))
       if (collapses || word.segment !== '\n') add(word.index, word.index + word.segment.length)
+    // Safari rounds where a part of a line is, but not the line.
+    range.selectNodeContents(node)
+    for (const r of range.getClientRects()) {
+      const [x, y] = [(r.left - at.left) / k, (r.top - at.top) / k]
+      const near = runs.find((run) => Math.abs(run.x - x) < 1.5 && Math.abs(run.y - y) < 1.5)
+      if (near) Object.assign(near, { x, y })
+    }
   }
 
   const visit = (el: Element, above: number) => {
     // Others come and go without a new picture; what they have picked is drawn over it.
     if (el.classList.contains('presence-outline')) return
+    // The arrow dots come and go with an arrow being drawn.
+    if (el.classList.contains('react-flow__handle')) return
     const style = getComputedStyle(el)
     if (style.display === 'none' || style.visibility === 'hidden') return
     const alpha = above * Number(style.opacity)
@@ -455,9 +497,12 @@ export function paint(
       g.direction = step.dir
       if ('letterSpacing' in g) g.letterSpacing = step.spacing
       const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = g.measureText(step.text)
-      // On a whole pixel of the element, where the browser puts it. By its share of the height:
-      // Safari rounds the font's measures, but not the box of the text.
-      const base = Math.round(step.y + (step.h * up) / (up + down))
+      // A list's number has only its line: on a whole pixel, by its share of the height.
+      let base = step.ascent
+        ? step.y + step.ascent
+        : Math.round(step.y + (step.h * up) / (up + down))
+      // Chrome puts a baseline on a whole pixel of the element, at any zoom.
+      if (CHROMIUM) base = Math.round(base)
       g.fillText(step.text, step.x, base)
       if (step.line) {
         const size = up
