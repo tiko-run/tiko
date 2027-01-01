@@ -36,6 +36,8 @@ def me(request: Request, person: Person) -> dict:
     if request.app.state.ownership.rules is not None:
         # Also for someone at their limit: the refusal tells them why.
         view["can_create_workspace"] = person.demo_expires_at is None
+        closed = request.app.state.ownership.closed(person)
+        view["closed_workspaces"] = [workspace.model_dump() for workspace in closed]
     return view
 
 

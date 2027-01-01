@@ -7,9 +7,9 @@ from dataclasses import asdict, dataclass
 from typing import Literal, Protocol
 
 from app.domain.accounts import Person
-from app.domain.errors import SignUpFirst, WorkspaceLimit
-from app.domain.ports import UserRepo
-from app.domain.workspaces import Place, workspace_name
+from app.domain.errors import Forbidden, SignUpFirst, WorkspaceLimit
+from app.domain.ports import LiveBoards, UserRepo
+from app.domain.workspaces import ClosedWorkspace, Closing, Place, workspace_here, workspace_name
 
 log = logging.getLogger(__name__)
 
@@ -38,9 +38,12 @@ class Quota:
     action: Action | None = None
 
 
+_Happened = Literal["created", "closed", "reopened", "erased"]
+
+
 @dataclass(frozen=True, kw_only=True)
 class WorkspaceEvent:
-    action: Literal["created"]
+    action: _Happened
     workspace_id: str
     # Who did it; None for the server.
     user_id: str | None
@@ -51,8 +54,8 @@ class WorkspaceRules(Protocol):
     at most. Both functions are plain `def` and may use the database."""
 
     def quota(self, user_id: str) -> Quota:
-        """Asked before a workspace is created for the person or handed to them. An error here
-        answers 500 and changes nothing."""
+        """Asked before a workspace is created for the person, handed to them or taken back.
+        An error here answers 500 and changes nothing."""
         ...
 
     def happened(self, event: WorkspaceEvent) -> None:
@@ -62,8 +65,9 @@ class WorkspaceRules(Protocol):
 
 
 class Ownership:
-    def __init__(self, users: UserRepo) -> None:
+    def __init__(self, users: UserRepo, live: LiveBoards) -> None:
         self._users = users
+        self._live = live
         # Set once the extensions have started.
         self.rules: WorkspaceRules | None = None
 
@@ -76,18 +80,57 @@ class Ownership:
         quota = self.rules.quota(person.id)
         workspace = self._users.create_workspace(person.id, name, quota.limit)
         if workspace is None:
-            action = asdict(quota.action) if quota.action else None
-            message = quota.message or "You cannot own another workspace."
-            raise WorkspaceLimit(message, action)
-        self._tell(WorkspaceEvent(action="created", workspace_id=workspace, user_id=person.id))
+            raise _refusal(quota)
+        self._tell("created", workspace, person.id)
         return Place(workspace, name, "admin", owner=True)
 
     def limit(self, user_id: str) -> int | None:
         """How many workspaces the person may own; None for any number."""
         return self.rules.quota(user_id).limit if self.rules else None
 
-    def _tell(self, event: WorkspaceEvent) -> None:
+    def closing(self, person: Person) -> Closing:
+        if not any(p.owner and p.id == person.id for p in self._users.list()):
+            raise Forbidden("Only the owner of the workspace can delete it.")
+        return self._users.closing()
+
+    def close(self, person: Person, name: str) -> None:
+        """Gone for everyone at once; the owner can take it back for KEEP_CLOSED_H hours."""
+        workspace = workspace_here()
+        self._users.close_workspace(person.id, name.strip())
+        # After the mark: a socket let in between the two is closed by its own check.
+        self._live.end_workspace(workspace)
+        self._tell("closed", workspace, person.id)
+
+    def reopen(self, person: Person, workspace: str) -> None:
+        assert self.rules, "the route is closed without rules"
+        quota = self.rules.quota(person.id)
+        if not self._users.reopen_workspace(person.id, workspace, quota.limit):
+            raise _refusal(quota)
+        self._tell("reopened", workspace, person.id)
+
+    def closed(self, person: Person) -> list[ClosedWorkspace]:
+        return self._users.closed_workspaces(person.id)
+
+    def erase(self) -> int:
+        """Erases the closed ones whose time is over. Without rules nothing is: nobody could
+        have taken them back."""
+        if self.rules is None:
+            return 0
+        erased = 0
+        for workspace in self._users.erase_closed():
+            self._tell("erased", workspace, None)
+            erased += 1
+        return erased
+
+    def _tell(self, action: _Happened, workspace: str, user_id: str | None) -> None:
         try:
-            self.rules.happened(event)
+            self.rules.happened(
+                WorkspaceEvent(action=action, workspace_id=workspace, user_id=user_id)
+            )
         except Exception:
-            log.exception("an extension failed on a workspace %s", event.action)
+            log.exception("an extension failed on a workspace %s", action)
+
+
+def _refusal(quota: Quota) -> WorkspaceLimit:
+    action = asdict(quota.action) if quota.action else None
+    return WorkspaceLimit(quota.message or "You cannot own another workspace.", action)

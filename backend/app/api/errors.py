@@ -52,6 +52,7 @@ from app.domain.errors import (
     VoteRunning,
     WeakPassword,
     WorkspaceLimit,
+    WorkspacesClosing,
 )
 from app.extensions import Refused
 
@@ -80,6 +81,7 @@ _STATUS = {
     LastAdmin: 409,
     InWorkspace: 409,
     WorkspaceLimit: 409,
+    WorkspacesClosing: 409,
     SignUpFirst: 409,
     InviteExpired: 410,
     OwnerMustStay: 409,

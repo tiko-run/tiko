@@ -58,8 +58,32 @@ class Leaving(BaseModel):
     alone: bool
 
 
+# How long the owner can take a closed workspace back before it is erased.
+KEEP_CLOSED_H = 48
+# With this many closed ones still kept, nobody creates or is given another.
+MAX_CLOSED = 3
+
+
+class Closing(BaseModel):
+    """What the owner is told before they close the workspace."""
+
+    boards: int
+    trashed: int
+    # Without the owner.
+    people: int
+
+
+class ClosedWorkspace(BaseModel):
+    """One its owner can still take back."""
+
+    id: str
+    name: str
+    erased_at: str
+
+
 class WorkspaceLookup(Protocol):
-    """Finds the workspace of a request before anything in it is read."""
+    """Finds the workspace of a request before anything in it is read. A closed one is never
+    found, by any way in."""
 
     def of_board(self, board_id: str) -> str | None: ...
 
@@ -72,6 +96,8 @@ class WorkspaceLookup(Protocol):
     def role_in(self, user_id: str, workspace: str) -> Role | None:
         """The person's role in the workspace, None when they are not a member."""
         ...
+
+    def is_open(self, workspace: str) -> bool: ...
 
     def name(self, workspace: str) -> str | None: ...
 

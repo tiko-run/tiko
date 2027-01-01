@@ -125,7 +125,9 @@ async def live_public_board(websocket: WebSocket, token: str, key: str) -> None:
     room = guest.room
 
     def alive() -> bool:
-        return links.alive(token, board_id)
+        # The link alone does not tell that the workspace was closed.
+        open_still = websocket.app.state.workspaces.of_public_token(token) is not None
+        return open_still and links.alive(token, board_id)
 
     try:
         # The link may have been turned off while this guest was on the way in.
@@ -137,8 +139,7 @@ async def live_public_board(websocket: WebSocket, token: str, key: str) -> None:
             board_id,
             guest,
             lambda data: room.answer(guest, data),
-            alive,
-            ACCESS_CHANGED,
+            lambda: None if alive() else ACCESS_CHANGED,
         )
     finally:
         room.leave_guest(guest)

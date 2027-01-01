@@ -7,7 +7,7 @@ from app.api.deps import CurrentPerson, MembershipsDep, WorkspaceAdmin
 from app.domain import workspaces as service
 from app.domain.errors import NotFound
 from app.domain.ownership import Ownership
-from app.domain.workspaces import Leaving, Place, WorkspaceLookup, workspace_here
+from app.domain.workspaces import Closing, Leaving, Place, WorkspaceLookup, workspace_here
 
 router = APIRouter(tags=["workspaces"])
 
@@ -44,11 +44,35 @@ def creating(request: Request) -> Ownership:
     return ownership
 
 
+OwnershipDep = Annotated[Ownership, Depends(creating)]
+
+
 @router.post("/workspaces", status_code=201)
 def create_workspace(
-    body: NameIn, person: CurrentPerson, ownership: Annotated[Ownership, Depends(creating)]
+    body: NameIn, person: CurrentPerson, ownership: OwnershipDep
 ) -> WorkspaceEntry:
     return entry(ownership.create(person, body.name))
+
+
+@router.post("/workspaces/{workspace_id}/reopen", status_code=204)
+def reopen_workspace(workspace_id: str, person: CurrentPerson, ownership: OwnershipDep) -> Response:
+    """The owner takes a closed workspace back with everything in it."""
+    ownership.reopen(person, workspace_id)
+    return Response(status_code=204)
+
+
+@router.get("/workspace/closing")
+def closing(person: CurrentPerson, ownership: OwnershipDep) -> Closing:
+    """What closing would take away: how many boards, and from how many people."""
+    return ownership.closing(person)
+
+
+@router.post("/workspace/close", status_code=204)
+def close_workspace(body: NameIn, person: CurrentPerson, ownership: OwnershipDep) -> Response:
+    """Gone for everyone at once, erased 48 hours later. The name is asked for, so a slip
+    closes nothing."""
+    ownership.close(person, body.name)
+    return Response(status_code=204)
 
 
 @router.patch("/workspace")
