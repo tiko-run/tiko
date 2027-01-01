@@ -293,6 +293,16 @@ def test_requests_name_the_host_and_not_its_address():
     assert request.headers["host"] == HOST
 
 
+@pytest.mark.parametrize("found", [["93.184.216.34", PRIVATE_IP], [PRIVATE_IP, "93.184.216.34"]])
+def test_plain_http_is_refused_when_any_address_is_public(found):
+    fake = FakeCalDav()
+    http = CalDavHttp(httpx.Client(transport=httpx.MockTransport(fake)), True, lambda *_: found)
+    account = CalDavAccount("http://nas.local/", USER, SecretStr(PASSWORD))
+    with pytest.raises(CalDavAddressRefused):
+        CalDavReader(http, account).check()
+    assert fake.requests == []
+
+
 def test_plain_http_goes_to_the_address_that_was_checked():
     fake = FakeCalDav()
     make(fake, "http://nas.local:5232", table={"nas.local": PRIVATE_IP}).check()

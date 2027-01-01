@@ -120,7 +120,7 @@ class CalDavHttp:
         # Where private networks are off, the transport checks the address as it connects.
         try:
             found = self._resolver(host, port)
-            public = all(is_public(address) for address in found)
+            public = any(is_public(address) for address in found)
         except (OSError, ValueError) as exc:
             raise TrackerUnreachable(f"The CalDAV server {host} was not found.") from exc
         if not found:
