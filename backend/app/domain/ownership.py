@@ -102,7 +102,7 @@ class Ownership:
         self._tell("closed", workspace, person.id)
 
     def reopen(self, person: Person, workspace: str) -> None:
-        assert self.rules, "the route is closed without rules"
+        assert self.rules is not None, "the route is closed without rules"
         quota = self.rules.quota(person.id)
         if not self._users.reopen_workspace(person.id, workspace, quota.limit):
             raise _refusal(quota)
