@@ -1,4 +1,4 @@
-.PHONY: help up down backup logs dev-db dev-api dev-web test lint fmt check openapi trackers smoke release clean-clone render-validate audit licenses
+.PHONY: help up down backup logs dev-db dev-api dev-web test lint fmt check openapi trackers smoke pictures release clean-clone render-validate audit licenses
 
 # The ports of this checkout's stack: a worktree set up by scripts/worktree-setup.sh has its own.
 # Digits only: Compose also takes a quoted value and a comment after it.
@@ -66,6 +66,9 @@ trackers:  ## write what works with each tracker for the guide's table to docs/g
 
 smoke:  ## main scenario against a running stack (make up first)
 	docker compose exec -T -e SMOKE_PASSWORD -e SMOKE_FIRST_PASSWORD api python - < scripts/smoke.py
+
+pictures:  ## the board drawn by PixiJS against HTML, on a running stack: PASSWORD=<admin's> [BASE=...] [ARGS=--project=chromium]
+	cd scripts/pictures && npm ci && npx playwright install && npx playwright test $(ARGS)
 
 # Permissive and weak-copyleft only, so the maintainer can still relicense the code under the CLA;
 # GPL-family, SSPL, BUSL, custom "see LICENSE" fail.

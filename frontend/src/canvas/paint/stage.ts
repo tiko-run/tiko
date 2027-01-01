@@ -1355,6 +1355,7 @@ export function createStage(store: Store, live: LiveView) {
       html: [...items.values()].filter((i) => i.cannot).length,
       up: [...items.values(), ...arrows.values()].filter((i) => i.up).length,
       arrows: arrows.size,
+      drawnArrows: [...arrows.values()].filter((i) => i.g?.visible).length,
       megabytes: Math.round(
         [...items.values()].reduce(
           (sum, { sprite }) =>

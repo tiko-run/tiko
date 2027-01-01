@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 to 3 are built, and slice 4 but its picture tests in CI. Off by default.
+**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 to 3 are built, and slice 4. Off by default.
 
 **Input**: Early users with big boards find a swipe and a zoom uneven, and lose the words on the way. Other whiteboards move evenly with every word readable. A prototype with 2000 elements, plans in HTML and real overlaps did the same.
 
@@ -72,9 +72,9 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 - [ ] No grey bars in frames captured during the fastest swipe of the bench.
 - [ ] A board opens no later than with the old drawing: the time to the first painted text, median of five.
 - [ ] Graphics memory on the board of 1990 stays under 300 MB at 50%, 100% and 200%.
-- [ ] Picture tests of every element type, light and dark, canvas against HTML: no differing area of 5 by 5 pixels, no line of text moved by a pixel or missing, at 25%, 50%, 100% and 200%, in Chromium, Firefox and WebKit. A new CI job, run when the canvas code changes.
+- [x] Picture tests of every element type, light and dark, canvas against HTML: no differing area of 5 by 5 pixels, no line of text moved by a pixel or missing, at 25%, 50%, 100% and 200%, in Chromium, Firefox and WebKit. A CI job (`scripts/pictures`), run when the canvas code changes.
 - [ ] Frames as shown on a 120 Hz screen: 95 of 100 within 9 ms, none over 17 ms.
-- [ ] The same test on a pile of overlaps with modules, a frame with children, an arrow with a free end and a label over a module.
+- [x] The same test on a pile of overlaps with modules, a frame with children, an arrow with a free end and a label over a module.
 - [ ] By hand: two people and a guest; mouse, trackpad and touch; keyboard only; VoiceOver; Safari on a Mac and a phone.
 - [ ] `make check` and `make smoke` green; guide, `DESIGN.md`, `THIRD_PARTY.md` and `CHANGELOG.md` updated.
 
@@ -83,7 +83,7 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 1. `renderer-proof` (done): cards, notes, shapes, texts and arrows as pictures inside the real board, behind `?renderer=canvas`. **Gate:** the numbers of Done when for swipe and zoom, and a try by hand on a 120 Hz screen. If it fails, stop.
 2. `renderer-stacking` (done but the bench): Decisions 8 and 9, frames, labels and free ends, a click on an arrow; the bench gets a board of overlaps and a drag of 200.
 3. `renderer-elements` (done but the picture tests): code, pictures, turned elements, reactions, votes, search, other people's selection; picture tests in Chromium.
-4. `renderer-access` (done but the picture tests): names, keyboard, links, touch, a lost context, memory; picture tests in Firefox and WebKit; the switch in Settings.
+4. `renderer-access` (done): names, keyboard, links, touch, a lost context, memory; picture tests in Firefox and WebKit; the switch in Settings.
 5. `renderer-default`: on by default.
 6. `renderer-cleanup`, a release later: the switch goes.
 

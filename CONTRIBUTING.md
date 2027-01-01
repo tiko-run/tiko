@@ -22,10 +22,13 @@ make up           # whole stack in Docker
 make dev-api      # API with hot reload on :8000, on a local Postgres in Docker (make dev-db)
 make dev-web      # UI with hot reload on :3000
 make check        # lint + tests, the gate CI runs; the backend tests start a throwaway Postgres
+make pictures     # the PixiJS board against the HTML one in three browsers; needs make up and PASSWORD
 make help         # all commands
 ```
 
 The backend tests need Docker for that Postgres, or `TIKO_TEST_DATABASE_URL` pointing at a server of yours as a role that may create databases.
+
+On Linux without a display Firefox needs a virtual one: `xvfb-run -a -s "-screen 0 5000x4000x24" make pictures`.
 
 Optional: `pre-commit install` runs fast checks on commit and `make check` on push.
 
