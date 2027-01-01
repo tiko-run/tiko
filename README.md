@@ -13,7 +13,8 @@
   <a href="https://demo.tiko.run/demo"><b>Try the demo</b></a> •
   <a href="https://docs.tiko.run/quick-start/"><b>Quick start</b></a> •
   <a href="https://demo.tiko.run/p/IGoVOBKKIi7IE-kGjrckETccZclVnrCM"><b>Roadmap</b></a> •
-  <a href="https://github.com/tiko-run/tiko/discussions"><b>Discussions</b></a>
+  <a href="https://github.com/tiko-run/tiko/discussions"><b>Discussions</b></a> •
+  <a href="https://tiko.run/discord"><b>Discord</b></a>
 </p>
 
 <p align="center">
@@ -148,7 +149,8 @@ Everything else lives at [docs.tiko.run](https://docs.tiko.run/).
 
 ## Community
 
-- Ideas, questions and feature requests go to [Discussions](https://github.com/tiko-run/tiko/discussions).
+- Questions, or a board to show? Come to [Discord](https://tiko.run/discord).
+- Ideas and feature requests go to [Discussions](https://github.com/tiko-run/tiko/discussions).
 - Found a bug? Open an [issue](https://github.com/tiko-run/tiko/issues/new/choose).
 - What we build next is in the [roadmap](https://demo.tiko.run/p/IGoVOBKKIi7IE-kGjrckETccZclVnrCM).
 

@@ -1,9 +1,11 @@
 // Files the site serves next to its pages: the installers and brand pictures of this checkout,
-// and the redirects that keep tiko.run/<guide page> working, as when the whole domain led to
-// the guide.
+// and the redirects: tiko.run/<guide page> leads to the guide, as when the whole domain did, and
+// tiko.run/discord to the community.
 import { copyFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const DOCS = 'https://docs.tiko.run'
+// When the invitation changes, change it here only.
+const DISCORD = 'https://discord.gg/MY3QtFwA5P'
 
 const copies = {
   'install.sh': '../install/install.sh',
@@ -24,6 +26,8 @@ const pages = readdirSync('../docs/guide/src/content/docs')
 const lines = [
   '/demo https://demo.tiko.run/demo 302',
   '/demo/* https://demo.tiko.run/demo 302',
+  `/discord ${DISCORD} 302`,
+  `/discord/ ${DISCORD} 302`,
   ...pages.flatMap((page) => [
     `/${page} ${DOCS}/${page}/ 302`,
     `/${page}/ ${DOCS}/${page}/ 302`,
