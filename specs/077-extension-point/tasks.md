@@ -9,4 +9,4 @@
 - [x] T007 Error reports without extensions' code
 - [x] T008 The walks with `notes` (SC-001); `make check`, `make smoke`
 - [x] T009 `updater.py`: the way back with an extension's schema, with a test; the guide: the restore command; the contract: connections, a dump on a new machine
-- [ ] T010 By hand: an image `FROM` tiko's with `notes` (SC-004), an upgrade of a made-up server, a dump and its restore, a failed "Update now" and its way back
+- [x] T010 By hand: an image `FROM` tiko's with `notes` (SC-004), an upgrade of a made-up server, a dump and its restore, a failed "Update now" and its way back
