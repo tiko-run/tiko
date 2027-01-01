@@ -137,8 +137,15 @@ async def serve(
 
     async def watch() -> None:
         # First at once: the session may have ended while this socket was on the way in.
-        while (code := await anyio.to_thread.run_sync(ended)) is None:
-            await asyncio.sleep(SESSION_CHECK_S)
+        code = None
+        while code is None:
+            try:
+                code = await anyio.to_thread.run_sync(ended)
+            except Exception:
+                # The database did not answer: asked again in a minute, never given up.
+                log.warning("live board %s: a socket's access was not checked", board_id)
+            if code is None:
+                await asyncio.sleep(SESSION_CHECK_S)
         listener.kick(code)
 
     tasks = reader, writer, _ = [asyncio.create_task(job()) for job in (read, write, watch)]

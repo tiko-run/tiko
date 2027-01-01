@@ -56,7 +56,7 @@ type AskProps = {
 function Ask({ open, onOpenChange, name, boards, trashed, people }: AskProps) {
   const [typed, setTyped] = useState('')
   const remove = useMutation({
-    mutationFn: () => closeWorkspace(typed.trim()),
+    mutationFn: () => closeWorkspace(name),
     // A full load: nothing read here may stay, and `/` opens another one or offers this one back.
     onSuccess: () => loadPage('/'),
   })
@@ -71,7 +71,7 @@ function Ask({ open, onOpenChange, name, boards, trashed, people }: AskProps) {
       title={`Delete ${name}?`}
       action="Delete"
       pending={busy}
-      disabled={typed.trim() !== name}
+      disabled={typed !== name && typed.trim() !== name}
       onConfirm={() => remove.mutate()}
       field={
         <div className="flex flex-col gap-2">

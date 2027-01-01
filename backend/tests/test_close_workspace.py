@@ -385,3 +385,49 @@ def test_a_socket_that_missed_the_word_closes_at_its_own_check(filled, server, m
         # Only the mark: nobody tells the rooms.
         closed_for(two.app, two.birch, 0)
         assert closed_with(tab) == ACCESS_CHANGED
+
+
+def test_a_failed_check_is_asked_again(filled, server, monkeypatch):
+    two, birch = filled
+    monkeypatch.setattr("app.api.live.SESSION_CHECK_S", 0.2)
+    lookup, asked = two.app.state.workspaces, []
+    is_open = lookup.is_open
+
+    def down_once(workspace):
+        asked.append(workspace)
+        if len(asked) == 1:
+            raise RuntimeError("the database is away")
+        return is_open(workspace)
+
+    monkeypatch.setattr(lookup, "is_open", down_once)
+    url = f"/api/boards/{birch['board_id']}/live?shape=2"
+    with server.websocket_connect(url, headers=as_person(two.mira)) as socket:
+        tab = Tab(socket)
+        closed_for(two.app, two.birch, 0)
+        assert closed_with(tab) == ACCESS_CHANGED
+    assert len(asked) >= 2
+
+
+@pytest.mark.parametrize("way", ["join", "accept"])
+def test_an_invite_caught_by_the_closing_works_after_it_is_restored(two, monkeypatch, way):
+    url = ok(two.bob.post("/api/invites", json={"role": "member"}))["url"]
+    token = url.split("=", 1)[1]
+    invites = two.app.state.invites
+    consume = invites._repo.consume
+
+    def closes_right_after(*args):
+        used = consume(*args)
+        done(close(two.bob, two.birch))
+        return used
+
+    def use():
+        if way == "join":
+            return two.ann.post(f"/api/invites/{token}/join")
+        body = {"username": "new", "name": "New", "password": PASSWORD}
+        return TestClient(two.app).post(f"/api/invites/{token}/accept", json=body)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(invites._repo, "consume", closes_right_after)
+        assert refusal(use()) == (404, "workspace_not_found")
+    done(reopen(two.bob, two.birch))
+    assert use().is_success

@@ -28,4 +28,5 @@ test('hours left are counted in started hours', () => {
   expect(hoursLeft('2027-01-03T10:00:00Z', now)).toBe('48 hours left')
   expect(hoursLeft('2027-01-01T11:01:00Z', now)).toBe('2 hours left')
   expect(hoursLeft('2027-01-01T10:30:00Z', now)).toBe('Under an hour left')
+  expect(hoursLeft('2027-01-01T10:00:00Z', now)).toBe('No time left')
 })

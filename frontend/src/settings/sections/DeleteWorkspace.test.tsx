@@ -61,8 +61,8 @@ test('it says what goes, and deletes only once the name is typed', async () => {
   expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ name: 'Birch' })
 })
 
-test('a name the server counts as short enough fits the field, whatever it is made of', async () => {
-  const name = '😀'.repeat(40)
+// The server counts characters, not UTF-16 units, and keeps a mark that `trim` takes away.
+test.each(['😀'.repeat(40), '\uFEFFBirch'])('any name it has can be typed (%#)', async (name) => {
   open(told, { ...ME, workspace: { id: 'birch', name } })
   fireEvent.click(await screen.findByRole('button', { name: 'Delete…' }))
   const dialog = await screen.findByRole('dialog')
