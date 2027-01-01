@@ -222,7 +222,6 @@ function TurnedEdgeView(props: EdgeProps) {
         target: props.target,
         path,
         color: css.getPropertyValue(stroke),
-        head: css.getPropertyValue('--xy-edge-stroke-default'),
         width,
         dashes: dashes || null,
         html: held,

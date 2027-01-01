@@ -1,6 +1,6 @@
 import { useStore, useStoreApi, type Transform, type Viewport } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
-import { PAINTED } from '@/canvas/paint/enabled'
+import { isPainting } from '@/canvas/paint/enabled'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 /** The board has stopped when it stood still this long. */
@@ -126,7 +126,7 @@ export function createLiveView(store: Store) {
     board.style.transform = `translate(${x}px,${y}px) scale(${zoom})`
     if (frame) frame.style.transform = board.style.transform + framed
     if (!dots) return
-    if (PAINTED) {
+    if (isPainting()) {
       // The grid of 16 (Canvas.tsx), the way xyflow draws it.
       const gap = String(16 * zoom)
       dots.setAttribute('width', gap)
@@ -152,7 +152,7 @@ export function createLiveView(store: Store) {
     move({ x, y, zoom }: Viewport) {
       const zoomed = zoom !== view[2]
       view = [x, y, zoom]
-      if (held() || (zoomed && (!PAINTED || anyPicked()))) flush()
+      if (held() || (zoomed && (!isPainting() || anyPicked()))) flush()
       else {
         draw()
         clearTimeout(timer)

@@ -48,6 +48,16 @@ function AccountRow({
     },
   })
   const passesOn = (!account.disabled && account.passes_on) || []
+  // The account may own a workspace since the list was read, or another admin be the next.
+  const disable = useMutation({
+    mutationFn: () =>
+      queryClient.fetchQuery({ queryKey: ACCOUNTS, queryFn: listAccounts, staleTime: 0 }),
+    onSuccess: ({ accounts }) => {
+      if (accounts.find(({ id }) => id === account.id)?.passes_on?.length) setAsking(true)
+      else toggle.mutate()
+    },
+    onError: toastError,
+  })
   const reset = useMutation({
     mutationFn: () => createResetLink(account.id),
     onSuccess: (link) => {
@@ -90,7 +100,7 @@ function AccountRow({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant={account.disabled ? 'default' : 'destructive'}
-                onSelect={() => (passesOn.length > 0 ? setAsking(true) : toggle.mutate())}
+                onSelect={() => (account.disabled ? toggle.mutate() : disable.mutate())}
               >
                 {account.disabled ? 'Enable' : passesOn.length > 0 ? 'Disable…' : 'Disable'}
               </DropdownMenuItem>

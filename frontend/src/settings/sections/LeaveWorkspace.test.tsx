@@ -26,9 +26,9 @@ afterEach(() => {
   vi.mocked(loadPage).mockClear()
 })
 
-function show(told: object, left = () => new Response(null, { status: 204 })) {
+function show(told: object | (() => Response), left = () => new Response(null, { status: 204 })) {
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
-    init?.method === 'DELETE' ? left() : Response.json(told),
+    init?.method === 'DELETE' ? left() : typeof told === 'function' ? told() : Response.json(told),
   )
   vi.stubGlobal('fetch', fetchMock)
   render(
@@ -49,6 +49,20 @@ test('says how many boards go to whom, then leaves', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
   await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/'))
   expect(sent()).toBe(1)
+})
+
+test('asks with what is true at that moment, and not at all when it is not known', async () => {
+  let now: () => Response = () => Response.json(dan)
+  show(() => now())
+  const leave = await screen.findByRole('button', { name: 'Leave…' })
+  now = () => Response.json({ error: { code: 'internal', message: 'Down' } }, { status: 500 })
+  fireEvent.click(leave)
+  expect(await screen.findByText('Down')).toBeInTheDocument()
+  expect(screen.queryByText('Leave Birch?')).toBeNull()
+  now = () => Response.json({ ...dan, boards: 1, owner_name: 'Eve Example' })
+  fireEvent.click(leave)
+  expect(await screen.findByText(/Your board there passes to Eve Example\./)).toBeInTheDocument()
+  expect(screen.queryByText(/Dan Example/)).toBeNull()
 })
 
 test('the owner is sent to choose another one first', async () => {

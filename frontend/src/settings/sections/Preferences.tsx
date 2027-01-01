@@ -1,5 +1,6 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
+import { canPaint, PAINTED, writePainted } from '@/canvas/paint/enabled'
 import { readPasteAs, writePasteAs, type PasteAs } from '@/canvas/paste'
 import { useWheel, writeWheel, type Wheel } from '@/canvas/wheel'
 import { Segmented } from '@/components/ui/segmented'
@@ -82,6 +83,15 @@ export function Preferences() {
             ]}
           />
         </Item>
+        {canPaint() && (
+          <Item
+            title="Faster drawing"
+            htmlFor="set-drawing"
+            hint="Smoother on big boards. The page reloads."
+          >
+            <Switch id="set-drawing" checked={PAINTED} onCheckedChange={writePainted} />
+          </Item>
+        )}
         <Item title="Focus timer" htmlFor="set-focus" hint="A pomodoro with music at the top.">
           <Switch id="set-focus" checked={focus} onCheckedChange={setFocusVisible} />
         </Item>

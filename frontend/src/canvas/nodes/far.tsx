@@ -4,6 +4,7 @@ import type { Task } from '@/api/tasks'
 import { useFull } from '@/canvas/detail'
 import { fitOf } from '@/canvas/fit'
 import { cardLook, clip } from '@/canvas/nodes/card-look'
+import { LinkedText } from '@/canvas/nodes/LinkedText'
 import { MarkedText } from '@/canvas/nodes/MarkedText'
 import { turned } from '@/canvas/nodes/Rotator'
 import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
@@ -51,7 +52,7 @@ function Words({ data }: { data: { text: string; markdown?: string } }) {
   const lines = useMemo(() => formattedLines(data.text, data.markdown), [data])
   return (
     <div className="max-w-full min-w-0 break-words whitespace-pre-wrap">
-      {lines ? <MarkedText lines={lines} /> : data.text}
+      {lines ? <MarkedText lines={lines} /> : <LinkedText text={data.text} />}
     </div>
   )
 }

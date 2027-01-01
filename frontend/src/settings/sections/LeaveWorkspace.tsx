@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { leaveWorkspace, readLeaving, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
@@ -9,10 +9,13 @@ import { Confirm } from '@/settings/sections/Confirm'
 import { Group, Item } from '@/settings/sections/Section'
 import { openSettings } from '@/settings/store'
 
+const LEAVING = ['leaving']
+
 /** The way out of the open workspace, a part of Profile. */
 export function LeaveWorkspace({ me }: { me: Me }) {
+  const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
-  const leaving = useQuery({ queryKey: ['leaving'], queryFn: readLeaving, enabled: !!me.workspace })
+  const leaving = useQuery({ queryKey: LEAVING, queryFn: readLeaving, enabled: !!me.workspace })
   const leave = useMutation({
     mutationFn: leaveWorkspace,
     // A full load: nothing read here may stay, and `/` opens another workspace or says there is none.
@@ -22,6 +25,13 @@ export function LeaveWorkspace({ me }: { me: Me }) {
       toastError(error)
       void leaving.refetch()
     },
+  })
+  // The question names what is true now, not when Settings were opened.
+  const ask = useMutation({
+    mutationFn: () =>
+      queryClient.fetchQuery({ queryKey: LEAVING, queryFn: readLeaving, staleTime: 0 }),
+    onSuccess: (fresh) => setAsking(fresh.owner_id !== me.id),
+    onError: toastError,
   })
   const told = leaving.data
   const owner = told?.owner_id === me.id
@@ -46,13 +56,7 @@ export function LeaveWorkspace({ me }: { me: Me }) {
             Choose an owner
           </Button>
         ) : (
-          <Button
-            variant="outline"
-            onClick={() => {
-              void leaving.refetch()
-              setAsking(true)
-            }}
-          >
+          <Button variant="outline" disabled={ask.isPending} onClick={() => ask.mutate()}>
             Leave…
           </Button>
         )}
