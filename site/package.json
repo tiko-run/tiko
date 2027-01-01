@@ -11,13 +11,13 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
-    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "astro": "^7.5.1"
+    "@fontsource-variable/ibm-plex-sans": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "astro": "^7.5.4"
   },
   "devDependencies": {
-    "lucide-static": "^1.90.0",
-    "simple-icons": "^16.40.0"
+    "lucide-static": "^1.96.0",
+    "simple-icons": "^16.42.0"
   },
   "overrides": {
     "css-select": "^7.0.0",
