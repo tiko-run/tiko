@@ -86,6 +86,28 @@ test('Enter adds the only person found', async () => {
   await waitFor(() => expect(calls(fetchMock)).toContain('PUT /api/boards/b1/members/u3'))
 })
 
+test('a search also finds who is on the board already, and asks for people of this board', async () => {
+  const fetchMock = show('owner')
+  const field = await screen.findByLabelText('Add people')
+  fireEvent.change(field, { target: { value: 'b' } })
+  await screen.findByRole('list', { name: 'Matching people' })
+  const board = screen.getByRole('list', { name: 'People on the board' })
+  expect(board).toHaveTextContent('Bob')
+  expect(board).not.toHaveTextContent('Ann')
+  expect(calls(fetchMock)).toContain('GET /api/people/directory?q=b&board=b1')
+})
+
+test('without a clipboard the address shows, selected, to copy by hand', async () => {
+  show('owner')
+  // The field for people takes the focus when it comes; wait for it.
+  await screen.findByLabelText('Add people')
+  const address = screen.getByLabelText('Board link address')
+  expect(address).toHaveClass('sr-only')
+  fireEvent.click(screen.getByRole('button', { name: /Copy link/ }))
+  await waitFor(() => expect(address).not.toHaveClass('sr-only'))
+  expect(address).toHaveFocus()
+})
+
 test('the owner lets everyone view the board', async () => {
   const fetchMock = show('owner')
   fireEvent.keyDown(await screen.findByRole('button', { name: /No access/ }), { key: 'Enter' })

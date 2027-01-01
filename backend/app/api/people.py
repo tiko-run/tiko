@@ -4,7 +4,14 @@ from typing import Literal
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
-from app.api.deps import AccountsDep, CurrentPerson, InvitesDep, MembershipsDep, WorkspaceAdmin
+from app.api.deps import (
+    AccountsDep,
+    CurrentPerson,
+    InvitesDep,
+    MembersDep,
+    MembershipsDep,
+    WorkspaceAdmin,
+)
 from app.domain.accounts import PersonRecord
 from app.domain.invites import Invite
 from app.domain.workspaces import current_workspace
@@ -79,15 +86,24 @@ class Directory(BaseModel):
 
 @router.get("/people/directory")
 def directory(
-    _: CurrentPerson,
+    me: CurrentPerson,
     accounts: AccountsDep,
+    members: MembersDep,
     q: str = Query(default="", max_length=64),
+    board: str | None = Query(default=None, max_length=64),
 ) -> Directory:
     """Active people of the workspace for the share picker; open to everyone signed in."""
     needle = q.strip().lower()
+    inside: set[str] = set()
+    if board is not None:
+        # Left out before the cut below, or the people on a big board push out those to add.
+        members.require(me, board, "owner")
+        inside = {member.user.id for member in members.list(board)[0]}
     found = [
         DirectoryEntry(id=p.id, username=p.username, name=p.name)
         for p in accounts.people()
-        if not p.disabled and (needle in p.name.lower() or needle in p.username.lower())
+        if not p.disabled
+        and p.id not in inside
+        and (needle in p.name.lower() or needle in p.username.lower())
     ]
     return Directory(people=found[:20])

@@ -181,6 +181,22 @@ def test_disabled_people_cannot_be_added(world):
     assert [p["username"] for p in found] == ["dave"]
 
 
+def test_the_picker_leaves_out_who_is_on_the_board(world):
+    clients, _ = world
+    board_id = new_board(world)
+    # A fresh session: an earlier test disabled dave, which ended the old one.
+    dave = signed_in(clients["admin"].app, "dave", LONG)
+
+    def found(client):
+        return client.get("/api/people/directory", params={"board": board_id})
+
+    names = [p["username"] for p in found(clients["ann"]).json()["people"]]
+    assert "dave" in names and not {"ann", "bob", "carl"} & set(names)
+    # Who is missing from the answer tells who is on the board, so only its owner may ask.
+    assert found(clients["bob"]).status_code == 403
+    assert found(dave).status_code == 404
+
+
 def test_each_new_person_gets_their_own_welcome_board(world):
     clients, ids = world
     # A fresh session: an earlier test disabled dave, which ended the old one.
