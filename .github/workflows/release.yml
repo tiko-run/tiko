@@ -65,3 +65,16 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${extra[@]}" pinned/compose.release.yml
         env:
           GH_TOKEN: ${{ github.token }}
+      # The release is out by now, so a failure here must not turn the run red. The mention is the
+      # Releases role people pick when they join.
+      - name: Tell Discord
+        if: ${{ !contains(github.ref_name, '-rc.') }}
+        continue-on-error: true
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          ROLE: "1588477557370523700"
+        run: |
+          test -n "$WEBHOOK" || { echo "no webhook, skipped"; exit 0; }
+          jq -n --arg role "$ROLE" --arg tag "$GITHUB_REF_NAME" --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
+            '{content: "<@&\($role)> **tiko \($tag)** is out.\nRelease notes: \($url)\nHow to update: <https://docs.tiko.run/updates/>", allowed_mentions: {roles: [$role]}}' |
+            curl -fsS --retry 3 -H 'Content-Type: application/json' -d @- "$WEBHOOK"

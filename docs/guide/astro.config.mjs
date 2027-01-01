@@ -39,7 +39,7 @@ export default defineConfig({
         replacesTitle: true,
       },
       description: 'User guide for tiko, an open-source infinite canvas for your tasks.',
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tiko-run/tiko' }],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tiko-run/tiko' }, { icon: 'discord', label: 'Discord', href: 'https://tiko.run/discord' }],
       editLink: { baseUrl: 'https://github.com/tiko-run/tiko/edit/main/docs/guide/' },
       customCss: [
         '@fontsource-variable/ibm-plex-sans',
