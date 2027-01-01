@@ -8,6 +8,7 @@ from app.api.auth import signed_in
 from app.api.deps import CurrentPerson, InvitesDep, WorkspaceAdmin
 from app.api.people import InviteLink, link
 from app.api.workspaces import WorkspaceEntry, WorkspacesDep, entry
+from app.domain.errors import InviteExpired
 
 router = APIRouter(prefix="/invites", tags=["invites"])
 
@@ -48,8 +49,18 @@ def revoke_invite(invite_id: str, _: WorkspaceAdmin, invites: InvitesDep) -> Res
 
 
 @router.get("/{token}")
-def open_invite(token: str, invites: InvitesDep, workspaces: WorkspacesDep) -> InviteInfo:
-    invite = invites.open(token, time.time())
+def open_invite(
+    token: str, request: Request, invites: InvitesDep, workspaces: WorkspacesDep
+) -> InviteInfo:
+    try:
+        invite = invites.open(token, time.time())
+    except InviteExpired as error:
+        # Someone who joined and clicks the link again is let in there.
+        person = getattr(request.state, "person", None)
+        place = invites.led_to(token) if person else None
+        if place and workspaces.role_in(person.id, place):
+            raise InviteExpired(error.message, place) from error
+        raise
     to = invite.workspace
     return InviteInfo(
         kind=invite.kind,

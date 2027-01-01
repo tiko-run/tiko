@@ -88,6 +88,9 @@ class Invites:
             raise InviteExpired(EXPIRED)
         return invite
 
+    def led_to(self, token: str) -> str | None:
+        return self._repo.led_to(token_hash(token))
+
     def accept(
         self,
         token: str,

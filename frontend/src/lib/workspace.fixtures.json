@@ -142,5 +142,8 @@
   "PATCH /api/webhooks/{hook_id}": "workspace",
   "GET /api/webhooks/{hook_id}/deliveries": "workspace",
   "POST /api/webhooks/{hook_id}/secret": "workspace",
-  "PATCH /api/workspace": "workspace"
+  "PATCH /api/workspace": "workspace",
+  "PUT /api/workspace/owner": "workspace",
+  "GET /api/me/workspace": "workspace",
+  "DELETE /api/me/workspace": "workspace"
 }
