@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BoardRole } from '@/api/boards'
 import { ShareDialog } from '@/board/ShareDialog'
@@ -161,6 +161,19 @@ test('taking access away asks first', async () => {
   expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(false)
   fireEvent.click(screen.getByRole('button', { name: 'Remove access' }))
   await waitFor(() => expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(true))
+})
+
+test('someone removed during a search is looked up again, to add them back', async () => {
+  const fetchMock = show('owner')
+  fireEvent.change(await screen.findByLabelText('Add people'), { target: { value: 'b' } })
+  await screen.findByRole('list', { name: 'Matching people' })
+  const lookups = () => calls(fetchMock).filter((call) => call.includes('/directory')).length
+  expect(lookups()).toBe(1)
+  const board = screen.getByRole('list', { name: 'People on the board' })
+  fireEvent.keyDown(within(board).getByRole('button', { name: /Can edit/ }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove access…' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove access' }))
+  await waitFor(() => expect(lookups()).toBe(2))
 })
 
 test('an editor sees that the board is public, without the link', async () => {

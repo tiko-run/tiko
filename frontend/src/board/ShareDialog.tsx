@@ -111,6 +111,8 @@ function MemberRow({
   const [asking, setAsking] = useState<'owner' | 'remove' | null>(null)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['members', boardId] })
+    // Someone removed during a search is there to add again.
+    void queryClient.invalidateQueries({ queryKey: ['directory', boardId] })
     void queryClient.invalidateQueries({ queryKey: ['boards'] })
   }
   const options = { onSuccess: refresh, onError: toastError }
