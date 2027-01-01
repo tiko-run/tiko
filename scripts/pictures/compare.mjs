@@ -1,7 +1,7 @@
 /**
  * Compares two screenshots in the page of a browser, which can read a PNG by itself. `lines` are
  * the lines of text in pixels of the picture. Gives the 5 by 5 squares where every pixel differs,
- * the lines that fit better a pixel or more away, and one picture of three: HTML, canvas, and where
+ * the lines that fit better a pixel or more away, the lines that are not there, and one picture of three: HTML, canvas, and where
  * they differ.
  */
 export function compare(page, html, canvas, lines) {
@@ -30,17 +30,46 @@ export function compare(page, html, canvas, lines) {
         Math.abs(a.px[i + 1] - b.px[j + 1]) +
         Math.abs(a.px[i + 2] - b.px[j + 2]);
 
+      // A square differs when one of its colors is brighter all over it, or darker: letters that
+      // are smoothed in another way are both. For each pixel and each such way, the side of the
+      // largest square that ends there.
       const squares = [];
-      for (let y = 0; y + 5 <= height; y += 5)
-        for (let x = 0; x + 5 <= width; x += 5) {
-          let all = true;
-          for (let k = 0; all && k < 25; k++) {
-            const i = ((y + Math.floor(k / 5)) * width + x + (k % 5)) * 4;
-            all = apart(i, i) > 60;
+      const WAYS = 6;
+      let above = new Uint8Array((width + 1) * WAYS);
+      for (let y = 0; y < height; y++) {
+        const row = new Uint8Array((width + 1) * WAYS);
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          if (apart(i, i) <= 60) continue;
+          let found = false;
+          for (let way = 0; way < WAYS; way++) {
+            const c = way >> 1;
+            const by = (a.px[i + c] - b.px[i + c]) * (way % 2 ? 1 : -1);
+            if (by <= 20) continue;
+            const left = x * WAYS + way;
+            const side =
+              1 + Math.min(row[left], above[left], above[left + WAYS]);
+            if (side === 5) found = true;
+            // One that is found is not counted again with each pixel next to it.
+            row[left + WAYS] = side % 5;
           }
-          if (all) squares.push([x, y]);
+          if (found) squares.push([x - 4, y - 4]);
         }
+        above = row;
+      }
+      // How much of a line there is to see: the steps from each pixel to the next.
+      const ink = (px, { x, y, w, h }) => {
+        let sum = 0;
+        for (let j = y; j < y + h; j++)
+          for (let i = x; i < x + w; i++) {
+            const at = (j * width + i) * 4;
+            for (let c = 0; c < 3; c++)
+              sum += Math.abs(px[at + c] - px[at + c + 4]);
+          }
+        return sum / (w * h);
+      };
       const moved = [];
+      const missing = [];
       const REACH = 5;
       for (const { text, x, y, w, h } of lines) {
         if (
@@ -50,6 +79,13 @@ export function compare(page, html, canvas, lines) {
           y + h > height - REACH
         )
           continue;
+        const at = { x, y, w, h };
+        const inked = ink(a.px, at);
+        // One that lies under another element is seen in neither.
+        if (inked > 2 && ink(b.px, at) < inked / 2) {
+          missing.push({ text, at });
+          continue;
+        }
         const score = (dx, dy) => {
           let sum = 0;
           for (let j = y; j < y + h; j++)
@@ -74,7 +110,7 @@ export function compare(page, html, canvas, lines) {
         if (far >= 2 && best.score < here * 0.7)
           moved.push({
             text,
-            at: { x, y, w, h },
+            at,
             by: best.by.map((n) => n / 2),
             here,
             best: best.score,
@@ -93,11 +129,12 @@ export function compare(page, html, canvas, lines) {
       g.fillStyle = "#f0f";
       for (const [x, y] of squares)
         g.fillRect(width * 2 + x - 3, y - 3, 11, 11);
-      for (const { at } of moved)
+      for (const { at } of [...moved, ...missing])
         g.fillRect(width * 2 + at.x, at.y + at.h, at.w, 4);
       return {
         squares,
         moved,
+        missing,
         picture: all.toDataURL("image/png").split(",")[1],
       };
     },

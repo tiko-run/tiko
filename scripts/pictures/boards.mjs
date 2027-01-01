@@ -240,7 +240,8 @@ export async function pile() {
         type: "module",
         ...at(60, 460),
         width: 640,
-        height: 320,
+        // As tall as its rows: a shorter one grows by itself after it is opened.
+        height: 400,
         data: { kind: "gantt", content: plan },
       },
       note("k", 40, 420, { color: "green" }),
