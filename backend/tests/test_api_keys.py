@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -15,6 +15,7 @@ from app.domain.api_keys import ApiKeys, KeyIn
 from app.domain.errors import Forbidden
 from app.main import create_app
 from tests.conftest import PASSWORD, run_sql, signed_in
+from tests.extensions.notes import NOTES
 from tests.test_people import invite, join
 
 CONTRACT = Path(__file__).parents[2] / "specs/046-api-mcp/contracts/openapi-v1.json"
@@ -185,12 +186,16 @@ def test_only_an_admin_sees_how_many_keys_are_live(app, admin):
     assert member.get("/api/settings").json()["api_keys_live"] is None
 
 
-def test_a_key_opens_no_route_outside_v1(app, admin):
-    token = make_key(admin)["token"]
+def test_a_key_opens_no_route_outside_v1():
+    app = create_app(Settings(db_path=":memory:"), extensions=[NOTES])
+    token = make_key(signed_in(app))["token"]
     client = with_key(app, token)
-    open_paths = {"/api/auth/status", "/api/auth/login", "/api/auth/logout", "/api/auth/demo"}
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/"):
+    signing_in = ("status", "login", "logout", "demo", "signup")
+    open_paths = {f"/api/auth/{name}" for name in signing_in}
+    checked = 0
+    # app.routes alone holds the included routers, not what is in them.
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute) or not route.path.startswith("/api/"):
             continue
         if route.path in open_paths or route.path.startswith(("/api/public/", "/api/invites/")):
             continue
@@ -198,6 +203,8 @@ def test_a_key_opens_no_route_outside_v1(app, admin):
         for method in route.methods - {"HEAD"}:
             response = client.request(method, path)
             assert response.status_code == 401, (method, route.path, response.status_code)
+            checked += 1
+    assert checked > 100
 
 
 def test_the_live_socket_takes_no_key(app, admin):
