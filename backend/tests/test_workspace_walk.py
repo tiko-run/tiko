@@ -224,8 +224,8 @@ def test_no_route_reaches_another_workspace(app, request):
     admin = signed_in(app)
     visitor = TestClient(app)
     assert visitor.post("/api/auth/demo", headers={"x-real-ip": "203.0.113.9"}).is_success
-    default = fill(admin, "default", "2027-03-03") | {"server": True}
-    theirs = fill(visitor, "visitor", "2027-04-04") | {"server": False}
+    default = fill(admin, "default", "2099-03-03") | {"server": True}
+    theirs = fill(visitor, "visitor", "2099-04-04") | {"server": False}
     assert default["workspace"] != theirs["workspace"]
 
     wrong = []

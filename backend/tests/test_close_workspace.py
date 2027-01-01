@@ -79,7 +79,7 @@ def rows(app, workspace: str) -> list[str]:
 
 @pytest.fixture
 def filled(two) -> tuple[Two, dict]:
-    birch = two.fill(two.birch, "birch", "2027-04-04", two.bob)
+    birch = two.fill(two.birch, "birch", "2099-04-04", two.bob)
     hook = ok(two.bob.post("/api/webhooks", json={"name": "hook-birch"}))
     birch["hook_id"], birch["secret"] = hook["webhook"]["id"], hook["secret"]
     public = two.bob.put(f"/api/boards/{birch['board_id']}/public", json={"public": True})
@@ -211,7 +211,7 @@ def tables_of(app) -> list[str]:
 
 def test_after_48_hours_nothing_of_it_is_left(filled, limits):
     two, _ = filled
-    two.fill(two.acme, "acme", "2027-03-03", two.ann)
+    two.fill(two.acme, "acme", "2099-03-03", two.ann)
     done(close(two.bob, two.birch))
     neighbours = two.rows(two.acme, two.default)
     closed_for(two.app, two.birch, 47.9)
