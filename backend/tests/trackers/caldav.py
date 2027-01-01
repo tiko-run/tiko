@@ -53,7 +53,7 @@ class CalDavBench(Bench):
         bob.lists["personal"].items = {"b1.ics": todo("bob-1", "Another task")}
         self.accounts = {self.ann_login.header: ann, self.bob_login.header: bob}
         return create_app(
-            self.settings(), caldav_transport=transport, caldav_resolver=resolver(), clock=clock
+            self.settings(), caldav_transport=transport, resolver=resolver(), clock=clock
         )
 
     def answer(self, request: httpx.Request) -> httpx.Response:

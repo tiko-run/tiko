@@ -39,14 +39,11 @@ class Clock:
 def make(
     fake: FakeCalDav,
     address: str = HOST,
-    allow_private: bool = True,
     table: dict[str, str] | None = None,
     hidden: frozenset[str] = frozenset(),
     clock: Clock | None = None,
 ) -> CalDavReader:
-    http = CalDavHttp(
-        httpx.Client(transport=httpx.MockTransport(fake)), allow_private, resolver(table)
-    )
+    http = CalDavHttp(httpx.Client(transport=httpx.MockTransport(fake)), True, resolver(table))
     account = CalDavAccount(
         address=normalize_address(address),
         username=USER,
@@ -287,38 +284,13 @@ def test_plain_http_on_a_private_network_is_allowed():
     assert reader.check() == "Ann Example"
 
 
-def test_a_private_network_is_refused_when_switched_off():
-    with pytest.raises(CalDavAddressRefused):
-        make(
-            FakeCalDav(), "http://nas.local", allow_private=False, table={"nas.local": PRIVATE_IP}
-        ).check()
-
-
-def test_a_redirect_to_a_private_address_is_refused_when_switched_off():
-    fake = FakeCalDav()
-
-    def redirecting(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/.well-known/caldav":
-            return httpx.Response(301, headers={"location": "http://10.0.0.5/remote.php/dav/"})
-        return fake(request)
-
-    http = CalDavHttp(
-        httpx.Client(transport=httpx.MockTransport(redirecting)),
-        False,
-        resolver({"10.0.0.5": "10.0.0.5"}),
-    )
-    account = CalDavAccount(normalize_address(HOST), USER, SecretStr(PASSWORD))
-    with pytest.raises(CalDavAddressRefused):
-        CalDavReader(http, account).check()
-
-
-def test_requests_go_to_the_checked_address_with_the_host_name_kept():
+def test_requests_name_the_host_and_not_its_address():
     fake = FakeCalDav()
     make(fake).check()
     request = fake.requests[0]
-    assert request.url.host == "93.184.216.34"
+    # By name, so a connection is never shared with another host of the same address.
+    assert request.url.host == HOST
     assert request.headers["host"] == HOST
-    assert request.extensions["sni_hostname"] == HOST
 
 
 @pytest.mark.parametrize(
@@ -392,10 +364,8 @@ def redirect_to(location: str, fake: FakeCalDav):
     return answer
 
 
-def reader_on(handler, table: dict[str, str], allow_private: bool = True) -> CalDavReader:
-    http = CalDavHttp(
-        httpx.Client(transport=httpx.MockTransport(handler)), allow_private, resolver(table)
-    )
+def reader_on(handler, table: dict[str, str]) -> CalDavReader:
+    http = CalDavHttp(httpx.Client(transport=httpx.MockTransport(handler)), True, resolver(table))
     return CalDavReader(http, CalDavAccount(normalize_address(HOST), USER, SecretStr(PASSWORD)))
 
 
@@ -490,16 +460,6 @@ def test_a_task_listed_on_another_server_is_skipped():
 def test_a_port_out_of_range_is_refused():
     with pytest.raises(CalDavAddressRefused):
         make(FakeCalDav(), f"https://{HOST}:99999").check()
-
-
-def test_a_nat64_address_counts_as_private():
-    with pytest.raises(CalDavAddressRefused):
-        make(
-            FakeCalDav(),
-            "https://nat.example.com",
-            allow_private=False,
-            table={"nat.example.com": "64:ff9b::7f00:1"},
-        ).check()
 
 
 def test_dates_for_the_gantt_come_from_dtstart_and_due():

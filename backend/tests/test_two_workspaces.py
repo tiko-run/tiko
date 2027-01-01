@@ -118,7 +118,7 @@ def app(request):
         caldav_transport=down,
         linear_transport=down,
         todoist_transport=down,
-        caldav_resolver=lambda _host, _port: ["203.0.113.7"],
+        resolver=lambda _host, _port: ["203.0.113.7"],
         extensions=getattr(request, "param", None),
     )
 

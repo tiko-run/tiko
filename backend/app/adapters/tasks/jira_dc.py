@@ -9,6 +9,7 @@ from urllib.parse import quote, urlparse
 
 import httpx
 
+from app.adapters.network import AddressRefused, AnswerTooBig, read_whole
 from app.domain.errors import (
     InvalidJql,
     JiraRateLimited,
@@ -441,12 +442,23 @@ class JiraDcProvider:
         creds = self._credentials()
         headers = {"Authorization": self._authorization(creds), "Accept": "application/json"}
         try:
-            response = self._client.request(
+            request = self._client.build_request(
                 method, f"{creds.base_url}{path}", headers=headers, **kwargs
             )
+            # One client serves everyone: a session of one person must never ride along with
+            # the next person's token.
+            request.headers.pop("cookie", None)
+            response = read_whole(self._client.send(request, stream=True))
+        except AddressRefused as exc:
+            raise JiraUnreachable(f"{exc}.") from exc
+        except AnswerTooBig as exc:
+            raise JiraUnavailable("Jira sent too much at once.") from exc
+        except (httpx.InvalidURL, UnicodeError) as exc:
+            # Saved by a version that did not check the address.
+            raise JiraUnreachable("The Jira URL is not one tiko can use.") from exc
         except httpx.TimeoutException as exc:
             raise JiraUnreachable("Jira did not answer in time.") from exc
-        except httpx.TransportError as exc:
+        except httpx.HTTPError as exc:
             raise JiraUnreachable("Jira is unreachable. Check the URL and your network.") from exc
         if response.status_code in (401, 403):
             raise JiraUnauthorized(

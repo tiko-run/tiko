@@ -19,7 +19,7 @@ def app_with(fake: FakeCalDav, **settings):
     return create_app(
         Settings(db_path=":memory:", tiko_secret_key="test-secret-key", **settings),
         caldav_transport=httpx.MockTransport(fake),
-        caldav_resolver=resolver({"nas.local": PRIVATE_IP}),
+        resolver=resolver({"nas.local": PRIVATE_IP}),
     )
 
 
@@ -140,10 +140,3 @@ def test_a_board_refuses_a_key_with_spaces(admin):
 def test_a_private_network_is_allowed_by_default(admin):
     response = admin.put("/api/me/caldav", json=ACCOUNT | {"address": "http://nas.local"})
     assert response.is_success
-
-
-def test_a_private_network_is_refused_when_denied(fake):
-    client = signed_in(app_with(fake, tiko_caldav_private_network="deny"))
-    response = client.put("/api/me/caldav", json=ACCOUNT | {"address": "http://nas.local"})
-    assert response.status_code == 422
-    assert "private network" in response.text

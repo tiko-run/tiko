@@ -71,5 +71,5 @@ Cards are read with the account of the person looking at the board. A teammate s
 A server on the internet must use `https://`. A server on a private network, such as a Nextcloud or Radicale at home, may use plain `http://`.
 
 :::caution[On a public instance, deny private networks]
-Whoever runs tiko can turn off connections to private networks with `TIKO_CALDAV_PRIVATE_NETWORK=deny`, see [Configuration](../configuration/). A public instance should: otherwise its people could reach machines on the instance's own network.
+Whoever runs tiko can turn off connections to private networks with `TIKO_PRIVATE_NETWORK=deny`, or for CalDAV alone with `TIKO_CALDAV_PRIVATE_NETWORK=deny`, see [Configuration](../configuration/). A public instance should: otherwise its people could reach machines on the instance's own network.
 :::

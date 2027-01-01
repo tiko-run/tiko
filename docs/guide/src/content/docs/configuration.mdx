@@ -38,7 +38,8 @@ To trust a corporate CA, put the bundle in `./data` (for example `data/corp-ca.p
 | `TIKO_DEMO_LIMIT` | Demo visitors the instance keeps at once | `500` |
 | `TIKO_BOARD_LIMIT` | Boards a person may own, admins and demo visitors aside | no limit |
 | `TIKO_FILES_QUOTA_MB` | Megabytes of pictures a workspace may keep, copies included. See [Pictures](../data-and-upgrades/#pictures) | no limit; 20 on a demo |
-| `TIKO_CALDAV_PRIVATE_NETWORK` | `deny` stops people from connecting a CalDAV server on a private network, such as one at home. A public instance should set it. See [CalDAV tasks](../caldav/#a-server-on-your-home-network) | `allow`; `deny` on a demo |
+| `TIKO_PRIVATE_NETWORK` | `deny` keeps Jira and CalDAV connections on the public internet: an address on a private network is refused, `https://` is required and the system proxy (`HTTPS_PROXY`) is not used. A public instance should set it. Leave it empty if your Jira is on the company network | `allow`; `deny` on a demo |
+| `TIKO_CALDAV_PRIVATE_NETWORK` | The same for CalDAV alone, such as a server at home. See [CalDAV tasks](../caldav/#a-server-on-your-home-network) | as `TIKO_PRIVATE_NETWORK` |
 
 ### Database
 

@@ -100,7 +100,13 @@ class TodoistRejected(TrackerUnavailable):
     code = "todoist_rejected"
 
 
-class CalDavAddressRefused(ValidationFailed):
+class TrackerAddressRefused(ValidationFailed):
+    """The instance does not connect to private networks, and the address is on one."""
+
+    code = "tracker_address_refused"
+
+
+class CalDavAddressRefused(TrackerAddressRefused):
     code = "caldav_address_refused"
 
 

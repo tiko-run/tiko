@@ -21,6 +21,7 @@ from app.adapters import password_file
 from app.adapters.errors import sentry as error_reports
 from app.adapters.live.rooms import LiveRooms
 from app.adapters.live.workers import Workers
+from app.adapters.network import PublicTransport, Resolver, resolve_host
 from app.adapters.pictures import PillowPictures
 from app.adapters.releases.github import GitHubReleaseFeed
 from app.adapters.secrets.fernet import FernetSecretBox, NullSecretBox
@@ -29,12 +30,12 @@ from app.adapters.stickers.lottie import LottieStickers
 from app.adapters.storage import copy_sqlite, demo_split, gantt_split, reminder_index
 from app.adapters.storage import postgres as storage
 from app.adapters.storage.update_backups import DumpUpdateBackups
-from app.adapters.tasks.caldav import CalDavReaders, Resolver, resolve_host
+from app.adapters.tasks.caldav import CalDavReaders
 from app.adapters.tasks.demo import DemoTaskProvider
 from app.adapters.tasks.github import GitHubReaders
 from app.adapters.tasks.jira_cloud import JiraCloudProvider
 from app.adapters.tasks.jira_dc import JiraDateFields, JiraDcProvider, JiraPrefixes
-from app.adapters.tasks.jira_kind import find_kind
+from app.adapters.tasks.jira_kind import check_site, find_kind
 from app.adapters.tasks.linear import LinearReaders
 from app.adapters.tasks.todoist import TodoistReaders
 from app.adapters.updater.http import HttpUpdater, ensure_token
@@ -107,10 +108,14 @@ MIN_SECRET_KEY_LENGTH = 32
 HOUSEKEEPING_EVERY_S = 3600
 
 
-def _jira_client(settings: Settings, transport: httpx.BaseTransport | None) -> httpx.Client:
+def _jira_client(
+    settings: Settings, transport: httpx.BaseTransport | None, resolver: Resolver
+) -> httpx.Client:
     verify: ssl.SSLContext | bool = settings.jira_tls_verify
     if settings.jira_ca_bundle:
         verify = ssl.create_default_context(cafile=settings.jira_ca_bundle)
+    if transport is None and not settings.jira_private:
+        transport = PublicTransport(verify, resolver)
     return httpx.Client(
         verify=verify, timeout=httpx.Timeout(15.0, connect=5.0), transport=transport
     )
@@ -138,6 +143,8 @@ def _tracker_env(settings: Settings) -> dict[LockedField, str]:
     if settings.jira_base_url:
         # A typo here should stop the start, not surface later as failing cards.
         env["jira_base_url"] = normalize_base_url(settings.jira_base_url)
+        if not settings.jira_private and not env["jira_base_url"].startswith("https://"):
+            log.warning("JIRA_BASE_URL needs https:// while private networks are denied")
     return env
 
 
@@ -188,7 +195,7 @@ def create_app(
     caldav_transport: httpx.BaseTransport | None = None,
     linear_transport: httpx.BaseTransport | None = None,
     todoist_transport: httpx.BaseTransport | None = None,
-    caldav_resolver: Resolver | None = None,
+    resolver: Resolver = resolve_host,
     release_feed: ReleaseFeed | None = None,
     updater: Updater | None = None,
     stats_sender: StatsSender | None = None,
@@ -457,7 +464,7 @@ def create_app(
 
     if workers:
         workers.heard("tracker_changed", app.state.refresher.reset)
-    client = _jira_client(settings, jira_transport)
+    client = _jira_client(settings, jira_transport, resolver)
     service = SettingsService(
         storage.SettingsRepo(db),
         credentials,
@@ -469,6 +476,7 @@ def create_app(
         on_token_change=lambda user_id, source: app.state.snapshots.scoped(user_id).forget(source),
         env=_tracker_env(settings),
         find_kind=lambda url: find_kind(client, url),
+        check_address=lambda url: check_site(url, None if settings.jira_private else resolver),
     )
     app.state.settings = service
     app.state.planning = Planning(
@@ -544,14 +552,13 @@ def create_app(
     }
     # The reader of public repositories: guests and people without a token of their own.
     app.state.github = app.state.github_readers.shared
-    caldav_private = settings.tiko_caldav_private_network or (
-        "deny" if settings.tiko_demo else "allow"
-    )
+    if caldav_transport is None and not settings.caldav_private:
+        caldav_transport = PublicTransport(resolver=resolver)
     # Redirects are followed by hand: each new address is checked before it is asked.
     app.state.caldav_readers = CalDavReaders(
         httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0), transport=caldav_transport),
-        caldav_private == "allow",
-        caldav_resolver or resolve_host,
+        settings.caldav_private,
+        resolver,
         clock,
     )
     if release_feed is None and settings.update_check:
