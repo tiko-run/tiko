@@ -66,7 +66,6 @@ export type ArrowLook = {
   target: string
   path: string
   color: string
-  head: string
   width: number
   dashes: string | null
   /** Picked or being edited: drawn in HTML. */
@@ -156,6 +155,9 @@ function exactly(wrapper: HTMLElement) {
 }
 
 /** The canvas under the board: pictures of the elements at rest, and the arrows. */
+/** xyflow's own, in both themes: its HTML arrowheads do not take the color of the line. */
+const ARROWHEAD = 0xb1b1b7
+
 export function createStage(store: Store, live: LiveView) {
   const items = new Map<string, Item>()
   const arrows = new Map<string, Arrow>()
@@ -661,14 +663,14 @@ export function createStage(store: Store, live: LiveView) {
     if (!pixi) return
     let css: CSSStyleDeclaration | null = null
     for (const arrow of arrows.values()) {
-      const { head, width, dashes, boxed } = arrow
+      const { width, dashes, boxed } = arrow
       let { color } = arrow
       const root = store.getState().domNode
       if (boxed !== undefined && root) {
         css ??= getComputedStyle(root)
         color = css.getPropertyValue(boxed ? '--xy-edge-stroke-selected' : '--xy-edge-stroke')
       }
-      const key = `${arrow.path} ${color} ${head} ${width} ${dashes}`
+      const key = `${arrow.path} ${color} ${width} ${dashes}`
       if (arrow.drawn === key) continue
       arrow.drawn = key
       if (!arrow.g) {
@@ -695,7 +697,7 @@ export function createStage(store: Store, live: LiveView) {
       ]
       // xyflow's closed arrowhead: 12.5 to 20 units of its own, by the width of the line.
       g.poly([x, y, ...tip(-3.4 * width, -2.7 * width), ...tip(-3.4 * width, 2.7 * width)])
-      g.fill(numeric(head).color)
+      g.fill(ARROWHEAD)
     }
   }
 
