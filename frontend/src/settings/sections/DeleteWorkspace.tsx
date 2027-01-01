@@ -84,7 +84,6 @@ function Ask({ open, onOpenChange, name, boards, trashed, people }: AskProps) {
             onChange={(event) => setTyped(event.target.value)}
             autoComplete="off"
             spellCheck={false}
-            maxLength={64}
           />
           {remove.isError && (
             <p role="alert" className="text-destructive text-ui">

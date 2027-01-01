@@ -1,5 +1,7 @@
 """A closed workspace is gone for everyone, comes back as it was, and is erased in the end."""
 
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -253,6 +255,20 @@ def test_closed_ones_free_a_place_but_come_back_within_the_limit(app, limits):
     assert answer.json()["error"]["action"]["label"] == "Contact us"
     done(close(mira, cedar, "Cedar"))
     assert reopen(mira, birch).status_code == 204
+
+
+def test_a_restore_that_waited_for_the_erasing_says_so(app, two):
+    done(close(two.bob, two.birch))
+    answers = []
+    asking = threading.Thread(target=lambda: answers.append(reopen(two.bob, two.birch)))
+    with app.state.boards._db.jobs() as erasing:
+        erasing.execute("DELETE FROM workspaces WHERE id = %s", (two.birch,))
+        asking.start()
+        # It reaches the row and waits for it there.
+        asking.join(0.5)
+        assert asking.is_alive()
+    asking.join()
+    assert refusal(answers[0]) == (404, "workspace_not_found")
 
 
 def test_making_and_closing_in_turns_ends(app, limits):

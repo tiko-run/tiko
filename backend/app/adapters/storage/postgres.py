@@ -451,8 +451,8 @@ class _Repo:
 
 # Rows `i` of a workspace that is not closed.
 _IN_OPEN = "JOIN workspaces w ON w.id = i.workspace_id AND w.closed_at IS NULL"
-# Until then the owner can take a closed workspace `w` back, and only after it is it erased: the
-# two never want the same row. By the clock of the database.
+# Until then the owner can take a closed workspace `w` back, and only after it is it erased. By
+# the clock of the database, as it was when the transaction began.
 _KEPT = f"w.closed_at > now() - interval '{KEEP_CLOSED_H} hours'"
 _OVER = f"w.closed_at IS NOT NULL AND NOT {_KEPT}"
 
@@ -2083,8 +2083,11 @@ class PgUserRepo(_Repo):
     def reopen_workspace(self, user_id: str, workspace: str, limit: int | None) -> bool:
         with self._server_tx() as conn:
             _lock_people(conn)
+            # Locked: a request that waited past the deadline could otherwise bring back a row the
+            # server has just erased.
             if not conn.execute(
-                f"SELECT 1 FROM workspaces w WHERE w.id = %s AND w.owner_id = %s AND {_KEPT}",
+                f"SELECT 1 FROM workspaces w WHERE w.id = %s AND w.owner_id = %s AND {_KEPT}"
+                " FOR NO KEY UPDATE",
                 (workspace, user_id),
             ).fetchone():
                 raise WorkspaceGone("There is no such workspace to restore.")

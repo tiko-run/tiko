@@ -61,6 +61,18 @@ test('it says what goes, and deletes only once the name is typed', async () => {
   expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ name: 'Birch' })
 })
 
+test('a name the server counts as short enough fits the field, whatever it is made of', async () => {
+  const name = '😀'.repeat(40)
+  open(told, { ...ME, workspace: { id: 'birch', name } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete…' }))
+  const dialog = await screen.findByRole('dialog')
+  const field = within(dialog).getByRole('textbox')
+  // jsdom does not cut a value that is set, only what a browser would type.
+  expect(field).not.toHaveAttribute('maxlength')
+  fireEvent.change(field, { target: { value: name } })
+  expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeEnabled()
+})
+
 test('one board and nobody else read as such, and a refusal stays in the dialog', async () => {
   open({ allowed: true, boards: 1, trashed: 0, people: 0 }, ME, 'Only the owner can delete it.')
   const dialog = await ask()
