@@ -95,8 +95,8 @@ function Ask({ open, onOpenChange, name, boards, trashed, people }: AskProps) {
       }
     >
       {`${count(boards, 'board', 'boards')}${trash}, public links and API keys stop working at once.${others} `}
-      You can restore it for 48 hours if you own no more workspaces than you may. Then it is erased;
-      backups of the server can hold a copy for longer.
+      You can restore it for 48 hours, unless you own as many workspaces as you may by then. After
+      that it is erased; backups of the server can hold a copy for longer.
     </Confirm>
   )
 }
