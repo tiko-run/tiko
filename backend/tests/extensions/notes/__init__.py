@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.extending import Found
 from app.extensions import Extension, Host, Refused, Started, Who
 
 
@@ -46,3 +47,5 @@ def start(host: Host) -> Started:
 
 
 extension = Extension(contract=1, migrations=files(__name__) / "migrations", start=start)
+# As the server finds it once it is installed.
+NOTES = Found("notes", extension, "1.0")

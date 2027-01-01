@@ -12,9 +12,9 @@ from app.extending import Found
 from app.extensions import Extension, Job, Started
 from app.main import create_app
 from tests.conftest import add_account, add_workspace, signed_in
+from tests.extensions.notes import NOTES
 from tests.extensions.notes import extension as notes
 
-NOTES = Found("notes", notes, "1.0")
 NOWHERE = "postgresql://nobody@127.0.0.1:9/none"
 
 
