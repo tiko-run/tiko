@@ -45,7 +45,9 @@ from app.domain.errors import (
     ValidationFailed,
     VersionConflict,
     VoteClosed,
+    WorkspaceGone,
     WorkspaceLimit,
+    WorkspacesClosing,
 )
 from app.domain.files import Picture, Served, StoredFile
 from app.domain.folders import Folder
@@ -66,7 +68,16 @@ from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
 from app.domain.webhooks import Deliveries, Delivery, StoredHook, Webhook
-from app.domain.workspaces import Leaving, Place, WorkspaceMissing, current_workspace
+from app.domain.workspaces import (
+    KEEP_CLOSED_H,
+    MAX_CLOSED,
+    ClosedWorkspace,
+    Closing,
+    Leaving,
+    Place,
+    WorkspaceMissing,
+    current_workspace,
+)
 from app.observability import DB_HELD, DB_HELD_BY_KIND, DB_WAIT
 
 log = logging.getLogger(__name__)
@@ -438,6 +449,23 @@ class _Repo:
         return self._db.transaction(None, sys._getframe(1).f_code.co_qualname)
 
 
+# Rows `i` of a workspace that is not closed.
+_IN_OPEN = "JOIN workspaces w ON w.id = i.workspace_id AND w.closed_at IS NULL"
+# Until then the owner can take a closed workspace `w` back, and only after it is it erased. By
+# the clock of the database, as it was when the transaction began.
+_KEPT = f"w.closed_at > now() - interval '{KEEP_CLOSED_H} hours'"
+_OVER = f"w.closed_at IS NOT NULL AND NOT {_KEPT}"
+
+
+def _is_open(conn: psycopg.Connection, workspace: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM workspaces WHERE id = %s AND closed_at IS NULL", (workspace,)
+        ).fetchone()
+        is not None
+    )
+
+
 class PgWorkspaces:
     """Reads only global tables, so it works before the workspace is known."""
 
@@ -447,14 +475,16 @@ class PgWorkspaces:
     def of_board(self, board_id: str) -> str | None:
         with self._db.transaction(None) as conn:
             row = conn.execute(
-                "SELECT workspace_id FROM board_index WHERE board_id = %s", (board_id,)
+                f"SELECT i.workspace_id FROM board_index i {_IN_OPEN} WHERE i.board_id = %s",
+                (board_id,),
             ).fetchone()
         return row["workspace_id"] if row else None
 
     def of_public_token(self, token: str) -> str | None:
         with self._db.transaction(None) as conn:
             row = conn.execute(
-                "SELECT workspace_id FROM board_index WHERE public_token = %s", (token,)
+                f"SELECT i.workspace_id FROM board_index i {_IN_OPEN} WHERE i.public_token = %s",
+                (token,),
             ).fetchone()
         return row["workspace_id"] if row else None
 
@@ -463,7 +493,7 @@ class PgWorkspaces:
             rows = conn.execute(
                 f"SELECT w.id, w.name, m.role, {_OWNS} AS owner FROM memberships m"
                 " JOIN workspaces w ON w.id = m.workspace_id"
-                " WHERE m.user_id = %s ORDER BY lower(w.name), w.id",
+                " WHERE m.user_id = %s AND w.closed_at IS NULL ORDER BY lower(w.name), w.id",
                 (user_id,),
             ).fetchall()
         return [Place(**row) for row in rows]
@@ -471,10 +501,15 @@ class PgWorkspaces:
     def role_in(self, user_id: str, workspace: str) -> Role | None:
         with self._db.transaction(None) as conn:
             row = conn.execute(
-                "SELECT role FROM memberships WHERE user_id = %s AND workspace_id = %s",
+                f"SELECT i.role FROM memberships i {_IN_OPEN}"
+                " WHERE i.user_id = %s AND i.workspace_id = %s",
                 (user_id, workspace),
             ).fetchone()
         return row["role"] if row else None
+
+    def is_open(self, workspace: str) -> bool:
+        with self._db.transaction(None) as conn:
+            return _is_open(conn, workspace)
 
     def name(self, workspace: str) -> str | None:
         with self._db.transaction(None) as conn:
@@ -510,6 +545,14 @@ def _lock_people(conn: psycopg.Connection) -> None:
     _lock_key(conn, "people of workspaces")
 
 
+def _lock_members(conn: psycopg.Connection, workspace: str) -> None:
+    """Before the people of a workspace change: it may have been closed since the request
+    found it."""
+    _lock_people(conn)
+    if not _is_open(conn, workspace):
+        raise WorkspaceGone("There is no such workspace, or you are not in it.")
+
+
 def _settle(conn: psycopg.Connection, workspaces: "list[str] | None" = None) -> None:
     """An ordinary workspace whose owner is not an active admin of it goes to one who is; all
     of them for None, where the default one goes to the server admin first. Lock people first."""
@@ -518,6 +561,7 @@ def _settle(conn: psycopg.Connection, workspaces: "list[str] | None" = None) -> 
         f"UPDATE workspaces w SET owner_id = (SELECT id FROM ({_ADMINS}"
         f" ORDER BY {first}{_OLDEST}) AS next)"
         " WHERE w.kind <> 'demo' AND (%s::text[] IS NULL OR w.id = ANY(%s))"
+        f" AND (w.closed_at IS NULL OR {_KEPT})"
         f" AND NOT EXISTS ({_ADMINS} AND u.id = w.owner_id)",
         (workspaces, workspaces),
     )
@@ -536,8 +580,21 @@ def _owner(conn: psycopg.Connection, workspace: str) -> str | None:
 def _workspaces_owned(conn: psycopg.Connection, user_id: str) -> int:
     """Lock people first. A demo workspace has no owner in this sense."""
     return conn.execute(
-        "SELECT COUNT(*) AS n FROM workspaces WHERE owner_id = %s AND kind <> 'demo'", (user_id,)
+        "SELECT COUNT(*) AS n FROM workspaces"
+        " WHERE owner_id = %s AND kind <> 'demo' AND closed_at IS NULL",
+        (user_id,),
     ).fetchone()["n"]
+
+
+def _too_many_closed(conn: psycopg.Connection, user_id: str) -> bool:
+    """Closed ones are not counted as owned, so making and closing in turns would fill the disk."""
+    return (
+        conn.execute(
+            f"SELECT COUNT(*) AS n FROM workspaces w WHERE w.owner_id = %s AND {_KEPT}",
+            (user_id,),
+        ).fetchone()["n"]
+        >= MAX_CLOSED
+    )
 
 
 def _lock_workspace(conn: psycopg.Connection, workspace: str) -> None:
@@ -1731,7 +1788,8 @@ def _passes_on(conn: psycopg.Connection, user_ids: list[str]) -> dict[str, list[
     rows = conn.execute(
         "SELECT w.owner_id, w.name AS workspace, next.name AS heir FROM workspaces w"
         f" CROSS JOIN LATERAL ({_ADMINS} AND u.id <> w.owner_id ORDER BY {_OLDEST}) next"
-        " WHERE w.kind <> 'demo' AND w.owner_id = ANY(%s) ORDER BY lower(w.name), w.id",
+        " WHERE w.kind <> 'demo' AND w.closed_at IS NULL AND w.owner_id = ANY(%s)"
+        " ORDER BY lower(w.name), w.id",
         (user_ids,),
     ).fetchall()
     found: dict[str, list[PassesOn]] = {}
@@ -1760,7 +1818,7 @@ _HAND_OVER_FIRST = "Hand the workspace over first."
 _ACCOUNT = (
     "id, username, name, server_admin, disabled_at, last_sign_in_at, created_at,"
     " must_change_password,"
-    " EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = users.id) AS in_workspace"
+    f" EXISTS (SELECT 1 FROM memberships i {_IN_OPEN} WHERE i.user_id = users.id) AS in_workspace"
 )
 
 
@@ -1806,7 +1864,7 @@ class PgUserRepo(_Repo):
     def add(self, person: Person, password_hash: str) -> None:
         try:
             with self._tx() as conn:
-                _lock_people(conn)
+                _lock_members(conn, self._ws)
                 conn.execute(
                     "INSERT INTO users (id, username, name, password_hash, created_at,"
                     " demo_expires_at, server_admin, must_change_password)"
@@ -1925,7 +1983,7 @@ class PgUserRepo(_Repo):
 
     def set_role(self, user_id: str, role: Role) -> None:
         with self._tx() as conn:
-            _lock_people(conn)
+            _lock_members(conn, self._ws)
             if role == "member" and _owner(conn, self._ws) == user_id:
                 raise OwnerMustStay(_HAND_OVER_FIRST)
             conn.execute(
@@ -1944,6 +2002,11 @@ class PgUserRepo(_Repo):
                 "disabled_at"
             ]:
                 raise AccountDisabled("This account is disabled. Ask your admin.")
+            if _too_many_closed(conn, user_id):
+                raise WorkspacesClosing(
+                    f"{MAX_CLOSED} workspaces you deleted are still kept for you. Restore one, or"
+                    " wait until the first of them is gone."
+                )
             if limit is not None and _workspaces_owned(conn, user_id) >= limit:
                 return None
             conn.execute(
@@ -1967,7 +2030,7 @@ class PgUserRepo(_Repo):
     def hand_over(self, by_id: str, user_id: str, limit: int | None = None) -> None:
         ws = self._ws
         with self._tx() as conn:
-            _lock_people(conn)
+            _lock_members(conn, ws)
             if _owner(conn, ws) != by_id:
                 raise Forbidden("Only the owner of the workspace can hand it over.")
             heir = conn.execute(
@@ -1977,13 +2040,82 @@ class PgUserRepo(_Repo):
                 raise NotFound("person not found")
             if heir["disabled_at"] is not None:
                 raise ValidationFailed("This account is disabled.")
-            if limit is not None and user_id != by_id and _workspaces_owned(conn, user_id) >= limit:
-                raise WorkspaceLimit(f"{heir['name']} cannot own another workspace.")
+            if user_id != by_id:
+                refused = f"{heir['name']} cannot own another workspace."
+                if _too_many_closed(conn, user_id):
+                    raise WorkspacesClosing(refused)
+                if limit is not None and _workspaces_owned(conn, user_id) >= limit:
+                    raise WorkspaceLimit(refused)
             conn.execute(
                 "UPDATE memberships SET role = 'admin' WHERE workspace_id = %s AND user_id = %s",
                 (ws, user_id),
             )
             conn.execute("UPDATE workspaces SET owner_id = %s WHERE id = %s", (user_id, ws))
+
+    def closing(self) -> Closing:
+        ws = self._ws
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT (SELECT kind = 'regular' FROM workspaces WHERE id = %s) AS allowed,"
+                " (SELECT COUNT(*) FROM boards WHERE deleted_at IS NULL) AS boards,"
+                " (SELECT COUNT(*) FROM boards WHERE deleted_at IS NOT NULL) AS trashed,"
+                " (SELECT COUNT(*) FROM memberships m JOIN workspaces w ON w.id = m.workspace_id"
+                " WHERE w.id = %s AND m.user_id IS DISTINCT FROM w.owner_id) AS people",
+                (ws, ws),
+            ).fetchone()
+        return Closing(**row)
+
+    def close_workspace(self, by_id: str, name: str) -> None:
+        ws = self._ws
+        with self._tx() as conn:
+            _lock_members(conn, ws)
+            row = conn.execute(
+                "SELECT kind, owner_id, name FROM workspaces WHERE id = %s", (ws,)
+            ).fetchone()
+            if row["kind"] != "regular":
+                raise Forbidden("This workspace cannot be deleted.")
+            if row["owner_id"] != by_id:
+                raise Forbidden("Only the owner of the workspace can delete it.")
+            if row["name"] != name:
+                raise ValidationFailed("The name does not match.")
+            conn.execute("UPDATE workspaces SET closed_at = now() WHERE id = %s", (ws,))
+
+    def reopen_workspace(self, user_id: str, workspace: str, limit: int | None) -> bool:
+        with self._server_tx() as conn:
+            _lock_people(conn)
+            # Locked: a request that waited past the deadline could otherwise bring back a row the
+            # server has just erased.
+            if not conn.execute(
+                f"SELECT 1 FROM workspaces w WHERE w.id = %s AND w.owner_id = %s AND {_KEPT}"
+                " FOR NO KEY UPDATE",
+                (workspace, user_id),
+            ).fetchone():
+                raise WorkspaceGone("There is no such workspace to restore.")
+            if limit is not None and _workspaces_owned(conn, user_id) >= limit:
+                return False
+            conn.execute("UPDATE workspaces SET closed_at = NULL WHERE id = %s", (workspace,))
+        return True
+
+    def closed_workspaces(self, user_id: str) -> "list[ClosedWorkspace]":
+        with self._server_tx() as conn:
+            rows = conn.execute(
+                f"SELECT w.id, w.name, w.closed_at + interval '{KEEP_CLOSED_H} hours' AS erased_at"
+                f" FROM workspaces w WHERE w.owner_id = %s AND {_KEPT} ORDER BY w.closed_at, w.id",
+                (user_id,),
+            ).fetchall()
+        return [ClosedWorkspace(**row) for row in rows]
+
+    def closed_for_good(self) -> "list[str]":
+        with self._db.jobs() as conn:
+            rows = conn.execute(f"SELECT w.id FROM workspaces w WHERE {_OVER}").fetchall()
+        return [row["id"] for row in rows]
+
+    def erase_workspace(self, workspace: str) -> bool:
+        with self._db.jobs() as conn:
+            gone = conn.execute(
+                f"DELETE FROM workspaces w WHERE w.id = %s AND {_OVER}", (workspace,)
+            )
+        return gone.rowcount == 1
 
     def settle_owners(self) -> None:
         with self._server_tx() as conn:
@@ -2010,7 +2142,9 @@ class PgUserRepo(_Repo):
             # Two admins disabled at once must not both see the other still active.
             _lock_people(conn)
             rows = conn.execute(
-                "SELECT workspace_id FROM memberships WHERE user_id = %s", (user_id,)
+                "SELECT i.workspace_id, w.closed_at IS NULL AS open FROM memberships i"
+                " JOIN workspaces w ON w.id = i.workspace_id WHERE i.user_id = %s",
+                (user_id,),
             ).fetchall()
             if disabled:
                 if conn.execute(
@@ -2020,7 +2154,9 @@ class PgUserRepo(_Repo):
                     (user_id,),
                 ).fetchone()["last"]:
                     return "server"
-                if any(_sole_admin(conn, row["workspace_id"], user_id) for row in rows):
+                if any(
+                    row["open"] and _sole_admin(conn, row["workspace_id"], user_id) for row in rows
+                ):
                     return "workspace"
             conn.execute(
                 "UPDATE users SET disabled_at = %s WHERE id = %s",
@@ -2032,7 +2168,7 @@ class PgUserRepo(_Repo):
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
         seen = self._seen_first(user_id)
         with self._db.transaction(workspace) as conn:
-            _lock_people(conn)
+            _lock_members(conn, workspace)
             joined = conn.execute(
                 "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)"
                 " ON CONFLICT DO NOTHING",
@@ -2073,7 +2209,7 @@ class PgUserRepo(_Repo):
     def remove_member(self, user_id: str, by_id: str | None) -> "list[str]":
         ws = self._ws
         with self._tx() as conn:
-            _lock_people(conn)
+            _lock_members(conn, ws)
             owner = _owner(conn, ws)
             if not conn.execute(
                 "SELECT 1 FROM memberships WHERE workspace_id = %s AND user_id = %s",
@@ -2544,8 +2680,8 @@ class PgWebhookRepo:
     def by_hash(self, token_hash: str) -> StoredHook | None:
         with self._tx() as conn:
             row = conn.execute(
-                "SELECT id, name, kind, paused, created_at, workspace_id FROM webhooks"
-                " WHERE token_hash = %s",
+                "SELECT i.id, i.name, i.kind, i.paused, i.created_at, i.workspace_id"
+                f" FROM webhooks i {_IN_OPEN} WHERE i.token_hash = %s",
                 (token_hash,),
             ).fetchone()
         return StoredHook(hook=_hook(row), workspace_id=row["workspace_id"]) if row else None
@@ -2776,7 +2912,10 @@ class PgInviteRepo(_Repo):
     def find_open(self, token_hash: str, now: str) -> Invite | None:
         with self._server_tx() as conn:
             row = conn.execute(
-                f"{_INVITE} WHERE i.token_hash = %s AND i.{_OPEN}", (token_hash, now)
+                f"{_INVITE} WHERE i.token_hash = %s AND i.{_OPEN} AND (i.workspace_id IS NULL"
+                " OR EXISTS (SELECT 1 FROM workspaces w WHERE w.id = i.workspace_id"
+                " AND w.closed_at IS NULL))",
+                (token_hash, now),
             ).fetchone()
         return Invite(**row) if row else None
 

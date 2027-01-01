@@ -29,6 +29,13 @@ export function timeLeft(purgeAt: string, now = Date.now()): string {
   return days <= 1 ? 'Goes today' : `${days} days left`
 }
 
+/** "31 hours left" until a deleted workspace is erased. */
+export function hoursLeft(erasedAt: string, now = Date.now()): string {
+  const hours = Math.ceil((Date.parse(erasedAt) - now) / (3600 * 1000))
+  if (hours <= 0) return 'No time left'
+  return hours === 1 ? 'Under an hour left' : `${hours} hours left`
+}
+
 const monthDay = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' })
 const monthDayYear = new Intl.DateTimeFormat('en', {
   month: 'short',

@@ -219,6 +219,7 @@ def create_app(
         files: UnusedFiles,
         keys: ApiKeys,
         copies: BoardCopies,
+        ownership: Ownership,
     ) -> None:
         while True:
             try:
@@ -238,6 +239,9 @@ def create_app(
                 expired = await anyio.to_thread.run_sync(copies.purge, old)
                 if expired:
                     log.info("housekeeping: %d saved board copies deleted", expired)
+                erased = await anyio.to_thread.run_sync(ownership.erase)
+                if erased:
+                    log.info("housekeeping: %d closed workspaces erased", erased)
             except Exception:
                 log.exception("housekeeping failed")
             await asyncio.sleep(HOUSEKEEPING_EVERY_S)
@@ -267,6 +271,7 @@ def create_app(
                     app.state.unused_files,
                     app.state.api_keys,
                     app.state.copies,
+                    app.state.ownership,
                 )
             )
             if settings.tiko_worker == 0
@@ -403,7 +408,7 @@ def create_app(
         app.state.live,
     )
     rooms.locks = app.state.voting.running_elements
-    app.state.ownership = Ownership(users)
+    app.state.ownership = Ownership(users, app.state.live)
     app.state.memberships = Memberships(
         users,
         app.state.sessions,

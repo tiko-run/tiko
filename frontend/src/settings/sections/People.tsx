@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { copyLink } from '@/lib/copy'
 import { toastError } from '@/lib/toast'
 import { Confirm } from '@/settings/sections/Confirm'
+import { DeleteWorkspace } from '@/settings/sections/DeleteWorkspace'
 import { Permissions } from '@/settings/sections/Sharing'
 import { WorkspaceName } from '@/settings/sections/WorkspaceName'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
@@ -335,6 +336,7 @@ export function People({ me }: { me: Me }) {
       )}
       <WorkspaceName me={me} />
       <Permissions />
+      {mine && <DeleteWorkspace me={me} />}
       <HandOverDialog person={heir} onOpenChange={(open) => !open && setHeir(null)} />
       <RemoveDialog person={removing} onOpenChange={(open) => !open && setRemoving(null)} />
     </div>

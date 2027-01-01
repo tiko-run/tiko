@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
     from app.domain.webhooks import Delivery, StoredHook, Webhook
-    from app.domain.workspaces import Leaving
+    from app.domain.workspaces import ClosedWorkspace, Closing, Leaving
 
 
 class TaskProvider(Protocol):
@@ -349,6 +349,10 @@ class LiveBoards(Protocol):
 
     def recheck_board(self, board_id: str) -> None:
         """Access to the board changed: sockets whose role is no longer the same are closed."""
+        ...
+
+    def end_workspace(self, workspace: str) -> None:
+        """The workspace was closed: the sockets of its people and guests are closed."""
         ...
 
     def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
@@ -690,13 +694,39 @@ class UserRepo(Protocol):
 
     def create_workspace(self, user_id: str, name: str, limit: int | None) -> str | None:
         """Adds a workspace the person owns, with its Planning fields and what the tour has
-        shown them; returns its id, None when they own `limit` already."""
+        shown them; returns its id, None when they own `limit` already. Raises
+        WorkspacesClosing."""
         ...
 
     def hand_over(self, by_id: str, user_id: str, limit: int | None = None) -> None:
         """The workspace's owner makes another active member its owner and admin. Raises
         Forbidden for anyone else and in a demo workspace, NotFound, ValidationFailed, and
-        WorkspaceLimit when the other one owns `limit` already."""
+        WorkspaceLimit when the other one owns `limit` already, WorkspacesClosing."""
+        ...
+
+    def closing(self) -> Closing: ...
+
+    def close_workspace(self, by_id: str, name: str) -> None:
+        """Nobody finds the workspace from now on; its rows stay. Raises Forbidden for anyone
+        but its owner and for the default and a demo workspace, ValidationFailed for another
+        name."""
+        ...
+
+    def reopen_workspace(self, user_id: str, workspace: str, limit: int | None) -> bool:
+        """Takes a closed workspace back with all it had; False when the person owns `limit`
+        already. Raises WorkspaceGone when it is not theirs or its time is over."""
+        ...
+
+    def closed_workspaces(self, user_id: str) -> list[ClosedWorkspace]:
+        """Those the person can take back, the first to be erased first."""
+        ...
+
+    def closed_for_good(self) -> list[str]:
+        """The closed workspaces whose time is over."""
+        ...
+
+    def erase_workspace(self, workspace: str) -> bool:
+        """Erases one of them with everything in it; False when it is gone already."""
         ...
 
     def settle_owners(self) -> None:

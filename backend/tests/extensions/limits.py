@@ -27,3 +27,7 @@ class Limits:
             return Started(workspaces=self)
 
         return Found(name, Extension(contract=1, start=start), "1.0")
+
+
+# As an installed package offers it.
+extension = Limits().found().extension

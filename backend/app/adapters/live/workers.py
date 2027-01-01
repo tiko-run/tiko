@@ -53,6 +53,7 @@ _TOLD = (
     "recheck_person",
     "recheck_board",
     "end_public",
+    "end_workspace",
     "planning_changed",
     "votes_changed",
 )
@@ -207,6 +208,10 @@ class Workers:
             self._rooms.votes_changed(board_id)
         else:
             self._tell_owner("votes_changed", board_id)
+
+    def end_workspace(self, workspace: str) -> None:
+        self._rooms.end_workspace(workspace)
+        self.tell("end_workspace", workspace)
 
     def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
         if board_id is None:

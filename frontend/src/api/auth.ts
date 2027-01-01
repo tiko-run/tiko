@@ -25,12 +25,17 @@ export const meSchema = z.object({
   workspaces: z.array(placeSchema).optional(),
   // Sent only by a server that lets people create workspaces.
   can_create_workspace: z.boolean().optional(),
+  // Deleted ones the person can still restore, the first to go first.
+  closed_workspaces: z
+    .array(z.object({ id: z.string(), name: z.string(), erased_at: z.string() }))
+    .optional(),
   // Set for a demo visitor: when their boards are deleted unless they come back.
   demo_expires_at: z.string().nullish(),
   // The first admin, until they replace the password from the log or a file.
   must_change_password: z.boolean().optional(),
 })
 export type Me = z.infer<typeof meSchema>
+export type ClosedPlace = NonNullable<Me['closed_workspaces']>[number]
 
 const statusSchema = z.object({
   signed_in: z.boolean(),
@@ -90,6 +95,34 @@ export function createWorkspace(name: string) {
   return fetchJson('/api/workspaces', placeSchema, {
     method: 'POST',
     body: JSON.stringify({ name }),
+  })
+}
+
+const closingSchema = z.object({
+  // False for the workspace the server came with, which stays.
+  allowed: z.boolean(),
+  boards: z.number(),
+  trashed: z.number(),
+  // Without the owner.
+  people: z.number(),
+})
+
+/** What deleting the open workspace would take away; its owner asks. */
+export function readClosing() {
+  return fetchJson('/api/workspace/closing', closingSchema)
+}
+
+/** Deletes the open workspace; the name keeps a slip from doing it. */
+export function closeWorkspace(name: string) {
+  return fetchJson('/api/workspace/close', z.null(), {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  })
+}
+
+export function reopenWorkspace(id: string) {
+  return fetchJson(`/api/workspaces/${encodeURIComponent(id)}/reopen`, z.null(), {
+    method: 'POST',
   })
 }
 

@@ -37,14 +37,25 @@ REFUSED = {
 }
 REMINDER = {"due_at": None, "snoozed_until": None, "done": False}
 # They change the workspace itself and have no form without it in the address.
-ONLY_NAMED = {"/api/workspace", "/api/workspace/owner", "/api/me/workspace"}
+ONLY_NAMED = {
+    "/api/workspace",
+    "/api/workspace/close",
+    "/api/workspace/closing",
+    "/api/workspace/owner",
+    "/api/me/workspace",
+}
 # Last, as nothing on the board, or in the workspace, can be asked for after them.
-LAST = [("DELETE", "/api/boards/{board_id}"), ("DELETE", "/api/me/workspace")]
+LAST = [
+    ("DELETE", "/api/boards/{board_id}"),
+    ("POST", "/api/workspace/close"),
+    ("DELETE", "/api/me/workspace"),
+]
 
 
 def valid(other: dict) -> dict:
     """A body for each route that takes one, naming the other workspace's rows where it can."""
     return bodies(other) | {
+        ("POST", "/api/workspace/close"): {"name": "Renamed"},
         ("PATCH", "/api/me/day"): {"widgets": {"tasks": {"hidden": []}}},
         ("PUT", "/api/me/tracker"): {"token": "made-up", "source": "github"},
         ("PUT", "/api/me/caldav"): {

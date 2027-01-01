@@ -20,6 +20,7 @@ from app.domain.errors import (
     SignUpFirst,
     UsernameTaken,
     ValidationFailed,
+    WorkspaceGone,
 )
 from app.domain.ports import InviteRepo
 from app.domain.sessions import Sessions, iso, token_hash
@@ -121,8 +122,8 @@ class Invites:
                 person = self._accounts.create(
                     username or "", name or "", password, invite.role or "member"
                 )
-        except UsernameTaken:
-            # The link stays usable, so the person can pick another name.
+        except (UsernameTaken, WorkspaceGone):
+            # The link stays usable: the person can pick another name, the owner can restore it.
             self._repo.unconsume(invite.id)
             raise
         # The invite link proves who they are, so People shows them as signed in.
@@ -138,7 +139,12 @@ class Invites:
             raise SignUpFirst("Sign up to join a workspace.")
         if not self._repo.consume(invite.id, iso(now)):
             raise InviteExpired(EXPIRED)
-        if not self._accounts.join(person.id, invite.workspace, invite.role or "member"):
+        try:
+            joined = self._accounts.join(person.id, invite.workspace, invite.role or "member")
+        except WorkspaceGone:
+            self._repo.unconsume(invite.id)
+            raise
+        if not joined:
             # The link stays usable for the person it was made for.
             self._repo.unconsume(invite.id)
             raise InWorkspace(IN_WORKSPACE)

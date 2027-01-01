@@ -160,6 +160,14 @@ class WorkspaceLimit(DomainError):
         self.details = {"action": action} if action else {}
 
 
+class WorkspacesClosing(DomainError):
+    code = "workspaces_closing"
+
+
+class WorkspaceGone(NotFound):
+    code = "workspace_not_found"
+
+
 class SignUpFirst(DomainError):
     code = "sign_up_first"
 

@@ -64,6 +64,7 @@
   "POST /api/update": "server",
   "GET /api/version": "server",
   "POST /api/workspaces": "server",
+  "POST /api/workspaces/{workspace_id}/reopen": "server",
   "POST /api/version/check": "server",
   "GET /api/boards": "workspace",
   "POST /api/boards": "workspace",
@@ -145,6 +146,8 @@
   "POST /api/webhooks/{hook_id}/secret": "workspace",
   "PATCH /api/workspace": "workspace",
   "PUT /api/workspace/owner": "workspace",
+  "POST /api/workspace/close": "workspace",
+  "GET /api/workspace/closing": "workspace",
   "GET /api/me/workspace": "workspace",
   "DELETE /api/me/workspace": "workspace"
 }

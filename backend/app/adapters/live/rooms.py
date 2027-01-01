@@ -826,6 +826,10 @@ class LiveRooms:
             lambda _, c: c.kick(ACCESS_CHANGED),
         )
 
+    def end_workspace(self, workspace: str) -> None:
+        self._each(lambda room, _: room.workspace == workspace, lambda _, c: c.kick(ACCESS_CHANGED))
+        self.end_public(workspace=workspace)
+
     def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
         loop = self._loop
         if loop is None or not loop.is_running():

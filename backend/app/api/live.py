@@ -78,14 +78,19 @@ async def live_board(websocket: WebSocket, board_id: str) -> None:
         await close(websocket, connection)
         return
     room = connection.room
+
+    def ended() -> int | None:
+        if state.sessions.resolve(session, time.time()) is None:
+            return SESSION_ENDED
+        return None if state.workspaces.is_open(room.workspace) else ACCESS_CHANGED
+
     try:
         await serve(
             websocket,
             board_id,
             connection,
             lambda data: room.receive(connection, data),
-            lambda: state.sessions.resolve(session, time.time()) is not None,
-            SESSION_ENDED,
+            ended,
         )
     finally:
         # Nothing awaited here: a cancelled handler must still leave the room.
@@ -97,11 +102,10 @@ async def serve(
     board_id: str,
     listener: Listener,
     receive: Callable[[bytes], None],
-    allowed: Callable[[], bool],
-    ended: int,
+    ended: Callable[[], int | None],
 ) -> None:
-    """Carries an accepted socket until either side leaves. `allowed` is asked now and every minute;
-    when it says no, the socket is closed with `ended`."""
+    """Carries an accepted socket until either side leaves. `ended` is asked now and every minute;
+    the socket is closed with the code it gives."""
 
     async def read() -> None:
         while True:
@@ -133,9 +137,16 @@ async def serve(
 
     async def watch() -> None:
         # First at once: the session may have ended while this socket was on the way in.
-        while await anyio.to_thread.run_sync(allowed):
-            await asyncio.sleep(SESSION_CHECK_S)
-        listener.kick(ended)
+        code = None
+        while code is None:
+            try:
+                code = await anyio.to_thread.run_sync(ended)
+            except Exception:
+                # The database did not answer: asked again in a minute, never given up.
+                log.warning("live board %s: a socket's access was not checked", board_id)
+            if code is None:
+                await asyncio.sleep(SESSION_CHECK_S)
+        listener.kick(code)
 
     tasks = reader, writer, _ = [asyncio.create_task(job()) for job in (read, write, watch)]
     for task in tasks:

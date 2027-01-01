@@ -439,6 +439,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           <WorkspaceMenu
             places={places}
             open={openPlace}
+            closed={me?.closed_workspaces}
             onCreate={canCreate ? () => setCreating(true) : undefined}
           />
         ) : (
