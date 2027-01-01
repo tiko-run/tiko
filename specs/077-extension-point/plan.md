@@ -23,7 +23,7 @@
 
 ## Restore
 
-The guide's step 3 becomes a command that drops `public` and every schema whose name starts with `ext_`. It does the same as today on a server without extensions. `updater.py` drops them in the same transaction as `public` when it puts the saved database back.
+The guide's step 3 makes the database anew instead of emptying `public`, which leaves no schema behind and says nothing about extensions. `updater.py` has to stay in one transaction, so it drops every schema whose name starts with `ext_` in the same transaction as `public` when it puts the saved database back.
 
 ## Tests
 
@@ -50,6 +50,6 @@ Nothing a person does with a board changes, so API v1 and MCP stay as they are. 
 ## Risks
 
 - **The contract is a promise.** It is kept small, has a number, and stays out of the guide until something real uses it.
-- **A dump with an extension's tables** restores only where the role exists. On a new machine the image with the extension has to start once before the restore; the guide says so.
+- **A dump with an extension's tables** restores only where the role exists. On a new machine the image with the extension has to start once before the restore; the contract says so.
 - **Going back** to the version before leaves the role and the schemas, which it ignores.
-- **Two more connections per process** with an extension loaded: the guide's sum for `max_connections` has to count them.
+- **Two more connections per process** with an extension loaded; the contract says so, as the guide does not describe extensions.

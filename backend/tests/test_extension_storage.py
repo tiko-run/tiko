@@ -1,5 +1,6 @@
 """Spec 077: the role extensions work as (SC-002), who may make it, and their migrations."""
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,7 +12,7 @@ from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.adapters.storage import postgres as pg
-from tests.conftest import run
+from tests.conftest import PG_SERVER, run
 from tests.extensions.notes import extension as notes
 
 CHANGES = (
@@ -206,3 +207,17 @@ def test_file_names_are_checked_before_the_schema_is_made(db, folder, files, why
     with pytest.raises(RuntimeError, match=why):
         db.migrate_extension("lines", folder(**files))
     assert tables(db, "ext_lines") == set()
+
+
+def test_a_failed_update_takes_the_schemas_of_extensions_away_before_the_dump(db):
+    """What updater.py runs before it loads the dump; a schema left behind would stop it."""
+    source = (Path(__file__).parents[2] / "updater/updater.py").read_text()
+    empty = re.search(r'EMPTY_DATABASE = """(.+?)"""', source, re.DOTALL)[1]
+    db.migrate_extension("notes", notes.migrations)
+    with psycopg.connect(PG_SERVER, dbname=db._url.rsplit("/", 1)[1]) as conn:
+        # Here the owner is made by the test; the updater names the one of compose.
+        conn.execute(empty.replace("AUTHORIZATION tiko_owner", ""))
+        left = conn.execute(
+            "SELECT nspname FROM pg_namespace WHERE nspname = 'public' OR nspname LIKE 'ext%'"
+        ).fetchall()
+        assert left == [("public",)]

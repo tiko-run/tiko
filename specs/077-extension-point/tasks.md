@@ -6,7 +6,7 @@
 - [x] T004 Finding before the database is opened, the pool, the host, `/api/ext/`, `Refused`; no extension and US2 in tests
 - [x] T005 Every refused start, with its log line (SC-003)
 - [x] T006 Jobs in one process; errors in a job and in a route
-- [ ] T007 Error reports without extensions' code
-- [ ] T008 The walks with `notes` (SC-001); `make check`, `make smoke`
-- [ ] T009 `updater.py`: the way back with an extension's schema, with a test; the guide: the third role, connections, the restore command
+- [x] T007 Error reports without extensions' code
+- [x] T008 The walks with `notes` (SC-001); `make check`, `make smoke`
+- [x] T009 `updater.py`: the way back with an extension's schema, with a test; the guide: the restore command; the contract: connections, a dump on a new machine
 - [ ] T010 By hand: an image `FROM` tiko's with `notes` (SC-004), an upgrade of a made-up server, a dump and its restore, a failed "Update now" and its way back

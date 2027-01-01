@@ -82,6 +82,9 @@ In a transaction:
 - The role cannot run `CREATE EXTENSION`.
 - All extensions of a server share the role. The schemas keep them from getting in each other's way by accident.
 
+- A dump of the database holds these tables. On a new machine the image with the extension has to start once before the dump is loaded, so that the role is there.
+- With an extension a server process keeps up to 8 connections to Postgres instead of 6; count them in `max_connections`.
+
 ## Jobs
 
 `Job(name=…, every_s=…, run=…)` runs `run()`, a plain `def`, in a thread of the first server process, soon after the start and then `every_s` seconds after the last run ended. An error is logged and the next run comes as usual. A restart can interrupt a run, and two servers can overlap during an update, so a job must be safe to run again.

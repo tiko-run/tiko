@@ -375,6 +375,22 @@ def backup_database(docker: Docker, db: str, install: Path, version: str) -> str
     return name
 
 
+# Every schema of tiko: its own and those of extensions, which a dump brings back too.
+EMPTY_DATABASE = """
+DO $$
+DECLARE
+    extension name;
+BEGIN
+    FOR extension IN SELECT nspname FROM pg_namespace WHERE starts_with(nspname, 'ext_') LOOP
+        EXECUTE format('DROP SCHEMA %I CASCADE', extension);
+    END LOOP;
+END
+$$;
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public AUTHORIZATION tiko_owner;
+"""
+
+
 def restore_database(docker: Docker, db: str, backup: str | None, install: Path) -> None:
     if not backup:
         return
@@ -396,7 +412,7 @@ def restore_database(docker: Docker, db: str, backup: str | None, install: Path)
             "ON_ERROR_STOP=1",
             "--single-transaction",
             "-c",
-            "DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION tiko_owner;",
+            EMPTY_DATABASE,
             "-f",
             script,
         ],
