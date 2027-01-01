@@ -18,7 +18,6 @@ def login(user: str, password: str) -> Login:
 
 class CalDavBench(Bench):
     id = source = "caldav"
-    # Requests go to the checked IP address; the name is in the Host header.
     hosts = {HOST}
     reads = [("PROPFIND", r"/.*"), ("REPORT", r"/remote\.php/dav/calendars/.*")]
     ann_login, bob_login = login("ann", P_ANN), login("bob", P_BOB)

@@ -164,7 +164,7 @@ class CalDavHttp:
                 response = self._client.send(request, stream=True)
                 if response.is_redirect and (location := response.headers.get("location")):
                     response.close()
-                    url = urljoin(url, location)
+                    url = _join(url, location)
                     continue
                 read = read_whole(response)
             except AddressRefused as exc:
@@ -227,12 +227,19 @@ def _multistatus(response: httpx.Response, base: str) -> list[_Resource]:
                     props[child.tag] = child
         if not item.findall(f"{{{DAV}}}propstat"):
             status = 200 if _ok(item.findtext(f"{{{DAV}}}status")) else 404
-        absolute = urljoin(base, href)
+        absolute = _join(base, href)
         # A task or list lives on the server that answered; a link elsewhere is not followed.
         if _origin(absolute) != _origin(base):
             continue
         found.append(_Resource(href=absolute, status=status, props=props))
     return found
+
+
+def _join(base: str, href: str) -> str:
+    try:
+        return urljoin(base, href)
+    except ValueError as exc:
+        raise TrackerUnavailable("The CalDAV server sent an address tiko cannot read.") from exc
 
 
 def _origin(url: str) -> tuple[str, str, int | None]:
@@ -251,7 +258,7 @@ def _ok(status_line: str | None) -> bool:
 def _href_of(props: dict[str, ET.Element], tag: str, base: str) -> str | None:
     element = props.get(tag)
     href = element.findtext(f"{{{DAV}}}href") if element is not None else None
-    return urljoin(base, href.strip()) if href and href.strip() else None
+    return _join(base, href.strip()) if href and href.strip() else None
 
 
 _PRINCIPAL = f"""<?xml version="1.0" encoding="utf-8"?>
@@ -499,8 +506,8 @@ class CalDavReader:
         starts = [address]
         if parts.path in ("", "/"):
             starts = [
-                urljoin(address, "/.well-known/caldav"),
-                urljoin(address, "/remote.php/dav/"),
+                _join(address, "/.well-known/caldav"),
+                _join(address, "/remote.php/dav/"),
                 address,
             ]
         principal = None

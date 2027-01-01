@@ -2,6 +2,8 @@
 
 import ipaddress
 import socket
+import ssl
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
@@ -11,8 +13,8 @@ import httpx
 
 # A server answer bigger than this is refused rather than read into memory.
 MAX_BODY = 20 * 1024 * 1024
-# The client's timeout is per read, so a server sending a byte at a time never meets it.
-MAX_BODY_S = 60
+# The client's timeout is per read, so a slow server would never meet it.
+MAX_ANSWER_S = 60
 
 Resolver = Callable[[str, int], list[str]]
 
@@ -44,8 +46,7 @@ def is_public(address: str) -> bool:
 
 
 def public_addresses(host: str, port: int, resolver: Resolver) -> list[str]:
-    """The host's addresses, all public. A private host and an unknown one get the same answer,
-    so nobody learns the names inside the network from it."""
+    """The host's addresses, all public. A private host and an unknown one get one answer."""
     try:
         found = resolver(host, port)
         allowed = bool(found) and all(is_public(address) for address in found)
@@ -53,23 +54,64 @@ def public_addresses(host: str, port: int, resolver: Resolver) -> list[str]:
         allowed = False
     if not allowed:
         raise AddressRefused(
-            f"tiko connects only to servers on the internet, and {host} was not found there"
+            f"tiko connects only to servers on the internet, and {host} was not found there."
         )
     return found
 
 
 def require_https(scheme: str) -> None:
     if scheme != "https":
-        raise AddressRefused("a server on the internet needs https://")
+        raise AddressRefused("A server on the internet needs https://.")
+
+
+class _Deadline(threading.local):
+    """When the answer to the request this thread is making must be over."""
+
+    until = float("inf")
+
+
+class _TimedStream(httpcore.NetworkStream):
+    """A connection whose reads, headers included, end with the request's deadline."""
+
+    def __init__(self, inner: httpcore.NetworkStream, deadline: _Deadline) -> None:
+        self._inner = inner
+        self._deadline = deadline
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        left = self._deadline.until - time.monotonic()
+        if left <= 0:
+            raise httpcore.ReadTimeout("the answer took too long")
+        return self._inner.read(max_bytes, left if timeout is None else min(timeout, left))
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self._inner.write(buffer, timeout)
+
+    def close(self) -> None:
+        self._inner.close()
+
+    def start_tls(
+        self,
+        ssl_context: ssl.SSLContext,
+        server_hostname: str | None = None,
+        timeout: float | None = None,
+    ) -> httpcore.NetworkStream:
+        secure = self._inner.start_tls(ssl_context, server_hostname, timeout)
+        return _TimedStream(secure, self._deadline)
+
+    def get_extra_info(self, info: str) -> Any:
+        return self._inner.get_extra_info(info)
 
 
 class PublicOnly(httpcore.NetworkBackend):
     """Connects to the very addresses it checked, so a name cannot turn into another address
     between the check and the connection."""
 
-    def __init__(self, resolver: Resolver, inner: httpcore.NetworkBackend) -> None:
+    def __init__(
+        self, resolver: Resolver, inner: httpcore.NetworkBackend, deadline: _Deadline
+    ) -> None:
         self._resolver = resolver
         self._inner = inner
+        self._deadline = deadline
 
     def connect_tcp(
         self,
@@ -85,9 +127,10 @@ class PublicOnly(httpcore.NetworkBackend):
             # A silent address leaves time for the ones after it.
             share = None if until is None else max(0.1, (until - time.monotonic()) / left)
             try:
-                return self._inner.connect_tcp(
+                stream = self._inner.connect_tcp(
                     found[-left], port, share, local_address, socket_options
                 )
+                return _TimedStream(stream, self._deadline)
             except (httpcore.ConnectError, httpcore.ConnectTimeout):
                 if left == 1:
                     raise
@@ -110,16 +153,19 @@ class PublicTransport(httpx.HTTPTransport):
         # silently leave the unchecked pool in use, so the start stops instead.
         if not isinstance(getattr(self, "_pool", None), httpcore.ConnectionPool):
             raise RuntimeError("this httpx version cannot be kept off private networks")
+        self._deadline = _Deadline()
         self._pool = httpcore.ConnectionPool(
             ssl_context=context,
             max_connections=100,
             max_keepalive_connections=20,
             keepalive_expiry=5.0,
-            network_backend=PublicOnly(resolver, inner or httpcore.SyncBackend()),
+            network_backend=PublicOnly(resolver, inner or httpcore.SyncBackend(), self._deadline),
         )
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         require_https(request.url.scheme)
+        # The body is read by the same thread, before it makes another request.
+        self._deadline.until = time.monotonic() + MAX_ANSWER_S
         return super().handle_request(request)
 
 
@@ -127,7 +173,7 @@ class _Timed(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, clock: Callable[[], float]) -> None:
         self._stream = stream
         self._clock = clock
-        self._until = clock() + MAX_BODY_S
+        self._until = clock() + MAX_ANSWER_S
 
     def __iter__(self) -> Iterator[bytes]:
         # Counted here and not on decoded bytes: a compressed stream can go on without any.
@@ -143,8 +189,11 @@ class _Timed(httpx.SyncByteStream):
 def read_whole(
     response: httpx.Response, clock: Callable[[], float] = time.monotonic
 ) -> httpx.Response:
-    """A streamed answer with its body read, within `MAX_BODY` unpacked bytes and `MAX_BODY_S`."""
+    """A streamed answer with its body read, within `MAX_BODY` unpacked bytes and `MAX_ANSWER_S`."""
     try:
+        if len(response.headers.get_list("content-encoding", split_commas=True)) > 1:
+            # Each layer multiplies what one chunk unpacks to, before its size is known.
+            raise httpx.DecodingError("packed more than once")
         if isinstance(response.stream, httpx.SyncByteStream):
             response.stream = _Timed(response.stream, clock)
         size = 0
@@ -159,8 +208,8 @@ def read_whole(
     # The body is already decoded, so the answer keeps no header that would decode it again.
     kept = [
         (name, value)
-        for name, value in response.headers.items()
-        if name.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+        for name, value in response.headers.raw
+        if name.lower() not in (b"content-encoding", b"content-length", b"transfer-encoding")
     ]
     return httpx.Response(
         response.status_code, headers=kept, content=b"".join(chunks), request=response.request

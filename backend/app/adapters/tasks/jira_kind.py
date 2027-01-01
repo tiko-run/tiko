@@ -19,21 +19,20 @@ def check_site(url: str, public_only: Resolver | None) -> None:
         # The parser the requests use; it is stricter than urllib's, and some names fail only
         # when the host is read.
         parsed = httpx.URL(url)
-        host = parsed.host
+        _ = parsed.host
+        host = parsed.raw_host.decode("ascii")
         port = urlparse(url).port
     except (httpx.InvalidURL, ValueError) as exc:
-        raise ValidationFailed(
-            "base_url: expected an address like https://jira.example.com"
-        ) from exc
+        raise ValidationFailed("Expected an address like https://jira.example.com.") from exc
     if parsed.userinfo:
-        raise ValidationFailed("base_url: leave the user name and password out of the address")
+        raise ValidationFailed("Leave the user name and password out of the address.")
     if public_only is None:
         return
     try:
         require_https(parsed.scheme)
         public_addresses(host, port or 443, public_only)
     except AddressRefused as exc:
-        raise TrackerAddressRefused(f"base_url: {exc}") from exc
+        raise TrackerAddressRefused(str(exc)) from exc
 
 
 def _by_host(base_url: str) -> JiraKind:

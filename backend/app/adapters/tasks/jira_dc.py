@@ -445,17 +445,22 @@ class JiraDcProvider:
             request = self._client.build_request(
                 method, f"{creds.base_url}{path}", headers=headers, **kwargs
             )
-            # One client serves everyone: a session of one person must never ride along with
-            # the next person's token.
-            request.headers.pop("cookie", None)
-            response = read_whole(self._client.send(request, stream=True))
-        except AddressRefused as exc:
-            raise JiraUnreachable(f"{exc}.") from exc
-        except AnswerTooBig as exc:
-            raise JiraUnavailable("Jira sent too much at once.") from exc
+            # Some names fail only when they are read.
+            _ = request.url.host
         except (httpx.InvalidURL, UnicodeError) as exc:
             # Saved by a version that did not check the address.
-            raise JiraUnreachable("The Jira URL is not one tiko can use.") from exc
+            raise JiraUnreachable(
+                "tiko cannot use this Jira URL or token. Check them in Settings."
+            ) from exc
+        # One client serves everyone: a session of one person must never ride along with the
+        # next person's token.
+        request.headers.pop("cookie", None)
+        try:
+            response = read_whole(self._client.send(request, stream=True))
+        except AddressRefused as exc:
+            raise JiraUnreachable(str(exc)) from exc
+        except AnswerTooBig as exc:
+            raise JiraUnavailable("Jira sent too much at once.") from exc
         except httpx.TimeoutException as exc:
             raise JiraUnreachable("Jira did not answer in time.") from exc
         except httpx.HTTPError as exc:

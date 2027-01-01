@@ -55,7 +55,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A long element you turned stays on screen while you move along it at a close zoom.
 - You see everyone who is on the board with you, cursors included, whatever alphabet their name is in. Before, a person with a letter like "ë" or "Я" in their name was missing for the others.
 - A mistyped Jira URL, such as one with two ports, is refused when you save it, instead of breaking boards later. Keep a user name and password out of the address.
-- A tracker that sends its answer endlessly no longer holds up the cards: tiko gives up after a minute or 20 MB.
+- A slow Jira or CalDAV server holds cards up for less: an answer takes at most a minute and 20 MB.
 
 ## [2026.12.3] - 2026-12-25
 

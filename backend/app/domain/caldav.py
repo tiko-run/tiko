@@ -19,7 +19,10 @@ def normalize_address(value: str) -> str:
     text = value.strip()
     if "://" not in text:
         text = f"https://{text}"
-    parts = urlsplit(text)
+    try:
+        parts = urlsplit(text)
+    except ValueError as exc:
+        raise ValidationFailed("address: expected a server address like cloud.example.com") from exc
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValidationFailed("address: expected a server address like cloud.example.com")
     if parts.username or parts.password:
