@@ -94,6 +94,12 @@ class LinearRejected(TrackerUnavailable):
     code = "linear_rejected"
 
 
+class TodoistRejected(TrackerUnavailable):
+    """Todoist did not accept the person's token; cards keep what they last showed."""
+
+    code = "todoist_rejected"
+
+
 class CalDavAddressRefused(ValidationFailed):
     code = "caldav_address_refused"
 
@@ -138,12 +144,25 @@ class LastAdmin(DomainError):
     code = "last_admin"
 
 
+class OwnerMustStay(DomainError):
+    code = "owner_must_stay"
+
+
 class InWorkspace(DomainError):
     code = "in_workspace"
 
 
+class SignUpFirst(DomainError):
+    code = "sign_up_first"
+
+
 class InviteExpired(DomainError):
     code = "invite_expired"
+
+    def __init__(self, message: str, workspace: str | None = None) -> None:
+        super().__init__(message)
+        # Said only to someone who is in the workspace it led to.
+        self.details = {"workspace": workspace} if workspace else {}
 
 
 class OwnerRequired(DomainError):

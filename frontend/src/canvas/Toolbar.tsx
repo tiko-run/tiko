@@ -24,7 +24,7 @@ import { MoreTools } from '@/canvas/MoreTools'
 import { StickerPicker } from '@/canvas/StickerPicker'
 import type { StickerChoice } from '@/canvas/stickers'
 import { SHAPES, shapePath, type ShapeKind } from '@/canvas/shapes'
-import { QUERY_SOURCES } from '@/sources/registry'
+import { hasOwnLanguage, QUERY_SOURCES } from '@/sources/registry'
 import {
   errorMessage,
   hasRange,
@@ -96,6 +96,9 @@ function matchCount(total: number | null, estimated: boolean, more: boolean) {
 }
 
 function isQuery(input: string, source?: string) {
+  if (hasOwnLanguage(source)) {
+    return input.trim() !== '' && !splitRefs(input).every((ref) => /^https?:\/\//i.test(ref))
+  }
   return isJql(input) || (source === 'linear' && LINEAR_VIEW.test(input.trim()))
 }
 
@@ -145,7 +148,7 @@ export function AddCardForm({
     },
   })
   const jql = isQuery(input, source)
-  const count = useJqlCount(input, jql && !resolve.isPending, source)
+  const count = useJqlCount(input, jql && !resolve.isPending && !hasOwnLanguage(source), source)
   const keys = jql ? 0 : splitRefs(input).length
   const tooMany = keys > MAX_REFS
 
@@ -173,7 +176,7 @@ export function AddCardForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
       <label htmlFor="card-ref" className="sr-only">
-        Issue keys, links or JQL
+        {hasOwnLanguage(source) ? 'Task links or a filter' : 'Issue keys, links or JQL'}
       </label>
       <JqlInput
         id="card-ref"
@@ -205,7 +208,7 @@ export function AddCardForm({
               `${keys} ${keys === 1 ? 'card' : 'cards'} from the range.`
             ) : (
               <>
-                Keys, links or a query.{' '}
+                {hasOwnLanguage(source) ? 'Links or a filter.' : 'Keys, links or a query.'}{' '}
                 <a
                   href={WHAT_YOU_CAN_ADD}
                   target="_blank"
@@ -222,7 +225,7 @@ export function AddCardForm({
             matchCount(count.data.total, count.data.estimated, count.data.more) ||
             `Query, up to ${MAX_REFS} tasks.`
           ) : (
-            `${source ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
+            `${hasOwnLanguage(source) ? 'Filter' : source ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
           )}
         </p>
       )}

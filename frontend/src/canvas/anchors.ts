@@ -27,14 +27,27 @@ export function orphanAnchors(nodes: AppNode[], edges: AppEdge[]): AppNode[] {
   return nodes.filter((n) => n.type === 'anchor' && !used.has(n.id))
 }
 
+// What is drawn keeps its identity between renders.
+const raisedNodes = new WeakMap<AppNode, AppNode>()
+const raisedArrows = new WeakMap<AppEdge, AppEdge>()
+
+function raised<T extends AppNode | AppEdge>(known: WeakMap<T, T>, item: T, zIndex: number): T {
+  let next = known.get(item)
+  if (!next) {
+    next = { ...item, zIndex }
+    known.set(item, next).set(next, next)
+  }
+  return next
+}
+
 /** Free ends and their arrows draw on top: one dropped on an element must stay visible. */
 export function raiseAnchors(nodes: AppNode[], edges: AppEdge[]) {
   const anchors = new Set(nodes.filter((n) => n.type === 'anchor').map((n) => n.id))
   if (anchors.size === 0) return { nodes, edges }
   return {
-    nodes: nodes.map((n) => (anchors.has(n.id) ? { ...n, zIndex: ANCHOR_Z } : n)),
+    nodes: nodes.map((n) => (anchors.has(n.id) ? raised(raisedNodes, n, ANCHOR_Z) : n)),
     edges: edges.map((e) =>
-      anchors.has(e.source) || anchors.has(e.target) ? { ...e, zIndex: ANCHOR_Z - 1 } : e,
+      anchors.has(e.source) || anchors.has(e.target) ? raised(raisedArrows, e, ANCHOR_Z - 1) : e,
     ),
   }
 }

@@ -14,7 +14,13 @@ import {
   type Connection,
   type NodeChange,
   type NodeDimensionChange,
+  type EdgeMouseHandler,
   type OnConnectEnd,
+  type OnConnectStart,
+  type OnMoveEnd,
+  type OnNodeDrag,
+  type OnNodesChange,
+  type OnEdgesChange,
   type XYPosition,
   type OnBeforeDelete,
   useStoreApi,
@@ -23,7 +29,17 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Code } from 'lucide-react'
 import { LiveViewContext, useCreateLiveView } from '@/canvas/live-view'
+import { createBox } from '@/canvas/paint/box'
+import { createCarry } from '@/canvas/paint/carry'
+import { PAINTED } from '@/canvas/paint/enabled'
+import { paintedView, useStage } from '@/canvas/paint/PaintedNode'
+import { useImageLook, useImageTalks } from '@/canvas/paint/image-look'
+import { useCodeLook } from '@/canvas/code/shown'
+import { useInRound } from '@/voting/useVoting'
+import { StageContext } from '@/canvas/paint/stage'
+import { useTask } from '@/canvas/tasks-context'
 import { viewportStarted } from '@/canvas/viewport-start'
+import { sameList, useSteady } from '@/canvas/useSteady'
 import { useCommands } from '@/search/commands'
 import {
   useCallback,
@@ -70,6 +86,7 @@ import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
 import { selectionActions } from '@/canvas/actions'
 import { DetailContext, FAR_ZOOM, useBoardDetail } from '@/canvas/detail'
 import {
+  asGone,
   asHidden,
   hiddenIds,
   hiddenWithEdges,
@@ -127,6 +144,7 @@ import { ZoomBar } from '@/canvas/ZoomBar'
 import { Opening } from '@/board/Opening'
 import { RefreshIndicator } from '@/board/RefreshIndicator'
 import { lastFetched, lastSynced, newest } from '@/board/refresh-timing'
+import { useCardsForMyDay } from '@/day/on-board'
 import { useRefresh, type Guest } from '@/board/useRefresh'
 import { useDrawRect, type ScreenRect } from '@/canvas/useDrawRect'
 import { useGuides } from '@/canvas/useGuides'
@@ -167,7 +185,7 @@ import { ShapeNode } from '@/canvas/nodes/ShapeNode'
 import { ShapeGhost } from '@/canvas/ShapeGhost'
 import { Minimap, readMinimapShown, saveMinimapShown } from '@/canvas/Minimap'
 import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
-import { CLIPBOARD_MARKER, classifyPaste, isEditable, readPasteAs } from '@/canvas/paste'
+import { CLIPBOARD_MARKER, classifyPaste, isTaken, readPasteAs } from '@/canvas/paste'
 import { MAX_REFS, resolveAll } from '@/canvas/refs'
 import { ActiveTextBar } from '@/canvas/TextBar'
 import { loadRichEditor, useEditedId, useTextEditing } from '@/canvas/text-editing'
@@ -185,6 +203,7 @@ import {
   reacts,
   ReactionsContext,
   reactors,
+  reactionsOf,
   toggled,
   type ReactionId,
   type ReactionsHost,
@@ -237,14 +256,50 @@ import { topOverlay } from '@/lib/overlays'
 const edgeTypes = { default: TurnedEdge }
 
 const nodeTypes = {
-  task_card: withLockedView(withPresence(farView(TaskCardNode, FarCard))),
-  frame: withLockedView(withPresence(farView(FrameNode, FarFrame))),
-  sticky: withLockedView(withPresence(farView(StickyNode, FarSticky))),
-  shape: withLockedView(withPresence(farView(ShapeNode, FarShape))),
-  text: withLockedView(withPresence(farView(TextNode, FarText))),
-  code: withLockedView(withPresence(farView(CodeNode, FarCode))),
+  task_card: withLockedView(
+    withPresence(
+      paintedView(farView(TaskCardNode, FarCard), TaskCardNode, FarCard, {
+        useLook: ({ data }) => useTask(data),
+        // The light card has words only for a task that was read.
+        inFull: ({ data }, task) => task?.state !== 'ok' || reactionsOf(data).length > 0,
+        useHtml: ({ id }) => useInRound(id),
+      }),
+    ),
+  ),
+  frame: withLockedView(
+    withPresence(paintedView(farView(FrameNode, FarFrame), FrameNode, FrameNode, { floor: true })),
+  ),
+  sticky: withLockedView(
+    withPresence(
+      paintedView(farView(StickyNode, FarSticky), StickyNode, FarSticky, {
+        inFull: ({ data }) => reactionsOf(data).length > 0,
+        // A pile has shadows between its notes.
+        useHtml: ({ id, data }) => useInRound(id) || Boolean(data.stack),
+      }),
+    ),
+  ),
+  shape: withLockedView(
+    withPresence(paintedView(farView(ShapeNode, FarShape), ShapeNode, FarShape)),
+  ),
+  text: withLockedView(withPresence(paintedView(farView(TextNode, FarText), TextNode, FarText))),
+  code: withLockedView(
+    withPresence(
+      paintedView(farView(CodeNode, FarCode), CodeNode, CodeNode, {
+        useLook: ({ id, data }) => useCodeLook(id, data.language),
+      }),
+    ),
+  ),
   // Far out a picture is still itself: its smallest copy is as cheap as a block.
-  image: withLockedView(withPresence(farView(ImageNode, FarImage, { anyZoom: true }))),
+  image: withLockedView(
+    withPresence(
+      paintedView(farView(ImageNode, FarImage, { anyZoom: true }), ImageNode, FarImage, {
+        useLook: useImageLook,
+        // Far away it is only a tone: a board of pictures does not load them all.
+        inFull: (_, { near }) => near,
+        useHtml: ({ id, data }) => useImageTalks(id, data),
+      }),
+    ),
+  ),
   module: withLockedView(withPresence(farView(ModuleNode, FarModule))),
   anchor: AnchorNode,
   timer: withPresence(TimerNode),
@@ -266,6 +321,9 @@ const drawn = ({ width, height }: { width: number; height: number }) =>
 const MIN_FRAME = { width: 160, height: 120 }
 // An arrow released closer than this to where it started was a click on the handle, not a drag.
 const MIN_ARROW = 16
+
+// Half the width of the invisible line xyflow puts along an arrow for the pointer.
+const ARROW_REACH = 10
 
 // A link named after an element takes this much of its first line.
 const LINK_NAME = 60
@@ -420,6 +478,14 @@ export function BoardCanvas({
     [board.tasks, board.default_source, added, refresh.data],
   )
   useArrivedTasks(nodes, tasks, refresh.refetch)
+  useCardsForMyDay(
+    (ref) =>
+      nodes.find(
+        (n) =>
+          n.type === 'task_card' &&
+          taskRef({ ...n.data, source: n.data.source || board.default_source }) === ref,
+      )?.id,
+  )
   const shownRefs = boardRefs(nodes)
   const boardTasks = useMemo(() => tasksOf(shownRefs, tasks), [shownRefs, tasks])
   const mixed = hasMixedSources(nodes, board.default_source)
@@ -493,11 +559,21 @@ export function BoardCanvas({
   // Other people's moves in progress; arrows and everything else placed from a node follow.
   const boardView = useCreateLiveView()
   const { detail, far } = useBoardDetail(boardView)
+  const stage = useStage(boardView)
   const [dragFrom, setDragFrom] = useState<Map<string, XYPosition> | null>(null)
   // The drop may come before React has drawn the start, so it reads this instead.
   const dragFromNow = useRef<Map<string, XYPosition> | null>(null)
   // Set only while a drag that started with Alt runs; a missed drag end leaves no stand-ins.
   const copying = dragFrom !== null && nodes.some((n) => n.dragging)
+  // A stand-in is an empty box over its picture, and xyflow, once it has measured one, finds nothing
+  // there to tie an arrow to. Given anew after that, it has its handles again.
+  useEffect(() => {
+    if (!PAINTED || !copying) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setDragFrom((from) => from && new Map(from)))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [copying])
   const moving = useRemoteMotion(nodes, drags, live.glide, originOf, useBoardTravel())
   // A style tried on the selection from the bar: drawn here only, never saved or sent.
   const [preview, setPreview] = useState<Style | null>(null)
@@ -519,12 +595,15 @@ export function BoardCanvas({
         current.map((e) => (e.selected && gone.edges.has(e.id) ? { ...e, selected: false } : e)),
       )
   }, [nodes, edges, gone, setNodes, setEdges])
+  // xyflow goes over the whole board for a new list, and most steps of a drag change no arrow.
+  const [keepArrows] = useState(sameList<AppEdge>)
   const shown = useMemo(() => {
     const painted =
       preview === null
         ? moving
         : moving.map((n) => (n.selected && !lockOf(n) ? withStyle(n, preview) : n))
     const standing = copying ? withStandIns(painted, dragFrom) : painted
+    const arrows = copying ? edgesToStandIns(labels.shown, standing) : labels.shown
     const raised = raiseAnchors(
       standing.map((n) =>
         asHidden(
@@ -532,10 +611,9 @@ export function BoardCanvas({
           gone.nodes.has(sourceId(n.id)),
         ),
       ),
-      (copying ? edgesToStandIns(labels.shown, standing) : labels.shown).map((e) =>
-        gone.edges.has(e.id) ? { ...e, hidden: true } : e,
-      ),
+      gone.edges.size ? arrows.map((e) => (gone.edges.has(e.id) ? asGone(e) : e)) : arrows,
     )
+    raised.edges = keepArrows(raised.edges)
     if (!flashId && !hits && !locked) return raised
     const inVote = new Set(votingRound?.elements)
     return {
@@ -568,6 +646,7 @@ export function BoardCanvas({
     fixed,
     votingRound,
     gone,
+    keepArrows,
   ])
 
   // What the others see of this person: what is selected, and nodes on their way while dragged.
@@ -579,22 +658,78 @@ export function BoardCanvas({
   useEffect(() => {
     presence.selected(selectedKey ? selectedKey.split(' ') : [])
   }, [presence, selectedKey])
-  useEffect(() => {
-    const dragged = nodes.filter((n) => n.dragging)
-    if (dragged.length === 0 || dragged.length > MAX_LIVE_DRAG) {
-      presence.drag(null)
-      return
-    }
-    presence.drag(
-      Object.fromEntries(
-        dragged.map((n) => [
-          n.id,
-          flow.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position,
-        ]),
-      ),
-    )
-  }, [presence, nodes, flow])
-  const guides = useGuides(onNodesChange)
+  const store = useStoreApi<AppNode, AppEdge>()
+  const tellDrag = useCallback(
+    (all: AppNode[]) => {
+      const dragged = all.filter((n) => n.dragging)
+      if (dragged.length === 0 || dragged.length > MAX_LIVE_DRAG) return presence.drag(null)
+      presence.drag(
+        Object.fromEntries(
+          dragged.map((n) => {
+            const at = store.getState().nodeLookup.get(n.id)?.internals.positionAbsolute
+            const { x, y } = at ?? n.position
+            const by = stage?.shiftOf(n.id)
+            return [n.id, { x: x + (by?.x ?? 0), y: y + (by?.y ?? 0) }]
+          }),
+        ),
+      )
+    },
+    [presence, store, stage],
+  )
+  useEffect(() => tellDrag(nodes), [tellDrag, nodes])
+  useEffect(() => stage?.onCarry(() => tellDrag(store.getState().nodes)), [stage, tellDrag, store])
+  const [carry] = useState(
+    () =>
+      stage &&
+      createCarry({
+        nodeOf: (id) => store.getState().nodeLookup.get(id)?.internals.userNode,
+        show: stage.carry,
+      }),
+  )
+  // The canvas went in the middle of a drag: React takes it on from where the hand is.
+  useEffect(() => stage?.whenReady(() => void (stage.ready() || carry?.settle())), [stage, carry])
+  const [box] = useState(
+    () => stage && createBox(() => store.getState().userSelectionRect !== null),
+  )
+  const onNodesChangePainted = useCallback<OnNodesChange<AppNode>>(
+    (changes) => {
+      // Until the canvas is there nothing would move what is in hand.
+      if (!stage?.ready() || !carry || !box) return onNodesChange(changes)
+      box.nodes(changes, {
+        marksOf: (id) => {
+          const node = store.getState().nodeLookup.get(id)
+          return node ? [node, node.internals.userNode] : []
+        },
+        mark: stage.box,
+        pass: (rest) => carry.change(rest, onNodesChange),
+      })
+    },
+    [stage, carry, box, store, onNodesChange],
+  )
+  const onEdgesChangePainted = useCallback<OnEdgesChange<AppEdge>>(
+    (changes) => {
+      if (!stage || !box) return onEdgesChange(changes)
+      box.edges(changes, {
+        marksOf: (id) => {
+          const edge = store.getState().edgeLookup.get(id)
+          return edge ? [edge] : []
+        },
+        mark: stage.boxArrow,
+        pass: onEdgesChange,
+      })
+    },
+    [stage, box, store, onEdgesChange],
+  )
+  useEffect(
+    () =>
+      box
+        ? store.subscribe((now, was) => {
+            if (was.userSelectionRect && !now.userSelectionRect) box.settle()
+          })
+        : undefined,
+    [box, store],
+  )
+  const guides = useGuides(onNodesChangePainted)
   const touch = useTouchSelect()
   const boxDrag = useBoxDrag(tool === 'select')
   // Held Space pans the board from any spot, as the hand does; a drag on its way goes on.
@@ -610,7 +745,6 @@ export function BoardCanvas({
   useWheelMode(surfaceEl, wheel)
   useNoLockedZoom(surfaceEl, far, tool === 'hand')
   const { nodes: touchNodes, edges: touchEdges } = touch
-  const store = useStoreApi<AppNode, AppEdge>()
   // A card drawn in full for the first time takes its real size, and each one would redraw the
   // whole board mid-pan: 25 ms on 2000 elements. Sizes wait and go in one change.
   const heldSizes = useRef(new Map<string, NodeDimensionChange>())
@@ -652,7 +786,10 @@ export function BoardCanvas({
       }),
     [detail, store, onNodesChangeShown],
   )
-  const onEdgesChangeShown = useMemo(() => touchEdges(onEdgesChange), [touchEdges, onEdgesChange])
+  const onEdgesChangeShown = useMemo(
+    () => touchEdges(onEdgesChangePainted),
+    [touchEdges, onEdgesChangePainted],
+  )
   useShortcut('undo', live.undo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
   useShortcut('redo', live.redo, { enabled: !readOnly, ignoreEventWhen: dialogOverBoard })
 
@@ -1028,7 +1165,7 @@ export function BoardCanvas({
   const cutting = useRef(false)
   useEffect(() => {
     const copy = (event: ClipboardEvent) => {
-      if (isEditable(event.target) || !window.getSelection()?.isCollapsed) return false
+      if (isTaken(event) || !window.getSelection()?.isCollapsed) return false
       const snippet = copySelection(getNodes(), getEdges(), tasks)
       if (!snippet) return false
       event.preventDefault()
@@ -1050,7 +1187,7 @@ export function BoardCanvas({
         })
       },
       paste: (event) => {
-        if (readOnly || isEditable(event.target) || !event.clipboardData) return
+        if (readOnly || isTaken(event) || !event.clipboardData) return
         if (pasteAsCode.current) {
           pasteAsCode.current = false
           event.preventDefault()
@@ -1179,7 +1316,9 @@ export function BoardCanvas({
   }
 
   // The store also holds what is only drawn, such as the stand-ins of a copying drag.
-  const boardNodes = () => withoutStandIns(getNodes()).map((n) => asHidden(n, false))
+  // Not `getNodes()`: that copies each element, and a drop would draw the whole board again.
+  const boardNodes = () =>
+    withoutStandIns(store.getState().nodes).map((n) => asHidden(carry?.placed(n) ?? n, false))
 
   // Cards dropped on a module that takes them join it; the rest may change frames.
   // The store has the final drag position; this render's nodes may not yet.
@@ -1315,10 +1454,10 @@ export function BoardCanvas({
   const pullNote = ({ id, at }: Pulled) => {
     const stack = getNodes().find((n) => n.id === id)
     if (stack?.type !== 'sticky') return
-    const { color, font, align, bold, opacity } = stack.data
+    const { color, font, align, valign, bold, opacity } = stack.data
     const { width, height } = stickySize(stack)
     const point = screenToFlowPosition(at)
-    const looks = { font, align, bold, opacity }
+    const looks = { font, align, valign, bold, opacity }
     const node: AppNode = {
       id: newId(),
       type: 'sticky',
@@ -1708,12 +1847,83 @@ export function BoardCanvas({
     [setNodes, getNodes, getEdges],
   )
 
+  const steady = useSteady<{
+    onConnectStart: OnConnectStart
+    onNodeDragStart: OnNodeDrag<AppNode>
+    onNodeDragStop: OnNodeDrag<AppNode>
+    onPaneClick: (event: ReactMouseEvent) => void
+    onPaneContextMenu: (event: ReactMouseEvent | MouseEvent) => void
+    onEdgeContextMenu: EdgeMouseHandler<AppEdge>
+    onSelectionContextMenu: () => void
+    onEdgeDoubleClick: EdgeMouseHandler<AppEdge>
+    onMoveEnd: OnMoveEnd
+  }>({
+    onConnectStart: (event) => {
+      setConnecting(true)
+      const { clientX, clientY } = 'touches' in event ? event.touches[0] : event
+      connectFrom.current = { x: clientX, y: clientY }
+    },
+    onNodeDragStart: (event, __, dragged) => {
+      // As in Miro: Alt when the drag starts makes it a copy, and it may be let go after.
+      const copy = event.altKey && !readOnly
+      const from = copy ? new Map(dragged.map((n) => [n.id, n.position])) : null
+      dragFromNow.current = from
+      setDragFrom(from)
+    },
+    onNodeDragStop: (_, __, dragged) => {
+      const ids = dragged.map((n) => n.id)
+      const from = dragFromNow.current
+      dragFromNow.current = null
+      setDragFrom(null)
+      if (from) dropCopies(ids, from)
+      else dropNodes(ids)
+    },
+    onPaneClick: (event) => {
+      // By touch nothing was hovered first.
+      const arrow =
+        tool === 'select' &&
+        stage?.arrowAt(screenToFlowPosition({ x: event.clientX, y: event.clientY }), ARROW_REACH)
+      if (arrow) selectOnly(arrow, 'edge')
+      else place(event)
+    },
+    onPaneContextMenu: (event) =>
+      !readOnly && setMenuTarget({ kind: 'pane', point: { x: event.clientX, y: event.clientY } }),
+    onEdgeContextMenu: (_, edge) => {
+      if (readOnly) return
+      if (!edge.selected) selectOnly(edge.id, 'edge')
+      setMenuTarget({ kind: 'selection' })
+    },
+    onSelectionContextMenu: () => !readOnly && setMenuTarget({ kind: 'selection' }),
+    onEdgeDoubleClick: (event, edge) => {
+      if (flow.getViewport().zoom <= FAR_ZOOM) onNodeDoubleClick(event)
+      else labels.edit(edge.id)
+    },
+    onMoveEnd: (_, viewport) => {
+      boardView.flush()
+      saveViewport(board.id, viewport)
+    },
+  })
+
   const surface = (
     <div
       ref={setSurfaceEl}
       className="absolute inset-0"
+      onPointerOver={(event) => {
+        const over = (event.target as Element).closest<HTMLElement>('.react-flow__node')
+        // What the pointer passes on the way to a popover or a grip stays in hand.
+        if (over || (event.target as Element).closest('.react-flow__pane'))
+          stage?.hover(over?.dataset.id ?? null)
+      }}
       onPointerMove={(event) => {
         pointer.current = { x: event.clientX, y: event.clientY }
+        if (stage && !event.buttons && !boardView.panning()) {
+          // An arrow on the canvas takes no pointer; the one under it gets a line that does.
+          const target = event.target as Element
+          const under = target.closest<HTMLElement>('.react-flow__node')?.dataset.id
+          const board = under || target.closest('.react-flow__pane, .react-flow__edge')
+          const at = screenToFlowPosition(pointer.current)
+          stage.hoverArrow(board ? stage.arrowAt(at, ARROW_REACH, under) : null)
+        }
         // The hand holds the board by a point: under the pointer it stays the same one.
         if (!boardView.panning()) presence.cursor(screenToFlowPosition(pointer.current))
       }}
@@ -1776,57 +1986,19 @@ export function BoardCanvas({
     >
       <LabelEditing.Provider value={labels.editingValue}>
         <ReactFlow
+          {...steady}
           nodes={shown.nodes}
           edges={shown.edges}
           onNodesChange={onNodesChangeShown}
           onEdgesChange={onEdgesChangeShown}
           onSelectionEnd={touch.onSelectionEnd}
           onConnect={onConnect}
-          onConnectStart={(event) => {
-            setConnecting(true)
-            const { clientX, clientY } = 'touches' in event ? event.touches[0] : event
-            connectFrom.current = { x: clientX, y: clientY }
-          }}
           onConnectEnd={onConnectEnd}
-          onNodeDragStart={(event, __, dragged) => {
-            // As in Miro: Alt when the drag starts makes it a copy, and it may be let go after.
-            const copy = event.altKey && !readOnly
-            const from = copy ? new Map(dragged.map((n) => [n.id, n.position])) : null
-            dragFromNow.current = from
-            setDragFrom(from)
-          }}
-          onNodeDragStop={(_, __, dragged) => {
-            const ids = dragged.map((n) => n.id)
-            const from = dragFromNow.current
-            dragFromNow.current = null
-            setDragFrom(null)
-            if (from) dropCopies(ids, from)
-            else dropNodes(ids)
-          }}
           onBeforeDelete={onBeforeDelete}
-          onPaneClick={place}
-          onPaneContextMenu={(event) =>
-            !readOnly &&
-            setMenuTarget({ kind: 'pane', point: { x: event.clientX, y: event.clientY } })
-          }
           onNodeContextMenu={onNodeContextMenu}
-          onEdgeContextMenu={(_, edge) => {
-            if (readOnly) return
-            if (!edge.selected) selectOnly(edge.id, 'edge')
-            setMenuTarget({ kind: 'selection' })
-          }}
-          onSelectionContextMenu={() => !readOnly && setMenuTarget({ kind: 'selection' })}
           onNodeClick={onNodeClick}
           onNodeDoubleClick={onNodeDoubleClick}
-          onEdgeDoubleClick={(event, edge) => {
-            if (flow.getViewport().zoom <= FAR_ZOOM) onNodeDoubleClick(event)
-            else labels.edit(edge.id)
-          }}
           onMoveStart={viewportStarted}
-          onMoveEnd={(_, viewport) => {
-            boardView.flush()
-            saveViewport(board.id, viewport)
-          }}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           defaultEdgeOptions={defaultEdgeOptions}
@@ -2001,14 +2173,13 @@ export function BoardCanvas({
                       <FarContext.Provider value={far}>
                         <DetailContext.Provider value={detail}>
                           <LiveViewContext.Provider value={boardView}>
-                            <SelectedByContext.Provider value={live.selections}>
-                              <ModuleHostContext.Provider value={moduleHost}>
-                                <ExpandModuleContext.Provider value={setExpandedId}>
-                                  <ExpandedIdContext.Provider value={folding ? null : expandedId}>
-                                    {readOnly ? (
-                                      surface
-                                    ) : (
+                            <StageContext.Provider value={stage}>
+                              <SelectedByContext.Provider value={live.selections}>
+                                <ModuleHostContext.Provider value={moduleHost}>
+                                  <ExpandModuleContext.Provider value={setExpandedId}>
+                                    <ExpandedIdContext.Provider value={folding ? null : expandedId}>
                                       <CanvasContextMenu
+                                        disabled={readOnly}
                                         target={menuTarget}
                                         onPlace={placeAt}
                                         onAddShape={(kind, point) =>
@@ -2024,70 +2195,71 @@ export function BoardCanvas({
                                       >
                                         {surface}
                                       </CanvasContextMenu>
-                                    )}
-                                    {expandedNode && (
-                                      <ModuleExpanded
-                                        node={expandedNode}
-                                        readOnly={readOnly}
-                                        onChange={(content) =>
-                                          flow.updateNodeData(expandedNode.id, { content })
-                                        }
-                                        onFold={() => setFolding(true)}
-                                        onClose={() => {
-                                          setFolding(false)
-                                          setExpandedId(null)
-                                        }}
-                                      />
-                                    )}
-                                  </ExpandedIdContext.Provider>
-                                </ExpandModuleContext.Provider>
-                              </ModuleHostContext.Provider>
-                            </SelectedByContext.Provider>
-                            {guest ? (
-                              // Timers on the board are its people's reminders: a guest sees them, nothing rings.
-                              <div ref={topOverlay} className="absolute top-4 right-4 z-10">
-                                {indicator}
-                              </div>
-                            ) : (
-                              <BoardTimers
+                                      {expandedNode && (
+                                        <ModuleExpanded
+                                          node={expandedNode}
+                                          readOnly={readOnly}
+                                          onChange={(content) =>
+                                            flow.updateNodeData(expandedNode.id, { content })
+                                          }
+                                          onFold={() => setFolding(true)}
+                                          onClose={() => {
+                                            setFolding(false)
+                                            setExpandedId(null)
+                                          }}
+                                        />
+                                      )}
+                                    </ExpandedIdContext.Provider>
+                                  </ExpandModuleContext.Provider>
+                                </ModuleHostContext.Provider>
+                              </SelectedByContext.Provider>
+                              {guest ? (
+                                // Timers on the board are its people's reminders: a guest sees them, nothing rings.
+                                <div ref={topOverlay} className="absolute top-4 right-4 z-10">
+                                  {indicator}
+                                </div>
+                              ) : (
+                                <BoardTimers
+                                  board={board.id}
+                                  nodes={nodes}
+                                  tasks={tasks}
+                                  onOpen={openTimer}
+                                  onChange={updateTimer}
+                                >
+                                  {indicator}
+                                </BoardTimers>
+                              )}
+                              <BoardSearch
+                                boardId={board.id}
                                 nodes={nodes}
+                                edges={edges}
                                 tasks={tasks}
-                                onOpen={openTimer}
-                                onChange={updateTimer}
-                              >
-                                {indicator}
-                              </BoardTimers>
-                            )}
-                            <BoardSearch
-                              boardId={board.id}
-                              nodes={nodes}
-                              edges={edges}
-                              tasks={tasks}
-                              onJump={jumpTo}
-                              onSelect={selectNodes}
-                            />
-                            {liveNotice && (
-                              <Alert
-                                variant={live.status === 'unsaved' ? 'destructive' : 'default'}
-                                className="absolute top-16 right-4 z-10 w-80"
-                              >
-                                <AlertDescription>{liveNotice}</AlertDescription>
-                              </Alert>
-                            )}
-                            {!readOnly && (
-                              <Toolbar
-                                tool={tool}
-                                onTool={setTool}
-                                onShape={(kind) => {
-                                  setShapeKind(kind)
-                                  setTool('shape')
-                                }}
-                                onAddCards={addCards}
-                                onAddModule={(kind) => addModule(kind, viewportCenter())}
-                                onImages={(files) => void addImages(files, viewportCenter())}
-                                onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                                onJump={jumpTo}
+                                onSelect={selectNodes}
                               />
-                            )}
+                              {liveNotice && (
+                                <Alert
+                                  variant={live.status === 'unsaved' ? 'destructive' : 'default'}
+                                  className="absolute top-16 right-4 z-10 w-80"
+                                >
+                                  <AlertDescription>{liveNotice}</AlertDescription>
+                                </Alert>
+                              )}
+                              {!readOnly && (
+                                <Toolbar
+                                  tool={tool}
+                                  onTool={setTool}
+                                  onShape={(kind) => {
+                                    setShapeKind(kind)
+                                    setTool('shape')
+                                  }}
+                                  onAddCards={addCards}
+                                  onAddModule={(kind) => addModule(kind, viewportCenter())}
+                                  onImages={(files) => void addImages(files, viewportCenter())}
+                                  onSticker={(choice) => void addSticker(choice, viewportCenter())}
+                                />
+                              )}
+                            </StageContext.Provider>
                           </LiveViewContext.Provider>
                         </DetailContext.Provider>
                       </FarContext.Provider>

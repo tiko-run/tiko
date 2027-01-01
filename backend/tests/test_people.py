@@ -54,7 +54,9 @@ def test_invite_link_makes_a_signed_in_member(app, admin):
     token = invite(admin)
     anonymous = TestClient(app)
     info = anonymous.get(f"/api/invites/{token}").json()
+    where = info.pop("workspace")
     assert info == {"kind": "invite", "role": "member", "username": None}
+    assert where["name"] is None
     member = join(app, token)
     me = member.get("/api/auth/status").json()["me"]
     assert (me["username"], me["name"], me["role"]) == ("ann", "Ann Lee", "member")
@@ -106,6 +108,7 @@ def test_revoked_invite_stops_working(app, admin):
     assert TestClient(app).get(f"/api/invites/{token}").status_code == 410
 
 
+@pytest.mark.usefixtures("in_default")
 def test_invites_expire_after_seven_days(store):
     mod, db = store
     users = mod.UserRepo(db)
@@ -205,10 +208,10 @@ def test_make_admin_and_back(app, admin):
     assert member.get("/api/people").status_code == 403
 
 
-def test_the_last_admin_stays(admin):
+def test_the_owner_stays_an_admin(admin):
     me = people(admin)["admin"]
     response = admin.patch(f"/api/people/{me['id']}", json={"role": "member"})
-    assert (response.status_code, response.json()["error"]["code"]) == (409, "last_admin")
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "owner_must_stay")
 
 
 def test_the_server_admin_cannot_be_disabled(app, admin):
@@ -221,6 +224,9 @@ def test_the_server_admin_cannot_be_disabled(app, admin):
 def test_disabling_keeps_an_admin_in_the_workspace(app, admin):
     join(app, invite(admin, "admin"))
     found = people(admin)
+    workspace = admin.get("/api/auth/status").json()["me"]["workspace"]["id"]
+    hand_over = {"user_id": found["ann"]["id"]}
+    assert admin.put(f"/api/w/{workspace}/workspace/owner", json=hand_over).is_success
     assert admin.patch(f"/api/people/{found['admin']['id']}", json={"role": "member"}).is_success
     response = admin.patch(f"/api/accounts/{found['ann']['id']}", json={"disabled": True})
     assert (response.status_code, response.json()["error"]["code"]) == (409, "last_admin")
@@ -234,7 +240,7 @@ def test_reset_link_sets_a_new_password(app, admin):
     token = token_of(response.json()["url"])
     assert response.json()["url"].startswith("/?reset=")
     info = TestClient(app).get(f"/api/invites/{token}").json()
-    assert info == {"kind": "reset", "role": None, "username": "ann"}
+    assert info == {"kind": "reset", "role": None, "username": "ann", "workspace": None}
     fresh = TestClient(app)
     accepted = fresh.post(f"/api/invites/{token}/accept", json={"password": "brand-new-password"})
     assert accepted.status_code == 204

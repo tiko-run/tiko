@@ -6,7 +6,7 @@ from dataclasses import fields, replace
 import pytest
 
 from app.domain.errors import InvalidJql, ValidationFailed
-from app.domain.ports import KnowsFields, KnowsPrefixes, KnowsRelations
+from app.domain.ports import KnowsFields, KnowsMine, KnowsPrefixes, KnowsRelations
 from app.domain.sources import SOURCES
 from app.domain.support import NotYet, Search, Support, Works
 from tests.test_support_sheet import ASSIGNED, OWN
@@ -80,6 +80,15 @@ def shown(*names: str) -> Callable[[Bench], bool]:
     return probe
 
 
+def mine(bench: Bench) -> bool:
+    if not bench.ask(lambda provider: isinstance(provider, KnowsMine)):
+        return False
+    answer = bench.my_tasks(bench.ann)
+    assert answer.json()["status"]["state"] == "ok"
+    assert set(keys(answer)) >= (bench.mine or {bench.rich, bench.private})
+    return True
+
+
 def related(kind: str, wanted: str) -> Callable[[Bench], bool]:
     """Tasks one level away from the rich one."""
 
@@ -130,6 +139,7 @@ PROBES: dict[str, Callable[[Bench], bool]] = {
     "search": search,
     "prefixes": prefixes,
     "assignee": shown("assignee_name"),
+    "mine": mine,
     "priority": shown("priority_name"),
     "labels": shown("labels"),
     "start": shown("start", "start_field"),
@@ -169,6 +179,7 @@ UNFED = {
         "start": "in an answer tiko does not ask for (#489)",
     },
     "linear": {"start": "Linear has no such field"},
+    "todoist": {"assignee": "a task names its assignee by id only (#500)"},
 }
 
 

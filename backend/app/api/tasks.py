@@ -10,13 +10,13 @@ from app.domain.ports import SnapshotRepo, TaskProvider
 from app.domain.related_tasks import find_related
 from app.domain.relations import MAX_CALL, TaskGroups
 from app.domain.sources import resolve_task
-from app.domain.tasks import MAX_SEARCH, SOURCE_PATTERN, Task, search_tasks
+from app.domain.tasks import MAX_REF, MAX_SEARCH, SOURCE_PATTERN, Task, search_tasks
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
 class ResolveIn(BaseModel):
-    ref: str = Field(max_length=500)
+    ref: str = Field(max_length=MAX_REF)
     # The tracker a bare key belongs to, picked when two trackers know its prefix.
     source: str | None = Field(default=None, pattern=SOURCE_PATTERN)
 

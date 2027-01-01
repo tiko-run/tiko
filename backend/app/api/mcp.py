@@ -78,8 +78,9 @@ _GROUP = Field(
 
 class CardIn(BaseModel):
     ref: str = Field(
-        description="A task key such as PROJ-12, a link to the task, linear:<workspace>/ENG-12"
-        " or caldav:<uid>. A bare key whose prefix two trackers know needs jira: or linear:."
+        description="A task key such as PROJ-12, a link to the task, linear:<workspace>/ENG-12,"
+        " caldav:<uid> or todoist:<id>. A bare key whose prefix two trackers know needs jira: or"
+        " linear:."
     )
     id: str | None = Field(default=None, description="Your own id for the card.")
     group: str | None = _GROUP
@@ -111,6 +112,7 @@ class NoteIn(BaseModel):
         "shrinks to fit.",
     )
     align: Literal["left", "center", "right"] | None = None
+    valign: Literal["top", "middle", "bottom"] | None = None
     stack: bool | None = Field(
         default=None,
         description="A note only: a pile people drag new empty notes off, its text the label.",
@@ -254,7 +256,8 @@ def create(app: FastAPI) -> TikoMCP:
             Literal[tuple(s.id for s in SOURCES.values() if s.search_by)],
             Field(
                 description="The tracker: jira and linear take JQL (linear also a saved view"
-                " link), caldav words of the title."
+                " link), todoist a Todoist filter, caldav"
+                " words of the title."
             ),
         ],
         query: Annotated[str, Field(description="The search in that tracker's terms.")],
@@ -570,9 +573,10 @@ def create(app: FastAPI) -> TikoMCP:
         id: Annotated[str | None, _ID] = None,
     ) -> dict[str, Any]:
         """Sets a reminder on a board: at a moment, or when a task on the board changes status.
-        It rings in tiko for whoever has the board open, with a sound and a browser
-        notification; nothing reaches the person when no tiko tab is open, so say so instead
-        of promising a message. A status change is noticed only while the board is open."""
+        It is the reminder of the person this key belongs to: it rings on any page of tiko they
+        have open, with a sound and a browser notification, waits on their Home, and also rings
+        for others who have the board open. Nothing reaches the person when no tiko tab is
+        open, so say so instead of promising a message."""
         fields = {
             "note": note,
             "at": at,
@@ -618,8 +622,8 @@ def create(app: FastAPI) -> TikoMCP:
         moves with it: `on` puts it on another element, `on: null` frees it, and a free one
         takes a place and a frame. `done` ticks a reminder done or brings it back; a repeating
         one is not ticked: give it a new `at` instead. Restyles any element: colour, bold, text
-        size (a word, or `font_size` in pixels), align, opacity, rotation, a shape's stroke and
-        dash, a code block's language, folding, line numbers and marked lines. `hidden: true`
+        size (a word, or `font_size` in pixels), align, valign, opacity, rotation, a shape's stroke
+        and dash, a code block's language, folding, line numbers and marked lines. `hidden: true`
         on a frame keeps what it holds out of sight for everyone until `false`; `stack: true`
         makes a note a pile people drag new notes off. `markdown` in place of `text` gives a
         note, text or shape **bold**, *italic*, ~~struck~~, [words](address) and lists; `text`

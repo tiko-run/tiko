@@ -1,13 +1,14 @@
 def test_demo_search_filters_by_quoted_values(client):
     body = client.post("/api/tasks/search", json={"jql": 'status = "In Progress"'}).json()
-    assert [task["key"] for task in body["tasks"]] == ["DEMO-1", "DEMO-4", "DEMO-7"]
-    assert body["total"] == 3
+    keys = ["DEMO-1", "DEMO-4", "DEMO-7", "DEMO-13", "DEMO-16"]
+    assert [task["key"] for task in body["tasks"]] == keys
+    assert body["total"] == 5
 
 
 def test_search_limit_and_snapshots(client):
     body = client.post("/api/tasks/search", json={"jql": "project = DEMO", "limit": 2}).json()
     assert len(body["tasks"]) == 2
-    assert body["total"] == 12
+    assert body["total"] == 17
     board = client.post("/api/boards", json={"name": "Q4"}).json()
     doc = {
         "nodes": [

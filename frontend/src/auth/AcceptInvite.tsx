@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ComponentProps, type FormEvent } from 'react'
-import { signOut, type Me } from '@/api/auth'
+import { signOut, type Me, type Place } from '@/api/auth'
 import { ApiError } from '@/api/client'
 import { acceptInvite, joinInvite, openInvite, type InviteInfo } from '@/api/people'
 import { SignIn } from '@/auth/SignIn'
@@ -8,6 +8,8 @@ import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { replacePage } from '@/lib/page-load'
+import { placesOf, workspaceHref } from '@/lib/workspace'
 
 export type InviteLink = { kind: 'invite' | 'reset'; token: string }
 
@@ -46,6 +48,9 @@ function Field({
   )
 }
 
+// Someone with no other workspace is taken from there to the plain address.
+const enter = (place: Pick<Place, 'id'>) => replacePage(workspaceHref(place.id))
+
 function asRole(info: InviteInfo) {
   return info.role === 'admin' ? ' as an admin' : ''
 }
@@ -53,17 +58,23 @@ function asRole(info: InviteInfo) {
 /** Signed in already: the invite takes the account the person has. */
 function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me }) {
   const queryClient = useQueryClient()
-  const join = useMutation({ mutationFn: () => joinInvite(token), onSuccess: leave })
+  const join = useMutation({ mutationFn: () => joinInvite(token), onSuccess: enter })
   const other = useMutation({
     mutationFn: signOut,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['auth'] }),
   })
-  if (me.workspace) {
+  const to = info.workspace
+  const joined = placesOf(me).find((place) => place.id === to?.id)
+  if (joined || me.demo_expires_at) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-body">You are already in a workspace.</p>
+        <p className="text-body">
+          {joined
+            ? `You are already in ${to?.name ?? 'this workspace'}.`
+            : `Sign up to join ${to?.name ?? 'a workspace'}: the link works after that too.`}
+        </p>
         <div>
-          <Button variant="outline" size="sm" onClick={leave}>
+          <Button variant="outline" size="sm" onClick={() => (joined ? enter(joined) : leave())}>
             Open tiko
           </Button>
         </div>
@@ -73,7 +84,8 @@ function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground text-body">
-        You are invited to a workspace{asRole(info)}. Join as {me.name}?
+        You are invited to {to?.name ?? 'a workspace'}
+        {asRole(info)}. Join as {me.name}?
       </p>
       <Button disabled={join.isPending} onClick={() => join.mutate()}>
         Join
@@ -123,7 +135,7 @@ function AcceptForm({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-muted-foreground text-body">
         {isInvite
-          ? `You are invited to tiko${asRole(info)}. Pick how you sign in.`
+          ? `You are invited to ${info.workspace?.name ?? 'tiko'}${asRole(info)}. Pick how you sign in.`
           : `Set a new password for ${info.username}.`}
       </p>
       {isInvite && (
@@ -195,14 +207,15 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
     retry: false,
   })
   const me = auth.data?.signed_in ? auth.data.me : null
-  // Someone who joined already and clicks the invite again is let in, not told it expired.
-  const usedByMe =
-    link.kind === 'invite' &&
-    !!me?.workspace &&
-    info.error instanceof ApiError &&
-    info.error.code === 'invite_expired'
+  // Someone who joined already and clicks the invite again is let in, not told it expired. The
+  // server names the workspace only to people who are in it.
+  const led =
+    me && info.error instanceof ApiError && info.error.code === 'invite_expired'
+      ? info.error.details.workspace
+      : undefined
+  const usedByMe = typeof led === 'string' ? led : null
   useEffect(() => {
-    if (usedByMe) leave()
+    if (usedByMe) enter({ id: usedByMe })
   }, [usedByMe])
   if (signingIn && !me) {
     return (
@@ -229,7 +242,7 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
           <p className="text-body">{info.error.message}</p>
           <div>
             <Button variant="outline" size="sm" onClick={leave}>
-              Go to sign in
+              {me ? 'Open tiko' : 'Go to sign in'}
             </Button>
           </div>
         </div>

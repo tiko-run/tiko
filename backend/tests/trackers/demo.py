@@ -10,6 +10,7 @@ class DemoBench(Bench):
     id = source = "demo"
     task, rich, missing = "DEMO-3", "DEMO-4", "DEMO-404"
     detailed = "DEMO-1"
+    mine = {"DEMO-13", "DEMO-14", "DEMO-15", "DEMO-16", "DEMO-17"}
     under = {"DEMO-1", "DEMO-5", "DEMO-9"}
     linked = {"DEMO-2", "DEMO-6"}
     finds, finds_nothing, finds_many = '"DEMO-4"', '"nothing like it"', "project = DEMO"

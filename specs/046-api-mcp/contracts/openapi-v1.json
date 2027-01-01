@@ -695,6 +695,19 @@
             ],
             "title": "Title"
           },
+          "valign": {
+            "anyOf": [
+              {
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Valign"
+          },
           "w": {
             "anyOf": [
               {
@@ -1250,6 +1263,17 @@
               }
             ],
             "title": "To"
+          },
+          "valign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valign"
           },
           "w": {
             "anyOf": [
@@ -2428,7 +2452,7 @@
           "ref": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 4000,
                 "type": "string"
               },
               {
@@ -2576,6 +2600,22 @@
               }
             ],
             "title": "To"
+          },
+          "valign": {
+            "anyOf": [
+              {
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valign"
           },
           "w": {
             "anyOf": [
@@ -3134,7 +3174,8 @@
               "demo",
               "caldav",
               "github",
-              "linear"
+              "linear",
+              "todoist"
             ],
             "title": "Source",
             "type": "string"
@@ -3562,7 +3603,7 @@
           "task": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 4000,
                 "type": "string"
               },
               {

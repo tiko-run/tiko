@@ -11,6 +11,7 @@ from app.config import Settings
 from app.domain.workspaces import current_workspace
 from app.main import create_app
 from tests.conftest import signed_in
+from tests.extensions.notes import NOTES
 from tests.test_files import picture
 from tests.test_folders import join
 
@@ -61,6 +62,7 @@ def bodies(own: dict) -> dict[tuple[str, str], dict]:
         ("POST", "/api/tasks/resolve"): {"ref": "DEMO-1"},
         ("PATCH", "/api/folders/{folder_id}"): {"name": "Taken"},
         ("PUT", "/api/boards/{board_id}/folder"): {"folder_id": own["folder_id"]},
+        ("PUT", "/api/ext/notes/{workspace_id}"): {"text": "Taken"},
         ("POST", "/api/stickers/pack"): {"file": own.get("file_id", "nope")},
     }
 
@@ -73,12 +75,14 @@ def ok(response) -> dict:
 def fill(client: TestClient, tag: str, day: str) -> dict:
     """Rows of every kind in the client's workspace, named by `tag`; returns their ids."""
     me = client.get("/api/auth/status").json()["me"]
-    if me["role"] == "admin":
+    here = getattr(client, "workspace", None) or me["workspace"]["id"]
+    if {place["id"]: place["role"] for place in me["workspaces"]}[here] == "admin":
         client.patch("/api/planning", json={"enabled": True})
         board_id = ok(client.post("/api/boards", json={"name": f"board-{tag}"}))["id"]
         invite = ok(client.post("/api/invites", json={"role": "member"}))["invite"]["id"]
     else:
-        board_id = ok(client.get("/api/boards"))["boards"][0]["id"]
+        boards = ok(client.get("/api/boards"))["boards"]
+        board_id = (boards or [ok(client.post("/api/boards", json={"name": "b"}))])[0]["id"]
         ok(client.patch(f"/api/boards/{board_id}", json={"name": f"board-{tag}"}))
         invite = "none"
     sticky = STICKY | {"data": {"text": f"note-{tag}", "color": "yellow"}}
@@ -116,12 +120,15 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         )
     )
     # Copies come from a key with full access, which a demo instance offers none of.
-    token_ws = current_workspace.set(me["workspace"]["id"])
+    token_ws = current_workspace.set(here)
     try:
         copies = client.app.state.copies
         copy_id = copies.add(board_id, client.app.state.boards.get(board_id).doc, None, "key")
     finally:
         current_workspace.reset(token_ws)
+    # 404 where the app runs without the extension.
+    note = client.put(f"/api/ext/notes/{here}", json={"text": f"note-{tag}"})
+    assert note.status_code in (200, 404)
     trashed = ok(client.post("/api/boards", json={"name": f"trashed-{tag}"}))["id"]
     assert client.delete(f"/api/boards/{trashed}").is_success
     return {
@@ -147,7 +154,8 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         # Task sources are the instance's, not a workspace's: any one walks its routes.
         "source": "demo",
         "token": token,
-        "workspace": me["workspace"]["id"],
+        "workspace": here,
+        "workspace_id": here,
         "markers": [
             f"board-{tag}",
             f"note-{tag}",
@@ -207,12 +215,12 @@ def walk(app, client: TestClient, own: dict, other: dict, only=None) -> list[str
     return wrong
 
 
-@pytest.fixture
-def app():
-    return create_app(Settings(db_path=":memory:", tiko_demo=True))
+@pytest.fixture(params=[(), (NOTES,)], ids=["alone", "with-notes"])
+def app(request):
+    return create_app(Settings(db_path=":memory:", tiko_demo=True), extensions=request.param)
 
 
-def test_no_route_reaches_another_workspace(app):
+def test_no_route_reaches_another_workspace(app, request):
     admin = signed_in(app)
     visitor = TestClient(app)
     assert visitor.post("/api/auth/demo", headers={"x-real-ip": "203.0.113.9"}).is_success
@@ -227,6 +235,12 @@ def test_no_route_reaches_another_workspace(app):
         wrong += walk(app, client, own, other)
         assert workspace_rows(app, other["workspace"]) == before
     assert wrong == []
+    for client, own, tag in [(admin, default, "default"), (visitor, theirs, "visitor")]:
+        note = client.get(f"/api/ext/notes/{own['workspace']}")
+        if "with-notes" in request.node.name:
+            assert note.json() == {"text": f"note-{tag}"}
+        else:
+            assert note.status_code == 404
 
 
 def board_rows(app, workspace: str, *ids: str) -> list[str]:

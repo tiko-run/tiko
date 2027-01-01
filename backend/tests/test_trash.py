@@ -136,6 +136,7 @@ def test_the_hourly_job_deletes_what_waited_30_days(world):
     assert purge_trash(app.state.boards, NOW) == 0
 
 
+@pytest.mark.usefixtures("in_default")
 def test_no_storage_read_or_write_reaches_a_trashed_board(store):
     mod, db = store
     owner, other = add_person(store, "u-owner"), add_person(store, "u-other")

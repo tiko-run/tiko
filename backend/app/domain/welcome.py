@@ -120,7 +120,9 @@ def welcome_doc(now: datetime, demo: bool = False) -> dict[str, Any]:
                     "height": 40,
                     "data": {
                         "note": "Ask QA whether the proxy fix works",
-                        "dueAt": (now + timedelta(days=1)).isoformat(),
+                        "dueAt": now.isoformat(),
+                        # A sample: it must not go off for someone who never set it.
+                        "done": True,
                     },
                 }
             )

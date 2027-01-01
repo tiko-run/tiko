@@ -98,6 +98,11 @@ if tracker.get("tokens", {}).get("linear") != "set":
         "POST", f"{API}/api/tasks/search", {"jql": "team = ENG", "limit": 0, "source": "linear"}
     )
     check(status == 422 and "Linear key" in body["error"]["message"], "linear query needs a key")
+if tracker.get("tokens", {}).get("todoist") != "set":
+    status, body = call(
+        "POST", f"{API}/api/tasks/search", {"jql": "today", "limit": 1, "source": "todoist"}
+    )
+    check(status == 422 and "Todoist token" in body["error"]["message"], "todoist needs a token")
 status, left = call("GET", f"{API}/api/me/key-prefixes")
 check(
     status == 200 and all(c["prefix"] != "SMOKEPFX" for c in left["choices"]),

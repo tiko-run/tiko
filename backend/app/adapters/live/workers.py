@@ -111,6 +111,8 @@ class Workers:
                     self._rooms.apply, board_id, Batch.model_validate(batch)
                 )
                 reply["applied"] = applied.model_dump(mode="json")
+            elif what == "settle":
+                await anyio.to_thread.run_sync(self._rooms.settle, *args)
             else:
                 # Off the loop: what runs here may wait for a lock or the database.
                 await anyio.to_thread.run_sync(self._hear, what, args)
@@ -186,9 +188,9 @@ class Workers:
         self._rooms.end_person(user_id, keep_token)
         self.tell("end_person", user_id, keep_token)
 
-    def recheck_person(self, user_id: str) -> None:
-        self._rooms.recheck_person(user_id)
-        self.tell("recheck_person", user_id)
+    def recheck_person(self, user_id: str, workspace: str | None = None) -> None:
+        self._rooms.recheck_person(user_id, workspace)
+        self.tell("recheck_person", user_id, workspace)
 
     def planning_changed(self, workspace: str | None = None) -> None:
         self._rooms.planning_changed(workspace)
@@ -206,10 +208,10 @@ class Workers:
         else:
             self._tell_owner("votes_changed", board_id)
 
-    def end_public(self, board_id: str | None = None) -> None:
+    def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
         if board_id is None:
-            self._rooms.end_public()
-            self.tell("end_public")
+            self._rooms.end_public(None, workspace)
+            self.tell("end_public", None, workspace)
         elif self._mine(board_id):
             self._rooms.end_public(board_id)
         else:
@@ -220,6 +222,12 @@ class Workers:
             self._ask(owner(board_id, self._count), what, [board_id], TELL_TIMEOUT_S)
         except (OSError, ValueError):
             log.exception("the process of board %s did not hear %s", board_id, what)
+
+    def settle(self, board_id: str) -> None:
+        if self._mine(board_id):
+            self._rooms.settle(board_id)
+        else:
+            self._tell_owner("settle", board_id)
 
     def put(self, board_id: str, version: int, doc: BoardDoc) -> int:
         if self._mine(board_id):

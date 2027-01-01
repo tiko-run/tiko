@@ -5,6 +5,25 @@ description: Every board you can open on one page, with filters, search, a menu 
 
 tiko opens on Home whenever the address names no board, also right after you sign in. A link to a board opens the board at once. The Home button at the left of the top bar and the browser's Back button both lead back here.
 
+## Needs attention
+
+Your [reminders](../focus-and-reminders/#reminders) from every board are at the top of Home, or at its right on a wide screen:
+
+- **Needs attention** has the ones that went off and wait for you, the latest first.
+- **Later today** has the ones still to come today.
+
+Deal with them without opening the board:
+
+- **Done:** click the circle. A repeating reminder moves to its next time.
+- **Later…** puts it off to this evening, tomorrow morning, next week, or a day and time you pick.
+- **Show all** lists every one by board, with those older than a week folded. **Done all** finishes a whole board's at once.
+
+Each of these has an **Undo**, and people who have the board open see the change at once. If somebody has changed the reminder meanwhile, their change stays. Click the reminder itself to open its board there.
+
+With nothing to show, the boards take the whole page.
+
+Only reminders you set are here, also on a shared board. Those set before tiko kept track of it belong to the board's owner. A board you can no longer edit, or one in the trash, takes its reminders off the list, and brings them back when it returns.
+
 ## Grid and list
 
 Home lists every board you can open, the one changed last first. Each board shows its name, who owns it ("You" for your own) and when it was last changed. A globe marks a board with a public link, and "View only" a board you can only look at.

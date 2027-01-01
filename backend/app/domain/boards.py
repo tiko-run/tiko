@@ -133,6 +133,7 @@ TextSize = Literal["small", "medium", "large"]
 # Pixels at 100% zoom; it wins over `size`. A sticky note shrinks below it to fit its text.
 FontSize = Annotated[int, Field(ge=8, le=144)]
 TextAlign = Literal["left", "center", "right"]
+TextValign = Literal["top", "middle", "bottom"]
 # Degrees clockwise; a turned element is drawn around its center.
 Rotation = Annotated[int, Field(ge=-180, le=180)]
 
@@ -156,6 +157,7 @@ class StickyData(_Groupable, _Reactable):
     bold: absent_or(bool) = None
     font: absent_or(FontSize) = None
     align: absent_or(TextAlign) = None
+    valign: absent_or(TextValign) = None
     rotation: absent_or(Rotation) = None
     # A pile: a drag takes a new empty note off it.
     stack: absent_or(bool) = None
@@ -187,6 +189,7 @@ class ShapeData(_Groupable, _Lockable):
     size: absent_or(TextSize) = None
     font: absent_or(FontSize) = None
     align: absent_or(TextAlign) = None
+    valign: absent_or(TextValign) = None
     rotation: absent_or(Rotation) = None
 
 
@@ -198,6 +201,7 @@ class TextData(_Groupable, _Lockable):
     size: absent_or(TextSize) = None
     font: absent_or(FontSize) = None
     align: absent_or(TextAlign) = None
+    valign: absent_or(TextValign) = None
     rotation: absent_or(Rotation) = None
 
 

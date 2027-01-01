@@ -11,6 +11,8 @@ export const accountSchema = z.object({
   in_workspace: z.boolean(),
   last_sign_in_at: z.string().nullable(),
   created_at: z.string(),
+  // Workspaces that disabling the account would hand to another admin.
+  passes_on: z.array(z.object({ workspace: z.string(), to: z.string() })).optional(),
 })
 export type Account = z.infer<typeof accountSchema>
 

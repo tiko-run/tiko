@@ -90,6 +90,9 @@ class Bench:
     shows: ClassVar[dict[str, Any]] = {}
     # A field offered as a Gantt column, and the rich task's value.
     column: ClassVar[tuple[str, list[str]] | None] = None
+    # Tasks My day shows Ann; the rich and the private one when not given.
+    mine: ClassVar[set[str] | None] = None
+
     # Capabilities the sheet does not claim though the rich task carries their data.
     fed: ClassVar[set[str]] = set()
 
@@ -109,7 +112,7 @@ class Bench:
         root.addHandler(self.log)
         root.setLevel(logging.DEBUG)
 
-        @self.app.get("/api/bench")
+        @self.app.get("/api/tasks/bench")
         def bench(request: Request) -> dict:
             self._answer = self._asking(deps.providers(request)[self.source])
             return self._answer if isinstance(self._answer, dict) else {}
@@ -213,6 +216,14 @@ class Bench:
         tasks = [{"key": self.rich, "source": self.source}]
         return client.post("/api/tasks/relations", json={"tasks": tasks, "links": True})
 
+    def my_tasks(self, client: TestClient) -> httpx.Response:
+        return client.get(f"/api/me/tasks/{self.source}")
+
+    def my_state(self, client: TestClient) -> str:
+        """Whether My day may ask the tracker for this person."""
+        listed = client.get("/api/me/tasks").json()["sources"]
+        return next(s["state"] for s in listed if s["id"] == self.source)
+
     def guest(self, board_id: str) -> tuple[httpx.Response, httpx.Response]:
         """The board opened and refreshed by its public link."""
         shared = self.ann.put(f"/api/boards/{board_id}/public", json={"public": True}).json()
@@ -231,7 +242,7 @@ class Bench:
     def put(self, client: TestClient, question: Callable[[TaskProvider], Any]) -> httpx.Response:
         """The same as a request of any person, errors answered as the app answers them."""
         self._asking = question
-        return client.get("/api/bench")
+        return client.get("/api/tasks/bench")
 
     # The tracker's side.
 
@@ -268,6 +279,9 @@ class Bench:
         texts = [r.text for r in self.responses]
         texts += [value for r in self.responses for value in r.headers.values()]
         texts += self.log.lines
+        # Nor does the log keep what a person searched for or the title of a task.
+        words = re.compile(r"\W+|%20".join(SECRET.split()))
+        assert not [line for line in self.log.lines if words.search(line)], "a title is in the log"
         for login in self.logins():
             for secret in (login.secret, login.header.rpartition(" ")[2]):
                 assert not [t for t in texts if secret in t], "a credential got out"

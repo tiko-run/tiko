@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 from app.api.auth import signed_in
 from app.api.deps import CurrentPerson, InvitesDep, WorkspaceAdmin
 from app.api.people import InviteLink, link
+from app.api.workspaces import WorkspaceEntry, WorkspacesDep, entry
+from app.domain.errors import InviteExpired
 
 router = APIRouter(prefix="/invites", tags=["invites"])
 
@@ -15,10 +17,18 @@ class InviteRequest(BaseModel):
     role: Literal["admin", "member"] = "member"
 
 
+class InvitedTo(BaseModel):
+    id: str
+    # None until an admin has named it.
+    name: str | None
+
+
 class InviteInfo(BaseModel):
     kind: Literal["invite", "reset"]
     role: Literal["admin", "member"] | None
     username: str | None
+    # Whoever holds the link sees where it leads; null for a password reset.
+    workspace: InvitedTo | None
 
 
 class Acceptance(BaseModel):
@@ -39,9 +49,25 @@ def revoke_invite(invite_id: str, _: WorkspaceAdmin, invites: InvitesDep) -> Res
 
 
 @router.get("/{token}")
-def open_invite(token: str, invites: InvitesDep) -> InviteInfo:
-    invite = invites.open(token, time.time())
-    return InviteInfo(kind=invite.kind, role=invite.role, username=invite.username)
+def open_invite(
+    token: str, request: Request, invites: InvitesDep, workspaces: WorkspacesDep
+) -> InviteInfo:
+    try:
+        invite = invites.open(token, time.time())
+    except InviteExpired as error:
+        # Someone who joined and clicks the link again is let in there.
+        person = getattr(request.state, "person", None)
+        place = invites.led_to(token) if person else None
+        if place and workspaces.role_in(person.id, place):
+            raise InviteExpired(error.message, place) from error
+        raise
+    to = invite.workspace
+    return InviteInfo(
+        kind=invite.kind,
+        role=invite.role,
+        username=invite.username,
+        workspace=InvitedTo(id=to, name=workspaces.given_name(to)) if to else None,
+    )
 
 
 @router.post("/{token}/accept", status_code=204)
@@ -50,7 +76,9 @@ def accept_invite(token: str, body: Acceptance, request: Request, invites: Invit
     return signed_in(request, session)
 
 
-@router.post("/{token}/join", status_code=204)
-def join_workspace(token: str, person: CurrentPerson, invites: InvitesDep) -> Response:
-    invites.join(person, token, time.time())
-    return Response(status_code=204)
+@router.post("/{token}/join")
+def join_workspace(
+    token: str, person: CurrentPerson, invites: InvitesDep, workspaces: WorkspacesDep
+) -> WorkspaceEntry:
+    joined = invites.join(person, token, time.time())
+    return next(entry(place) for place in workspaces.of_person(person.id) if place.id == joined)

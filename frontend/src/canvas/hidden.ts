@@ -42,6 +42,15 @@ export function asHidden(node: AppNode, hide: boolean): AppNode {
   return next
 }
 
+const goneArrows = new WeakMap<AppEdge, AppEdge>()
+
+/** An arrow of a hidden element as the canvas gets it. */
+export function asGone(edge: AppEdge): AppEdge {
+  let next = goneArrows.get(edge)
+  if (!next) goneArrows.set(edge, (next = { ...edge, hidden: true }))
+  return next
+}
+
 /** Arrows to or from hidden elements, and the loose ends that only those arrows hold. */
 export function hiddenWithEdges(nodes: AppNode[], edges: AppEdge[], ids: Set<string>) {
   if (ids.size === 0) return { nodes: ids, edges: ids }

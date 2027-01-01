@@ -16,6 +16,8 @@ import {
   Settings,
   SquareChevronRight,
   AlarmClock,
+  CalendarCheck,
+  Building2,
   Sun,
   SunMoon,
   Timer,
@@ -23,7 +25,7 @@ import {
 } from 'lucide-react'
 import { getVotes, votesKey } from '@/api/votes'
 import { OPEN_VOTES_EVENT } from '@/voting/useVoting'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { getAuthStatus, signOut } from '@/api/auth'
 import { canEdit, copiesKey, listCopies, type BoardSummary } from '@/api/boards'
@@ -59,17 +61,21 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { setFocusVisible, useFocusVisible } from '@/focus/store'
+import { setMyDay } from '@/day/open'
 import { useCommands } from '@/search/commands'
 import { COMMANDS_PREFIX, setSearchOpen } from '@/search/palette'
 import { setTimerPanelOpen } from '@/timers/panel'
-import { formatShortcut, useShortcut } from '@/lib/shortcuts'
+import { formatShortcut, useShortcut, withShortcut } from '@/lib/shortcuts'
 import { foldIntoPicture } from '@/lib/board-transition'
 import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
 import { openSettings } from '@/settings/store'
 import { useDuplicateBoard, useNewBoard } from '@/home/actions'
+import { readBeforeHome } from '@/home/reminders'
 import { useFolders, usePlace, useStar } from '@/home/organize'
+import { WorkspaceMenu } from '@/home/WorkspaceMenu'
 import { clearRename, goTo } from '@/lib/navigation'
+import { placesOf, switchWorkspace } from '@/lib/workspace'
 import { topOverlay } from '@/lib/overlays'
 import { Scroller } from '@/components/Scroller'
 
@@ -111,6 +117,13 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   const { theme, setTheme } = useTheme()
   const focusVisible = useFocusVisible()
   const newBoard = useNewBoard()
+  const queryClient = useQueryClient()
+  const goHome = async (board: string) => {
+    const from = window.location.href
+    await readBeforeHome(queryClient, board)
+    // The person may have gone somewhere else meanwhile.
+    if (window.location.href === from) foldIntoPicture(board)
+  }
   const folders = useFolders()
   const star = useStar()
   const placeBoard = usePlace()
@@ -128,6 +141,8 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   }, [renameOnOpen, current])
 
   const me = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me
+  const places = me ? placesOf(me) : []
+  const openPlace = places.find((place) => place.id === me?.workspace?.id)
   // The same query as the board's: shown once the board has a vote to look back at.
   const boardId = current?.id ?? ''
   const votes = useQuery({
@@ -166,6 +181,15 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           },
         ]
       : []),
+    {
+      id: 'app:day',
+      title: 'Open My day',
+      group: 'Commands',
+      Icon: CalendarCheck,
+      shortcut: 'day',
+      keywords: 'today my tasks overdue due calendar agenda',
+      run: () => setMyDay(true),
+    },
     {
       id: 'app:focus',
       title: focusVisible ? 'Hide focus timer' : 'Show focus timer',
@@ -232,6 +256,16 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       keywords: 'create add',
       run: () => newBoard.mutate(),
     },
+    ...places
+      .filter((place) => place !== openPlace)
+      .map((place) => ({
+        id: `app:workspace:${place.id}`,
+        title: `Switch to ${place.name}`,
+        group: 'Commands' as const,
+        Icon: Building2,
+        keywords: 'workspace team',
+        run: () => switchWorkspace(place.id),
+      })),
     ...(current
       ? [
           {
@@ -240,7 +274,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             group: 'Commands' as const,
             Icon: House,
             keywords: 'all boards list',
-            run: () => foldIntoPicture(current.id),
+            run: () => goHome(current.id),
           },
         ]
       : []),
@@ -383,22 +417,36 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         </DialogContent>
       </Dialog>
 
-      {!current && (
-        <span className="hidden pr-2 text-title font-semibold tracking-[-0.03em] md:inline">
-          tiko
-        </span>
-      )}
+      {!current &&
+        (openPlace && places.length > 1 ? (
+          <WorkspaceMenu places={places} open={openPlace} />
+        ) : (
+          <span className="hidden pr-2 text-title font-semibold tracking-[-0.03em] md:inline">
+            tiko
+          </span>
+        ))}
       {current && (
         <Button
           variant="ghost"
           size="icon"
           aria-label="Home"
           title="Home"
-          onClick={() => foldIntoPicture(current.id)}
+          onClick={() => goHome(current.id)}
         >
           <House className="size-[18px]" strokeWidth={1.75} />
         </Button>
       )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="My day"
+        title={withShortcut('day')}
+        // From 768px Home has it as the first row of its side column.
+        className={cn(!current && 'md:hidden')}
+        onClick={() => setMyDay(true)}
+      >
+        <CalendarCheck className="size-[18px]" strokeWidth={1.75} />
+      </Button>
       {renaming && current ? (
         <RenameBoardForm board={current} onDone={() => setRenaming(false)} />
       ) : (

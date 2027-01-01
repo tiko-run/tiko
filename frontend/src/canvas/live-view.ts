@@ -1,5 +1,6 @@
 import { useStore, useStoreApi, type Transform, type Viewport } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { isPainting } from '@/canvas/paint/enabled'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
 /** The board has stopped when it stood still this long. */
@@ -72,8 +73,19 @@ export function createLiveView(store: Store) {
   let layers: {
     board: HTMLElement
     frame: HTMLElement | null
+    /** Where the frame is on the board: xyflow puts it after the place of the board itself. */
+    framed: string
     dots: SVGPatternElement | null
   } | null = null
+  let picked: { nodes: AppNode[] | null; any: boolean } = { nodes: null, any: false }
+  // Grips are drawn from the store's zoom, so it has to follow with something picked. Several
+  // elements on the canvas have none.
+  const anyPicked = () => {
+    const { nodes } = store.getState()
+    if (picked.nodes !== nodes)
+      picked = { nodes, any: nodes.filter((node) => node.selected).length === 1 }
+    return picked.any
+  }
   // An element or an arrow in hand is placed by the store, also when it drags the board along.
   const held = () => {
     const { connection, userSelectionActive, paneDragging } = store.getState()
@@ -95,13 +107,15 @@ export function createLiveView(store: Store) {
       const root = store.getState().domNode
       const board = root?.querySelector<HTMLElement>('.react-flow__viewport')
       if (!board) return flush()
+      const frame = root?.querySelector<HTMLElement>('.react-flow__nodesselection') ?? null
       layers = {
         board,
-        frame: root?.querySelector<HTMLElement>('.react-flow__nodesselection') ?? null,
+        frame,
+        framed: /scale\([^)]*\)(.*)$/.exec(frame?.style.transform ?? '')?.[1] ?? '',
         dots: root?.querySelector('.react-flow__background pattern') ?? null,
       }
     }
-    const { board, frame, dots } = layers
+    const { board, frame, framed, dots } = layers
     // Not under a hand that drags the board: the press belongs to what it is on.
     if (!store.getState().paneDragging) {
       shield.style.pointerEvents = 'auto'
@@ -110,8 +124,18 @@ export function createLiveView(store: Store) {
     }
     const [x, y, zoom] = view
     board.style.transform = `translate(${x}px,${y}px) scale(${zoom})`
-    if (frame) frame.style.transform = board.style.transform
+    if (frame) frame.style.transform = board.style.transform + framed
     if (!dots) return
+    if (isPainting()) {
+      // The grid of 16 (Canvas.tsx), the way xyflow draws it.
+      const gap = String(16 * zoom)
+      dots.setAttribute('width', gap)
+      dots.setAttribute('height', gap)
+      dots.setAttribute('patternTransform', `translate(-${8 * zoom},-${8 * zoom})`)
+      dots.firstElementChild?.setAttribute('r', String(zoom / 2))
+      dots.firstElementChild?.setAttribute('cx', String(zoom / 2))
+      dots.firstElementChild?.setAttribute('cy', String(zoom / 2))
+    }
     dots.setAttribute('x', String(x % dots.width.baseVal.value))
     dots.setAttribute('y', String(y % dots.height.baseVal.value))
   }
@@ -128,7 +152,7 @@ export function createLiveView(store: Store) {
     move({ x, y, zoom }: Viewport) {
       const zoomed = zoom !== view[2]
       view = [x, y, zoom]
-      if (zoomed || held()) flush()
+      if (held() || (zoomed && (!isPainting() || anyPicked()))) flush()
       else {
         draw()
         clearTimeout(timer)
@@ -194,6 +218,16 @@ export function useCreateLiveView() {
 }
 
 const never = () => () => {}
+
+/** What is made of the zoom, on every step of it: the store may hear of a zoom only at its end. */
+export function useLiveZoom<T extends number>(select: (zoom: number) => T): T {
+  const live = useContext(LiveViewContext)
+  const settled = useStore((state) => select(state.transform[2]))
+  const now = useSyncExternalStore(live?.subscribe ?? never, () =>
+    live ? select(live.get()[2]) : null,
+  )
+  return now ?? settled
+}
 
 /** Where the board is on every step of a pan too, for what is drawn outside of it. */
 export function useLiveTransform(): Transform {

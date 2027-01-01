@@ -29,6 +29,8 @@ from app.domain.sessions import CACHE_S, SESSION_TTL_S, Sessions
 from app.main import create_app
 from tests.conftest import PASSWORD, run_sql_on, signed_in
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 NOW = 1_800_000_000.0
 LONG = "long-enough-password"
 
@@ -197,6 +199,7 @@ def test_sign_in_sets_a_session_cookie(gated):
         "server_admin",
         "must_change_password",
         "workspace",
+        "workspaces",
     }
     # The admin made from TIKO_PASSWORD replaces it first; see test_first_password.
     assert status["me"]["must_change_password"] is True

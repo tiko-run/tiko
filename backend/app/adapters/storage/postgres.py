@@ -1,15 +1,17 @@
 import json
 import logging
+import re
 import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import psycopg
 from psycopg import sql
@@ -20,24 +22,34 @@ from psycopg.types.string import TextBinaryLoader, TextLoader
 from psycopg_pool import ConnectionPool
 
 from app.domain import copies
-from app.domain.accounts import Account, Person, PersonRecord, Role
+from app.domain.accounts import Account, PassesOn, Person, PersonRecord, Role
 from app.domain.api_keys import ApiKey, EndReason, StoredKey
 from app.domain.attempts import BROWSERS_PER_PERSON
 from app.domain.boards import (
     BoardDoc,
     BoardRecord,
     BoardRow,
+    TimerWatch,
     TrashRow,
     image_files,
     planned_stages,
 )
 from app.domain.copies import Copy, CopyInfo, Latest, Written
-from app.domain.errors import NotFound, UsernameTaken, VersionConflict, VoteClosed
+from app.domain.day import Widgets
+from app.domain.errors import (
+    Forbidden,
+    NotFound,
+    OwnerMustStay,
+    UsernameTaken,
+    ValidationFailed,
+    VersionConflict,
+    VoteClosed,
+)
 from app.domain.files import Picture, Served, StoredFile
 from app.domain.folders import Folder
 from app.domain.invites import Invite
 from app.domain.members import BoardRole, Member, MemberUser, ShareRole
-from app.domain.onboarding import Onboarding
+from app.domain.onboarding import Onboarding, merged
 from app.domain.people_sync import PeoplePlan
 from app.domain.planning import (
     IndexedStage,
@@ -47,11 +59,12 @@ from app.domain.planning import (
     StageType,
     TimeOff,
 )
+from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
 from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
 from app.domain.webhooks import Deliveries, Delivery, StoredHook, Webhook
-from app.domain.workspaces import current_workspace
+from app.domain.workspaces import Leaving, Place, WorkspaceMissing, current_workspace
 from app.observability import DB_HELD, DB_HELD_BY_KIND, DB_WAIT
 
 log = logging.getLogger(__name__)
@@ -61,6 +74,8 @@ MIGRATIONS = sorted(
     for path in (Path(__file__).parent / "pg_migrations").glob("*.sql")
 )
 APP_ROLE, JOBS_ROLE = "tiko_app", "tiko_jobs"
+# Extensions work as it: no rights on the tables here, only to refer to two of them (spec 077).
+EXT_ROLE = "tiko_ext"
 # Any constant works; it only has to be the same in every process of this app.
 _MIGRATION_LOCK = 0x7469_6B6F
 
@@ -101,10 +116,13 @@ class Database:
         self._url = url
         with _connect(url) as conn:
             self._migrate(conn)
-            _refuse_bypass(conn)
+            _refuse_bypass(conn, APP_ROLE, JOBS_ROLE)
             self.default_workspace = _default_workspace(conn)
         self._app = self._pool(APP_ROLE, pool_size)
         self._jobs = self._pool(JOBS_ROLE, 2)
+        # Apart from the requests, so an extension neither takes their connections nor leaves
+        # anything behind on them.
+        self._extensions: ConnectionPool | None = None
         self.seed(self.default_workspace)
 
     def seed(self, workspace: str) -> None:
@@ -129,12 +147,51 @@ class Database:
             open=True,
         )
 
+    def allow_extensions(self) -> None:
+        """Makes the role extensions work as and their pool. Called only when one is loaded, so
+        a server without them stays as it is."""
+        with _connect(self._url) as conn, _migrating(conn):
+            _extension_role(conn)
+            _refuse_bypass(conn, EXT_ROLE)
+        if self._extensions is None:
+            self._extensions = self._pool(EXT_ROLE, 2)
+
+    def migrate_extension(self, name: str, folder: Traversable) -> None:
+        """Applies an extension's new files to its schema, each in a transaction of its own."""
+        steps = _extension_steps(folder)
+        schema = f"ext_{name}"
+        with _connect(self._url) as conn, _migrating(conn):
+            conn.execute(
+                sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(
+                    sql.Identifier(schema), sql.Identifier(EXT_ROLE)
+                )
+            )
+            with conn.transaction():
+                _work_in(conn, schema)
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS schema_migrations"
+                    " (number integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+                )
+                done = {r["number"] for r in conn.execute("SELECT number FROM schema_migrations")}
+            for number, step in steps:
+                if number in done:
+                    continue
+                try:
+                    with conn.transaction():
+                        _work_in(conn, schema)
+                        conn.execute(step.read_text(encoding="utf-8"))
+                        _refuse_blocking_keys(conn, schema, step.name)
+                        conn.execute(
+                            "INSERT INTO schema_migrations (number) VALUES (%s)", (number,)
+                        )
+                except psycopg.Error as error:
+                    raise RuntimeError(f"migration {step.name} failed: {error}") from error
+                log.info("extension %s migrated to %s", name, number)
+
     @staticmethod
     def _migrate(conn: psycopg.Connection) -> None:
-        # Several processes start together; one applies, the others find it done. The table too:
-        # IF NOT EXISTS does not make two creations at once safe.
-        conn.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_LOCK,))
-        try:
+        # The table too: IF NOT EXISTS does not make two creations at once safe.
+        with _migrating(conn):
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS schema_migrations"
                 " (number integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
@@ -147,12 +204,12 @@ class Database:
                     conn.execute(path.read_text())
                     conn.execute("INSERT INTO schema_migrations (number) VALUES (%s)", (number,))
                 log.info("database migrated to %s", number)
-        finally:
-            conn.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_LOCK,))
 
     def close(self) -> None:
         self._app.close()
         self._jobs.close()
+        if self._extensions:
+            self._extensions.close()
 
     def lock(self, name: str) -> "Lock":
         """One holder at a time across the processes on this database, for work that takes
@@ -166,6 +223,14 @@ class Database:
     def jobs(self):
         """One transaction as tiko_jobs, for work that crosses workspaces."""
         return self._tx(self._jobs, None, sys._getframe(1).f_code.co_qualname)
+
+    @contextmanager
+    def extension(self, name: str) -> Iterator[psycopg.Connection]:
+        """One transaction on the tables of one extension."""
+        schema = f"ext_{name}"
+        with self._tx(self._extensions, None, schema) as conn:
+            conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+            yield conn
 
     @contextmanager
     def _tx(self, pool: ConnectionPool, workspace: str | None, kind: str) -> Iterator:
@@ -205,8 +270,83 @@ def shared(url: str) -> Database:
     return Database(url)
 
 
-def _refuse_bypass(conn: psycopg.Connection) -> None:
-    for role in (APP_ROLE, JOBS_ROLE):
+@contextmanager
+def _migrating(conn: psycopg.Connection) -> Iterator[None]:
+    """Several processes start together; one changes the schema, the others find it done."""
+    conn.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_LOCK,))
+    try:
+        yield
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_LOCK,))
+
+
+def _extension_role(conn: psycopg.Connection) -> None:
+    role = sql.Identifier(EXT_ROLE)
+    # Each only when missing: an owner who may not do it can have had it done by an admin.
+    exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (EXT_ROLE,)).fetchone()
+    try:
+        if not exists:
+            conn.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(role))
+        may = conn.execute("SELECT pg_has_role(%s, 'SET') AS may", (EXT_ROLE,)).fetchone()["may"]
+        if not may:
+            conn.execute(
+                sql.SQL("GRANT {} TO CURRENT_USER WITH SET TRUE, INHERIT FALSE").format(role)
+            )
+    except psycopg.errors.InsufficientPrivilege as error:
+        owner = conn.info.user
+        raise RuntimeError(
+            f"extensions need the database role {EXT_ROLE}, and {owner} may not set it up."
+            f" As a superuser run: CREATE ROLE {EXT_ROLE} NOLOGIN;"
+            f' GRANT {EXT_ROLE} TO "{owner}" WITH SET TRUE, INHERIT FALSE;'
+        ) from error
+    # Every time: a database restored from before the first extension lacks them.
+    conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(role))
+    conn.execute(sql.SQL("GRANT REFERENCES (id) ON users, workspaces TO {}").format(role))
+
+
+def _extension_steps(folder: Traversable) -> list[tuple[int, Traversable]]:
+    steps: dict[int, Traversable] = {}
+    for file in folder.iterdir():
+        if not file.name.endswith(".sql"):
+            continue
+        named = re.fullmatch(r"(\d+)_.+\.sql", file.name)
+        if named is None:
+            raise RuntimeError(f"migration {file.name} has no number, as in 001_init.sql")
+        number = int(named[1])
+        if number in steps:
+            raise RuntimeError(f"migrations {steps[number].name} and {file.name} share a number")
+        steps[number] = file
+    return sorted(steps.items(), key=lambda step: step[0])
+
+
+def _work_in(conn: psycopg.Connection, schema: str) -> None:
+    """The rest of the transaction is an extension's, in its own schema."""
+    conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(EXT_ROLE)))
+    conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+
+
+def _refuse_blocking_keys(conn: psycopg.Connection, schema: str, file: str) -> None:
+    """A foreign key of an extension must not keep tiko from deleting its own row."""
+    row = conn.execute(
+        "SELECT c.conname, t.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid"
+        " JOIN pg_class target ON target.oid = c.confrelid"
+        " WHERE c.contype = 'f' AND (c.confdeltype NOT IN ('c', 'n')"
+        # Nothing can be set to NULL in a column that must have a value.
+        " OR (c.confdeltype = 'n' AND EXISTS (SELECT 1 FROM pg_attribute a"
+        " WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) AND a.attnotnull)))"
+        " AND t.relnamespace = %s::regnamespace"
+        " AND target.relnamespace = 'public'::regnamespace ORDER BY c.conname LIMIT 1",
+        (schema,),
+    ).fetchone()
+    if row:
+        raise RuntimeError(
+            f"migration {file}: {row['conname']} of {row['relname']} needs"
+            " ON DELETE CASCADE, or ON DELETE SET NULL on a column that may be empty"
+        )
+
+
+def _refuse_bypass(conn: psycopg.Connection, *roles: str) -> None:
+    for role in roles:
         row = conn.execute(
             "SELECT r.rolsuper, r.rolbypassrls,"
             " EXISTS (SELECT 1 FROM pg_class c WHERE c.relowner = r.oid"
@@ -260,11 +400,15 @@ def _seed(conn: psycopg.Connection, workspace: str) -> None:
     )
 
 
+# What the default workspace is called until an admin names it.
+_UNNAMED = "Default"
+
+
 def _default_workspace(conn: psycopg.Connection) -> str:
     conn.execute(
-        "INSERT INTO workspaces (id, name, kind, created_at) VALUES (%s, 'Default', 'default', %s)"
+        "INSERT INTO workspaces (id, name, kind, created_at) VALUES (%s, %s, 'default', %s)"
         " ON CONFLICT DO NOTHING",
-        (uuid.uuid4().hex, now_iso()),
+        (uuid.uuid4().hex, _UNNAMED, now_iso()),
     )
     return conn.execute("SELECT id FROM workspaces WHERE kind = 'default'").fetchone()["id"]
 
@@ -276,12 +420,20 @@ class _Repo:
 
     @property
     def _ws(self) -> str:
-        # Given at construction, else the request's or job's, else the default one.
-        return self._fixed or current_workspace.get() or self._db.default_workspace
+        # Given at construction, else the request's or job's. Never a default one: a forgotten
+        # workspace would then read and write another team's rows.
+        workspace = self._fixed or current_workspace.get()
+        if workspace is None:
+            raise WorkspaceMissing("storage was asked for rows without a workspace")
+        return workspace
 
     def _tx(self):
         # Named after the repository method, so a slow kind of work can be told from the rest.
         return self._db.transaction(self._ws, sys._getframe(1).f_code.co_qualname)
+
+    def _server_tx(self):
+        """For global tables, before a workspace is known: no workspace's rows are seen."""
+        return self._db.transaction(None, sys._getframe(1).f_code.co_qualname)
 
 
 class PgWorkspaces:
@@ -304,16 +456,15 @@ class PgWorkspaces:
             ).fetchone()
         return row["workspace_id"] if row else None
 
-    def of_person(self, user_id: str) -> str | None:
-        # One workspace per account in spec 032; the oldest wins once there may be more.
+    def of_person(self, user_id: str) -> list[Place]:
         with self._db.transaction(None) as conn:
-            row = conn.execute(
-                "SELECT m.workspace_id FROM memberships m"
+            rows = conn.execute(
+                f"SELECT w.id, w.name, m.role, {_OWNS} AS owner FROM memberships m"
                 " JOIN workspaces w ON w.id = m.workspace_id"
-                " WHERE m.user_id = %s ORDER BY w.created_at LIMIT 1",
+                " WHERE m.user_id = %s ORDER BY lower(w.name), w.id",
                 (user_id,),
-            ).fetchone()
-        return row["workspace_id"] if row else None
+            ).fetchall()
+        return [Place(**row) for row in rows]
 
     def role_in(self, user_id: str, workspace: str) -> Role | None:
         with self._db.transaction(None) as conn:
@@ -327,6 +478,57 @@ class PgWorkspaces:
         with self._db.transaction(None) as conn:
             row = conn.execute("SELECT name FROM workspaces WHERE id = %s", (workspace,)).fetchone()
         return row["name"] if row else None
+
+    def given_name(self, workspace: str) -> str | None:
+        with self._db.transaction(None) as conn:
+            row = conn.execute(
+                "SELECT name FROM workspaces WHERE id = %s AND (kind, name) <> ('default', %s)",
+                (workspace, _UNNAMED),
+            ).fetchone()
+        return row["name"] if row else None
+
+    def rename(self, workspace: str, name: str) -> None:
+        with self._db.transaction(None) as conn:
+            conn.execute("UPDATE workspaces SET name = %s WHERE id = %s", (name, workspace))
+
+
+# The member `m` answers for the workspace `w`.
+_OWNS = "(w.kind <> 'demo' AND w.owner_id IS NOT DISTINCT FROM m.user_id)"
+# An active admin of the workspace `w`, by the age of their account.
+_ADMINS = (
+    "SELECT u.id, u.name FROM memberships a JOIN users u ON u.id = a.user_id"
+    " WHERE a.workspace_id = w.id AND a.role = 'admin' AND u.disabled_at IS NULL"
+)
+_OLDEST = "u.created_at, u.id LIMIT 1"
+
+
+def _lock_people(conn: psycopg.Connection) -> None:
+    """Who is in a workspace, as what and who owns it change one at a time on the whole server.
+    Such changes are rare, and one lock cannot be taken in the wrong order."""
+    _lock_key(conn, "people of workspaces")
+
+
+def _settle(conn: psycopg.Connection, workspaces: "list[str] | None" = None) -> None:
+    """An ordinary workspace whose owner is not an active admin of it goes to one who is; all
+    of them for None, where the default one goes to the server admin first. Lock people first."""
+    first = "(w.kind = 'default' AND u.server_admin) DESC, " if workspaces is None else ""
+    conn.execute(
+        f"UPDATE workspaces w SET owner_id = (SELECT id FROM ({_ADMINS}"
+        f" ORDER BY {first}{_OLDEST}) AS next)"
+        " WHERE w.kind <> 'demo' AND (%s::text[] IS NULL OR w.id = ANY(%s))"
+        f" AND NOT EXISTS ({_ADMINS} AND u.id = w.owner_id)",
+        (workspaces, workspaces),
+    )
+
+
+def _owner(conn: psycopg.Connection, workspace: str) -> str | None:
+    """Who owns an ordinary workspace; a demo one refuses."""
+    row = conn.execute(
+        "SELECT kind, owner_id FROM workspaces WHERE id = %s", (workspace,)
+    ).fetchone()
+    if row["kind"] == "demo":
+        raise Forbidden("A demo workspace cannot be left or handed over.")
+    return row["owner_id"]
 
 
 def _lock_workspace(conn: psycopg.Connection, workspace: str) -> None:
@@ -360,6 +562,65 @@ def _index_stages(conn: psycopg.Connection, ws: str, board_id: str, doc: BoardDo
             ' (workspace_id, board_id, person_id, row_title, type, start, "end")'
             " VALUES (%s, %s, %s, %s, %s, %s, %s)",
             [(ws, board_id, *stage) for stage in stages],
+        )
+
+
+# How long a reminder that left its board remembers who set it, for an undo.
+_REMINDER_KEPT = timedelta(days=30)
+_REMINDER_COLUMNS = ("note", "due_at", "snoozed_until", "repeat", "done", "watch", "holder")
+_UPSERT_REMINDER = (
+    f"INSERT INTO board_reminders AS r (workspace_id, board_id, reminder_id, set_by,"
+    f" {', '.join(_REMINDER_COLUMNS)})"
+    # Someone who left the workspace before the save sets nothing.
+    " VALUES (%s, %s, %s, (SELECT user_id FROM memberships WHERE user_id = %s"
+    " AND workspace_id = %s),"
+    " %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)"
+    " ON CONFLICT (board_id, reminder_id) DO UPDATE SET removed_at = NULL,"
+    f" {', '.join(f'{c} = excluded.{c}' for c in _REMINDER_COLUMNS)}"
+    f" WHERE r.removed_at IS NOT NULL OR ({', '.join(f'r.{c}' for c in _REMINDER_COLUMNS)})"
+    f" IS DISTINCT FROM ({', '.join(f'excluded.{c}' for c in _REMINDER_COLUMNS)})"
+)
+
+
+def index_reminders(
+    conn: psycopg.Connection,
+    ws: str,
+    board_id: str,
+    doc: BoardDoc,
+    made: Mapping[str, str] | None = None,
+) -> None:
+    """Who set a reminder is written with its first row and never again."""
+    reminders = board_reminders(doc)
+    now = datetime.now(UTC)
+    conn.execute(
+        "UPDATE board_reminders SET removed_at = %s"
+        " WHERE board_id = %s AND removed_at IS NULL AND NOT reminder_id = ANY(%s)",
+        (now, board_id, [r.id for r in reminders]),
+    )
+    conn.execute(
+        "DELETE FROM board_reminders WHERE board_id = %s AND removed_at < %s",
+        (board_id, now - _REMINDER_KEPT),
+    )
+    if reminders:
+        conn.cursor().executemany(
+            _UPSERT_REMINDER,
+            [
+                (
+                    ws,
+                    board_id,
+                    r.id,
+                    (made or {}).get(r.id),
+                    ws,
+                    r.note,
+                    r.due_at,
+                    r.snoozed_until,
+                    r.repeat,
+                    r.done,
+                    json.dumps(r.watch) if r.watch else None,
+                    json.dumps(r.holder) if r.holder else None,
+                )
+                for r in reminders
+            ],
         )
 
 
@@ -449,6 +710,7 @@ class PgBoardRepo(_Repo):
             (self._ws, board_id, owner_id),
         )
         _index_stages(conn, self._ws, board_id, doc)
+        index_reminders(conn, self._ws, board_id, doc)
         _index_files(conn, self._ws, board_id, doc)
         # Someone who made a board of their own needs no welcome board later.
         conn.execute(
@@ -505,7 +767,13 @@ class PgBoardRepo(_Repo):
         )
         return record, row["ydoc"]
 
-    def save_live(self, board_id: str, doc: BoardDoc, ydoc: bytes) -> int:
+    def save_live(
+        self,
+        board_id: str,
+        doc: BoardDoc,
+        ydoc: bytes,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         with self._tx() as conn:
             row = conn.execute(
                 "UPDATE boards b SET doc = %s::jsonb, ydoc = %s, version = version + 1,"
@@ -514,6 +782,7 @@ class PgBoardRepo(_Repo):
             ).fetchone()
             if row is not None:
                 _index_stages(conn, self._ws, board_id, doc)
+                index_reminders(conn, self._ws, board_id, doc, made)
                 _index_files(conn, self._ws, board_id, doc)
         if row is None:
             raise NotFound("board not found")
@@ -553,7 +822,14 @@ class PgBoardRepo(_Repo):
         if exists is None:
             raise NotFound("board not found")
 
-    def save(self, board_id: str, version: int, doc: BoardDoc, ydoc: bytes | None = None) -> int:
+    def save(
+        self,
+        board_id: str,
+        version: int,
+        doc: BoardDoc,
+        ydoc: bytes | None = None,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         with self._tx() as conn:
             cursor = conn.execute(
                 "UPDATE boards b SET doc = %s::jsonb, ydoc = %s, version = version + 1,"
@@ -568,6 +844,7 @@ class PgBoardRepo(_Repo):
                     raise NotFound("board not found")
                 raise VersionConflict("board was changed elsewhere; reload it")
             _index_stages(conn, self._ws, board_id, doc)
+            index_reminders(conn, self._ws, board_id, doc, made)
             _index_files(conn, self._ws, board_id, doc)
         return version + 1
 
@@ -927,6 +1204,33 @@ class PgPrefixChoiceRepo(_Repo):
             )
 
 
+class PgDayRepo(_Repo):
+    def get(self, user_id: str) -> Widgets:
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT widgets FROM person_day WHERE user_id = %s", (user_id,)
+            ).fetchone()
+        return json.loads(row["widgets"]) if row else {}
+
+    def change(self, user_id: str, change: Callable[[Widgets], Widgets]) -> Widgets:
+        with self._tx() as conn:
+            # The row is there before it is locked, so two first changes wait for each other too.
+            conn.execute(
+                "INSERT INTO person_day (workspace_id, user_id, widgets) VALUES (%s, %s, '{}')"
+                " ON CONFLICT (workspace_id, user_id) DO NOTHING",
+                (self._ws, user_id),
+            )
+            row = conn.execute(
+                "SELECT widgets FROM person_day WHERE user_id = %s FOR UPDATE", (user_id,)
+            ).fetchone()
+            after = change(json.loads(row["widgets"]))
+            conn.execute(
+                "UPDATE person_day SET widgets = %s::jsonb WHERE user_id = %s",
+                (json.dumps(after), user_id),
+            )
+        return after
+
+
 class PgSettingsRepo(_Repo):
     def get_all(self) -> dict[str, str]:
         with self._tx() as conn:
@@ -1099,6 +1403,94 @@ class PgPlanningStageRepo(_Repo):
         ]
 
 
+# The reminders `r` of a person on boards `b` they may edit, as effective_role decides.
+_MINE = (
+    "FROM board_reminders r JOIN boards b ON b.id = r.board_id"
+    " LEFT JOIN board_members m ON m.board_id = b.id AND m.user_id = %(user)s"
+    " WHERE r.removed_at IS NULL AND NOT r.done"
+    " AND (r.set_by = %(user)s OR (r.set_by IS NULL AND m.role = 'owner'))"
+    f" AND {_ALIVE} AND (%(admin)s OR m.role IN ('owner', 'editor')"
+    " OR (b.everyone_role = 'editor' AND NOT %(demo)s))"
+)
+
+
+def _exact(column: str) -> str:
+    """A moment to the fraction, as the board holds it; the loader keeps whole seconds."""
+    return f"""to_char({column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')"""
+
+
+class PgReminderRepo(_Repo):
+    @staticmethod
+    def _who(person: Person) -> dict[str, object]:
+        return {
+            "user": person.id,
+            "admin": person.role == "admin",
+            "demo": bool(person.demo_expires_at),
+        }
+
+    def waiting(self, person: Person) -> list[WaitingReminder]:
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"SELECT r.board_id, r.reminder_id, r.watch {_MINE}"
+                " AND r.watch IS NOT NULL AND r.due_at IS NULL AND r.snoozed_until IS NULL"
+                " ORDER BY r.board_id, r.reminder_id",
+                self._who(person),
+            ).fetchall()
+        return [
+            WaitingReminder(
+                r["board_id"], r["reminder_id"], TimerWatch.model_validate_json(r["watch"])
+            )
+            for r in rows
+        ]
+
+    def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
+        params = {**self._who(person), "now": now, "until": until, "limit": limit}
+        mine = (
+            "SELECT r.board_id, r.reminder_id, r.note, r.repeat, r.watch, r.holder,"
+            f" {_exact('r.due_at')} AS due_at, {_exact('r.snoozed_until')} AS snoozed_until,"
+            " b.name AS board_name, coalesce(r.snoozed_until, r.due_at) AS at"
+            f" {_MINE}"
+        )
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"WITH mine AS ({mine}), named AS (SELECT *, CASE WHEN at IS NULL THEN 'watching'"
+                " WHEN at <= %(now)s THEN 'fired' WHEN at < %(until)s THEN 'today' END AS part"
+                " FROM mine), ranked AS (SELECT *, count(*) OVER (PARTITION BY part) AS total,"
+                " row_number() OVER (PARTITION BY part ORDER BY"
+                " CASE WHEN part = 'fired' THEN at END DESC,"
+                " CASE WHEN part = 'today' THEN at END, board_id, reminder_id) AS place"
+                " FROM named WHERE part IS NOT NULL)"
+                f" SELECT *, {_exact('at')} AS moment FROM ranked"
+                " WHERE place <= %(limit)s ORDER BY part, place",
+                params,
+            ).fetchall()
+        lists: dict[str, list[MyReminder]] = {"fired": [], "today": []}
+        totals = {"fired": 0, "today": 0, "watching": 0}
+        for r in rows:
+            totals[r["part"]] = r["total"]
+            if r["part"] in lists:
+                lists[r["part"]].append(
+                    MyReminder.model_validate(
+                        {
+                            **{k: r[k] for k in ("note", "due_at", "snoozed_until", "repeat")},
+                            "at": r["moment"],
+                            "id": r["reminder_id"],
+                            "board": {"id": r["board_id"], "name": r["board_name"]},
+                            "watch": json.loads(r["watch"]) if r["watch"] else None,
+                            "holder": json.loads(r["holder"]) if r["holder"] else None,
+                        }
+                    )
+                )
+        return MyReminders(
+            person=person.id,
+            fired=lists["fired"],
+            fired_total=totals["fired"],
+            today=lists["today"],
+            today_total=totals["today"],
+            watching=totals["watching"],
+        )
+
+
 class PgPlanningViewRepo(_Repo):
     def all(self) -> list[SavedView]:
         with self._tx() as conn:
@@ -1255,7 +1647,7 @@ class PgPlanningPeopleRepo(_Repo):
 class PgUsageCounts:
     """Counts of the whole server, for usage stats and metrics."""
 
-    def __init__(self, db: Database, workspace: str | None = None) -> None:
+    def __init__(self, db: Database) -> None:
         self._db = db
 
     def people(self) -> int:
@@ -1277,19 +1669,25 @@ class PgUsageCounts:
                 (since,),
             ).fetchone()["n"]
 
-    def sources(self) -> set[str]:
+    def sources(self) -> set[tuple[str, str | None]]:
         with self._db.jobs() as conn:
-            rows = conn.execute("SELECT DISTINCT source FROM task_snapshots").fetchall()
-        return {row["source"] for row in rows}
+            rows = conn.execute(
+                "SELECT DISTINCT t.source, s.value AS jira_kind FROM task_snapshots t"
+                " JOIN workspaces w ON w.id = t.workspace_id AND w.kind <> 'demo'"
+                " LEFT JOIN settings s ON s.workspace_id = w.id AND s.key = 'jira_kind'"
+            ).fetchall()
+        return {(row["source"], row["jira_kind"]) for row in rows}
 
 
-# The role is the person's in the request's workspace; %s there is the workspace id.
-_PERSON = (
-    "u.id, u.username, u.name, m.role, u.disabled_at, u.server_admin, u.demo_expires_at,"
+# Read before a workspace is known: the role in it is looked up once it is.
+_SIGNED_IN = (
+    "u.id, u.username, u.name, u.disabled_at, u.server_admin, u.demo_expires_at,"
     " u.must_change_password"
 )
-_PERSON_FROM = "users u LEFT JOIN memberships m ON m.user_id = u.id AND m.workspace_id = %s"
-# Only the workspace's members: an account elsewhere is not found here, so no admin reaches it.
+# The role is the person's in the request's workspace.
+_PERSON = f"{_SIGNED_IN}, m.role"
+# Only the members of the workspace in %s: an account elsewhere is not found here, so no admin
+# reaches it.
 _MEMBER_FROM = "users u JOIN memberships m ON m.user_id = u.id AND m.workspace_id = %s"
 # A demo visitor who changed nothing: at most the welcome board, as it was made, no task
 # status of their own and no change to their Planning lists. A rename leaves the version alone,
@@ -1311,7 +1709,7 @@ def _person(row: dict) -> Person:
         id=row["id"],
         username=row["username"],
         name=row["name"],
-        role=row["role"] or "member",
+        role=row.get("role") or "member",
         disabled=row["disabled_at"] is not None,
         server_admin=row["server_admin"],
         demo_expires_at=row["demo_expires_at"],
@@ -1319,7 +1717,22 @@ def _person(row: dict) -> Person:
     )
 
 
-def _account(row: dict) -> Account:
+def _passes_on(conn: psycopg.Connection, user_ids: list[str]) -> dict[str, list[PassesOn]]:
+    """By owner, the workspaces that disabling them would hand over, and to whom."""
+    rows = conn.execute(
+        "SELECT w.owner_id, w.name AS workspace, next.name AS heir FROM workspaces w"
+        f" CROSS JOIN LATERAL ({_ADMINS} AND u.id <> w.owner_id ORDER BY {_OLDEST}) next"
+        " WHERE w.kind <> 'demo' AND w.owner_id = ANY(%s) ORDER BY lower(w.name), w.id",
+        (user_ids,),
+    ).fetchall()
+    found: dict[str, list[PassesOn]] = {}
+    for row in rows:
+        passed = PassesOn(workspace=row["workspace"], to=row["heir"])
+        found.setdefault(row["owner_id"], []).append(passed)
+    return found
+
+
+def _account(row: dict, passed: dict[str, list[PassesOn]]) -> Account:
     return Account(
         id=row["id"],
         username=row["username"],
@@ -1327,13 +1740,17 @@ def _account(row: dict) -> Account:
         server_admin=row["server_admin"],
         disabled=row["disabled_at"] is not None,
         in_workspace=row["in_workspace"],
+        must_change_password=row["must_change_password"],
         last_sign_in_at=row["last_sign_in_at"],
         created_at=row["created_at"],
+        passes_on=passed.get(row["id"], []),
     )
 
 
+_HAND_OVER_FIRST = "Hand the workspace over first."
 _ACCOUNT = (
     "id, username, name, server_admin, disabled_at, last_sign_in_at, created_at,"
+    " must_change_password,"
     " EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = users.id) AS in_workspace"
 )
 
@@ -1363,6 +1780,10 @@ def _delete_people(conn: psycopg.Connection, user_ids: list[str]) -> list[str]:
     return [row["id"] for row in rows]
 
 
+def _onboarding(row: dict[str, Any] | None) -> Onboarding:
+    return Onboarding.model_validate_json(row["state"]) if row else Onboarding()
+
+
 class PgUserRepo(_Repo):
     def __init__(self, db: Database, workspace: str | None = None) -> None:
         super().__init__(db, workspace)
@@ -1370,12 +1791,13 @@ class PgUserRepo(_Repo):
         self._changed_until: str | None = None
 
     def count(self) -> int:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             return conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
 
     def add(self, person: Person, password_hash: str) -> None:
         try:
             with self._tx() as conn:
+                _lock_people(conn)
                 conn.execute(
                     "INSERT INTO users (id, username, name, password_hash, created_at,"
                     " demo_expires_at, server_admin, must_change_password)"
@@ -1395,6 +1817,7 @@ class PgUserRepo(_Repo):
                     "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
                     (self._ws, person.id, person.role),
                 )
+                _settle(conn, [self._ws])
         except UniqueViolation as error:
             raise UsernameTaken("This username is taken.") from error
 
@@ -1426,17 +1849,17 @@ class PgUserRepo(_Repo):
         return workspace
 
     def find(self, username: str) -> tuple[Person, str] | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
-                f"SELECT {_PERSON}, u.password_hash FROM {_PERSON_FROM}"
+                f"SELECT {_SIGNED_IN}, u.password_hash FROM users u"
                 " WHERE lower(u.username) = lower(%s)",
-                (self._ws, username),
+                (username,),
             ).fetchone()
         return (_person(row), row["password_hash"]) if row else None
 
     def update(self, person: Person) -> None:
         try:
-            with self._tx() as conn:
+            with self._server_tx() as conn:
                 conn.execute(
                     "UPDATE users SET name = %s, username = %s WHERE id = %s",
                     (person.name, person.username, person.id),
@@ -1445,7 +1868,7 @@ class PgUserRepo(_Repo):
             raise UsernameTaken("This username is taken.") from error
 
     def set_password(self, user_id: str, password_hash: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "UPDATE users SET password_hash = %s, must_change_password = false WHERE id = %s",
                 (password_hash, user_id),
@@ -1456,7 +1879,7 @@ class PgUserRepo(_Repo):
             row = conn.execute(
                 "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
             ).fetchone()
-        return Onboarding.model_validate_json(row["state"]) if row else Onboarding()
+        return _onboarding(row)
 
     def set_onboarding(self, user_id: str, state: Onboarding) -> None:
         with self._tx() as conn:
@@ -1476,42 +1899,80 @@ class PgUserRepo(_Repo):
     def list(self) -> list[PersonRecord]:
         with self._tx() as conn:
             rows = conn.execute(
-                f"SELECT {_PERSON}, u.last_sign_in_at, u.created_at FROM {_MEMBER_FROM}"
+                f"SELECT {_PERSON}, u.last_sign_in_at, u.created_at, {_OWNS} AS owner"
+                f" FROM {_MEMBER_FROM} JOIN workspaces w ON w.id = m.workspace_id"
                 " WHERE u.demo_expires_at IS NULL ORDER BY lower(u.name), lower(u.username)",
                 (self._ws,),
             ).fetchall()
         return [
             PersonRecord(
                 **_person(row).model_dump(),
+                owner=row["owner"],
                 last_sign_in_at=row["last_sign_in_at"],
                 created_at=row["created_at"],
             )
             for row in rows
         ]
 
-    def set_role(self, user_id: str, role: Role) -> bool:
+    def set_role(self, user_id: str, role: Role) -> None:
         with self._tx() as conn:
-            _lock_workspace(conn, self._ws)
-            if role == "member" and _sole_admin(conn, self._ws, user_id):
-                return False
+            _lock_people(conn)
+            if role == "member" and _owner(conn, self._ws) == user_id:
+                raise OwnerMustStay(_HAND_OVER_FIRST)
             conn.execute(
                 # A role changes inside the workspace; joining one is an invite's job.
                 "UPDATE memberships SET role = %s WHERE workspace_id = %s AND user_id = %s",
                 (role, self._ws, user_id),
             )
-        return True
+            _settle(conn, [self._ws])
+
+    def hand_over(self, by_id: str, user_id: str) -> None:
+        ws = self._ws
+        with self._tx() as conn:
+            _lock_people(conn)
+            if _owner(conn, ws) != by_id:
+                raise Forbidden("Only the owner of the workspace can hand it over.")
+            heir = conn.execute(
+                f"SELECT u.disabled_at FROM {_MEMBER_FROM} WHERE u.id = %s", (ws, user_id)
+            ).fetchone()
+            if heir is None:
+                raise NotFound("person not found")
+            if heir["disabled_at"] is not None:
+                raise ValidationFailed("This account is disabled.")
+            conn.execute(
+                "UPDATE memberships SET role = 'admin' WHERE workspace_id = %s AND user_id = %s",
+                (ws, user_id),
+            )
+            conn.execute("UPDATE workspaces SET owner_id = %s WHERE id = %s", (user_id, ws))
+
+    def settle_owners(self) -> None:
+        with self._server_tx() as conn:
+            _lock_people(conn)
+            _settle(conn)
+
+    def leaving(self, user_id: str) -> Leaving:
+        ws = self._ws
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT (SELECT COUNT(*) FROM board_members b"
+                " WHERE b.user_id = %s AND b.role = 'owner') AS boards,"
+                " o.id AS owner_id, o.name AS owner_name,"
+                " NOT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id"
+                " WHERE m.workspace_id = w.id AND u.id <> %s AND u.disabled_at IS NULL) AS alone"
+                " FROM workspaces w LEFT JOIN users o ON o.id = w.owner_id AND w.kind <> 'demo'"
+                " WHERE w.id = %s",
+                (user_id, user_id, ws),
+            ).fetchone()
+        return Leaving(**row)
 
     def set_disabled(self, user_id: str, disabled: bool) -> Literal["server", "workspace"] | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
+            # Two admins disabled at once must not both see the other still active.
+            _lock_people(conn)
+            rows = conn.execute(
+                "SELECT workspace_id FROM memberships WHERE user_id = %s", (user_id,)
+            ).fetchall()
             if disabled:
-                # Two admins disabled at once must not both see the other still active.
-                _lock_key(conn, "server admins")
-                rows = conn.execute(
-                    "SELECT workspace_id FROM memberships WHERE user_id = %s ORDER BY 1",
-                    (user_id,),
-                ).fetchall()
-                for row in rows:
-                    _lock_workspace(conn, row["workspace_id"])
                 if conn.execute(
                     "SELECT u.server_admin AND u.disabled_at IS NULL AND (SELECT COUNT(*)"
                     " FROM users o WHERE o.server_admin AND o.disabled_at IS NULL) <= 1 AS last"
@@ -1525,76 +1986,121 @@ class PgUserRepo(_Repo):
                 "UPDATE users SET disabled_at = %s WHERE id = %s",
                 (now_iso() if disabled else None, user_id),
             )
+            _settle(conn, [row["workspace_id"] for row in rows])
         return None
 
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
+        seen = self._seen_first(user_id)
         with self._db.transaction(workspace) as conn:
-            _lock_key(conn, "join", user_id)
-            if conn.execute("SELECT 1 FROM memberships WHERE user_id = %s", (user_id,)).fetchone():
-                return False
-            conn.execute(
-                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
+            _lock_people(conn)
+            joined = conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)"
+                " ON CONFLICT DO NOTHING",
                 (workspace, user_id, role),
-            )
-        return True
+            ).rowcount
+            _settle(conn, [workspace])
+            if joined and seen:
+                # Someone who was here before has marks of their own.
+                row = conn.execute(
+                    "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
+                ).fetchone()
+                state = merged(_onboarding(row), seen)
+                conn.execute(
+                    "INSERT INTO onboarding (workspace_id, user_id, state)"
+                    " VALUES (%s, %s, %s::jsonb)"
+                    " ON CONFLICT (workspace_id, user_id) DO UPDATE SET state = excluded.state",
+                    (workspace, user_id, state.model_dump_json()),
+                )
+        return joined == 1
 
-    def remove_member(self, user_id: str, by_id: str) -> "list[str] | None":
+    def _seen_first(self, user_id: str) -> Onboarding | None:
+        """The onboarding marks of the person's oldest workspace, read inside it."""
+        with self._db.transaction(None) as conn:
+            oldest = conn.execute(
+                "SELECT m.workspace_id FROM memberships m"
+                " JOIN workspaces w ON w.id = m.workspace_id"
+                " WHERE m.user_id = %s ORDER BY w.created_at, w.id LIMIT 1",
+                (user_id,),
+            ).fetchone()
+        if oldest is None:
+            return None
+        with self._db.transaction(oldest["workspace_id"]) as conn:
+            row = conn.execute(
+                "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
+            ).fetchone()
+        return _onboarding(row) if row else None
+
+    def remove_member(self, user_id: str, by_id: str | None) -> "list[str]":
         ws = self._ws
         with self._tx() as conn:
-            _lock_workspace(conn, ws)
+            _lock_people(conn)
+            owner = _owner(conn, ws)
             if not conn.execute(
                 "SELECT 1 FROM memberships WHERE workspace_id = %s AND user_id = %s",
                 (ws, user_id),
             ).fetchone():
                 raise NotFound("person not found")
-            if _sole_admin(conn, ws, user_id):
-                return None
+            if user_id == owner:
+                raise OwnerMustStay(_HAND_OVER_FIRST)
+            heir = by_id or owner
+            # Removed or made a member a moment ago: nothing may go to them any more.
+            if not conn.execute(
+                "SELECT 1 FROM memberships"
+                " WHERE workspace_id = %s AND user_id = %s AND role = 'admin'",
+                (ws, heir),
+            ).fetchone():
+                raise Forbidden("Only an admin of the workspace can take over the boards.")
             boards = conn.execute(
                 "SELECT board_id, role FROM board_members WHERE user_id = %s", (user_id,)
             ).fetchall()
-            # The other members of a board stay; the admin who removed its owner takes it.
+            # The other members of a board stay.
             conn.cursor().executemany(
                 "INSERT INTO board_members (workspace_id, board_id, user_id, role)"
                 " VALUES (%s, %s, %s, 'owner')"
                 " ON CONFLICT (board_id, user_id) DO UPDATE SET role = 'owner'",
-                [(ws, row["board_id"], by_id) for row in boards if row["role"] == "owner"],
+                [(ws, row["board_id"], heir) for row in boards if row["role"] == "owner"],
             )
             for table in (
                 "board_members",
                 "user_credentials",
                 "task_snapshots",
                 "key_prefix_choices",
+                "person_day",
             ):
                 conn.execute(f"DELETE FROM {table} WHERE user_id = %s", (user_id,))
+            # Nobody else would see them: from now on they are the board owner's.
+            conn.execute("UPDATE board_reminders SET set_by = NULL WHERE set_by = %s", (user_id,))
             conn.execute(
                 "DELETE FROM memberships WHERE workspace_id = %s AND user_id = %s", (ws, user_id)
             )
         return [row["board_id"] for row in boards]
 
     def accounts(self) -> "list[Account]":
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             rows = conn.execute(
                 f"SELECT {_ACCOUNT} FROM users WHERE demo_expires_at IS NULL"
                 " ORDER BY lower(name), lower(username)"
             ).fetchall()
-        return [_account(row) for row in rows]
+            passed = _passes_on(conn, [row["id"] for row in rows])
+        return [_account(row, passed) for row in rows]
 
     def account(self, user_id: str) -> Account | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 f"SELECT {_ACCOUNT} FROM users WHERE id = %s AND demo_expires_at IS NULL",
                 (user_id,),
             ).fetchone()
-        return _account(row) if row else None
+            passed = _passes_on(conn, [user_id])
+        return _account(row, passed) if row else None
 
     def touch_sign_in(self, user_id: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "UPDATE users SET last_sign_in_at = %s WHERE id = %s", (now_iso(), user_id)
             )
 
     def touch_demo(self, user_id: str, until: str) -> bool:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             cursor = conn.execute(
                 "UPDATE users SET demo_expires_at = %s"
                 " WHERE id = %s AND demo_expires_at IS NOT NULL",
@@ -1604,7 +2110,7 @@ class PgUserRepo(_Repo):
 
     def sign_up_demo(self, user_id: str, username: str, name: str, password_hash: str) -> bool:
         try:
-            with self._tx() as conn:
+            with self._server_tx() as conn:
                 # Only a row that still has an expiry: the cleanup or a second sign-up got there
                 # first otherwise.
                 cursor = conn.execute(
@@ -1620,12 +2126,12 @@ class PgUserRepo(_Repo):
     def delete_unused_members(self, before: str) -> _Gone:
         with self._db.jobs() as conn:
             rows = conn.execute(
-                # A member of one workspace, the default one or a demo one they kept.
+                # In nothing but the default workspace and a demo one they kept.
                 "SELECT u.id FROM users u JOIN memberships m ON m.user_id = u.id"
                 " JOIN workspaces w ON w.id = m.workspace_id"
                 " WHERE u.demo_expires_at IS NULL"
                 " AND COALESCE(u.last_sign_in_at, u.created_at) <= %s"
-                " GROUP BY u.id HAVING COUNT(*) = 1 AND bool_and(m.role <> 'admin')"
+                " GROUP BY u.id HAVING bool_and(m.role <> 'admin')"
                 " AND bool_and(w.kind IN ('default', 'demo'))",
                 (before,),
             ).fetchall()
@@ -1633,7 +2139,7 @@ class PgUserRepo(_Repo):
             return user_ids, _delete_people(conn, user_ids)
 
     def demo_alive(self, now: str) -> int:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             return conn.execute(
                 "SELECT COUNT(*) AS n FROM users WHERE demo_expires_at > %s", (now,)
             ).fetchone()["n"]
@@ -1689,7 +2195,7 @@ class PgDemoStatusRepo(_Repo):
 
 class PgAttempts(_Repo):
     def recent(self, scope: str, key: str, since: float) -> tuple[int, float]:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 "SELECT COUNT(*) AS n, MIN(at) AS oldest FROM attempts"
                 " WHERE scope = %s AND key = %s AND at > %s",
@@ -1698,14 +2204,14 @@ class PgAttempts(_Repo):
         return row["n"], row["oldest"] or 0.0
 
     def add(self, scope: str, key: str, at: float, since: float) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM attempts WHERE scope = %s AND at <= %s", (scope, since))
             conn.execute(
                 "INSERT INTO attempts (scope, key, at) VALUES (%s, %s, %s)", (scope, key, at)
             )
 
     def add_under(self, scope: str, key: str, limit: int, at: float, since: float) -> float | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             _lock_key(conn, "attempts", scope, key)
             conn.execute("DELETE FROM attempts WHERE scope = %s AND at <= %s", (scope, since))
             row = conn.execute(
@@ -1721,13 +2227,13 @@ class PgAttempts(_Repo):
         return None
 
     def forget(self, scope: str, before: float) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "DELETE FROM attempt_windows WHERE scope = %s AND opened <= %s", (scope, before)
             )
 
     def spend(self, scope: str, key: str, limit: int, window_s: float, at: float) -> float | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             _lock_key(conn, "windows", scope, key)
             row = conn.execute(
                 "SELECT opened, used FROM attempt_windows WHERE scope = %s AND key = %s",
@@ -1753,13 +2259,13 @@ class PgAttempts(_Repo):
         return None
 
     def drop(self, scope: str, key: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM attempt_windows WHERE scope = %s AND key = %s", (scope, key))
 
 
 class PgKnownBrowsers(_Repo):
     def add(self, token_hash: str, user_id: str, at: float, since: float) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM known_browsers WHERE created_at <= %s", (since,))
             conn.execute(
                 "INSERT INTO known_browsers (token_hash, user_id, created_at)"
@@ -1775,7 +2281,7 @@ class PgKnownBrowsers(_Repo):
             )
 
     def owner(self, token_hash: str, since: float) -> str | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 "SELECT user_id FROM known_browsers WHERE token_hash = %s AND created_at > %s",
                 (token_hash, since),
@@ -1783,13 +2289,13 @@ class PgKnownBrowsers(_Repo):
         return row["user_id"] if row else None
 
     def forget(self, user_id: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM known_browsers WHERE user_id = %s", (user_id,))
 
 
 class PgSessionRepo(_Repo):
     def add(self, token_hash: str, user_id: str, expires_at: str, created_at: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "INSERT INTO sessions (token_hash, user_id, expires_at, created_at)"
                 " VALUES (%s, %s, %s, %s)",
@@ -1797,27 +2303,27 @@ class PgSessionRepo(_Repo):
             )
 
     def get(self, token_hash: str) -> tuple[Person, str] | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
-                f"SELECT {_PERSON}, s.expires_at FROM sessions s"
-                f" JOIN {_PERSON_FROM} ON u.id = s.user_id WHERE s.token_hash = %s",
-                (self._ws, token_hash),
+                f"SELECT {_SIGNED_IN}, s.expires_at FROM sessions s"
+                " JOIN users u ON u.id = s.user_id WHERE s.token_hash = %s",
+                (token_hash,),
             ).fetchone()
         return (_person(row), row["expires_at"]) if row else None
 
     def delete(self, token_hash: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
 
     def delete_for_user(self, user_id: str, keep: str | None) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute(
                 "DELETE FROM sessions WHERE user_id = %s AND token_hash IS DISTINCT FROM %s",
                 (user_id, keep),
             )
 
     def delete_expired(self, now: str) -> None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             conn.execute("DELETE FROM sessions WHERE expires_at <= %s", (now,))
 
 
@@ -2033,8 +2539,8 @@ class PgWebhookRepo:
                 (hook_id, hook_id, keep),
             )
 
-    def deliveries(self, hook_id: str) -> Deliveries:
-        with self._tx(current_workspace.get()) as conn:
+    def deliveries(self, hook_id: str, workspace: str) -> Deliveries:
+        with self._tx(workspace) as conn:
             rows = conn.execute(
                 "SELECT at, code, summary FROM webhook_deliveries WHERE webhook_id = %s"
                 " ORDER BY id DESC",
@@ -2197,7 +2703,8 @@ _OPEN = "used_at IS NULL AND revoked_at IS NULL AND expires_at > %s"
 
 class PgInviteRepo(_Repo):
     def add(self, invite: Invite, token_hash: str, created_by: str) -> None:
-        with self._tx() as conn:
+        # A password reset is the account's, not a workspace's.
+        with self._server_tx() if invite.kind == "reset" else self._tx() as conn:
             if invite.kind == "reset":
                 conn.execute(
                     "INSERT INTO password_resets (id, token_hash, user_id, created_by,"
@@ -2227,11 +2734,18 @@ class PgInviteRepo(_Repo):
             )
 
     def find_open(self, token_hash: str, now: str) -> Invite | None:
-        with self._tx() as conn:
+        with self._server_tx() as conn:
             row = conn.execute(
                 f"{_INVITE} WHERE i.token_hash = %s AND i.{_OPEN}", (token_hash, now)
             ).fetchone()
         return Invite(**row) if row else None
+
+    def led_to(self, token_hash: str) -> str | None:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                "SELECT workspace_id FROM invites WHERE token_hash = %s", (token_hash,)
+            ).fetchone()
+        return row["workspace_id"] if row else None
 
     def _mark(
         self, column: str, value: str | None, invite_id: str, now: str | None, own: bool = False
@@ -2242,7 +2756,8 @@ class PgInviteRepo(_Repo):
         tables = [("invites", " AND workspace_id = %s")]
         if not own:
             tables.append(("password_resets", ""))
-        with self._tx() as conn:
+        # Revoking names the workspace; whoever holds a link needs none.
+        with self._tx() if own else self._server_tx() as conn:
             for table, scope in tables:
                 scope = scope if own else ""
                 ws = (self._ws,) if scope else ()
@@ -2611,10 +3126,12 @@ ServerSettingsRepo = PgServerSettingsRepo
 PlanningTypeRepo = PgPlanningTypeRepo
 PlanningFieldRepo = PgPlanningFieldRepo
 PlanningStageRepo = PgPlanningStageRepo
+ReminderRepo = PgReminderRepo
 PlanningViewRepo = PgPlanningViewRepo
 PlanningPeopleRepo = PgPlanningPeopleRepo
 UsageCounts = PgUsageCounts
 UserRepo = PgUserRepo
+DayRepo = PgDayRepo
 DemoStatusRepo = PgDemoStatusRepo
 Attempts = PgAttempts
 KnownBrowsers = PgKnownBrowsers

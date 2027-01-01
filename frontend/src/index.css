@@ -400,6 +400,36 @@
     transform: scale(0.98);
   }
 }
+/* My day rises from the bottom edge and goes back faster. Transitions, not keyframes: pressed
+   again halfway, it turns back from where it is. */
+.day-shade {
+  background: rgb(0 0 0 / 0.22);
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+  &:is(.dark *) {
+    background: rgb(0 0 0 / 0.45);
+  }
+  &[data-shown='true'] {
+    opacity: 1;
+    transition-duration: var(--motion-slow);
+  }
+}
+.day-sheet {
+  transform: translateY(100%);
+  transition: transform 240ms cubic-bezier(0.5, 0, 0.75, 0.3);
+  &[data-shown='true'] {
+    transform: none;
+    transition: transform var(--motion-open) var(--ease-enter);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-shade,
+  .day-sheet,
+  .day-shade[data-shown='true'],
+  .day-sheet[data-shown='true'] {
+    transition: none;
+  }
+}
 @keyframes sheet-in {
   from {
     opacity: 0;
@@ -573,6 +603,31 @@
 .react-flow [data-away],
 .react-flow [data-away] * {
   visibility: hidden !important;
+}
+
+/* Pictures of the elements at rest (canvas/paint), under what is still HTML. */
+.board-paint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* The empty boxes of what is drawn, while the board moves or something is in hand: over the canvas
+   Safari gives each a layer of its own. */
+.drawn-away [data-drawn],
+.drawn-away [data-drawn] * {
+  visibility: hidden !important;
+}
+
+/* Several picked elements are pictures with an outline; those that stay HTML look the same. */
+.several-selected .board-paint ~ .react-flow__viewport .react-flow__resize-control {
+  display: none;
+}
+
+/* A frame in hand: its fill is on the canvas still, under what lies in it. */
+.over-its-fill .frame-fill {
+  visibility: hidden;
 }
 
 /* Over the board in a swipe (canvas/live-view.ts), above any element's own z-index. */
@@ -795,6 +850,15 @@
   color: var(--muted-foreground);
   box-shadow: none;
 }
+/* Done on a reminder away from its board: coral once it went off, as its cube. */
+.reminder-circle {
+  border: 1.5px solid var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+.reminder-circle[data-went='true'] {
+  border-color: var(--timer-fired);
+  color: var(--timer-fired);
+}
 /* After the pulse rule, so a cube the board moved to flashes even when it has gone off. */
 .react-flow__node .timer-cube[data-flash] {
   animation: timer-flash 400ms ease-in-out 3;
@@ -917,6 +981,30 @@
 .shape-text[data-text-align='right'] > div {
   justify-content: flex-end;
 }
+/* The height of the text in its element, where a person picked one. `safe` keeps the first line
+   in sight when the text is taller than its element, and a note's text measurable. */
+[data-text-valign='middle']:not(.shape-text),
+[data-text-valign='middle'] > .sticky-text {
+  align-content: safe center;
+  justify-content: safe center;
+}
+[data-text-valign='bottom']:not(.shape-text),
+[data-text-valign='bottom'] > .sticky-text {
+  align-content: safe end;
+  justify-content: safe flex-end;
+}
+[data-text-valign] > textarea {
+  height: auto;
+  max-height: 100%;
+}
+.shape-text[data-text-valign='top'],
+.shape-text[data-text-valign='top'] > div {
+  align-items: flex-start;
+}
+.shape-text[data-text-valign='bottom'],
+.shape-text[data-text-valign='bottom'] > div {
+  align-items: safe flex-end;
+}
 /* Lists in a text, shown and edited alike. */
 .text-list {
   margin: 0;
@@ -928,10 +1016,10 @@
   width: fit-content;
   margin-inline: auto;
 }
-[data-align='left'] .text-list {
+[data-text-align='left'] .text-list {
   margin-inline: 0 auto;
 }
-[data-align='right'] .text-list {
+[data-text-align='right'] .text-list {
   margin-inline: auto 0;
 }
 .shape-text > .rich-text {
@@ -1093,6 +1181,24 @@
 }
 
 /* A done Gantt bar: stripes in its own text colour, over an inline background as well. */
+/* A list cut by its frame: the edge with more behind it fades, the other stays whole. */
+@utility fade-edges {
+  --above: 0px;
+  --below: 0px;
+  mask-image: linear-gradient(
+    transparent,
+    black var(--above),
+    black calc(100% - var(--below)),
+    transparent
+  );
+  &[data-more-above] {
+    --above: 24px;
+  }
+  &[data-more-below] {
+    --below: 24px;
+  }
+}
+
 @utility done-hatch {
   text-decoration-line: line-through;
   &::after {

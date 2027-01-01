@@ -124,7 +124,13 @@ def test_my_tracker_token(team):
         "base_url": "https://jira.example.com",
         "kind": "dc",
         "email": None,
-        "tokens": {"jira": "set", "caldav": "none", "github": "none", "linear": "none"},
+        "tokens": {
+            "jira": "set",
+            "caldav": "none",
+            "github": "none",
+            "linear": "none",
+            "todoist": "none",
+        },
         "connected_as": None,
     }
     assert carl.post("/api/settings/jira/test", json={}).json()["user"] == "Alex Rivera"
@@ -140,6 +146,7 @@ def test_only_admins_change_the_instance_settings(team):
     assert people["ann"].get("/api/settings").json()["provider"] == "jira"
 
 
+@pytest.mark.usefixtures("in_default")
 def test_no_task_data_travels_through_the_live_socket(team):
     """SC-004: the shared document carries card keys only, whoever's token filled the cards."""
     people, _ = team

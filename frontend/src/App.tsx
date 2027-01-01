@@ -3,17 +3,21 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { toast } from 'sonner'
 import { getAuthStatus } from '@/api/auth'
 import { listBoards } from '@/api/boards'
-import { AUTH_REQUIRED_EVENT, PASSWORD_CHANGE_EVENT } from '@/api/client'
+import { AUTH_REQUIRED_EVENT, PASSWORD_CHANGE_EVENT, WORKSPACE_GONE_EVENT } from '@/api/client'
 import { boardByPublicLink, readPublicToken } from '@/api/public'
 import { AcceptInvite, readInviteLink } from '@/auth/AcceptInvite'
 import { NoWorkspace } from '@/auth/NoWorkspace'
 import { NewPassword } from '@/auth/NewPassword'
+import { OtherWorkspace } from '@/auth/OtherWorkspace'
 import { SignIn } from '@/auth/SignIn'
 import { SettingsDialog } from '@/settings/SettingsDialog'
 import { PrefixDialog } from '@/canvas/PrefixDialog'
 import { Opening } from '@/board/Opening'
 import { HelpButton } from '@/board/HelpButton'
 import { UpdateBanner } from '@/board/UpdateBanner'
+import { ElsewhereNotes } from '@/timers/ElsewhereNotes'
+import { MyDay } from '@/day/MyDay'
+import { ReminderWatch } from '@/timers/ReminderWatch'
 import { UpdatedNotice } from '@/board/UpdateProgress'
 import { FocusCapsule } from '@/focus/FocusCapsule'
 import { useBoardLayer, useBoardMove } from '@/lib/board-transition'
@@ -34,7 +38,10 @@ import {
 } from '@/lib/navigation'
 import { ERROR_MS } from '@/lib/toast'
 import { startErrorReports } from '@/lib/errorReports'
+import { loadPage } from '@/lib/page-load'
 import { useBoardTitle } from '@/lib/page-title'
+import { useBoardWorkspace, useWorkspace } from '@/lib/use-workspace'
+import { openWorkspace, placesOf } from '@/lib/workspace'
 
 const RELOADED = 'tiko.reloadedForChunk'
 
@@ -90,8 +97,9 @@ export default function App() {
   const held = auth.data?.me?.must_change_password === true
   const signedIn = auth.data?.signed_in === true && !held
   const serverAdmin = auth.data?.me?.server_admin ?? false
+  const places = auth.data?.me ? placesOf(auth.data.me) : []
   // Removed from the workspace: the account still signs in, but has no boards to open.
-  const outside = signedIn && !!auth.data?.me && !auth.data.me.workspace
+  const outside = signedIn && !!auth.data?.me && places.length === 0
   const behindLink = useQuery({
     queryKey: ['by-public', linkToken],
     queryFn: () => boardByPublicLink(linkToken ?? ''),
@@ -99,6 +107,13 @@ export default function App() {
     retry: false,
   })
   const linkedBoard = behindLink.data?.id
+  const where = useWorkspace(signedIn ? auth.data?.me : null, {
+    board: boardId,
+    linked: behindLink.data?.workspace_id,
+    waiting: !!inviteLink || (!!linkToken && !outside && behindLink.isPending),
+  })
+  // An answer without a person, as from an old server, has no workspace to wait for.
+  const working = signedIn && (where === 'open' || !auth.data?.me)
   // Once the board behind the link is known, the page is that board's.
   const publicToken = linkedBoard ? null : linkToken
   useEffect(() => {
@@ -107,7 +122,7 @@ export default function App() {
   const boards = useQuery({
     queryKey: ['boards'],
     queryFn: listBoards,
-    enabled: mounted && signedIn && !outside && !publicToken,
+    enabled: mounted && working && !publicToken,
     // Home shows other people's changes too: its previews follow a board within a minute.
     refetchInterval: boardId ? false : 30_000,
   })
@@ -116,8 +131,10 @@ export default function App() {
     if (signedIn) void startErrorReports().catch(() => undefined)
   }, [signedIn])
 
-  const mine = boards.data?.boards
-  const others = boards.data?.all
+  // Until this person's workspace is open, the list may still be the last account's.
+  const listed = working ? boards.data : undefined
+  const mine = listed?.boards
+  const others = listed?.all
   const current = boardId
     ? [...(mine ?? []), ...(others ?? [])].find((b) => b.id === boardId)
     : undefined
@@ -140,7 +157,16 @@ export default function App() {
   useEffect(() => {
     if (atHome) void loadCanvas().catch(() => {})
   }, [atHome])
-  const missing = !!boardId && !!boards.data && !current && !boards.isFetching
+  const absent = !!boardId && !!listed && !current && !boards.isFetching
+  // A link may lead into another workspace, also one they joined in another tab since this page
+  // was loaded: the page is loaded there.
+  const elsewhere = useBoardWorkspace(meId, boardId, absent && places.length > 0)
+  const away = !!elsewhere.data && elsewhere.data !== openWorkspace()
+  const missing =
+    absent && !(places.length > 0 && (elsewhere.isPending || elsewhere.failed || away))
+  useEffect(() => {
+    if (absent && away) loadPage()
+  }, [absent, away])
 
   useEffect(() => {
     // A board never opened here shows the no-access screen and keeps its address instead.
@@ -165,9 +191,11 @@ export default function App() {
     const recheck = () => void queryClient.invalidateQueries({ queryKey: ['auth'] })
     window.addEventListener(AUTH_REQUIRED_EVENT, signedOut)
     window.addEventListener(PASSWORD_CHANGE_EVENT, recheck)
+    window.addEventListener(WORKSPACE_GONE_EVENT, recheck)
     return () => {
       window.removeEventListener(AUTH_REQUIRED_EVENT, signedOut)
       window.removeEventListener(PASSWORD_CHANGE_EVENT, recheck)
+      window.removeEventListener(WORKSPACE_GONE_EVENT, recheck)
     }
   }, [queryClient])
 
@@ -205,6 +233,13 @@ export default function App() {
               onSignIn={signedIn ? undefined : () => setSigningIn(true)}
             />
           </Suspense>
+        )}
+        {/* Somebody else's board, but the reminders are still their own. */}
+        {working && meId && (
+          <>
+            <ReminderWatch person={meId} />
+            <ElsewhereNotes />
+          </>
         )}
       </main>
     )
@@ -251,6 +286,15 @@ export default function App() {
     )
   }
 
+  if (signedIn && (where === 'unknown' || where === 'lost')) {
+    return (
+      <main className="bg-background relative h-dvh w-full overflow-hidden">
+        <h1 className="sr-only">tiko</h1>
+        <OtherWorkspace lost={where === 'lost'} places={places} />
+      </main>
+    )
+  }
+
   const error = auth.error ?? boards.error
   const help = (home: boolean) => (
     <div
@@ -266,12 +310,22 @@ export default function App() {
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
       <h1 className="sr-only">tiko</h1>
-      {(!mounted || auth.isPending || (signedIn && boards.isPending)) && (
+      {(!mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)) && (
         <Skeleton className="absolute inset-0 rounded-none" />
       )}
       {error && (
         <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">
           <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      )}
+      {!error && elsewhere.failed && (
+        <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">
+          <AlertDescription>
+            {elsewhere.failed.message}{' '}
+            <Button variant="link" size="inline" onClick={() => void elsewhere.refetch()}>
+              Try again
+            </Button>
+          </AlertDescription>
         </Alert>
       )}
       {/* Home lies under a board only while one opens out of it or folds back into it. */}
@@ -292,12 +346,14 @@ export default function App() {
         </div>
       )}
       {missing && <NoAccess />}
-      {signedIn && missing && help(false)}
+      {working && missing && help(false)}
       {signedIn && focusVisible && <FocusCapsule />}
       {signedIn && <UpdatedNotice />}
       {serverAdmin && <UpdateBanner />}
-      {signedIn && <SettingsDialog />}
-      {signedIn && <PrefixDialog />}
+      {working && <SettingsDialog />}
+      {working && <PrefixDialog />}
+      {working && meId && <ReminderWatch person={meId} />}
+      {working && meId && <MyDay key={meId} person={meId} />}
     </main>
   )
 }

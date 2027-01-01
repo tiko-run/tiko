@@ -6,12 +6,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Try smoother swipes and zooms on big boards: turn on **Faster drawing** in Settings → Appearance, and the graphics card draws the elements you are not touching. It is off by default and kept in this browser. While it is on, the browser's find in page does not see the board; search (`Cmd` or `Ctrl` + `K`) does.
+- Start the day knowing what is on you: press `D` anywhere for **My day**, with your open tasks from every tracker you connected, on a board or not. It counts what is overdue and due this week, puts what cannot wait first, next to your reminders, and shows the rest on a calendar. The view and the projects you switch off stay with your account. See [My day](https://docs.tiko.run/my-day/).
+- Put your own plans next to your team's work: connect **Todoist** with your API token in Settings → Connections, then paste a link or add a whole week with a filter like `#Work & 7 days`. Cards turn to Done by themselves, and tiko never changes your tasks. API v1 and AI agents read them too. See [Todoist](https://docs.tiko.run/todoist/).
+- Your reminders reach you on any board: one that goes off rings on whatever page of tiko you have open, once however many tabs there are, with a note that opens its board. Reminders on a task's status work while their board is closed too. What went off while tiko was closed waits on Home without a sound. See [Reminders](https://docs.tiko.run/focus-and-reminders/#when-it-goes-off).
+- Put a reminder off to when you can act on it: **Later…** offers this evening, tomorrow morning, next week, or any day and time you pick, on Home and on the board. See [Reminders](https://docs.tiko.run/focus-and-reminders/#when-it-goes-off).
+- See what you asked to be reminded of without opening every board: Home lists your reminders that went off and those due later today, from all your boards, and a click opens the board at the reminder. Finish one, put it off or clear a whole board's at once right there, with an **Undo**. On a shared board only the ones you set are yours; those set before this version go to the board's owner. See [Home](https://docs.tiko.run/home/#needs-attention).
 - See what is due and when across all your trackers: add a **Calendar** from **+**, and every task on the board with a start or due date is already on it, from a single day to a year, or on dates of your own, such as a sprint. Click a day to add a task there, then drag and stretch it to plan it. Overdue tasks are never hidden behind longer ones. See [Calendar](https://docs.tiko.run/calendar/).
 - Know what works with your tracker before you connect it: [Task trackers](https://docs.tiko.run/trackers/#what-works-with-each-tracker) says what tiko does with Jira, GitHub, Linear and CalDAV tasks, what it does not do yet and why.
 - See what is late without opening a card: an open task past its due day says how many days late it is.
+- Put the words where they read best: text in a sticky note, a text or a shape sits at the top, in the middle or at the bottom, next to left, center and right under **Text** in the bar. The API and AI agents set it too, as `valign`. See [Select and change elements](https://docs.tiko.run/on-the-board/#select-and-change-elements).
+- Let newcomers see where an invite leads: give your workspace a name in Settings → People and access, and the invite says it. Someone who has an account already joins with it. See [Invite people](https://docs.tiko.run/security/#invite-people).
+- Ask a question, show your board or hear about a new release on [Discord](https://tiko.run/discord).
+- Know who answers for your workspace, and pass it on when that changes: it has an **Owner** other admins cannot remove, and the owner makes someone else one in Settings → People and access. Anyone else can leave from Settings → Profile; tiko says first who gets their boards. See [Leave a workspace](https://docs.tiko.run/security/#leave-a-workspace).
 
 ### Changed
 
+- See at a glance who can open a board: **Share** lists people, everyone in the workspace and guests in one place, with one button for the board link and another for the public one. It stays on the screen with a hundred people on the board, and one field both adds people and finds who is there already. See [Share a board](https://docs.tiko.run/working-together/#share-a-board).
 - tiko has a new, quieter look: cool greys, softer shadows instead of outlines, a dot for the status on a card, and color left to your statuses and notes. In the dark theme sticky notes are deep instead of bright. Menus open out of the button you pressed, and the tool in hand is easy to see.
 - Settings are sorted by whose they are: **You**, **Workspace** and **Server**. Your password is in **Profile**, every tracker you can connect is one row in **Connections** (was My tracker), what people may do is next to them in **People and access**, and **Planning** has a tab for each list.
 - Pick days in a calendar that looks the same in every browser, or type them the way you say them: "jan 5", "tomorrow". One calendar sets both the first and the last day of a Gantt, a Calendar or someone's time off, and days off are added with a click each.
@@ -23,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The board answers your hand: a card lifts when you pick it up, a new one flies to its place, and a Gantt or a Calendar opens out of its block. With reduced motion on in your system, nothing moves.
 - More room for the board: five blocks around it instead of nine. Reminders and sync share one, **Help** holds what to try first, updates and the links that were in About, and the zoom shows its value in one row.
 - Move around a big board and zoom it more smoothly, and keep reading on the way: text no longer turns into grey bars while the board catches up.
+- Start working on a big board sooner: it is built once as it opens, not a second time a moment later.
 - Swipe across the board without getting stuck: a Gantt, a Calendar or a reaction that comes under the pointer no longer takes the swipe over, and the board goes as far as your fingers do, twice as far as before.
 - The minimap steps aside while the whole board is on screen.
 - Find your way on Home in one place: your boards, the ones shared with you, stars, folders, the trash and Settings are in one column at the left. Boards fill a wide screen, the view and sorting are under **View**, and **Import** is under the arrow next to **New board**.
@@ -32,7 +44,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Adding people in a big workspace finds everyone who is not on the board yet: those already on it no longer push them out of the list.
+- Long names stay in their place: a link or an error name in a task's title no longer runs over the next card, a frame's long title takes one line, and My day on a phone shows the title next to a long key or status. Point at a cut value in a Gantt column or at a frame's title to read it whole.
+- A list in a text aligned left or right follows that side instead of staying in the middle.
+- Pasting over selected words in a text, a sticky note or a shape no longer adds a second element to the board, and cutting all the words no longer deletes the element with them.
 - An open card, reminder or reaction picker closes when you move the board, instead of staying behind.
+- What you search for in a tracker no longer appears in the server's log.
+- On a board you can only view, a code block you unfold stays unfolded while you move around the board.
+- A long element you turned stays on screen while you move along it at a close zoom.
+- You see everyone who is on the board with you, cursors included, whatever alphabet their name is in. Before, a person with a letter like "ë" or "Я" in their name was missing for the others.
 
 ## [2026.12.3] - 2026-12-25
 

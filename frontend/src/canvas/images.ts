@@ -9,6 +9,9 @@ export const PAST_COPIES = 16384
 export const PLACED_SIDE = 800
 const GAP = 24
 
+/** The copy each picture showed last: an element that comes back starts from it. */
+export const lastShown = new Map<string, { of: string; src: string; width: number }>()
+
 export const isImageType = (type: string) => (IMAGE_TYPES as readonly string[]).includes(type)
 
 const BY_EXTENSION: Record<string, string> = {

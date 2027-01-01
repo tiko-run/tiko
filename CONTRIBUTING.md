@@ -6,14 +6,14 @@ Thanks for taking the time to help. Bug reports, ideas, docs fixes and code are 
 
 - **Bugs** — open an issue using the template. Search existing issues first.
 - **Ideas and feature requests** — post in [Ideas](https://github.com/tiko-run/tiko/discussions/categories/ideas), or upvote the thread if it is already there.
-- **Questions** — ask in [Q&A](https://github.com/tiko-run/tiko/discussions/categories/q-a), not in an issue.
+- **Questions** — ask in [Q&A](https://github.com/tiko-run/tiko/discussions/categories/q-a) or on [Discord](https://tiko.run/discord), not in an issue.
 - **Security issues** — never in public issues; see [SECURITY.md](SECURITY.md).
 - **Larger changes** — open an issue or discussion before writing code, so we agree on the approach and you don't lose work.
 - Issues labelled `good first issue` are a good starting point.
 
 ## Development setup
 
-Requirements: Docker, Python 3.12+ and [uv](https://docs.astral.sh/uv/), Node 22+.
+Requirements: Docker, Python 3.12+ as `python3` for the helper scripts, [uv](https://docs.astral.sh/uv/), Node 22+. The backend runs and is tested on the version in `backend/.python-version`, which uv brings by itself.
 
 ```bash
 git clone <your fork>
@@ -22,10 +22,13 @@ make up           # whole stack in Docker
 make dev-api      # API with hot reload on :8000, on a local Postgres in Docker (make dev-db)
 make dev-web      # UI with hot reload on :3000
 make check        # lint + tests, the gate CI runs; the backend tests start a throwaway Postgres
+make pictures     # the PixiJS board against the HTML one in three browsers; needs make up and PASSWORD
 make help         # all commands
 ```
 
 The backend tests need Docker for that Postgres, or `TIKO_TEST_DATABASE_URL` pointing at a server of yours as a role that may create databases.
+
+On Linux without a display Firefox needs a virtual one: `xvfb-run -a -s "-screen 0 5000x4000x24" make pictures`.
 
 Optional: `pre-commit install` runs fast checks on commit and `make check` on push.
 

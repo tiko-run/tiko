@@ -4,6 +4,7 @@ import type { Task } from '@/api/tasks'
 import { useFull } from '@/canvas/detail'
 import { fitOf } from '@/canvas/fit'
 import { cardLook, clip } from '@/canvas/nodes/card-look'
+import { LinkedText } from '@/canvas/nodes/LinkedText'
 import { MarkedText } from '@/canvas/nodes/MarkedText'
 import { turned } from '@/canvas/nodes/Rotator'
 import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
@@ -51,7 +52,7 @@ function Words({ data }: { data: { text: string; markdown?: string } }) {
   const lines = useMemo(() => formattedLines(data.text, data.markdown), [data])
   return (
     <div className="max-w-full min-w-0 break-words whitespace-pre-wrap">
-      {lines ? <MarkedText lines={lines} /> : data.text}
+      {lines ? <MarkedText lines={lines} /> : <LinkedText text={data.text} />}
     </div>
   )
 }
@@ -98,11 +99,12 @@ export const FarSticky = memo(function FarSticky({
         ...turned(data.rotation),
       }}
       data-text-align={data.align}
+      data-text-valign={data.valign}
     >
       {far ? (
         <Bars count={lines(data.text)} />
       ) : (
-        <div className="h-full overflow-hidden">
+        <div className="sticky-text h-full overflow-hidden">
           <Words data={data} />
         </div>
       )}
@@ -147,6 +149,7 @@ export const FarShape = memo(function FarShape({
           <div
             className="shape-text"
             data-text-align={data.align}
+            data-text-valign={data.valign}
             style={{
               inset: textInset(data.shape),
               fontSize: textPx('shape', data.size, data.font),
@@ -187,6 +190,7 @@ export const FarText = memo(function FarText({ data, selected }: NodeProps<TextN
         fontWeight: data.bold ? 600 : undefined,
       }}
       data-text-align={data.align}
+      data-text-valign={data.valign}
     >
       {far ? <Bars count={lines(data.text)} /> : <Words data={data} />}
     </div>
@@ -271,6 +275,7 @@ function CardWords({
       >
         {shortKey(task.source ?? data.source, data.key, task.type_name)}
       </span>
+      <wbr />
       {!data.collapsed && (
         <span className={cn('mr-1.5', done && 'text-muted-foreground')}>{clip(task.summary)}</span>
       )}

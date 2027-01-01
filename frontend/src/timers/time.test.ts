@@ -6,6 +6,7 @@ import {
   parseWhen,
   suggestionNote,
   suggestWhen,
+  usualMoments,
 } from './time'
 
 // Wednesday, 7 Oct 2026, 11:00 local time.
@@ -145,5 +146,29 @@ describe('suggestWhen', () => {
     expect(inputs('')).toEqual([])
     expect(inputs('xyz')).toEqual([])
     expect(inputs('99:')).toEqual([])
+  })
+})
+
+describe('usualMoments', () => {
+  const moments = (now: number) => usualMoments(now).map((m) => [m.label, m.at])
+
+  it('offers this evening, tomorrow morning and next Monday', () => {
+    expect(moments(NOW)).toEqual([
+      ['This evening', local(10, 7, 18)],
+      ['Tomorrow morning', local(10, 8, 10)],
+      ['Next week', local(10, 12, 10)],
+    ])
+  })
+
+  it('leaves out an evening that has begun', () => {
+    expect(moments(local(10, 7, 18)).map(([label]) => label)).toEqual([
+      'Tomorrow morning',
+      'Next week',
+    ])
+  })
+
+  it('next week is never today, even early on a Monday', () => {
+    expect(moments(local(10, 12, 8)).at(-1)).toEqual(['Next week', local(10, 19, 10)])
+    expect(moments(local(10, 11, 8)).at(-1)).toEqual(['Next week', local(10, 12, 10)])
   })
 })

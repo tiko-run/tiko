@@ -1,10 +1,14 @@
 import httpx
 import sentry_sdk
+from fastapi import APIRouter
+from fastapi.testclient import TestClient
 from sentry_sdk.transport import Transport
 
 from app.adapters.errors.sentry import SentryTunnel, clean
 from app.adapters.stats.mock import MockStatsSender
 from app.config import Settings
+from app.extending import Found
+from app.extensions import Extension, Started
 from app.main import create_app
 from app.version import VERSION
 from tests.conftest import signed_in
@@ -23,7 +27,7 @@ class Captured(Transport):
                 Captured.events.append(item.payload.json)
 
 
-def app_with(**settings):
+def app_with(*extensions, **settings):
     Captured.events = []
     Captured.kinds = []
     settings = {"tiko_error_reports": None, **settings}
@@ -31,6 +35,7 @@ def app_with(**settings):
         Settings(db_path=":memory:", tiko_error_reports_dsn=DSN, **settings),
         stats_sender=MockStatsSender(),
         error_transport=Captured,
+        extensions=extensions,
     )
     return app
 
@@ -96,6 +101,25 @@ def test_turned_on_by_an_admin_sends_without_a_restart():
     assert event["tags"] == {"deploy": "compose"}
     for gone in ("request", "user", "server_name", "breadcrumbs", "contexts", "extra"):
         assert gone not in event
+
+
+def test_an_error_of_an_extension_is_not_reported(monkeypatch):
+    def fail():
+        raise ValueError("made-up")
+
+    router = APIRouter()
+    router.add_api_route("/fail", fail)
+    made = Extension(contract=1, start=lambda host: Started(router=router))
+    app = app_with(Found("made", made, "1.0"), tiko_error_reports=True)
+    client = TestClient(app, raise_server_exceptions=False, cookies=signed_in(app).cookies)
+    assert client.get("/api/ext/made/fail").status_code == 500
+    sentry_sdk.flush()
+    assert Captured.events == []
+    # The same error in a route of tiko is.
+    monkeypatch.setattr(app.state.workspaces, "of_person", lambda _: fail())
+    assert client.get("/api/boards").status_code == 500
+    sentry_sdk.flush()
+    assert len(Captured.events) == 1
 
 
 def test_env_locks_the_switch():

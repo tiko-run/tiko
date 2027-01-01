@@ -48,6 +48,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "bold",
         "font_size",
         "align",
+        "valign",
         "opacity",
         "rotation",
         "stack",
@@ -60,6 +61,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "size",
         "font_size",
         "align",
+        "valign",
         "opacity",
         "rotation",
     ),
@@ -74,6 +76,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "size",
         "font_size",
         "align",
+        "valign",
         "opacity",
         "rotation",
         "stroke",
@@ -156,6 +159,7 @@ class Element(BaseModel):
     # Pixels, when set as a number: it wins over `size`. On a note the largest its text gets.
     font_size: int | None = None
     align: str | None = None
+    valign: str | None = None
     opacity: int | None = None
     rotation: int | None = None
     stroke: float | None = None
@@ -205,7 +209,7 @@ class Element(BaseModel):
         return self.model_copy(update={"compact": True, "task": None, **found})
 
 
-_LOOK = ("color", "bold", "size", "align", "opacity", "rotation", "stroke", "dash")
+_LOOK = ("color", "bold", "size", "align", "valign", "opacity", "rotation", "stroke", "dash")
 
 
 def _look(data: BaseModel) -> dict[str, Any]:

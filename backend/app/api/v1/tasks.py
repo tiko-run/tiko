@@ -22,8 +22,8 @@ router = APIRouter(
 
 class SearchIn(BaseModel):
     source: Literal[tuple(SOURCES)]
-    # JQL for Jira and Linear (or a Linear view link); words of the title for CalDAV; quoted
-    # words for the demo tasks.
+    # JQL for Jira and Linear (or a Linear view link); a Todoist filter; words of the title for
+    # CalDAV; quoted words for the demo tasks.
     query: str = Field(default="", max_length=2000)
     # CalDAV only: include done tasks.
     done: bool = False

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Ellipsis, UserPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import type { Me } from '@/api/auth'
+import { handOver, type Me } from '@/api/auth'
 import {
   changeRole,
   createInvite,
@@ -16,14 +16,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -33,7 +25,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { copyLink } from '@/lib/copy'
 import { toastError } from '@/lib/toast'
+import { Confirm } from '@/settings/sections/Confirm'
 import { Permissions } from '@/settings/sections/Sharing'
+import { WorkspaceName } from '@/settings/sections/WorkspaceName'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
 import { formatDue } from '@/timers/time'
 
@@ -112,40 +106,69 @@ function RemoveDialog({
     onSettled: () => queryClient.invalidateQueries({ queryKey: PEOPLE }),
   })
   return (
-    <Dialog open={person !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Remove {person?.name} from the workspace?</DialogTitle>
-          <DialogDescription>
-            They keep their account and can come back with an invite link. Boards they own move to
-            you; their other members stay.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={remove.isPending}
-            onClick={() => person && remove.mutate(person.id)}
-          >
-            Remove
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirm
+      open={person !== null}
+      onOpenChange={onOpenChange}
+      title={`Remove ${person?.name} from the workspace?`}
+      action="Remove"
+      pending={remove.isPending}
+      onConfirm={() => person && remove.mutate(person.id)}
+    >
+      They keep their account and can come back with an invite link. Boards they own move to you;
+      their other members stay.
+    </Confirm>
+  )
+}
+
+function HandOverDialog({
+  person,
+  onOpenChange,
+}: {
+  person: Person | null
+  onOpenChange: (open: boolean) => void
+}) {
+  const queryClient = useQueryClient()
+  const pass = useMutation({
+    mutationFn: (id: string) => handOver(id),
+    onSuccess: () => {
+      toast.success(`${person?.name} is now the owner`)
+      onOpenChange(false)
+    },
+    onError: toastError,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['auth'] })
+      void queryClient.invalidateQueries({ queryKey: PEOPLE })
+    },
+  })
+  return (
+    <Confirm
+      open={person !== null}
+      onOpenChange={onOpenChange}
+      title={`Make ${person?.name} the owner?`}
+      action="Make owner"
+      destructive={false}
+      pending={pass.isPending}
+      onConfirm={() => person && pass.mutate(person.id)}
+    >
+      They become an admin nobody else can remove, and only they can pass the workspace on. You stay
+      an admin.
+    </Confirm>
   )
 }
 
 function PersonRow({
   person,
   me,
+  mine,
   onRemove,
+  onHandOver,
 }: {
   person: Person
   me: Me
+  /** The person looking owns the workspace. */
+  mine: boolean
   onRemove: (person: Person) => void
+  onHandOver: (person: Person) => void
 }) {
   const queryClient = useQueryClient()
   const change = useMutation({
@@ -167,35 +190,45 @@ function PersonRow({
         </span>
       </div>
       {person.disabled && <Badge variant="outline">Disabled</Badge>}
-      {person.role === 'admin' && <Badge variant="secondary">Admin</Badge>}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          {/* Pulled out by its inner padding, so the dots line up with the Invite button. */}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="-mr-1.5"
-            aria-label={`Actions for ${person.name}`}
-          >
-            <Ellipsis strokeWidth={1.75} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() => change.mutate(person.role === 'admin' ? 'member' : 'admin')}
-          >
-            {person.role === 'admin' ? 'Make member' : 'Make admin'}
-          </DropdownMenuItem>
-          {person.id !== me.id && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => onRemove(person)}>
-                Remove from workspace
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {person.role === 'admin' && (
+        <Badge variant="secondary">{person.owner ? 'Owner' : 'Admin'}</Badge>
+      )}
+      {/* The owner stays as they are until they hand the workspace over. */}
+      {person.owner ? (
+        <span className="-mr-1.5 w-7 shrink-0" />
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            {/* Pulled out by its inner padding, so the dots line up with the Invite button. */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="-mr-1.5"
+              aria-label={`Actions for ${person.name}`}
+            >
+              <Ellipsis strokeWidth={1.75} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem
+              onSelect={() => change.mutate(person.role === 'admin' ? 'member' : 'admin')}
+            >
+              {person.role === 'admin' ? 'Make member' : 'Make admin'}
+            </DropdownMenuItem>
+            {mine && !person.disabled && (
+              <DropdownMenuItem onSelect={() => onHandOver(person)}>Make owner…</DropdownMenuItem>
+            )}
+            {person.id !== me.id && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => onRemove(person)}>
+                  Remove from workspace
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </li>
   )
 }
@@ -236,6 +269,8 @@ export function People({ me }: { me: Me }) {
   const people = useQuery({ queryKey: PEOPLE, queryFn: listPeople })
   const [link, setLink] = useState<Link | null>(null)
   const [removing, setRemoving] = useState<Person | null>(null)
+  const [heir, setHeir] = useState<Person | null>(null)
+  const mine = !!people.data?.people.some((person) => person.owner && person.id === me.id)
   const invite = useMutation({
     mutationFn: createInvite,
     onSuccess: (created) => {
@@ -276,7 +311,14 @@ export function People({ me }: { me: Me }) {
         <>
           <PanelList aria-label="People">
             {people.data.people.map((person) => (
-              <PersonRow key={person.id} person={person} me={me} onRemove={setRemoving} />
+              <PersonRow
+                key={person.id}
+                person={person}
+                me={me}
+                mine={mine}
+                onRemove={setRemoving}
+                onHandOver={setHeir}
+              />
             ))}
           </PanelList>
           {people.data.invites.length > 0 && (
@@ -291,7 +333,9 @@ export function People({ me }: { me: Me }) {
           )}
         </>
       )}
+      <WorkspaceName me={me} />
       <Permissions />
+      <HandOverDialog person={heir} onOpenChange={(open) => !open && setHeir(null)} />
       <RemoveDialog person={removing} onOpenChange={(open) => !open && setRemoving(null)} />
     </div>
   )

@@ -18,6 +18,8 @@ from tests.conftest import PASSWORD, PG_SERVER, signed_in
 from tests.test_live import Tab, closed_with, sticky
 from tests.test_public import publish
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 # Global lookups that carry workspace_id without holding workspace content.
 GLOBAL_WITH_WORKSPACE = {"api_keys", "board_index", "invites", "memberships", "webhooks"}
 
@@ -57,20 +59,24 @@ def test_every_workspace_table_forces_its_policy(pg_url):
     checked = [t for t in tables if t[0] not in GLOBAL_WITH_WORKSPACE]
     # Lookups run before the workspace is known, so a policy there would hide every row.
     assert {t[0] for t in tables if t[1]} & GLOBAL_WITH_WORKSPACE == set()
-    assert len(checked) == 28
+    assert len(checked) == 30
     for name, enabled, forced in checked:
         assert enabled and forced, name
         assert name in policies, name
 
 
-def test_the_start_refuses_a_request_role_that_bypasses_policies(db, pg_url):
+def test_the_start_refuses_a_request_role_that_bypasses_policies(pg_url, monkeypatch):
+    # A role of its own: tiko_app is shared by every database on the server, so changing it
+    # would open the policies to test runs beside this one.
+    role = f"tiko_app_{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(pg, "APP_ROLE", role)
     with psycopg.connect(PG_SERVER, autocommit=True) as conn:
-        conn.execute("ALTER ROLE tiko_app BYPASSRLS")
+        conn.execute(f"CREATE ROLE {role} BYPASSRLS")
         try:
-            with pytest.raises(RuntimeError, match="BYPASSRLS"):
+            with pytest.raises(RuntimeError, match=f"{role} must exist.*BYPASSRLS"):
                 pg.Database(pg_url)
         finally:
-            conn.execute("ALTER ROLE tiko_app NOBYPASSRLS")
+            conn.execute(f"DROP ROLE {role}")
 
 
 def test_a_query_without_a_filter_sees_its_workspace_only(db, other):
@@ -118,6 +124,7 @@ def test_no_repository_reads_another_workspace(db, other):
     pg.PgSnapshotRepo(db).scoped(user).put_many([task])
     pg.PgDemoStatusRepo(db).set(user, "DEMO-1", "Done", now_iso())
     pg.PgUserRepo(db).set_onboarding(user, Onboarding())
+    pg.PgDayRepo(db).change(user, lambda _: {"calendar": {"view": "month"}})
     pg.PgPlanningTypeRepo(db).add(StageType(id="t1", name="Build", hue=25))
     assert pg.PgPlanningFieldRepo(db).add(PlanningField(id="f1", name="Risk"), 10)
     assert pg.PgPlanningViewRepo(db).add(SavedView(id="v1", name="Mine", filters={}), 10)
@@ -146,6 +153,7 @@ def test_no_repository_reads_another_workspace(db, other):
     assert pg.PgCredentialRepo(db, other).get(user, "jira") is None
     assert pg.PgSnapshotRepo(db, other).scoped(user).get_many([task.ref]) == {}
     assert pg.PgDemoStatusRepo(db, other).get(user) == {}
+    assert pg.PgDayRepo(db, other).get(user) == {}
     assert pg.PgPlanningTypeRepo(db, other).all() == []
     assert [f.id for f in pg.PgPlanningFieldRepo(db, other).all()] == ["priority", "size", "team"]
     assert pg.PgPlanningViewRepo(db, other).all() == []

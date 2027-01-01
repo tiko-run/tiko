@@ -7,7 +7,7 @@ description: See when the tasks of a board are due, whatever tracker they come f
 The calendar is not in a released version yet.
 :::
 
-Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the board are due. It shows tasks from every tracker.
+Add a calendar from **+** in the toolbar (`M`) to see when the tasks of the board are due. It shows tasks from every tracker. For your own tasks, on a board or not, press `D` for [My day](../my-day/).
 
 ## Add tasks
 

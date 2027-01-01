@@ -39,7 +39,7 @@ export default defineConfig({
         replacesTitle: true,
       },
       description: 'User guide for tiko, an open-source infinite canvas for your tasks.',
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tiko-run/tiko' }],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tiko-run/tiko' }, { icon: 'discord', label: 'Discord', href: 'https://tiko.run/discord' }],
       editLink: { baseUrl: 'https://github.com/tiko-run/tiko/edit/main/docs/guide/' },
       customCss: [
         '@fontsource-variable/ibm-plex-sans',
@@ -98,6 +98,7 @@ export default defineConfig({
                   label: 'Boards',
                   items: [
                     'home',
+                    'my-day',
                     'adding-tasks',
                     'on-the-board',
                     'what-you-can-add',
@@ -133,7 +134,7 @@ export default defineConfig({
                     'focus-and-reminders',
                   ],
                 },
-                { label: 'Trackers', items: ['trackers', 'jira-data-center', 'jira-cloud', 'github-issues', 'linear', 'caldav'] },
+                { label: 'Trackers', items: ['trackers', 'jira-data-center', 'jira-cloud', 'github-issues', 'linear', 'todoist', 'caldav'] },
                 { label: 'API', items: ['ai-agents', 'api', 'api-keys', 'webhooks'] },
                 {
                   label: 'Self-hosting',

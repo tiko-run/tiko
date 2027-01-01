@@ -41,6 +41,8 @@ class FakeGitHub:
         # Private repositories a person's token reads, and tokens GitHub no longer accepts.
         self.tokens: dict[str, set[str]] = {}
         self.revoked: set[str] = set()
+        # Open issues assigned to the owner of a token.
+        self.assigned: dict[str, list[dict]] = {}
         self.limit = 60
         self.remaining = 60
         self.reset = 2_000_000_000
@@ -70,6 +72,19 @@ class FakeGitHub:
         path = request.url.path
         if path == "/user" and bearer:
             return httpx.Response(200, json={"login": "octo-user"}, headers=self._headers())
+        if path == "/issues" and bearer:
+            assert dict(request.url.params) | {"page": ""} == {
+                "filter": "assigned",
+                "state": "open",
+                "per_page": "100",
+                "page": "",
+            }
+            page = int(request.url.params["page"])
+            mine = self.assigned.get(bearer, [])
+            headers = self._headers()
+            if len(mine) > page * 100:
+                headers["link"] = f'<https://api.github.com/issues?page={page + 1}>; rel="next"'
+            return httpx.Response(200, json=mine[(page - 1) * 100 : page * 100], headers=headers)
         for pattern in (_ISSUE, _LIST, _REPO):
             if match := pattern.match(path):
                 break

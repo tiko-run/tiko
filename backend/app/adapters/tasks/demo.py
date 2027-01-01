@@ -5,7 +5,15 @@ from app.domain.errors import InvalidJql, TaskNotFound
 from app.domain.jql import JqlField, JqlValue, JqlVocabulary
 from app.domain.ports import DemoStatusRepo
 from app.domain.relations import CHILDREN, SUBTASKS, Related
-from app.domain.tasks import SearchResult, StatusCategory, Task, TrackerField, now_iso
+from app.domain.tasks import (
+    MyTasks,
+    SearchResult,
+    StatusCategory,
+    Task,
+    TrackerField,
+    nearest,
+    now_iso,
+)
 
 DEMO_HOST = "jira.example.com"
 _QUOTED = re.compile(r'"([^"]*)"')
@@ -43,6 +51,9 @@ _LINKS = [
     ("DEMO-6", "relates to", "DEMO-4", False),
 ]
 
+# Whose tasks My day shows: everyone who looks at the demo is this person.
+ME = "Robin Park"
+
 # Made-up tasks so the whole scenario runs without a Jira instance.
 _SEED = [
     (
@@ -71,6 +82,11 @@ _SEED = [
     ("DEMO-10", "Task", "Clean up stale feature flags", "Closed", "Taylor Morgan", "Low"),
     ("DEMO-11", "Bug", "Dashboard shows wrong time zone", "In Review", None, "Medium"),
     ("DEMO-12", "Epic", "Migrate CI runners", "Backlog", "Alex Rivera", "High"),
+    ("DEMO-13", "Bug", "Invoice e-mails go out twice", "In Progress", ME, "High"),
+    ("DEMO-14", "Task", "Renew the status page certificate", "To Do", ME, "Highest"),
+    ("DEMO-15", "Story", "Checklist for new teammates", "To Do", ME, "Medium"),
+    ("DEMO-16", "Task", "Agree on the release date with support", "In Progress", ME, "Medium"),
+    ("DEMO-17", "Task", "Collect feedback on the new search", "To Do", ME, "Low"),
 ]
 
 # Days from today, so a Gantt shows them near now: both dates, one of them, or none.
@@ -83,6 +99,10 @@ _DATES: dict[str, tuple[int | None, int | None]] = {
     "DEMO-7": (None, 1),
     "DEMO-9": (10, 24),
     "DEMO-12": (20, 60),
+    "DEMO-13": (-6, -2),
+    "DEMO-14": (None, -1),
+    "DEMO-15": (None, 1),
+    "DEMO-16": (-1, 3),
 }
 
 
@@ -196,6 +216,11 @@ class DemoTaskProvider:
             )
             for key in keys
         ]
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        tasks = self._tasks
+        mine = [self._task(key, tasks) for key, t in tasks.items() if t["assignee_name"] == ME]
+        return nearest([t for t in mine if t.status_category != "done"], limit)
 
     def related(self, keys: list[str], links: bool) -> list[Related]:
         tasks = self._tasks

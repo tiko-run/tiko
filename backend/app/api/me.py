@@ -2,19 +2,30 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field, SecretStr
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
 from app.api import deps
 from app.api.auth import me
 from app.api.deps import AccountsDep, CurrentPerson, NotDemoVisitor
 from app.domain.api_keys import ApiKey, ApiKeys, KeyIn
 from app.domain.caldav import CalDavAccount, CalDavIn, CalDavSource, TaskList, normalize_address
-from app.domain.errors import CalDavRejected, Forbidden, TrackerUnavailable, ValidationFailed
+from app.domain.day import Day, DayChange, merge
+from app.domain.errors import (
+    CalDavRejected,
+    Forbidden,
+    NotFound,
+    TrackerUnavailable,
+    ValidationFailed,
+)
+from app.domain.my_tasks import MySource, MyTasksAnswer, MyTasksService, my_sources
 from app.domain.onboarding import Onboarding, OnboardingChange
-from app.domain.ports import PrefixChoiceRepo
+from app.domain.ports import DayRepo, PrefixChoiceRepo, SnapshotRepo, TaskProvider
+from app.domain.refresh import RefreshService
+from app.domain.reminders import MyReminders, Reminders
 from app.domain.settings import JiraKind, SettingsService, TokenState
 from app.domain.sources import credential_kinds, prefix_choice
+from app.domain.tasks import Task
 from app.domain.workspaces import current_workspace
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -46,6 +57,104 @@ def change_password(
 ) -> Response:
     accounts.change_password(person, body.current, body.new, keep_token=request.state.session)
     return Response(status_code=204)
+
+
+@router.get("/reminders")
+def my_reminders(
+    person: CurrentPerson,
+    reminders: Annotated[Reminders, Depends(deps.reminders)],
+    until: AwareDatetime,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    left: Annotated[str | None, Query(max_length=100)] = None,
+) -> MyReminders:
+    """What the person asked to be reminded of, from every board they can edit. `until` is the
+    end of their day; `left` the board they come from."""
+    return reminders.mine(person, until, limit, left)
+
+
+class CheckOut(BaseModel):
+    # How many went off now.
+    fired: int
+
+
+@router.post("/reminders/check")
+def check_reminders(
+    person: CurrentPerson,
+    reminders: Annotated[Reminders, Depends(deps.reminders)],
+    snapshots: Annotated[SnapshotRepo, Depends(deps.snapshots)],
+    settings: Annotated[SettingsService, Depends(deps.settings)],
+    tracker: Annotated[str, Depends(deps.tracker)],
+    # Resolved in order: the stamps must be read before the providers read the tokens.
+    tokens_before: Annotated[dict[str, str | None], Depends(deps.token_stamps)],
+    providers: Annotated[dict[str, TaskProvider], Depends(deps.providers)],
+    refresher: Annotated[RefreshService, Depends(deps.refresher)],
+    owner: Annotated[str, Depends(deps.owner)],
+) -> CheckOut:
+    """Sets off the person's reminders whose task changed status, on every board they can edit,
+    open or not. The trackers are read with their own access."""
+
+    def read(refs: list[str]) -> dict[str, Task]:
+        return refresher.fresh(
+            refs,
+            settings.refresh_interval_s(),
+            snapshots,
+            providers,
+            owner,
+            tokens_before,
+            lambda: settings.token_stamps(owner),
+        )
+
+    return CheckOut(fired=reminders.check(person, tracker, read))
+
+
+class MySources(BaseModel):
+    sources: list[MySource]
+
+
+Providers = Annotated[dict[str, TaskProvider], Depends(deps.providers)]
+Tracker = Annotated[str, Depends(deps.tracker)]
+Visitor = Annotated[bool, Depends(deps.is_visitor)]
+
+
+@router.get("/tasks")
+def my_task_sources(providers: Providers, tracker: Tracker, visitor: Visitor) -> MySources:
+    """The trackers My day may ask for the person's own tasks; asks none of them."""
+    return MySources(sources=my_sources(providers, tracker, visitor))
+
+
+@router.get("/tasks/{source}")
+def my_tasks(
+    source: str,
+    person: CurrentPerson,
+    settings: Annotated[SettingsService, Depends(deps.settings)],
+    service: Annotated[MyTasksService, Depends(deps.my_tasks)],
+    # Resolved in order: the stamps must be read before the providers read the tokens.
+    stamps: Annotated[dict[str, str | None], Depends(deps.token_stamps)],
+    providers: Providers,
+    tracker: Tracker,
+    visitor: Visitor,
+) -> MyTasksAnswer:
+    """The person's open tasks in one tracker, read with their own access."""
+    ready = {s.id for s in my_sources(providers, tracker, visitor) if s.state == "ready"}
+    if source not in ready:
+        raise NotFound("This tracker is not connected.")
+    return service.read(
+        person.id, source, stamps.get(source), providers, settings.refresh_interval_s()
+    )
+
+
+Days = Annotated[DayRepo, Depends(deps.day)]
+
+
+@router.get("/day")
+def get_day(person: CurrentPerson, days: Days) -> Day:
+    """What the person changed in the widgets of My day."""
+    return Day(widgets=days.get(person.id))
+
+
+@router.patch("/day")
+def change_day(body: DayChange, person: CurrentPerson, days: Days) -> Day:
+    return Day(widgets=days.change(person.id, lambda kept: merge(kept, body)))
 
 
 @router.get("/onboarding")

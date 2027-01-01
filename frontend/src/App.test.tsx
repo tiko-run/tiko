@@ -133,7 +133,17 @@ test('Try the demo opens the welcome board, with Home one step back', async () =
 
 test('a board link without access says so and keeps the address', async () => {
   window.history.replaceState(null, '', '/?board=gone')
-  mockFetch(200, { boards: [summary('b1', 'Roadmap')], all: [] }, signedIn)
+  mockFetch(
+    200,
+    { boards: [summary('b1', 'Roadmap')], all: [] },
+    {
+      ...signedIn,
+      '/api/boards/gone/workspace': {
+        status: 404,
+        body: { error: { code: 'not_found', message: 'board not found' } },
+      },
+    },
+  )
   renderApp()
   expect(await screen.findByText("You don't have access to this board.")).toBeInTheDocument()
   expect(address()).toBe('gone')
@@ -336,10 +346,16 @@ test('a public link opens the board itself for a person who can open it', async 
 
 test('a signed-in person without access keeps the guest view, with no Sign in', async () => {
   window.history.replaceState(null, '', '/p/t1')
-  mockFetch(200, { boards: [], all: [] }, { ...signedIn, ...noLink })
+  const fetch = mockFetch(200, { boards: [], all: [] }, { ...signedIn, ...noLink })
   renderApp()
   expect(await screen.findByText('Guest view of t1')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  // Their own reminders reach them here too.
+  await waitFor(() =>
+    expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/w/w1/me/reminders?'))).toBe(
+      true,
+    ),
+  )
 })
 
 test('signing in from a public link lands on the board, not on Home', async () => {

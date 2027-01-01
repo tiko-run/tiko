@@ -28,6 +28,12 @@ def clean(event: dict) -> dict | None:
     return event
 
 
+def _of_extension(event: dict) -> bool:
+    """An error in a route of an extension: its code is not tiko's to report (spec 077)."""
+    url = (event.get("request") or {}).get("url") or ""
+    return urlsplit(url).path.startswith("/api/ext/")
+
+
 def start(
     dsn: str,
     enabled: Callable[[], bool],
@@ -42,7 +48,7 @@ def start(
             on = enabled()
         except Exception:
             return None
-        return clean(event) if on else None
+        return clean(event) if on and not _of_extension(event) else None
 
     sentry_sdk.init(
         dsn=dsn,

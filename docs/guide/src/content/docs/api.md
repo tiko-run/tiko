@@ -118,7 +118,7 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 
 What people made stays theirs: a key moves and restyles any element, but changes the text of, and removes, only what was added through the API by you, unless it has full access (below). Text people wrote never changes behind their back, and nothing they made disappears. During a vote, the elements in it keep their words and look.
 
-`font_size` (pixels, 8 to 144) and `align` (`left`, `center`, `right`) on notes, texts and shapes; `hidden` on a frame; `stack` on a note. `font_size` wins over `size`, and a later `size` takes it off. On a note it is the largest size, as the text shrinks to fit. A hidden frame still answers with what it holds: `hidden` tells you people do not see it.
+`font_size` (pixels, 8 to 144), `align` (`left`, `center`, `right`) and `valign` (`top`, `middle`, `bottom`) on notes, texts and shapes; `hidden` on a frame; `stack` on a note. `font_size` wins over `size`, and a later `size` takes it off. On a note it is the largest size, as the text shrinks to fit. A hidden frame still answers with what it holds: `hidden` tells you people do not see it.
 
 Notes, texts and shapes take `markdown` in place of `text`: `**bold**`, `*italic*`, `~~struck~~`, `[words](https://…)`, and lines that start with `- ` or `1. `. Other Markdown is shown as typed, and a backslash makes a sign literal. Reads give `text` as the words alone, always, and `markdown` when there are marks. Changing `text` takes the marks off. A note written earlier with `**` in its `text` stays as it is: send it again as `markdown`.
 
@@ -136,10 +136,10 @@ Add `"dry_run": true` to a change, a removal, an arrangement or a Gantt's steps,
 
 ### Reminders
 
-A reminder is an element of kind `timer`. It rings in tiko for whoever has the board open, as one you set by hand: nothing reaches anyone without an open tiko tab.
+A reminder is an element of kind `timer`. It belongs to the person of the key, as one they set by hand: it rings on any page of tiko they have open, waits on their [Home](../home/#needs-attention), and also rings for others who have the board open. Nothing reaches anyone without an open tiko tab.
 
 - At a moment: `{"kind": "timer", "note": "Call legal", "at": "2026-11-12T15:00:00+01:00"}`, with `repeat` (`daily`, `weekdays`, `weekly`) if it should come back. Give `on` with an element's id to hang it on a card, note, shape, text, picture or Gantt; without it, it stands alone.
-- When a task moves: `{"kind": "timer", "ref": "PROJ-12"}` goes off when the task leaves the status it has now, or the one you give in `status`. It sits on the task's card, so the card must be on the board; when several cards show the task, name one in `on`. The board notices the move only while it is open.
+- When a task moves: `{"kind": "timer", "ref": "PROJ-12"}` goes off when the task leaves the status it has now, or the one you give in `status`. It sits on the task's card, so the card must be on the board; when several cards show the task, name one in `on`. tiko notices the move while a page of it is open in the browser of the person the reminder belongs to, on any board.
 
 - **Limit:** a board holds at most 50 reminders that have not gone off and been marked done; one more is refused with `409 timer_limit`.
 - **Past moments** are refused.
@@ -176,6 +176,7 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 |---|---|
 | `jira` | JQL |
 | `linear` | The JQL of [Linear queries](../linear/#many-issues-by-a-query), or a saved view link. Linear gives no count past one page: then `total` counts what came back and `more` is true |
+| `todoist` | A [Todoist filter](../todoist/#many-tasks-by-a-filter), without a comma. Open tasks only, with no count past one page, as for Linear. In the next release |
 | `caldav` | Words of the title |
 | `demo` | Quoted words, as the card tool does |
 

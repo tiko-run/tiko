@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { applySuggestion, jqlContext, rank, type JqlContext } from '@/lib/jql'
 import { cn } from '@/lib/utils'
 import { Scroller } from '@/components/Scroller'
+import { hasOwnLanguage } from '@/sources/registry'
 
 const VALUE_DELAY_MS = 150
 const COUNT_DELAY_MS = 400
@@ -117,9 +118,11 @@ export function JqlInput({
   const [dismissed, setDismissed] = useState(false)
   const pendingCursor = useRef<number | null>(null)
 
+  const jql = !hasOwnLanguage(source)
   const vocabulary = useQuery({
     queryKey: ['jql-vocabulary', source],
     queryFn: () => getJqlVocabulary(source),
+    enabled: jql,
     staleTime: 10 * 60_000,
     retry: false,
   })
@@ -132,7 +135,7 @@ export function JqlInput({
   const values = useQuery({
     queryKey: ['jql-values', source, asked],
     queryFn: () => getJqlValues(askedField, askedToken.replace(/^"/, ''), source),
-    enabled: asked !== '',
+    enabled: jql && asked !== '',
     staleTime: 60_000,
     retry: false,
   })
@@ -145,7 +148,9 @@ export function JqlInput({
     ? []
     : picking
       ? recent.map((input) => ({ insert: input, label: input }))
-      : suggestionsFor(context, vocabulary.data, current)
+      : jql
+        ? suggestionsFor(context, vocabulary.data, current)
+        : []
   const open = items.length > 0
   const active = Math.min(highlight, items.length - 1)
 

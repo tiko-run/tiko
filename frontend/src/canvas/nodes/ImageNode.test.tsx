@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider } from '@xyflow/react'
 import type { FileSource } from '@/api/files'
+import type { ContextType } from 'react'
 import { beforeAll, expect, test, vi } from 'vitest'
 import { ImageNode } from '@/canvas/nodes/ImageNode'
+import { StageContext } from '@/canvas/paint/stage'
 import type { AppNode, ImageData } from '@/canvas/types'
 import { ImagesContext, Uploads, type ImagesHost } from '@/canvas/uploads'
 
@@ -193,4 +195,57 @@ test('a built-in sticker is drawn by its code, for a guest through the link', ()
     uploading: false,
   })
   expect(shown({ token: 't1' }).src).toBe('/api/public/t1/stickers/1f525/picture?w=256&move=1')
+})
+
+test('a picture that comes back shows the copy it had at once', async () => {
+  const data = { ...PICTURE, file: 'c'.repeat(32) }
+  const first = show(data)
+  fireEvent.load(first.querySelector('img')!)
+  await waitFor(() => expect(first.querySelector('img')!.className).not.toContain('opacity-0'))
+  cleanup()
+  expect(show(data).querySelector('img')!.className).not.toContain('opacity-0')
+  cleanup()
+  // Another file in its place starts over.
+  expect(show({ ...data, file: 'e'.repeat(32) }).querySelector('img')!.className).toContain(
+    'opacity-0',
+  )
+})
+
+test('a picture shown before that loads at the second try tells the canvas', async () => {
+  const retry = vi.fn()
+  const stage = { retry } as unknown as ContextType<typeof StageContext>
+  const data = { ...PICTURE, file: '9'.repeat(32) }
+  const node: AppNode = {
+    id: 'pic',
+    type: 'image',
+    position: { x: 0, y: 0 },
+    width: 400,
+    height: 300,
+    data,
+  }
+  const first = show(data)
+  fireEvent.load(first.querySelector('img')!)
+  await waitFor(() => expect(first.querySelector('img')!.className).not.toContain('opacity-0'))
+  cleanup()
+  const { container } = render(
+    <ReactFlowProvider>
+      <StageContext.Provider value={stage}>
+        <ImagesContext.Provider value={{ source: { boardId: 'b1' }, uploads: null }}>
+          <div style={{ width: 800, height: 600 }}>
+            <ReactFlow
+              nodes={[node]}
+              nodeTypes={nodeTypes}
+              defaultViewport={{ x: 0, y: 0, zoom: 1 }}
+            />
+          </div>
+        </ImagesContext.Provider>
+      </StageContext.Provider>
+    </ReactFlowProvider>,
+  )
+  const failed = container.querySelector('img')!
+  fireEvent.error(failed)
+  await waitFor(() => expect(container.querySelector('img')).not.toBe(failed), { timeout: 4000 })
+  retry.mockClear()
+  fireEvent.load(container.querySelector('img')!)
+  await waitFor(() => expect(retry).toHaveBeenCalled())
 })

@@ -11,6 +11,7 @@ LABELS = {
     "search": "Search for many tasks at once",
     "prefixes": "Add by a short key like ENG-12",
     "assignee": "Assignee",
+    "mine": "Your open tasks in My day",
     "priority": "Priority",
     "labels": "Labels on the card",
     "start": "Start date",
@@ -41,6 +42,8 @@ def trackers() -> dict:
                 "name": source.name,
                 # Whether a person connects it with a credential of their own.
                 "connects": source.credential is not None,
+                # False when the key is an id that means nothing to people.
+                "readable_key": source.readable_key,
                 "support": {name: answer(getattr(source.support, name)) for name in names},
             }
             for source in SOURCES.values()

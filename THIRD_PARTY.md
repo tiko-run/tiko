@@ -27,17 +27,20 @@
 | shadcn/ui, cn | MIT | Components, theme, class merging |
 | Radix UI | MIT | Accessible primitives for shadcn |
 | lucide-react | ISC | Icons |
+| PixiJS | MIT | Draws the board's elements at rest with WebGL2, loaded with a board only when that is on |
 | lexical, @lexical/history, @lexical/link, @lexical/list, @lexical/rich-text, @lexical/utils | MIT | Editor for formatted text on the board |
 | Octicons `mark-github` (inlined SVG path) | MIT | GitHub icon in the About panel |
 | Jira icon (`frontend/src/sources/marks/jira.svg`, from `@atlaskit/logo` 23.3.1) | Apache-2.0 for the file; the mark is a trademark of Atlassian, used unchanged under its [trademark guidelines](https://www.atlassian.com/legal/trademark) | Marks tasks that come from Jira |
 | simple-icons 16 (devDependency of `site/`) | CC0-1.0 for the files; each mark is a trademark of its owner, shown unchanged in its brand color to name trackers on the landing page | Logos of trackers other than Jira and GitHub on tiko.run |
 | GitHub mark (`frontend/src/sources/marks/github.svg` and `github-dark.svg`, the `mark-github` icon of GitHub's Octicons) | MIT for the files; the mark is a trademark of GitHub, used unchanged in black and in white under its [logo policy](https://docs.github.com/en/site-policy/other-site-policies/github-logo-policy) | Marks tasks that come from GitHub |
 | Linear logo (`frontend/src/sources/marks/linear.svg` and `linear-dark.svg`, the `logo-dark` and `logo-light` files of Linear's brand assets) | A trademark of Linear, used unchanged with Linear's written consent, under its [brand guidelines](https://linear.app/brand) | Marks tasks that come from Linear |
+| Todoist logomark (`frontend/src/sources/marks/todoist.svg` and `todoist-dark.svg`, the `Color` and `White` icons of Todoist's brand assets) | A trademark of Doist, used unchanged under its [brand guidelines](https://www.todoist.com/brand-assets/todoist-logo.zip); tiko is not created by, affiliated with, or supported by Todoist | Marks tasks that come from Todoist |
 | React Flow (@xyflow/react) | MIT | Infinite canvas, nodes and edges |
 | Yjs, y-websocket, y-protocols, lib0 | MIT | Shared document (CRDT) of a live board in the browser and its WebSocket sync |
 | IBM Plex Sans (@fontsource-variable/ibm-plex-sans) | OFL-1.1 | UI font; outlined in the logo and covers in `brand/` |
 | JetBrains Mono (@fontsource-variable/jetbrains-mono) | OFL-1.1 | Monospace font for task keys |
 | fake-indexeddb | Apache-2.0 | IndexedDB in frontend tests (dev only) |
+| Playwright (@playwright/test) | Apache-2.0 | Browsers that compare the two ways of drawing the board, in `scripts/pictures` (dev only) |
 | typing-extensions | PSF-2.0 | Protocol checks in backend tests on Python 3.12 (dev only) |
 | class-variance-authority | Apache-2.0 | Component variants |
 | TanStack Query | MIT | Server state |

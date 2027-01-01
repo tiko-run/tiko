@@ -20,6 +20,10 @@ export type Chips = {
   edit?: CalendarEdit
   press: (event: PointerEvent, press: Press) => void
   wasDrag: () => boolean
+  /** Every task is the person's own: whose it is says nothing. */
+  mine?: boolean
+  /** More under the mini-card of a task. */
+  below?: (task: Task) => ReactNode
 }
 
 type Props = {
@@ -36,7 +40,7 @@ type Props = {
 
 /** A task in the calendar; a click opens the mini-card its card on the board has. */
 export function TaskChip({ chips, id, task, label, children, ...button }: Props) {
-  const { open, onOpen, plan, edit, wasDrag } = chips
+  const { open, onOpen, plan, edit, wasDrag, mine, below } = chips
   const days = plan[taskRef(task)]
   const shown = days ?? trackerDays(task)
   const unplan = edit?.unplanOf(task)
@@ -59,7 +63,8 @@ export function TaskChip({ chips, id, task, label, children, ...button }: Props)
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-3">
-        <CardDetails task={task} planned={days && formatSpan(days)} />
+        <CardDetails task={task} planned={days && formatSpan(days)} mine={mine} />
+        {below?.(task)}
         {edit && shown && (
           <PlanDays
             key={`${shown.start}:${shown.end}`}

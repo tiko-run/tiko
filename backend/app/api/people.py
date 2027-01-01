@@ -4,9 +4,17 @@ from typing import Literal
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
-from app.api.deps import AccountsDep, CurrentPerson, InvitesDep, MembershipsDep, WorkspaceAdmin
+from app.api.deps import (
+    AccountsDep,
+    CurrentPerson,
+    InvitesDep,
+    MembersDep,
+    MembershipsDep,
+    WorkspaceAdmin,
+)
 from app.domain.accounts import PersonRecord
 from app.domain.invites import Invite
+from app.domain.workspaces import current_workspace
 
 router = APIRouter(tags=["people"])
 
@@ -16,6 +24,7 @@ class PersonView(BaseModel):
     username: str
     name: str
     role: Literal["admin", "member"]
+    owner: bool
     disabled: bool
     last_sign_in_at: str | None
     created_at: str
@@ -56,7 +65,7 @@ def list_people(_: WorkspaceAdmin, accounts: AccountsDep, invites: InvitesDep) -
 def change_person(
     user_id: str, body: PersonChange, _: WorkspaceAdmin, accounts: AccountsDep
 ) -> PersonView:
-    return _view(accounts.change_role(user_id, body.role))
+    return _view(accounts.change_role(user_id, body.role, current_workspace.get()))
 
 
 @router.delete("/people/{user_id}", status_code=204)
@@ -78,15 +87,24 @@ class Directory(BaseModel):
 
 @router.get("/people/directory")
 def directory(
-    _: CurrentPerson,
+    me: CurrentPerson,
     accounts: AccountsDep,
+    members: MembersDep,
     q: str = Query(default="", max_length=64),
+    board: str | None = Query(default=None, max_length=64),
 ) -> Directory:
     """Active people of the workspace for the share picker; open to everyone signed in."""
     needle = q.strip().lower()
+    inside: set[str] = set()
+    if board is not None:
+        # Left out before the cut below, or the people on a big board push out those to add.
+        members.require(me, board, "owner")
+        inside = {member.user.id for member in members.list(board)[0]}
     found = [
         DirectoryEntry(id=p.id, username=p.username, name=p.name)
         for p in accounts.people()
-        if not p.disabled and (needle in p.name.lower() or needle in p.username.lower())
+        if not p.disabled
+        and p.id not in inside
+        and (needle in p.name.lower() or needle in p.username.lower())
     ]
     return Directory(people=found[:20])

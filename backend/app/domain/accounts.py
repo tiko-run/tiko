@@ -79,8 +79,17 @@ class Person(BaseModel):
 
 
 class PersonRecord(Person):
+    # Answers for the workspace; nobody does in a demo one.
+    owner: bool = False
     last_sign_in_at: str | None
     created_at: str
+
+
+class PassesOn(BaseModel):
+    """A workspace that disabling its owner would hand to another admin."""
+
+    workspace: str
+    to: str
 
 
 class Account(BaseModel):
@@ -91,9 +100,12 @@ class Account(BaseModel):
     name: str
     server_admin: bool
     disabled: bool
+    # In at least one.
     in_workspace: bool
+    must_change_password: bool = False
     last_sign_in_at: str | None
     created_at: str
+    passes_on: list[PassesOn] = []
 
 
 def hash_password(password: str) -> str:
@@ -309,19 +321,18 @@ class Accounts:
     def people(self) -> list[PersonRecord]:
         return self._users.list()
 
-    def change_role(self, user_id: str, role: Role) -> PersonRecord:
-        """A workspace admin's change; the last active admin cannot become a member."""
+    def change_role(self, user_id: str, role: Role, workspace: str | None) -> PersonRecord:
+        """A workspace admin's change; the workspace's owner cannot become a member."""
         person = self.get(user_id)
         if person.demo_expires_at:
             raise NotFound("person not found")
-        if not self._users.set_role(user_id, role):
-            raise LastAdmin(LAST_ADMIN)
-        self._sessions.forget(user_id)
+        self._users.set_role(user_id, role)
+        self._sessions.forget(user_id, workspace)
         return next(record for record in self._users.list() if record.id == user_id)
 
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
         joined = self._users.join(user_id, workspace, role)
-        self._sessions.forget(user_id)
+        self._sessions.forget(user_id, workspace)
         return joined
 
     def accounts(self) -> list[Account]:
@@ -334,8 +345,8 @@ class Accounts:
         return found
 
     def set_disabled(self, user_id: str, disabled: bool) -> Account:
-        """The server admin's change; neither the server nor the workspace loses its last
-        active admin."""
+        """The server admin's change; the workspaces the person owns go to another admin of
+        each. Neither the server nor a workspace loses its last active admin."""
         self.account(user_id)
         left = self._users.set_disabled(user_id, disabled)
         if left == "server":
@@ -350,7 +361,7 @@ class Accounts:
 
     def set_password(self, user_id: str, password: str) -> None:
         """Sets a password without the current one, as a reset link does; ends every session."""
-        found = self._users.get(user_id)
+        found = self._users.account(user_id)
         marked = found is not None and found.must_change_password
         self._users.set_password(user_id, hash_password(check_password(password)))
         self._sessions.end_all(user_id)

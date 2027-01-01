@@ -5,6 +5,8 @@ from app.domain.boards import BoardDoc
 from app.domain.errors import VersionConflict
 from tests.conftest import add_person
 
+pytestmark = pytest.mark.usefixtures("in_default")
+
 
 def test_board_save_is_compare_and_set(store):
     mod, db = store

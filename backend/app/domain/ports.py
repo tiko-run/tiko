@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -9,6 +10,7 @@ if TYPE_CHECKING:
     from app.domain.batch import Applied, Batch
     from app.domain.boards import BoardDoc, BoardRecord, BoardRow, TrashRow
     from app.domain.copies import Copy, CopyInfo, Latest, Written
+    from app.domain.day import Widgets
     from app.domain.files import Picture, Served, StoredFile
     from app.domain.folders import Folder
     from app.domain.invites import Invite
@@ -25,11 +27,13 @@ if TYPE_CHECKING:
         TimeOff,
     )
     from app.domain.relations import Related
+    from app.domain.reminders import MyReminders, WaitingReminder
     from app.domain.stickers import PackSticker, Sticker
-    from app.domain.tasks import SearchResult, Task, TrackerField
+    from app.domain.tasks import MyTasks, SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
     from app.domain.webhooks import Delivery, StoredHook, Webhook
+    from app.domain.workspaces import Leaving
 
 
 class TaskProvider(Protocol):
@@ -74,6 +78,21 @@ class KnowsRelations(Protocol):
 
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Tasks one level away from each key, at most MAX_CALL; links only when asked."""
+        ...
+
+
+@runtime_checkable
+class KnowsMine(Protocol):
+    """A tracker that can say which open tasks are the person's own (spec 071).
+
+    Holds no lock that `poll` takes while it waits for the tracker: a board must not wait for
+    My day."""
+
+    source_id: str
+    source_name: str
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        """Up to `limit` of them, those with a due date first, the soonest first."""
         ...
 
 
@@ -151,11 +170,18 @@ class BoardRepo(Protocol):
 
     def get(self, board_id: str) -> BoardRecord | None: ...
 
-    def save(self, board_id: str, version: int, doc: BoardDoc, ydoc: bytes | None = None) -> int:
+    def save(
+        self,
+        board_id: str,
+        version: int,
+        doc: BoardDoc,
+        ydoc: bytes | None = None,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         """Compare-and-set on version; raises NotFound or VersionConflict, returns new version.
 
         The doc and its CRDT state are written together; without a state the stored one is
-        cleared, so the two never disagree.
+        cleared, so the two never disagree. `made` names who put a new element on the board.
         """
         ...
 
@@ -172,7 +198,13 @@ class BoardRepo(Protocol):
         """Keeps a drawing unless one of a newer version is already kept."""
         ...
 
-    def save_live(self, board_id: str, doc: BoardDoc, ydoc: bytes) -> int:
+    def save_live(
+        self,
+        board_id: str,
+        doc: BoardDoc,
+        ydoc: bytes,
+        made: Mapping[str, str] | None = None,
+    ) -> int:
         """Saves an open board whatever the stored version; raises NotFound, returns new version."""
         ...
 
@@ -310,17 +342,18 @@ class LiveBoards(Protocol):
         """Closes the person's sockets, except those of the session to keep."""
         ...
 
-    def recheck_person(self, user_id: str) -> None:
-        """The person's account changed: their sockets reconnect with the new rights."""
+    def recheck_person(self, user_id: str, workspace: str | None = None) -> None:
+        """The person's account changed, or their place in `workspace`: their sockets, there or
+        everywhere, reconnect with the new rights."""
         ...
 
     def recheck_board(self, board_id: str) -> None:
         """Access to the board changed: sockets whose role is no longer the same are closed."""
         ...
 
-    def end_public(self, board_id: str | None = None) -> None:
-        """The public link of the board, or of every board, stopped working: its guests'
-        sockets are closed."""
+    def end_public(self, board_id: str | None = None, workspace: str | None = None) -> None:
+        """The public link of the board, or of every board of the workspace, stopped working:
+        its guests' sockets are closed."""
         ...
 
     def planning_changed(self, workspace: str | None = None) -> None:
@@ -331,6 +364,10 @@ class LiveBoards(Protocol):
     def votes_changed(self, board_id: str) -> None:
         """A vote on the board started, changed or ended: people on it are told to read
         `/api/boards/{id}/votes` again, and the board's room takes the new lock."""
+        ...
+
+    def settle(self, board_id: str) -> None:
+        """Saves what the open board holds unsaved, before a read that must see it."""
         ...
 
     def put(self, board_id: str, version: int, doc: BoardDoc) -> int:
@@ -422,6 +459,16 @@ class PrefixChoiceRepo(Protocol):
     def delete(self, user_id: str, prefix: str) -> None: ...
 
 
+class DayRepo(Protocol):
+    """A person's settings of My day in the workspace; nobody else reads them."""
+
+    def get(self, user_id: str) -> Widgets: ...
+
+    def change(self, user_id: str, change: Callable[[Widgets], Widgets]) -> Widgets:
+        """Stores what `change` makes of the kept settings; two changes at once both count."""
+        ...
+
+
 class SettingsRepo(Protocol):
     def get_all(self) -> dict[str, str]: ...
 
@@ -493,7 +540,7 @@ class WebhookRepo(Protocol):
         """Logs a delivery and keeps the webhook's last `keep`."""
         ...
 
-    def deliveries(self, hook_id: str) -> list[Delivery]:
+    def deliveries(self, hook_id: str, workspace: str) -> list[Delivery]:
         """Newest first."""
         ...
 
@@ -513,6 +560,17 @@ class PlanningFieldRepo(Protocol):
 
     def restore(self, field: PlanningField, limit: int) -> bool:
         """Stores the field active again; False, and nothing stored, when `limit` are active."""
+        ...
+
+
+class ReminderRepo(Protocol):
+    def for_person(self, person: Person, now: datetime, until: datetime, limit: int) -> MyReminders:
+        """The person's reminders on boards they can edit, from the index saved with each
+        board: those that went off and those due before `until`."""
+        ...
+
+    def waiting(self, person: Person) -> list[WaitingReminder]:
+        """Those of them that wait for a task to leave a status."""
         ...
 
 
@@ -565,8 +623,9 @@ class UsageCounts(Protocol):
         """Boards changed by someone after `since`; a board as it was made does not count."""
         ...
 
-    def sources(self) -> set[str]:
-        """Trackers the cards on this instance were read from."""
+    def sources(self) -> set[tuple[str, str | None]]:
+        """Trackers the cards on this instance were read from, demo workspaces aside, each with
+        the kind of Jira its workspace has. Nothing tells which workspace it was."""
         ...
 
 
@@ -625,22 +684,37 @@ class UserRepo(Protocol):
 
     def list(self) -> list[PersonRecord]: ...
 
-    def set_role(self, user_id: str, role: Role) -> bool:
-        """False, with nothing changed, when the workspace would lose its last active admin."""
+    def set_role(self, user_id: str, role: Role) -> None:
+        """Raises OwnerMustStay when it would make the workspace's owner a member."""
         ...
 
+    def hand_over(self, by_id: str, user_id: str) -> None:
+        """The workspace's owner makes another active member its owner and admin. Raises
+        Forbidden for anyone else and in a demo workspace, NotFound and ValidationFailed."""
+        ...
+
+    def settle_owners(self) -> None:
+        """Gives every ordinary workspace without an owner who is an active admin of it one:
+        the server admin for the default workspace, or the admin with the oldest account."""
+        ...
+
+    def leaving(self, user_id: str) -> Leaving: ...
+
     def set_disabled(self, user_id: str, disabled: bool) -> Literal["server", "workspace"] | None:
-        """What disabling would leave without an active admin; then nothing changes."""
+        """What disabling would leave without an active admin; then nothing changes. The
+        workspaces the person owns go to the other admin of each with the oldest account."""
         ...
 
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
-        """False when the person is in a workspace already."""
+        """False when the person is in this workspace already. What the tour and the hints have
+        shown them in their oldest workspace counts as shown here too."""
         ...
 
-    def remove_member(self, user_id: str, by_id: str) -> list[str] | None:
+    def remove_member(self, user_id: str, by_id: str | None) -> list[str]:
         """Takes the person out of the workspace with their board memberships, tokens and task
-        caches; boards they owned go to `by_id`. The boards whose access changed, or None, with
-        nothing changed, when they are its last active admin. Raises NotFound."""
+        caches; boards they owned go to the admin `by_id`, or to the workspace's owner when
+        they leave by themselves. The boards whose access changed. Raises NotFound,
+        OwnerMustStay and Forbidden."""
         ...
 
     def accounts(self) -> list[Account]:
@@ -782,6 +856,10 @@ class InviteRepo(Protocol):
     def find_open(self, token_hash: str, now: str) -> Invite | None:
         """Not used, not revoked and not expired, in any workspace: the person opening it is
         not in the invite's one yet."""
+        ...
+
+    def led_to(self, token_hash: str) -> str | None:
+        """The workspace of an invite, also of one that is used or expired."""
         ...
 
     def consume(self, invite_id: str, now: str) -> bool:

@@ -91,6 +91,23 @@ class FakeLinear:
         nodes = [issues[i] for i in ids if i in issues and words in self.issues[i]["title"].lower()]
         return {"nodes": nodes[:first], "pageInfo": {"hasNextPage": len(nodes) > first}}
 
+    def _mine(self, variables: dict, issues: dict[str, dict]) -> dict:
+        """Open issues of the person, by due date; the cursor is where the next page starts."""
+        wanted = variables["filter"]["and"]
+        assert {"assignee": {"isMe": {"eq": True}}} in wanted
+        [closed] = [w["state"]["type"]["nin"] for w in wanted if "state" in w]
+        mine = [
+            i
+            for i in issues
+            if self.issues[i]["assignee"] == {"name": "Alex Rivera"}
+            and self.issues[i]["state"]["type"] not in closed
+        ]
+        mine.sort(key=lambda i: self.issues[i]["dueDate"] or "9999")
+        start = int(variables.get("after") or 0)
+        end = start + variables["first"]
+        info = {"hasNextPage": end < len(mine), "endCursor": str(end)}
+        return {"nodes": [issues[i] for i in mine[start:end]], "pageInfo": info}
+
     def _answer(self, body: dict, status: int = 200) -> httpx.Response:
         return httpx.Response(status, json=body, headers=self.headers)
 
@@ -129,6 +146,8 @@ class FakeLinear:
             return self._answer(
                 {"data": {"customView": {"issues": self._page(ids, variables, issues)}}}
             )
+        if "sort: [{dueDate: {order: Ascending, nulls: last}}]" in query:
+            return self._answer({"data": {"issues": self._mine(variables, issues)}})
         if "filter: $filter" in query:
             self.filters.append(variables["filter"])
             if self.reject_filter:

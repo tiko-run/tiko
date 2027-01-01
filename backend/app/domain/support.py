@@ -55,6 +55,8 @@ class Support:
     # A bare key like `ENG-12` finds its tracker by its project or team.
     prefixes: Answer
     assignee: Answer
+    # The person's own open tasks, for My day.
+    mine: Answer
     priority: Answer
     # Chips in the mini-card.
     labels: Answer

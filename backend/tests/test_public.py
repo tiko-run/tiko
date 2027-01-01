@@ -344,6 +344,7 @@ def test_upgrade_leaves_every_board_private(client):
     assert client.get(f"/api/boards/{board_id}").json()["public"] is False
 
 
+@pytest.mark.usefixtures("in_default")
 def test_two_owners_turning_the_link_on_get_the_same_link(client):
     """Whoever comes second gets the link that is stored, not one of their own."""
     boards = client.app.state.boards
@@ -419,7 +420,7 @@ def test_a_public_link_leads_people_with_access_to_the_board(world):
     token = publish(clients["ann"], board_id)
     for who in ("ann", "bob", "carl", "admin"):
         response = clients[who].get(f"/api/boards/by-public/{token}")
-        assert response.json() == {"id": board_id}, who
+        assert response.json()["id"] == board_id, who
     # No access looks exactly like a wrong link.
     stranger = clients["dave"].get(f"/api/boards/by-public/{token}")
     wrong = clients["dave"].get("/api/boards/by-public/nope")
@@ -429,7 +430,7 @@ def test_a_public_link_leads_people_with_access_to_the_board(world):
 
     everyone = clients["ann"].put(f"/api/boards/{board_id}/everyone", json={"role": "viewer"})
     assert everyone.is_success
-    assert clients["dave"].get(f"/api/boards/by-public/{token}").json() == {"id": board_id}
+    assert clients["dave"].get(f"/api/boards/by-public/{token}").json()["id"] == board_id
 
     clients["ann"].put(f"/api/boards/{board_id}/public", json={"public": False})
     assert clients["bob"].get(f"/api/boards/by-public/{token}").status_code == 404

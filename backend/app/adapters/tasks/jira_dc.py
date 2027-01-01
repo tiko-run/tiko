@@ -21,15 +21,18 @@ from app.domain.jql import JqlField, JqlValue, JqlVocabulary
 from app.domain.relations import CHILDREN, MAX_CALL, SUBTASKS, Related
 from app.domain.settings import JiraCredentials
 from app.domain.tasks import (
+    MyTasks,
     SearchResult,
     StatusCategory,
     Task,
     TrackerField,
+    nearest,
     now_iso,
     tracker_day,
 )
 
 DUE_FIELD = "duedate"
+_MINE = "assignee = currentUser() AND statusCategory != Done"
 FIELDS = ["summary", "status", "issuetype", "assignee", "priority", "updated", DUE_FIELD]
 # Jira has no start field of its own; these are the names Jira Software and Plans give it,
 # in the order they are tried.
@@ -522,12 +525,35 @@ class JiraDcProvider:
         return SearchResult(tasks, total if isinstance(total, int) else len(tasks))
 
     def _issues(self, jql: str, fields: list[str], limit: int) -> tuple[str, list[dict]]:
-        """Raw issues for a query, up to `limit`."""
-        base_url, response = self._request(
-            "POST", "/rest/api/2/search", json={"jql": jql, "fields": fields, "maxResults": limit}
+        """Raw issues for a query, up to `limit`; an admin may allow fewer in one answer."""
+        out: list[dict] = []
+        while True:
+            body: dict = {"jql": jql, "fields": fields, "maxResults": limit - len(out)}
+            if out:
+                body["startAt"] = len(out)
+            base_url, response = self._request("POST", "/rest/api/2/search", json=body)
+            answer = query_answer(response)
+            issues, total = answer.get("issues"), answer.get("total")
+            out += issues if isinstance(issues, list) else []
+            if not issues or len(out) >= min(limit, total if isinstance(total, int) else 0):
+                return base_url, out[:limit]
+
+    def my_tasks(self, limit: int) -> MyTasks:
+        """Two queries: where Jira sorts tasks without a due date differs from site to site."""
+        starts = self._starts()
+        # One past what is wanted says whether there are more.
+        base_url, dated = self._issues(
+            f"{_MINE} AND duedate is not EMPTY ORDER BY duedate ASC", FIELDS + starts, limit + 1
         )
-        issues = query_answer(response).get("issues")
-        return base_url, issues if isinstance(issues, list) else []
+        issues = dated
+        if len(dated) <= limit:
+            base_url, rest = self._issues(
+                f"{_MINE} AND duedate is EMPTY ORDER BY updated DESC",
+                FIELDS + starts,
+                limit + 1 - len(dated),
+            )
+            issues = dated + rest
+        return nearest([_task(base_url, issue, starts) for issue in issues], limit)
 
     def link_types(self) -> list[tuple[str, str]]:
         """Each link type of the site twice, as (group id, Jira's words) per direction."""

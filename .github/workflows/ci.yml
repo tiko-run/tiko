@@ -33,6 +33,60 @@ jobs:
       - if: failure()
         run: docker compose logs --tail=100
 
+  # Whether the change can alter how the board is drawn.
+  drawing:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.look.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as its merge into main: the first parent is main.
+          fetch-depth: 2
+      - id: look
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if echo "$files" | grep -v '\.test\.' | grep -qE '^(frontend/|scripts/pictures/|\.github/workflows/ci\.yml)'; then
+            echo changed=true >> "$GITHUB_OUTPUT"
+          fi
+
+  # The board drawn by PixiJS against the one in HTML (scripts/pictures).
+  pictures:
+    needs: drawing
+    if: needs.drawing.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      # A throwaway stack.
+      TIKO_PASSWORD: pictures-password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/pictures/package-lock.json
+      - run: npm ci && npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: scripts/pictures
+      - run: echo "TIKO_PASSWORD=$TIKO_PASSWORD" > .env && docker compose up --build -d --wait
+      # The screen is much larger than a window: its pointer rests in the middle, off the board.
+      - run: xvfb-run -a -s "-screen 0 5000x4000x24" npx playwright test --project=${{ matrix.browser }}
+        working-directory: scripts/pictures
+        env:
+          PASSWORD: ${{ env.TIKO_PASSWORD }}
+          FIRST_PASSWORD: "1"
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.browser }}
+          path: scripts/pictures/results
+          retention-days: 7
+
   licenses:
     runs-on: ubuntu-latest
     steps:
@@ -79,7 +133,7 @@ jobs:
   gate:
     name: CI Gate
     if: always()
-    needs: [check, smoke, licenses, installer]
+    needs: [check, smoke, drawing, pictures, licenses, installer]
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = false

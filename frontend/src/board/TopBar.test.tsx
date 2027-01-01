@@ -44,7 +44,7 @@ test('goes back to Home from the Home button', async () => {
   window.history.replaceState(null, '', '/?board=a')
   renderBar()
   fireEvent.click(screen.getByRole('button', { name: 'Home' }))
-  expect(addressBoard()).toBeNull()
+  await waitFor(() => expect(addressBoard()).toBeNull())
 })
 
 test('a board just made opens with its name ready to type', async () => {

@@ -12,6 +12,9 @@ export function primeAudio() {
   }
 }
 
+/** Whether a chime would be heard from this tab: it had its gesture. */
+export const canChime = () => audio?.state === 'running'
+
 export function chime() {
   if (!audio) return
   const start = audio.currentTime + 0.05

@@ -18,6 +18,7 @@ from app.domain.errors import (
 )
 from app.domain.ports import BoardRepo, SnapshotRepo, TaskProvider
 from app.domain.tasks import Task, now_iso, split_ref, task_ref
+from app.domain.workspaces import current_workspace
 
 MAX_BACKOFF_S = 300
 
@@ -48,21 +49,52 @@ class _Source:
     error: SourceError | None = None
 
 
+def pause_after(exc: DomainError, fails: int, interval_s: int) -> int | None:
+    """Seconds to leave a tracker alone after its `fails`-th failure in a row; None to ask again
+    at the normal pace."""
+    # Only an overloaded tracker is spared; auth, config and network errors retry at the normal
+    # pace, so a fixed token or a VPN coming back shows up on the next tick.
+    if not isinstance(exc, TrackerUnavailable | TrackerRateLimited) or isinstance(
+        exc, TrackerUnreachable
+    ):
+        return None
+    retry_after = exc.retry_after if isinstance(exc, TrackerRateLimited) else 0
+    return min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**fails))
+
+
+def _key(source_id: str, owner: str) -> tuple[str | None, str, str]:
+    # The same person has another token in each workspace.
+    return current_workspace.get(), source_id, owner
+
+
 class RefreshService:
-    """One batched poll per tracker per call; backoff is per tracker and shared by all boards."""
+    """One batched poll per tracker per call; backoff is per tracker, person and workspace, and
+    shared by the boards there."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._sources: dict[str, _Source] = {}
+        self._sources: dict[tuple[str | None, str, str], _Source] = {}
         # Sync routes run on a threadpool; two tabs must not both pass the backoff check.
         self._lock = threading.Lock()
 
-    def reset(self) -> None:
-        """Called when settings change: a fixed URL or token deserves an immediate try."""
+    def reset(self, workspace: str | None) -> None:
+        """Called when the workspace's settings change: a fixed URL or token deserves an
+        immediate try."""
         with self._lock:
-            for source in self._sources.values():
-                source.fails = 0
-                source.backoff_until = 0.0
+            for (where, _, _), source in self._sources.items():
+                if where == workspace:
+                    source.fails = 0
+                    source.backoff_until = 0.0
+
+    def pause(self, source_id: str, owner: str) -> SourceError | None:
+        """Why the person's boards leave the tracker alone now, and for how long. Takes no lock:
+        the one of a poll is held while trackers are asked."""
+        source = self._sources.get(_key(source_id, owner))
+        left = source.backoff_until - self._clock() if source else 0
+        error = source.error if source else None
+        if left <= 0 or error is None:
+            return None
+        return error.model_copy(update={"retry_after": math.ceil(left)})
 
     def refresh(
         self,
@@ -97,6 +129,43 @@ class RefreshService:
             keys = _stale(keys, snapshots, max_age_s)
         # The instance's own tracker is reported even while the board has none of its tasks.
         keys.setdefault(default_source, [])
+        return self.poll(keys, interval_s, snapshots, providers, owner, tokens_before, tokens_now)
+
+    def fresh(
+        self,
+        refs: list[str],
+        interval_s: int,
+        snapshots: SnapshotRepo,
+        providers: dict[str, TaskProvider],
+        owner: str,
+        tokens_before: dict[str, str | None],
+        tokens_now: Callable[[], dict[str, str | None]],
+    ) -> dict[str, Task]:
+        """Tasks by ref, whatever board they are on. What a board's poll has just read is not
+        asked for again; a task its tracker did not answer for is left out."""
+        keys: dict[str, list[str]] = {}
+        for ref in refs:
+            source_id, key = split_ref(ref)
+            keys.setdefault(source_id, []).append(key)
+        # Half the pace of the caller: its own last answer never counts as fresh.
+        stale = _stale(keys, snapshots, interval_s / 2)
+        asked = {task_ref(source, key) for source, found in stale.items() for key in found}
+        known = snapshots.get_many([ref for ref in refs if ref not in asked])
+        tasks, _ = self.poll(
+            stale, interval_s, snapshots, providers, owner, tokens_before, tokens_now
+        )
+        return {**known, **tasks}
+
+    def poll(
+        self,
+        keys: dict[str, list[str]],
+        interval_s: int,
+        snapshots: SnapshotRepo,
+        providers: dict[str, TaskProvider],
+        owner: str = "",
+        tokens_before: dict[str, str | None] | None = None,
+        tokens_now: Callable[[], dict[str, str | None]] = dict,
+    ) -> tuple[dict[str, Task], list[SourceStatus]]:
         tasks: list[Task] = []
         statuses: list[SourceStatus] = []
         with self._lock:
@@ -105,7 +174,7 @@ class RefreshService:
                 if provider is None:
                     tasks += _unknown(source_id, source_keys)
                     continue
-                source = self._sources.setdefault(f"{source_id}:{owner}", _Source())
+                source = self._sources.setdefault(_key(source_id, owner), _Source())
                 if source_keys:
                     tasks += self._poll(source, source_keys, interval_s, provider)
                 statuses.append(
@@ -147,14 +216,8 @@ class RefreshService:
             tasks = provider.poll(keys)
         except DomainError as exc:
             source.error = SourceError(code=exc.code, message=exc.message)
-            # Only an overloaded tracker is spared; auth, config and network errors retry at
-            # the normal pace, so a fixed token or a VPN coming back shows up on the next tick.
-            if isinstance(exc, TrackerUnavailable | TrackerRateLimited) and not isinstance(
-                exc, TrackerUnreachable
-            ):
+            if (wait := pause_after(exc, source.fails + 1, interval_s)) is not None:
                 source.fails += 1
-                retry_after = exc.retry_after if isinstance(exc, TrackerRateLimited) else 0
-                wait = min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**source.fails))
                 source.backoff_until = now + wait
                 source.error.retry_after = wait
             return []

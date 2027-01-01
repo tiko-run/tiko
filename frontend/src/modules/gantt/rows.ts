@@ -1,3 +1,4 @@
+import { keyInText } from '@/sources/registry'
 import type { XYPosition } from '@xyflow/react'
 import type { Task } from '@/api/tasks'
 import { taskRef, type TaskLink } from '@/canvas/tasks-context'
@@ -22,6 +23,11 @@ import type { PlanningState } from '@/planning/context'
 import { newId } from '@/lib/id'
 
 export type Row = GanttContent['rows'][number]
+
+/** A row in a text without its task at hand. */
+export function rowName(row: Row) {
+  return row.title || (row.key ? keyInText(row.source, row.key) : 'row')
+}
 
 export const LABEL_WIDTH = { min: 120, max: 480 }
 const ROOMY_LABEL = 320

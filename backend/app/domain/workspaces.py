@@ -1,14 +1,16 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
-from app.domain.accounts import LAST_ADMIN, Person, Role
-from app.domain.errors import LastAdmin, NotFound, ValidationFailed
+from pydantic import BaseModel
+
+from app.domain.accounts import Person, Role
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.ports import LiveBoards, UserRepo
 from app.domain.sessions import Sessions
 
-# The workspace the current request or job works in. Storage reads it; None: the default one.
+# The workspace the current request or job works in. Storage reads it, and fails without one.
 # Threads of anyio and asyncio timers inherit it from where they were started.
 current_workspace: ContextVar[str | None] = ContextVar("current_workspace", default=None)
 
@@ -22,6 +24,40 @@ def in_workspace(workspace: str | None) -> Iterator[None]:
         current_workspace.reset(token)
 
 
+class WorkspaceMissing(RuntimeError):
+    """A mistake in the code: work inside a workspace started without naming it."""
+
+
+def workspace_here() -> str:
+    """The workspace the request or job works in."""
+    workspace = current_workspace.get()
+    if workspace is None:
+        raise WorkspaceMissing("work inside a workspace was started without one")
+    return workspace
+
+
+class Place(NamedTuple):
+    """A workspace as a member sees it."""
+
+    id: str
+    name: str
+    role: Role
+    # Answers for the workspace; nobody does in a demo one.
+    owner: bool = False
+
+
+class Leaving(BaseModel):
+    """What the person is told before they leave the workspace."""
+
+    # Theirs here, the trash included: they go to the owner.
+    boards: int
+    # None in a demo workspace, which nobody leaves.
+    owner_id: str | None
+    owner_name: str | None
+    # Nobody else active is in it, so the owner has nobody to hand it to.
+    alone: bool
+
+
 class WorkspaceLookup(Protocol):
     """Finds the workspace of a request before anything in it is read."""
 
@@ -29,7 +65,9 @@ class WorkspaceLookup(Protocol):
 
     def of_public_token(self, token: str) -> str | None: ...
 
-    def of_person(self, user_id: str) -> str | None: ...
+    def of_person(self, user_id: str) -> list[Place]:
+        """Every workspace the person is in, by name."""
+        ...
 
     def role_in(self, user_id: str, workspace: str) -> Role | None:
         """The person's role in the workspace, None when they are not a member."""
@@ -37,24 +75,23 @@ class WorkspaceLookup(Protocol):
 
     def name(self, workspace: str) -> str | None: ...
 
+    def given_name(self, workspace: str) -> str | None:
+        """The name people gave the workspace; None while it has only the one it was made with."""
+        ...
 
-class NoWorkspaces:
-    """Storage without workspaces: every request works in the one database."""
+    def rename(self, workspace: str, name: str) -> None: ...
 
-    def of_board(self, board_id: str) -> str | None:
-        return None
 
-    def of_public_token(self, token: str) -> str | None:
-        return None
+MAX_NAME = 64
 
-    def of_person(self, user_id: str) -> str | None:
-        return None
 
-    def role_in(self, user_id: str, workspace: str) -> Role | None:
-        return None
-
-    def name(self, workspace: str) -> str | None:
-        return None
+def rename(lookup: WorkspaceLookup, by: Person, workspace: str, value: str) -> Place:
+    """An admin's change of the name people see on invites and in the menu."""
+    name = value.strip()
+    if not name or len(name) > MAX_NAME:
+        raise ValidationFailed(f"name: 1 to {MAX_NAME} characters")
+    lookup.rename(workspace, name)
+    return next(place for place in lookup.of_person(by.id) if place.id == workspace)
 
 
 class Memberships:
@@ -79,13 +116,25 @@ class Memberships:
         person = self._users.get(user_id)
         if person is None or person.demo_expires_at:
             raise NotFound("person not found")
-        boards = self._users.remove_member(user_id, by.id)
-        if boards is None:
-            raise LastAdmin(LAST_ADMIN)
-        self._sessions.forget(user_id)
+        self._end(user_id, self._users.remove_member(user_id, by.id))
+
+    def leaving(self, person: Person) -> Leaving:
+        return self._users.leaving(person.id)
+
+    def leave(self, person: Person) -> None:
+        """Their boards go to the workspace's owner, who has to hand it over first."""
+        self._end(person.id, self._users.remove_member(person.id, None))
+
+    def hand_over(self, by: Person, user_id: str) -> None:
+        self._users.hand_over(by.id, user_id)
+        # They may have been a member until now.
+        self._sessions.forget(user_id, workspace_here())
+
+    def _end(self, user_id: str, boards: list[str]) -> None:
+        workspace = workspace_here()
+        # Their tabs here read the account again; a board of another workspace stays open.
+        self._sessions.forget(user_id, workspace)
         if self._on_removed:
-            self._on_removed(user_id, current_workspace.get())
-        # Their tabs read the account again and find no workspace.
-        self._live.recheck_person(user_id)
+            self._on_removed(user_id, workspace)
         for board_id in boards:
             self._live.recheck_board(board_id)

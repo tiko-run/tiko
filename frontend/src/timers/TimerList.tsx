@@ -2,8 +2,9 @@ import { AlarmClock, BellRing, Check, Eye, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { SnoozeButtons } from './SnoozeButtons'
 import { formatClock, formatDue, formatLeft } from './time'
-import { describeWatch, SNOOZES, type TimerState } from './timer'
+import { describeWatch, type TimerState } from './timer'
 import { setTimerPanelOpen, useTimerPanelOpen } from './panel'
 import { groupTimers, sameDay } from './groups'
 import type { TimerEntry } from './useTimers'
@@ -71,7 +72,7 @@ type PanelProps = {
   now: number
   onOpen: (id: string) => void
   onDone: (id: string) => void
-  onSnooze: (id: string, ms: number) => void
+  onSnooze: (id: string, at: number) => void
 }
 
 /** Every timer of the board; stays open while the user jumps between timers. */
@@ -159,16 +160,7 @@ export function TimerPanel({ timers, now, onOpen, onDone, onSnooze }: PanelProps
                         <Button size="xs" onClick={() => onDone(timer.id)}>
                           Done
                         </Button>
-                        {SNOOZES.map(({ label, ms }) => (
-                          <Button
-                            key={label}
-                            size="xs"
-                            variant="ghost"
-                            onClick={() => onSnooze(timer.id, ms)}
-                          >
-                            {label}
-                          </Button>
-                        ))}
+                        <SnoozeButtons onSnooze={(at) => onSnooze(timer.id, at)} />
                       </div>
                     )}
                   </li>

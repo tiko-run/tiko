@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { placeSchema } from '@/api/auth'
 import { fetchJson } from '@/api/client'
 
 const role = z.enum(['admin', 'member'])
@@ -8,6 +9,7 @@ export const personSchema = z.object({
   username: z.string(),
   name: z.string(),
   role,
+  owner: z.boolean().optional(),
   disabled: z.boolean(),
   last_sign_in_at: z.string().nullable(),
   created_at: z.string(),
@@ -30,6 +32,8 @@ const infoSchema = z.object({
   kind: z.enum(['invite', 'reset']),
   role: role.nullable(),
   username: z.string().nullable(),
+  // Where an invite leads; its name is null until an admin has given one.
+  workspace: z.object({ id: z.string(), name: z.string().nullable() }).nullish(),
 })
 export type InviteInfo = z.infer<typeof infoSchema>
 
@@ -73,7 +77,9 @@ export function acceptInvite(
   })
 }
 
-/** A signed-in person with no workspace joins the invite's one with their own account. */
+/** A signed-in person joins the invite's workspace with their own account. */
 export function joinInvite(token: string) {
-  return fetchJson(`/api/invites/${encodeURIComponent(token)}/join`, z.null(), { method: 'POST' })
+  return fetchJson(`/api/invites/${encodeURIComponent(token)}/join`, placeSchema, {
+    method: 'POST',
+  })
 }
