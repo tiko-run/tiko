@@ -36,7 +36,7 @@ _WORKSPACE = {
     "workspace",
 }
 # What a workspace itself is changed by: never by accident, so the address has to name it.
-_ONLY_NAMED = {"/api/workspace"}
+_ONLY_NAMED = {"/api/workspace", "/api/workspace/owner", "/api/me/workspace"}
 
 
 def kind_of(method: str, path: str) -> Kind | None:

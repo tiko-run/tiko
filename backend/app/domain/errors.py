@@ -144,6 +144,10 @@ class LastAdmin(DomainError):
     code = "last_admin"
 
 
+class OwnerMustStay(DomainError):
+    code = "owner_must_stay"
+
+
 class InWorkspace(DomainError):
     code = "in_workspace"
 
@@ -154,6 +158,11 @@ class SignUpFirst(DomainError):
 
 class InviteExpired(DomainError):
     code = "invite_expired"
+
+    def __init__(self, message: str, workspace: str | None = None) -> None:
+        super().__init__(message)
+        # Said only to someone who is in the workspace it led to.
+        self.details = {"workspace": workspace} if workspace else {}
 
 
 class OwnerRequired(DomainError):

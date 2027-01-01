@@ -1,4 +1,3 @@
-import threading
 import uuid
 
 import pytest
@@ -8,6 +7,7 @@ from starlette.websockets import WebSocketDisconnect
 from app.adapters.storage import postgres as pg
 from app.config import Settings
 from app.domain.accounts import Person, hash_password
+from app.domain.errors import OwnerMustStay
 from app.domain.tasks import Task, now_iso
 from app.main import create_app
 from tests.conftest import PASSWORD, run_sql, signed_in
@@ -142,13 +142,14 @@ def test_an_admin_cannot_remove_themselves(admin):
 
 
 @pytest.mark.usefixtures("in_default")
-def test_removal_keeps_the_last_active_admin(app):
+def test_removal_keeps_the_owner(app):
     db = app.state.boards._db
     users = pg.PgUserRepo(db)
     sole = next(p for p in users.list() if p.role == "admin")
     other = Person(id=uuid.uuid4().hex, username="bob", name="Bob", role="member")
     users.add(other, hash_password(PASSWORD))
-    assert users.remove_member(sole.id, other.id) is None
+    with pytest.raises(OwnerMustStay):
+        users.remove_member(sole.id, other.id)
     assert users.get(sole.id).role == "admin"
 
 
@@ -159,28 +160,6 @@ def test_a_person_of_another_workspace_is_not_removed(app, admin):
     pg.PgUserRepo(db, other_ws).add(bob, hash_password(PASSWORD))
     assert admin.delete(f"/api/people/{bob.id}").status_code == 404
     assert pg.PgUserRepo(db, other_ws).get(bob.id) is not None
-
-
-@pytest.mark.usefixtures("in_default")
-def test_two_admins_stepping_down_at_once_leave_one(app, admin):
-    join(app, invite(admin, "admin"))
-    found = people(admin)
-    db = app.state.boards._db
-    users = pg.PgUserRepo(db, db.default_workspace)
-    start = threading.Barrier(2)
-    results: list[bool] = []
-
-    def step_down(user_id: str) -> None:
-        start.wait()
-        results.append(users.set_role(user_id, "member"))
-
-    threads = [threading.Thread(target=step_down, args=(found[n]["id"],)) for n in ("admin", "ann")]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert sorted(results) == [False, True]
-    assert [p for p in users.list() if p.role == "admin"]
 
 
 def test_a_removed_person_joins_back_by_invite(app, admin):
@@ -194,7 +173,12 @@ def test_a_removed_person_joins_back_by_invite(app, admin):
     assert ann.get(f"/api/invites/{token}").json()["kind"] == "invite"
     joined = ann.post(f"/api/invites/{token}/join")
     assert joined.status_code == 200
-    assert joined.json() | {"id": ""} == {"id": "", "name": "Default", "role": "admin"}
+    assert joined.json() | {"id": ""} == {
+        "id": "",
+        "name": "Default",
+        "role": "admin",
+        "owner": False,
+    }
     assert people(admin)["ann"]["last_sign_in_at"] is not None
     me = ann.get("/api/auth/status").json()["me"]
     assert (me["role"], me["workspace"]["name"]) == ("admin", "Default")

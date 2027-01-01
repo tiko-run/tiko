@@ -24,6 +24,7 @@ class PersonView(BaseModel):
     username: str
     name: str
     role: Literal["admin", "member"]
+    owner: bool
     disabled: bool
     last_sign_in_at: str | None
     created_at: str

@@ -9,6 +9,7 @@ export const personSchema = z.object({
   username: z.string(),
   name: z.string(),
   role,
+  owner: z.boolean().optional(),
   disabled: z.boolean(),
   last_sign_in_at: z.string().nullable(),
   created_at: z.string(),
