@@ -93,8 +93,8 @@ class CalDavHttp:
         self._allow_private = allow_private
         self._resolver = resolver
 
-    def _checked(self, url: str) -> tuple[str, str]:
-        """The URL to ask, without a user name of its own, and its host."""
+    def _checked(self, url: str) -> tuple[str, str, str]:
+        """The URL to ask, without a user name of its own, its Host header and its host."""
         parts = urlsplit(url)
         host = parts.hostname or ""
         if parts.scheme not in ("http", "https") or not host:
@@ -103,14 +103,20 @@ class CalDavHttp:
             given = parts.port
         except ValueError as exc:
             raise CalDavAddressRefused("address: the port is not a number tiko can use") from exc
+        port = f":{given}" if given else ""
+        named = target = f"[{host}]" if ":" in host else host
         if self._allow_private:
-            self._reachable(host, given or (443 if parts.scheme == "https" else 80), parts.scheme)
-        named = f"[{host}]" if ":" in host else host
-        netloc = f"{named}:{given}" if given else named
+            ip = self._reachable(
+                host, given or (443 if parts.scheme == "https" else 80), parts.scheme
+            )
+            if parts.scheme == "http":
+                # Nothing but the address proves where plain http goes, so it is the checked one.
+                target = f"[{ip}]" if ":" in ip else ip
         # A name and password in a redirect would take the place of the person's own.
-        return urlunsplit((parts.scheme, netloc, parts.path or "/", parts.query, "")), host
+        asked = urlunsplit((parts.scheme, target + port, parts.path or "/", parts.query, ""))
+        return asked, named + port, host
 
-    def _reachable(self, host: str, port: int, scheme: str) -> None:
+    def _reachable(self, host: str, port: int, scheme: str) -> str:
         # Where private networks are off, the transport checks the address as it connects.
         try:
             found = self._resolver(host, port)
@@ -122,6 +128,7 @@ class CalDavHttp:
         if public and scheme != "https":
             # Every request carries the password; on a public network only TLS keeps it.
             raise CalDavAddressRefused("address: a server on the internet needs https://")
+        return found[0]
 
     def request(
         self,
@@ -135,13 +142,13 @@ class CalDavHttp:
         """The answer and the URL that gave it, after redirects; `home` is the host the
         password was typed for."""
         for _ in range(MAX_REDIRECTS + 1):
-            target, host = self._checked(url)
+            target, host_header, host = self._checked(url)
             if not same_site(host, home):
                 raise CalDavAddressRefused(
                     f"address: the server sent tiko on to {host}, another server, and the"
                     " password stays with the one it was typed for"
                 )
-            headers = {}
+            headers = {"Host": host_header}
             if depth is not None:
                 headers["Depth"] = depth
             if body is not None:

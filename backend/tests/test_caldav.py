@@ -293,6 +293,13 @@ def test_requests_name_the_host_and_not_its_address():
     assert request.headers["host"] == HOST
 
 
+def test_plain_http_goes_to_the_address_that_was_checked():
+    fake = FakeCalDav()
+    make(fake, "http://nas.local:5232", table={"nas.local": PRIVATE_IP}).check()
+    assert {r.url.host for r in fake.requests} == {PRIVATE_IP}
+    assert {r.headers["host"] for r in fake.requests} == {"nas.local:5232"}
+
+
 @pytest.mark.parametrize(
     ("typed", "address"),
     [

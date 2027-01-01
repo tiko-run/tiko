@@ -154,6 +154,7 @@ def certificate(tmp_path_factory):
 def server(certificate):
     found = Server(("127.0.0.1", 0), Answer)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(*certificate)
     found.socket = context.wrap_socket(
         found.socket, server_side=True, do_handshake_on_connect=False
