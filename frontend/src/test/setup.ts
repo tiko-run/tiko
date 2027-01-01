@@ -3,7 +3,13 @@ import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 // Vitest runs without globals, so Testing Library cannot register its own cleanup.
-afterEach(cleanup)
+afterEach(async () => {
+  cleanup()
+  // A page is loaded anew between tests: none of them starts in the workspace of the last one.
+  // Imported here and not above: a test's mocks must be in place before the module loads.
+  const { setWorkspace } = await import('@/lib/workspace')
+  setWorkspace(null)
+})
 
 // jsdom lacks ResizeObserver, which Radix primitives (radio group, sheet) use.
 globalThis.ResizeObserver ??= class {

@@ -1,9 +1,11 @@
+import { inWorkspace } from '@/lib/workspace'
+
 const KEY = 'tiko.card.recent'
 const LIMIT = 5
 
 // A tab of another tracker keeps its own list: its queries mean nothing to the instance's.
 function storageKey(source?: string) {
-  return source ? `${KEY}.${source}` : KEY
+  return source ? `${inWorkspace(KEY)}.${source}` : inWorkspace(KEY)
 }
 
 /** The last inputs that added a card, newest first; kept in this browser only. */

@@ -29,6 +29,7 @@ from app.domain.refresh import RefreshService, SourceStatus
 from app.domain.reminders import MarkedReminders, Reminders
 from app.domain.settings import SettingsService
 from app.domain.tasks import Task, now_iso
+from app.domain.workspaces import workspace_here
 
 router = APIRouter(prefix="/boards", tags=["boards"])
 
@@ -103,6 +104,11 @@ class PublicOut(BaseModel):
 
 class BoardRef(BaseModel):
     id: str
+    workspace_id: str
+
+
+class BoardWorkspace(BaseModel):
+    id: str
 
 
 @router.get("")
@@ -156,7 +162,13 @@ def board_by_public_link(
     members: MembersDep,
     links: Annotated[PublicLinks, Depends(deps.public_links)],
 ) -> BoardRef:
-    return BoardRef(id=links.board_for(person, token, members))
+    return BoardRef(id=links.board_for(person, token, members), workspace_id=workspace_here())
+
+
+@router.get("/{board_id}/workspace")
+def board_workspace(board_id: str, _: CanView) -> BoardWorkspace:
+    """Where a link to a board leads someone in several workspaces."""
+    return BoardWorkspace(id=workspace_here())
 
 
 @router.get("/{board_id}")

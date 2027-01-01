@@ -301,3 +301,11 @@ export function restoreCopy(boardId: string, copyId: string) {
     method: 'POST',
   })
 }
+
+/** The workspace a board is in, for a link that may lead into another one. */
+export function boardWorkspace(id: string) {
+  return fetchJson(
+    `/api/boards/${encodeURIComponent(id)}/workspace`,
+    z.object({ id: z.string() }),
+  ).then((found) => found.id)
+}

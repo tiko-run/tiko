@@ -60,7 +60,7 @@ Everywhere `me` is answered (`GET /api/auth/status`, `POST /api/auth/signup`, `P
 
 ## Invites (`workspace-switch`)
 
-- `GET /api/invites/{token}` gains `workspace`: `{"id": "w2", "name": "Birch"}` for an invite, `null` for a password reset. `name` is `null` until an admin has named the workspace. Whoever holds the link sees the name.
+- `GET /api/invites/{token}` gains `workspace`: `{"id": "w2", "name": "Birch"}` for an invite, `null` for a password reset. `name` is `null` until an admin has named the workspace, and while it is called "Default". Whoever holds the link sees the name.
 - `POST /api/invites/{token}/join` works for a person who is in other workspaces and answers `200` with the entry of `workspaces` they got, instead of `204`.
 - `409 in_workspace` now means "You are already in this workspace." The link stays usable. A demo visitor gets `409 sign_up_first`, "Sign up to join a workspace.", for any invite.
 

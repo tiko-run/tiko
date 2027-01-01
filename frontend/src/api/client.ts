@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { apiPath } from '@/lib/workspace'
 
 const apiErrorSchema = z.object({
   error: z.looseObject({ code: z.string(), message: z.string() }),
@@ -7,6 +8,8 @@ const apiErrorSchema = z.object({
 /** Fired when the session is gone, for example after a sign-out everywhere. */
 export const AUTH_REQUIRED_EVENT = 'tiko:auth-required'
 export const PASSWORD_CHANGE_EVENT = 'tiko:password-change-required'
+/** Fired when the person is not in the workspace this tab has open any more. */
+export const WORKSPACE_GONE_EVENT = 'tiko:workspace-gone'
 
 export class ApiError extends Error {
   readonly code: string
@@ -30,7 +33,7 @@ export class ApiError extends Error {
 
 /** Fetches JSON and validates it; throws ApiError with the backend's unified error body. */
 export async function fetchJson<T>(path: string, schema: z.ZodType<T>, init?: RequestInit) {
-  const response = await fetch(path, {
+  const response = await fetch(apiPath(path, init?.method), {
     ...init,
     headers: { 'content-type': 'application/json', ...init?.headers },
   })
@@ -44,6 +47,9 @@ export async function fetchJson<T>(path: string, schema: z.ZodType<T>, init?: Re
     }
     if (parsed.success && parsed.data.error.code === 'password_change_required') {
       window.dispatchEvent(new Event(PASSWORD_CHANGE_EVENT))
+    }
+    if (parsed.success && parsed.data.error.code === 'workspace_not_found') {
+      window.dispatchEvent(new Event(WORKSPACE_GONE_EVENT))
     }
     throw parsed.success
       ? new ApiError(

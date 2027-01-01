@@ -29,6 +29,15 @@ class OnboardingChange(BaseModel):
     hidden: bool | None = None
 
 
+def merged(own: Onboarding, other: Onboarding) -> Onboarding:
+    """The marks of two workspaces together; an item keeps the time it has in `own`."""
+    return Onboarding(
+        tour_seen=own.tour_seen or other.tour_seen,
+        hidden=own.hidden or other.hidden,
+        done={**other.done, **own.done},
+    )
+
+
 def apply(state: Onboarding, patch: OnboardingChange, now: str) -> Onboarding:
     # An item stays done; doing it again keeps the first time.
     return state.model_copy(

@@ -35,7 +35,10 @@ export function refreshPublicBoard(token: string) {
 
 /** The board behind a public link, for a signed-in person who can open it; 404 for anyone else. */
 export function boardByPublicLink(token: string) {
-  return fetchJson(`/api/boards/by-public/${token}`, z.object({ id: z.string() }))
+  return fetchJson(
+    `/api/boards/by-public/${token}`,
+    z.object({ id: z.string(), workspace_id: z.string().optional() }),
+  )
 }
 
 /** The token when this page is a public link (`/p/<token>`), else null. */

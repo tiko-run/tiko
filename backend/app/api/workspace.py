@@ -33,7 +33,10 @@ _WORKSPACE = {
     "tasks",
     "trash",
     "webhooks",
+    "workspace",
 }
+# What a workspace itself is changed by: never by accident, so the address has to name it.
+_ONLY_NAMED = {"/api/workspace"}
 
 
 def kind_of(method: str, path: str) -> Kind | None:
@@ -172,6 +175,8 @@ class WorkspaceScope:
             return None
         if named := state.get("workspace_named"):
             return self._enter(state, person, named) or WORKSPACE_NOT_FOUND
+        if path in _ONLY_NAMED:
+            return NO_ROUTE
         # A tab from before the upgrade, or a script: fine while there is nothing to mix up.
         places = self.lookup.of_person(person.id)
         if len(places) > 1:

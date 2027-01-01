@@ -4,9 +4,13 @@ import type { ComponentProps } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Me } from '@/api/auth'
 import { AcceptInvite, readInviteLink } from '@/auth/AcceptInvite'
+import { replacePage } from '@/lib/page-load'
+
+vi.mock('@/lib/page-load', () => ({ replacePage: vi.fn() }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.mocked(replacePage).mockClear()
   window.history.replaceState(null, '', '/')
 })
 
@@ -23,9 +27,11 @@ const ann: Me = {
 
 function show(kind: 'invite' | 'reset', reply: Response, auth: Auth = signedOut) {
   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
-    url.endsWith('/accept') || url.endsWith('/join')
+    url.endsWith('/accept')
       ? new Response(null, { status: 204 })
-      : reply.clone(),
+      : url.endsWith('/join')
+        ? Response.json({ id: 'w2', name: 'Birch', role: 'member' })
+        : reply.clone(),
   )
   vi.stubGlobal('fetch', fetchMock)
   render(
@@ -105,11 +111,43 @@ test('a signed-in person outside a workspace joins with their account', async ()
   expect(fetchMock.mock.calls[1][0]).toBe('/api/invites/tok/join')
 })
 
-test('someone in a workspace is told so', async () => {
-  const me = { ...ann, role: 'member' as const, workspace: { id: 'w1', name: 'Default' } }
-  show('invite', anInvite(), { isPending: false, data: { signed_in: true, me } })
-  expect(await screen.findByText('You are already in a workspace.')).toBeInTheDocument()
+const toBirch = () =>
+  Response.json({
+    kind: 'invite',
+    role: 'member',
+    username: null,
+    workspace: { id: 'w2', name: 'Birch' },
+  })
+const acme = { id: 'w1', name: 'Acme', role: 'member' as const }
+
+test('someone in another workspace joins with the account they have', async () => {
+  const me = { ...ann, workspaces: [acme] }
+  const fetchMock = show('invite', toBirch(), { isPending: false, data: { signed_in: true, me } })
+  expect(await screen.findByText('You are invited to Birch. Join as Ann Lee?')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Join' }))
+  await waitFor(() => expect(replacePage).toHaveBeenCalledWith('/w/w2'))
+  expect(fetchMock.mock.calls[1][0]).toBe('/api/invites/tok/join')
+})
+
+test('someone in it already is offered to open it, and the link is not used', async () => {
+  const me = { ...ann, workspaces: [acme, { id: 'w2', name: 'Birch', role: 'member' as const }] }
+  show('invite', toBirch(), { isPending: false, data: { signed_in: true, me } })
+  expect(await screen.findByText('You are already in Birch.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument()
+})
+
+test('a demo visitor is told to sign up first', async () => {
+  const me = { ...ann, workspaces: [acme], demo_expires_at: '2027-01-01T00:00:00Z' }
+  show('invite', toBirch(), { isPending: false, data: { signed_in: true, me } })
+  expect(await screen.findByText(/^Sign up to join Birch/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument()
+})
+
+test('a newcomer sees which workspace the invite is to', async () => {
+  show('invite', toBirch())
+  expect(
+    await screen.findByText('You are invited to Birch. Pick how you sign in.'),
+  ).toBeInTheDocument()
 })
 
 test('signs in from the invite instead of making a new account', async () => {

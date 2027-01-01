@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   Folder as FolderIcon,
   LayoutDashboard,
   MoreHorizontal,
@@ -20,6 +21,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Kbd } from '@/components/ui/kbd'
+import { setMyDay } from '@/day/open'
+import { formatShortcut } from '@/lib/shortcuts'
 import { cn } from '@/lib/utils'
 import { openSettings } from '@/settings/store'
 import { samePlace, type Place } from './list'
@@ -27,6 +31,10 @@ import { useCreateFolder, useDeleteFolder, useRenameFolder } from './organize'
 
 /** What a dragged card or row carries: the board's id. */
 export const BOARD_DRAG = 'application/x-tiko-board'
+
+/** A row that opens something over Home instead of choosing boards. */
+const ACTION =
+  'hover:bg-foreground/5 hidden h-8 shrink-0 border border-transparent items-center gap-2 rounded-md px-2 text-left text-ui outline-none focus-visible:ring-1 focus-visible:ring-ring md:flex'
 
 export type Counts = {
   all: number
@@ -48,7 +56,7 @@ type Props = {
   onDropBoard: (place: Place, boardId: string) => void
 }
 
-/** Home's one navigation: whose boards, the starred ones, the person's folders, the trash and
+/** Home's one navigation: My day, whose boards, the starred ones, the person's folders, the trash and
  * Settings. The main menu lies over its top and Help over its bottom, from 768px. */
 export function Side({ demo, others, place, onPlace, folders, counts, onDropBoard }: Props) {
   const [adding, setAdding] = useState(false)
@@ -93,6 +101,11 @@ export function Side({ demo, others, place, onPlace, folders, counts, onDropBoar
         demo ? 'md:pt-28' : 'md:pt-16',
       )}
     >
+      <button type="button" onClick={() => setMyDay(true)} className={cn(ACTION, 'mb-3')}>
+        <CalendarCheck className="text-muted-foreground size-4" strokeWidth={1.75} />
+        My day
+        <Kbd className="ml-auto">{formatShortcut('day')[0]}</Kbd>
+      </button>
       {entry('all', 'All boards', <LayoutDashboard strokeWidth={1.75} />, counts.all)}
       {others && entry('mine', 'Mine', <User strokeWidth={1.75} />, counts.mine)}
       {others && entry('shared', 'Shared with me', <Users strokeWidth={1.75} />, counts.shared)}
@@ -158,11 +171,7 @@ export function Side({ demo, others, place, onPlace, folders, counts, onDropBoar
       {!adding && plus('size-8 border md:hidden')}
       <div className="hidden flex-1 md:block" />
       {entry('trash', 'Trash', <Trash2 strokeWidth={1.75} />, counts.trash)}
-      <button
-        type="button"
-        onClick={() => openSettings()}
-        className="hover:bg-foreground/5 hidden h-8 shrink-0 border border-transparent items-center gap-2 rounded-md px-2 text-left text-ui outline-none focus-visible:ring-1 focus-visible:ring-ring md:flex"
-      >
+      <button type="button" onClick={() => openSettings()} className={ACTION}>
         <Settings className="text-muted-foreground size-4" strokeWidth={1.75} />
         Settings
       </button>

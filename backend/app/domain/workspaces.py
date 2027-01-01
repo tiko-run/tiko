@@ -26,6 +26,14 @@ class WorkspaceMissing(RuntimeError):
     """A mistake in the code: work inside a workspace started without naming it."""
 
 
+def workspace_here() -> str:
+    """The workspace the request or job works in."""
+    workspace = current_workspace.get()
+    if workspace is None:
+        raise WorkspaceMissing("work inside a workspace was started without one")
+    return workspace
+
+
 class Place(NamedTuple):
     """A workspace as a member sees it."""
 
@@ -50,6 +58,24 @@ class WorkspaceLookup(Protocol):
         ...
 
     def name(self, workspace: str) -> str | None: ...
+
+    def given_name(self, workspace: str) -> str | None:
+        """The name people gave the workspace; None while it has only the one it was made with."""
+        ...
+
+    def rename(self, workspace: str, name: str) -> None: ...
+
+
+MAX_NAME = 64
+
+
+def rename(lookup: WorkspaceLookup, by: Person, workspace: str, value: str) -> Place:
+    """An admin's change of the name people see on invites and in the menu."""
+    name = value.strip()
+    if not name or len(name) > MAX_NAME:
+        raise ValidationFailed(f"name: 1 to {MAX_NAME} characters")
+    lookup.rename(workspace, name)
+    return Place(workspace, name, by.role)
 
 
 class Memberships:
