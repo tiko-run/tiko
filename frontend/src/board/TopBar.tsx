@@ -73,6 +73,7 @@ import { openSettings } from '@/settings/store'
 import { useDuplicateBoard, useNewBoard } from '@/home/actions'
 import { readBeforeHome } from '@/home/reminders'
 import { useFolders, usePlace, useStar } from '@/home/organize'
+import { NewWorkspace } from '@/home/NewWorkspace'
 import { WorkspaceMenu } from '@/home/WorkspaceMenu'
 import { clearRename, goTo } from '@/lib/navigation'
 import { placesOf, switchWorkspace } from '@/lib/workspace'
@@ -143,6 +144,8 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
   const me = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me
   const places = me ? placesOf(me) : []
   const openPlace = places.find((place) => place.id === me?.workspace?.id)
+  const canCreate = !!me?.can_create_workspace
+  const [creating, setCreating] = useState(false)
   // The same query as the board's: shown once the board has a vote to look back at.
   const boardId = current?.id ?? ''
   const votes = useQuery({
@@ -266,6 +269,18 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         keywords: 'workspace team',
         run: () => switchWorkspace(place.id),
       })),
+    ...(canCreate
+      ? [
+          {
+            id: 'app:new-workspace',
+            title: 'New workspace',
+            group: 'Commands' as const,
+            Icon: Building2,
+            keywords: 'create add team',
+            run: () => setCreating(true),
+          },
+        ]
+      : []),
     ...(current
       ? [
           {
@@ -417,9 +432,15 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         </DialogContent>
       </Dialog>
 
+      {canCreate && <NewWorkspace open={creating} onOpenChange={setCreating} />}
+
       {!current &&
-        (openPlace && places.length > 1 ? (
-          <WorkspaceMenu places={places} open={openPlace} />
+        (openPlace && (places.length > 1 || canCreate) ? (
+          <WorkspaceMenu
+            places={places}
+            open={openPlace}
+            onCreate={canCreate ? () => setCreating(true) : undefined}
+          />
         ) : (
           <span className="hidden pr-2 text-title font-semibold tracking-[-0.03em] md:inline">
             tiko

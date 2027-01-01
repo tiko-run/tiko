@@ -42,7 +42,8 @@ WITHOUT_WORKSPACE = {
         "delete_unused_members",
         "delete_expired_demo",
         "evict_untouched_demo",
-        # Reads the oldest workspace of the person, then names the one it writes to.
+        # These read the oldest workspace of the person, then name the one they write to.
+        "create_workspace",
         "join",
     },
     # Whoever holds a link has no workspace yet.

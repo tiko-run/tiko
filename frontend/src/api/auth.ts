@@ -23,6 +23,8 @@ export const meSchema = z.object({
   workspace: z.object({ id: z.string(), name: z.string() }).nullable(),
   // Every workspace of the person, by name; read them with `placesOf`.
   workspaces: z.array(placeSchema).optional(),
+  // Sent only by a server that lets people create workspaces.
+  can_create_workspace: z.boolean().optional(),
   // Set for a demo visitor: when their boards are deleted unless they come back.
   demo_expires_at: z.string().nullish(),
   // The first admin, until they replace the password from the log or a file.
@@ -80,6 +82,14 @@ export function changePassword(change: { current: string; new: string }) {
   return fetchJson('/api/me/password', z.null(), {
     method: 'PUT',
     body: JSON.stringify(change),
+  })
+}
+
+/** A new workspace the person owns; `workspace_limit` when they cannot have one more. */
+export function createWorkspace(name: string) {
+  return fetchJson('/api/workspaces', placeSchema, {
+    method: 'POST',
+    body: JSON.stringify({ name }),
   })
 }
 
