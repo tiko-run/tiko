@@ -2,7 +2,7 @@ import { useStoreApi } from '@xyflow/react'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
-import { PAINTED, SAFARI } from '@/canvas/paint/enabled'
+import { isPainting, SAFARI } from '@/canvas/paint/enabled'
 import { turnedBounds } from '@/canvas/turn'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 
@@ -93,7 +93,7 @@ export function createDetail(store: Store, live: LiveView) {
     marked = live.get()
     // Drawn by the GPU, elements leave empty boxes, and only Safari minds them: over the canvas
     // each takes a layer of its own, and with 2000 any change of the page takes 50 ms.
-    if (PAINTED && !SAFARI) return
+    if (isPainting() && !SAFARI) return
     const { domNode, edgeLookup } = store.getState()
     const mark = (element: Element, away: boolean) => {
       if (away !== element.hasAttribute('data-away') && !(away && reveal))
@@ -101,9 +101,9 @@ export function createDetail(store: Store, live: LiveView) {
     }
     for (const element of domNode?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [])
       // On the move the boxes of what is drawn are out of the way already (canvas/paint/stage.ts).
-      if (!(PAINTED && moving && element.hasAttribute('data-drawn')))
+      if (!(isPainting() && moving && element.hasAttribute('data-drawn')))
         mark(element, !within(element.dataset.id ?? '', SHOWN))
-    if (PAINTED && moving) return
+    if (isPainting() && moving) return
     for (const element of domNode?.querySelectorAll<SVGElement>('.react-flow__edge') ?? []) {
       const edge = edgeLookup.get(element.dataset.id ?? '')
       const from = edge && spanOf(edge.source)

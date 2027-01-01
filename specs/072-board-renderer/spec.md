@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 to 3 are built, off by default.
+**Status**: G2 passed 2026-12-29; architecture and EGM reviews applied. Slices 1 to 3 are built, and slice 4 but its picture tests in CI. Off by default.
 
 **Input**: Early users with big boards find a swipe and a zoom uneven, and lose the words on the way. Other whiteboards move evenly with every word readable. A prototype with 2000 elements, plans in HTML and real overlaps did the same.
 
@@ -83,7 +83,7 @@ Then the proof, inside the app and with React Flow: a step of a swipe on 2000 el
 1. `renderer-proof` (done): cards, notes, shapes, texts and arrows as pictures inside the real board, behind `?renderer=canvas`. **Gate:** the numbers of Done when for swipe and zoom, and a try by hand on a 120 Hz screen. If it fails, stop.
 2. `renderer-stacking` (done but the bench): Decisions 8 and 9, frames, labels and free ends, a click on an arrow; the bench gets a board of overlaps and a drag of 200.
 3. `renderer-elements` (done but the picture tests): code, pictures, turned elements, reactions, votes, search, other people's selection; picture tests in Chromium.
-4. `renderer-access`: names, keyboard, links, touch, a lost context, memory; picture tests in Firefox and WebKit; the switch in Settings.
+4. `renderer-access` (done but the picture tests): names, keyboard, links, touch, a lost context, memory; picture tests in Firefox and WebKit; the switch in Settings.
 5. `renderer-default`: on by default.
 6. `renderer-cleanup`, a release later: the switch goes.
 

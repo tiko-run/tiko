@@ -7,7 +7,10 @@ import { SETTLE_MS, type LiveView } from '@/canvas/live-view'
 import { flatten } from '@/canvas/edge-label'
 import type { Shifts } from '@/canvas/paint/carry'
 import { distance, lifted, lineBox, pieces, type Layer, type Point } from '@/canvas/paint/layers'
-import { paint, takePicture, type Picture } from '@/canvas/paint/picture'
+import { forgetFonts, paint, takePicture, type Picture } from '@/canvas/paint/picture'
+import { spoken } from '@/canvas/paint/spoken'
+import { watchContext } from '@/canvas/paint/context-loss'
+import { setGaveUp } from '@/canvas/paint/enabled'
 import { turnedBounds } from '@/canvas/turn'
 import type { AppEdge, AppNode, Turned } from '@/canvas/types'
 
@@ -19,6 +22,8 @@ type Item = {
   version: object
   taken: object | null
   size: { width: number; height: number } | null
+  /** The same to the fraction, for the empty box that takes its place. */
+  box: { width: number; height: number } | null
   /** Degrees around its middle. */
   turn: number
   /** Where its reactions hang, outside of its box: the pointer has to find them. */
@@ -26,6 +31,8 @@ type Item = {
   /** At this zoom a picture of it would be larger than the GPU takes: HTML while it is so. */
   big: boolean
   live: boolean
+  /** What a screen reader hears while it is a picture. */
+  said: string
   /** A frame's fill is painted while it is in hand too, apart from the rest of its picture. */
   filled: object | null
   cannot: boolean
@@ -41,6 +48,11 @@ type Item = {
   view: Container | null
   fill: Graphics | null
   sprite: Sprite | null
+  /** An arrow is being drawn up to it, or xyflow lost its arrow dots: they are in the page. */
+  reached: boolean
+  asked: boolean
+  /** How many times in a row the dots were asked for. */
+  asks: number
   /** Picked together with others: its outline is on the canvas too. */
   picked: boolean
   ring: Graphics | null
@@ -54,7 +66,6 @@ export type ArrowLook = {
   target: string
   path: string
   color: string
-  head: string
   width: number
   dashes: string | null
   /** Picked or being edited: drawn in HTML. */
@@ -95,6 +106,25 @@ const MAX_AREA = 16e6
 const DIM = 0.35
 const MARKED = /\b(search-hit|in-vote|node-flash)\b/
 
+// One that cannot be measured now is left until it has dots by itself.
+const MOST_ASKS = 3
+// How near the end of an arrow being drawn comes, in units of the board; xyflow catches it at 20.
+const REACH = 60
+
+/** Whether an arrow is being drawn and its loose end is near. */
+function isReached(
+  { connection, nodeLookup, transform: [tx, ty, zoom] }: ReturnType<Store['getState']>,
+  id: string,
+) {
+  const node = connection.inProgress && nodeLookup.get(id)
+  if (!connection.inProgress || !node) return false
+  const { x, y } = node.internals.positionAbsolute
+  const left = (connection.to.x - tx) / zoom - x
+  const top = (connection.to.y - ty) / zoom - y
+  const { width = 0, height = 0 } = node.measured
+  return left > -REACH && left < width + REACH && top > -REACH && top < height + REACH
+}
+
 const tooBig = ({ width, height }: Picture, scale: number) =>
   Math.max(width, height) * scale > MAX_SIDE || width * height * scale * scale > MAX_AREA
 
@@ -114,13 +144,28 @@ function numeric(color: string) {
   return value
 }
 
+/**
+ * Its size as laid out. A box of whole pixels in its place would be a new size to xyflow, which
+ * then looks for the arrow dots in it and forgets them. The bit on top: browsers cut the number
+ * they give, and drop what is less than 1/64 of a pixel from the one they are given.
+ */
+function exactly(wrapper: HTMLElement) {
+  const { width, height } = getComputedStyle(wrapper)
+  return { width: Number.parseFloat(width) + 0.006, height: Number.parseFloat(height) + 0.006 }
+}
+
 /** The canvas under the board: pictures of the elements at rest, and the arrows. */
+/** xyflow's own, in both themes: its HTML arrowheads do not take the color of the line. */
+const ARROWHEAD = 0xb1b1b7
+
 export function createStage(store: Store, live: LiveView) {
   const items = new Map<string, Item>()
   const arrows = new Map<string, Arrow>()
   const readyListeners = new Set<() => void>()
   let pixi: Pixi | null = null
   let app: Application | null = null
+  /** Ends what follows the board for the canvas: without one there is nothing to resize or draw. */
+  let unfollow = () => {}
   let world: Container
   let slices: Container[] = []
   let stacked = ''
@@ -424,7 +469,9 @@ export function createStage(store: Store, live: LiveView) {
         }
       : null
     if (root) root.style.transform = transform
-    return { picture, size: { width, height }, turn, spot }
+    const type = store.getState().nodeLookup.get(item.id)?.type
+    if (type) item.said = spoken(type, wrapper)
+    return { picture, size: { width, height }, box: exactly(wrapper), turn, spot }
   }
 
   /** From HTML to a picture; the HTML goes once the picture is there. */
@@ -437,6 +484,7 @@ export function createStage(store: Store, live: LiveView) {
     }
     item.picture = found.picture
     item.size = found.size
+    item.box = found.box
     item.turn = found.turn
     item.spot = found.spot
     item.taken = item.filled = item.version
@@ -455,6 +503,7 @@ export function createStage(store: Store, live: LiveView) {
 
   /** Everything is painted anew: fonts that have come. */
   const again = () => {
+    forgetFonts()
     for (const item of items.values()) {
       item.taken = item.filled = null
       item.redraw()
@@ -614,14 +663,14 @@ export function createStage(store: Store, live: LiveView) {
     if (!pixi) return
     let css: CSSStyleDeclaration | null = null
     for (const arrow of arrows.values()) {
-      const { head, width, dashes, boxed } = arrow
+      const { width, dashes, boxed } = arrow
       let { color } = arrow
       const root = store.getState().domNode
       if (boxed !== undefined && root) {
         css ??= getComputedStyle(root)
         color = css.getPropertyValue(boxed ? '--xy-edge-stroke-selected' : '--xy-edge-stroke')
       }
-      const key = `${arrow.path} ${color} ${head} ${width} ${dashes}`
+      const key = `${arrow.path} ${color} ${width} ${dashes}`
       if (arrow.drawn === key) continue
       arrow.drawn = key
       if (!arrow.g) {
@@ -648,7 +697,7 @@ export function createStage(store: Store, live: LiveView) {
       ]
       // xyflow's closed arrowhead: 12.5 to 20 units of its own, by the width of the line.
       g.poly([x, y, ...tip(-3.4 * width, -2.7 * width), ...tip(-3.4 * width, 2.7 * width)])
-      g.fill(numeric(head).color)
+      g.fill(ARROWHEAD)
     }
   }
 
@@ -762,6 +811,81 @@ export function createStage(store: Store, live: LiveView) {
       if (by && !all.has(id)) all.set(id, by)
     }
     return all
+  }
+
+  let looking = 0
+  /**
+   * An element measured while it has no arrow dots in the page has none to xyflow, and its arrows
+   * are not drawn. A new size brings them back (canvas/handles.ts); the rest get them for a moment.
+   */
+  const giveDots = () => {
+    looking = 0
+    const { nodeLookup, connectionLookup, updateNodeInternals } = store.getState()
+    const bare: Item[] = []
+    for (const id of connectionLookup.keys()) {
+      const item = items.get(id)
+      if (!item) continue
+      if (nodeLookup.get(id)?.internals.handleBounds?.source !== null) item.asks = 0
+      else if (item.asks++ < MOST_ASKS) bare.push(item)
+    }
+    if (!bare.length) return
+    const show = (asked: boolean) =>
+      flushSync(() => {
+        for (const item of bare) {
+          item.asked = asked
+          item.redraw()
+        }
+      })
+    show(true)
+    const found = bare.flatMap(({ id }) => {
+      const nodeElement = wrapperOf(id) as HTMLDivElement | undefined
+      return nodeElement ? [[id, { id, nodeElement, force: true }] as const] : []
+    })
+    updateNodeInternals(new Map(found))
+    show(false)
+  }
+  const lookForDots = () => {
+    looking ||= requestAnimationFrame(giveDots)
+  }
+
+  const reach = () => {
+    const state = store.getState()
+    for (const item of items.values()) {
+      const reached = isReached(state, item.id)
+      if (item.reached === reached) continue
+      item.reached = reached
+      item.redraw()
+    }
+  }
+
+  /** Stops drawing and takes the canvas away; the board goes on in HTML. */
+  const end = () => {
+    unfollow()
+    unfollow = () => {}
+    skipHtml(false)
+    cancelAnimationFrame(frame)
+    frame = 0
+    for (const item of items.values()) drop(item)
+    for (const arrow of arrows.values()) arrow.g = null
+    slices = []
+    stacked = ''
+    app?.destroy(true, { children: true })
+    app = null
+  }
+
+  /** PixiJS did not come, has no WebGL here or lost it for good. */
+  const fail = () => {
+    if (failed || stopped) return
+    failed = true
+    setGaveUp(true)
+    end()
+    items.forEach((item) => {
+      wrapperOf(item.id)?.removeAttribute('aria-label')
+      item.up = false
+      item.redraw()
+    })
+    // Arrows draw themselves again once they hear there is no canvas.
+    readyListeners.forEach((listener) => listener())
   }
 
   const step = () => {
@@ -893,9 +1017,22 @@ export function createStage(store: Store, live: LiveView) {
     if (more || moving || skipped) wake()
   }
 
+  setGaveUp(false)
   return {
     async start() {
       const { width, height } = store.getState()
+      const stopArrows = store.subscribe((now, was) => {
+        if (now.connection !== was.connection) reach()
+        // xyflow tells of a measured element by a change of nothing.
+        else if (now.edges !== was.edges || (now.nodes === was.nodes && now.width === was.width))
+          lookForDots()
+      })
+      const stopDots = () => {
+        stopArrows()
+        cancelAnimationFrame(looking)
+      }
+      unfollow = stopDots
+      lookForDots()
       pixi = await import('pixi.js')
       const made = new pixi.Application()
       await made.init({
@@ -914,11 +1051,23 @@ export function createStage(store: Store, live: LiveView) {
       })
       if (stopped) {
         made.destroy(true)
-        return () => {}
+        return
+      }
+      // Where WebGL 2 does not start, PixiJS takes WebGL 1 or a plain canvas; HTML is faster.
+      if ((made.renderer as WebGLRenderer).context?.webGLVersion !== 2) {
+        made.destroy(true)
+        throw new Error('no WebGL 2')
       }
       app = made
       made.canvas.className = 'board-paint'
       attach()
+      const stopWatching = watchContext(made.canvas, {
+        back: wakeAll,
+        gone: () => {
+          console.error('The board is drawn in HTML: the graphics context was lost')
+          fail()
+        },
+      })
       world = new pixi.Container({ isRenderGroup: true })
       made.stage.addChild(world)
       const stopLive = live.subscribe(() => {
@@ -944,29 +1093,24 @@ export function createStage(store: Store, live: LiveView) {
       const now = store.getState()
       if (now.width !== width || now.height !== height) made.renderer.resize(now.width, now.height)
       document.fonts.addEventListener('loadingdone', again)
-      readyListeners.forEach((listener) => listener())
-      wakeAll()
-      return () => {
+      unfollow = () => {
+        stopDots()
+        stopWatching()
         stopLive()
         stopStore()
         document.fonts.removeEventListener('loadingdone', again)
       }
+      readyListeners.forEach((listener) => listener())
+      wakeAll()
     },
-    /** PixiJS did not come or has no WebGL here: the board goes on in HTML. */
-    fail() {
-      failed = true
-      items.forEach((item) => item.redraw())
-    },
+    fail,
     failed: () => failed,
     stop() {
       stopped = true
-      skipHtml(false)
-      cancelAnimationFrame(frame)
-      for (const item of items.values()) drop(item)
-      app?.destroy(true, { children: true })
-      app = null
+      end()
     },
     ready: () => app !== null,
+    /** Called as the canvas comes, and as it goes for good. */
     whenReady(listener: () => void) {
       readyListeners.add(listener)
       return () => void readyListeners.delete(listener)
@@ -997,11 +1141,20 @@ export function createStage(store: Store, live: LiveView) {
         item.view !== null
       return {
         empty,
-        size: item.size,
+        size: item.box,
         spot: item.spot,
         current: item.taken === version || item.cannot,
         up: item.up,
       }
+    },
+    /**
+     * A screen reader hears the text inside; an empty box needs it as a name. Gives back what takes
+     * the name off: the text in HTML may change.
+     */
+    name(id: string) {
+      const wrapper = wrapperOf(id)
+      wrapper?.setAttribute('aria-label', items.get(id)?.said ?? '')
+      return () => wrapper?.removeAttribute('aria-label')
     },
     watch(id: string, floor: boolean, redraw: () => void) {
       const known = items.get(id)
@@ -1012,10 +1165,12 @@ export function createStage(store: Store, live: LiveView) {
           version: {},
           taken: null,
           size: null,
+          box: null,
           turn: 0,
           spot: null,
           big: false,
           live: false,
+          said: '',
           filled: null,
           cannot: false,
           redraw,
@@ -1025,6 +1180,9 @@ export function createStage(store: Store, live: LiveView) {
           view: null,
           fill: null,
           sprite: null,
+          reached: false,
+          asked: false,
+          asks: 0,
           picked: false,
           ring: null,
           scale: 0,
@@ -1057,6 +1215,11 @@ export function createStage(store: Store, live: LiveView) {
       wakeAll()
     },
     isHovered: (id: string) => hovered === id,
+    /** Whether its arrow dots have to be in the page, and be seen. */
+    dotsOf(id: string) {
+      const item = items.get(id)
+      return item?.reached ? 'seen' : item?.asked ? 'hidden' : null
+    },
 
     shiftOf,
     several,
