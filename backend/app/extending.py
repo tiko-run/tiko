@@ -88,6 +88,13 @@ class _Host:
         return self._db.extension(self._name)
 
 
+def _is_async(call: object) -> bool:
+    """Also an object whose `__call__` is async def."""
+    return inspect.iscoroutinefunction(call) or inspect.iscoroutinefunction(
+        getattr(call, "__call__", None)  # noqa: B004
+    )
+
+
 def _check_routes(router: APIRouter) -> None:
     # Goes into the routers inside this one too.
     for context in iter_route_contexts(router.routes):
@@ -95,7 +102,7 @@ def _check_routes(router: APIRouter) -> None:
         path = context.path or getattr(route, "path", "?")
         if not isinstance(route, APIRoute):
             raise RuntimeError(f"{path} is not an ordinary HTTP route")
-        if inspect.iscoroutinefunction(route.endpoint):
+        if _is_async(route.endpoint):
             raise RuntimeError(f"{path} is async def; the host needs def")
 
 
@@ -103,7 +110,7 @@ def _check_jobs(jobs: Sequence[Job]) -> None:
     for job in jobs:
         if job.every_s <= 0:
             raise RuntimeError(f"job {job.name} needs a pause between its runs")
-        if inspect.iscoroutinefunction(job.run):
+        if _is_async(job.run):
             raise RuntimeError(f"job {job.name} is async def; it runs in a thread and needs def")
 
 

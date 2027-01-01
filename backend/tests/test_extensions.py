@@ -134,10 +134,15 @@ def router(add) -> APIRouter:
 async def later() -> None: ...
 
 
+class Later:
+    async def __call__(self) -> None: ...
+
+
 @pytest.mark.parametrize(
     ("add", "why"),
     [
         (lambda r: r.add_api_route("/later", later), "/later is async def"),
+        (lambda r: r.add_api_route("/object", Later()), "/object is async def"),
         (lambda r: r.add_api_websocket_route("/socket", later), "/socket is not an ordinary"),
         (lambda r: r.mount("/app", FastAPI()), "/app is not an ordinary"),
         (
@@ -163,6 +168,7 @@ def test_a_router_may_hold_others():
     [
         (Job(name="busy", every_s=0, run=print), "job busy needs a pause"),
         (Job(name="later", every_s=1, run=later), "job later is async def"),
+        (Job(name="object", every_s=1, run=Later()), "job object is async def"),
     ],
 )
 def test_jobs_that_cannot_run_are_refused(capsys, job, why):

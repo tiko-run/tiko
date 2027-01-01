@@ -330,7 +330,10 @@ def _refuse_blocking_keys(conn: psycopg.Connection, schema: str, file: str) -> N
     row = conn.execute(
         "SELECT c.conname, t.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid"
         " JOIN pg_class target ON target.oid = c.confrelid"
-        " WHERE c.contype = 'f' AND c.confdeltype NOT IN ('c', 'n')"
+        " WHERE c.contype = 'f' AND (c.confdeltype NOT IN ('c', 'n')"
+        # Nothing can be set to NULL in a column that must have a value.
+        " OR (c.confdeltype = 'n' AND EXISTS (SELECT 1 FROM pg_attribute a"
+        " WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) AND a.attnotnull)))"
         " AND t.relnamespace = %s::regnamespace"
         " AND target.relnamespace = 'public'::regnamespace ORDER BY c.conname LIMIT 1",
         (schema,),
@@ -338,7 +341,7 @@ def _refuse_blocking_keys(conn: psycopg.Connection, schema: str, file: str) -> N
     if row:
         raise RuntimeError(
             f"migration {file}: {row['conname']} of {row['relname']} needs"
-            " ON DELETE CASCADE or ON DELETE SET NULL"
+            " ON DELETE CASCADE, or ON DELETE SET NULL on a column that may be empty"
         )
 
 

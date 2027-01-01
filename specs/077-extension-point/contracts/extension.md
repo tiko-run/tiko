@@ -77,7 +77,8 @@ In a transaction:
 - Files are named `001_init.sql`, `002_….sql` and are applied in order, each in its own transaction, once. A number used twice refuses the start. A released file is never changed.
 - The schema is `ext_<name>`. The list of applied files is `ext_<name>.schema_migrations`.
 - Migrations and queries run as the role `tiko_ext`. It can refer to `public.users (id)` and `public.workspaces (id)` in a foreign key, and can neither read nor change any table of tiko.
-- Each such key needs `ON DELETE CASCADE` or `ON DELETE SET NULL`. Without it tiko could not delete a person or a workspace, so the file is not applied and the start is refused.
+- Each such key needs `ON DELETE CASCADE`, or `ON DELETE SET NULL` on a column that may be empty. Without it tiko could not delete a person or a workspace, so the file is not applied and the start is refused.
+- A key between two tables of the extension is not checked. When the one it points to goes with a person or a workspace, it needs a rule that lets the row go too.
 - Index the column of such a key: tiko looks through it each time it deletes a person or a workspace.
 - The role cannot run `CREATE EXTENSION`.
 - All extensions of a server share the role. The schemas keep them from getting in each other's way by accident.

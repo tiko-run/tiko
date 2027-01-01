@@ -185,6 +185,15 @@ def test_a_key_that_would_block_a_deletion_is_not_applied(db, folder, rule):
     assert (tables(db, "ext_lines"), applied(db, "lines")) == ({"schema_migrations"}, [])
 
 
+@pytest.mark.parametrize("column", ["w text NOT NULL", "w text PRIMARY KEY"])
+def test_a_column_that_must_have_a_value_cannot_be_set_to_null(db, folder, column):
+    table = "CREATE TABLE a ({} REFERENCES public.workspaces (id) ON DELETE {})"
+    with pytest.raises(RuntimeError, match=r"001_init\.sql: a_w_fkey of a needs ON DELETE CASCADE"):
+        db.migrate_extension("lines", folder(m001_init=table.format(column, "SET NULL")))
+    db.migrate_extension("lines", folder(m001_init=table.format(column, "CASCADE")))
+    assert applied(db, "lines") == [1]
+
+
 def test_a_key_between_its_own_tables_is_free(db, folder):
     own = "CREATE TABLE a (id int PRIMARY KEY); CREATE TABLE b (a int REFERENCES a (id))"
     db.migrate_extension("lines", folder(m001_init=own))
