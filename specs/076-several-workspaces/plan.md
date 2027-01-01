@@ -29,7 +29,7 @@
 - **Links**: `boardHref` stays `/?board=`. `parseBoardLink` and `isHere` also accept `/w/…?board=`. `followBoardLink`, `openAt`, `leavePublicLink`, Back and Forward load the page when the workspace changes. "Not in a workspace" looks at `workspaces`, not at `workspace`.
 - **A workspace that is gone**: `workspace_not_found` reads the account again and offers the others. A tab from before the upgrade that gets `workspace_needed` shows the message until it is reloaded; its code cannot know better.
 - **Browser storage**: the reminders' lock and channel and the recent inputs carry the workspace id. Recent inputs from before go to the workspace that is open at the first start.
-- **Switcher**: a second page of the main menu (`MenuPages`), as menus have one level. A row holds the name and a check on the open one.
+- **Switcher**: a menu of its own at the top of Home, in place of "tiko". A row holds the name and a check on the open one. My day moves from there to the first row of the side column.
 - **Joining** copies the onboarding marks of the person's oldest workspace, so the tour does not start again.
 
 ## Slice 3 `workspace-owner`

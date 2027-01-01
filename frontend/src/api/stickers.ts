@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { fetchJson } from '@/api/client'
+import { apiPath } from '@/lib/workspace'
 import { storedSchema, type FileSource } from '@/api/files'
 
 const stickerSchema = z.object({
@@ -27,7 +28,7 @@ export function stickerUrl(code: string, width: number, moving = false, source?:
   const base =
     source && 'token' in source
       ? `/api/public/${source.token}/stickers/${code}/picture`
-      : `/api/stickers/${code}/picture`
+      : apiPath(`/api/stickers/${code}/picture`)
   // Two drawings only: one address each, so the browser loads each once.
   const params = `w=${width <= PANEL_WIDTH ? PANEL_WIDTH : 256}${moving ? '&move=1' : ''}`
   return `${base}?${params}`
@@ -45,7 +46,7 @@ export function getPack() {
 }
 
 export const packPictureUrl = (id: string, width: number, moving = false) =>
-  `/api/stickers/pack/${id}/picture?${moving ? 'move=1' : `w=${width}`}`
+  apiPath(`/api/stickers/pack/${id}/picture?${moving ? 'move=1' : `w=${width}`}`)
 
 export function saveToPack(file: string, name = '') {
   return fetchJson('/api/stickers/pack', packStickerSchema, {

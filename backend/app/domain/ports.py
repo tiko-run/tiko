@@ -692,7 +692,8 @@ class UserRepo(Protocol):
         ...
 
     def join(self, user_id: str, workspace: str, role: Role) -> bool:
-        """False when the person is in a workspace already."""
+        """False when the person is in this workspace already. What the tour and the hints have
+        shown them in their oldest workspace counts as shown here too."""
         ...
 
     def remove_member(self, user_id: str, by_id: str) -> list[str] | None:
