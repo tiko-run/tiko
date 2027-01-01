@@ -492,6 +492,20 @@ def test_a_member_joins_a_second_workspace_with_the_same_account(two):
     assert Inside(two.ann, two.acme).get("/api/people").status_code == 403
 
 
+def test_coming_back_keeps_the_marks_of_both_workspaces(two):
+    bob = Inside(two.bob, two.birch)
+    birch = Inside(two.ann, two.birch)
+    ok(two.ann.post(f"/api/invites/{invite(bob)}/join"))
+    ok(birch.patch("/api/me/onboarding", json={"done": ["focus"]}))
+    ann = two.ann.get("/api/auth/status").json()["me"]["id"]
+    assert bob.delete(f"/api/people/{ann}").status_code == 204
+    ok(two.ann.patch("/api/me/onboarding", json={"tour_seen": True, "done": ["add_card"]}))
+    ok(two.ann.post(f"/api/invites/{invite(bob)}/join"))
+    marks = ok(birch.get("/api/me/onboarding"))
+    assert marks["tour_seen"] is True
+    assert set(marks["done"]) == {"focus", "add_card"}
+
+
 def test_an_invite_to_their_own_workspace_is_not_used_up(two):
     token = invite(Inside(two.bob, two.birch))
     refused = two.mira.post(f"/api/invites/{token}/join")

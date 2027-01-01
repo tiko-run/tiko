@@ -156,10 +156,12 @@ export default function App() {
     if (atHome) void loadCanvas().catch(() => {})
   }, [atHome])
   const absent = !!boardId && !!boards.data && !current && !boards.isFetching
-  // Someone in several may have followed a link into another one: the page is loaded there.
-  const elsewhere = useBoardWorkspace(boardId, absent && places.length > 1)
+  // A link may lead into another workspace, also one they joined in another tab since this page
+  // was loaded: the page is loaded there.
+  const elsewhere = useBoardWorkspace(boardId, absent && places.length > 0)
   const away = !!elsewhere.data && elsewhere.data !== openWorkspace()
-  const missing = absent && !(places.length > 1 && (elsewhere.isPending || away))
+  const missing =
+    absent && !(places.length > 0 && (elsewhere.isPending || elsewhere.failed || away))
   useEffect(() => {
     if (absent && away) loadPage()
   }, [absent, away])
@@ -312,6 +314,16 @@ export default function App() {
       {error && (
         <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">
           <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      )}
+      {!error && elsewhere.failed && (
+        <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">
+          <AlertDescription>
+            {elsewhere.failed.message}{' '}
+            <Button variant="link" size="inline" onClick={() => void elsewhere.refetch()}>
+              Try again
+            </Button>
+          </AlertDescription>
         </Alert>
       )}
       {/* Home lies under a board only while one opens out of it or folds back into it. */}

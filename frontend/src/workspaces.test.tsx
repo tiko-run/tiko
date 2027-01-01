@@ -28,7 +28,7 @@ const BOARDS: Record<string, ReturnType<typeof board>[]> = {
 
 /** A server with two workspaces; `places` is what Mira is in, and may change under the page. */
 function server(places: { id: string; name: string; role: string }[]) {
-  const state = { places }
+  const state = { places, lookupDown: false }
   const refuse = (status: number, code: string) =>
     Response.json({ error: { code, message: code } }, { status })
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
@@ -51,6 +51,8 @@ function server(places: { id: string; name: string; role: string }[]) {
     const home = Object.keys(BOARDS).find(
       (id) => path === `/api/boards/${BOARDS[id][0].id}/workspace`,
     )
+    if (state.lookupDown && /^\/api\/boards\/[^/]+\/workspace$/.test(path))
+      return refuse(503, 'unavailable')
     if (home)
       return state.places.some((p) => p.id === home)
         ? Response.json({ id: home })
@@ -160,6 +162,42 @@ test('a link into the other workspace loads the page there, and Back returns', a
   })
   expect(loadPage).toHaveBeenCalledWith()
 })
+
+test('a link into a workspace joined in another tab opens there', async () => {
+  const { state } = server([acme])
+  open('/')
+  await screen.findByRole('link', { name: /Roadmap/ })
+  state.places = [acme, birch]
+  act(() => {
+    window.history.pushState(null, '', '/?board=b1')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith())
+  expect(screen.queryByText("You don't have access to this board.")).toBeNull()
+})
+
+test.each(['/?board=b1', '/w/acme'])(
+  'a failed lookup of a board is an error to try again, not a lost access (from %s)',
+  async (start) => {
+    const { state } = server([acme, birch])
+    state.lookupDown = true
+    localStorage.setItem('tiko.workspace', 'acme')
+    open(start)
+    if (start === '/w/acme') {
+      await screen.findByRole('link', { name: /Roadmap/ })
+      act(() => {
+        window.history.pushState(null, '', '/?board=b1')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+    }
+    const again = await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 })
+    expect(screen.queryByText("You don't have access to this board.")).toBeNull()
+    state.lookupDown = false
+    fireEvent.click(again)
+    if (start === '/w/acme') await waitFor(() => expect(loadPage).toHaveBeenCalledWith())
+    else expect(await screen.findByText('Canvas of b1')).toBeInTheDocument()
+  },
+)
 
 test('Back from a board of one workspace to Home of the other keeps that address', async () => {
   server([acme, birch])

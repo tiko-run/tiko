@@ -8,6 +8,7 @@ import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { replacePage } from '@/lib/page-load'
 import { placesOf, workspaceHref } from '@/lib/workspace'
 
 export type InviteLink = { kind: 'invite' | 'reset'; token: string }
@@ -48,13 +49,11 @@ function Field({
 }
 
 // Someone with no other workspace is taken from there to the plain address.
-const enter = (place: Pick<Place, 'id'>) => window.location.replace(workspaceHref(place.id))
+const enter = (place: Pick<Place, 'id'>) => replacePage(workspaceHref(place.id))
 
 function asRole(info: InviteInfo) {
   return info.role === 'admin' ? ' as an admin' : ''
 }
-
-const SIGN_UP_FIRST = 'Sign up to join a workspace: the link works after that too.'
 
 /** Signed in already: the invite takes the account the person has. */
 function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me }) {
@@ -70,7 +69,9 @@ function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me
     return (
       <div className="flex flex-col gap-3">
         <p className="text-body">
-          {joined ? `You are already in ${to?.name ?? 'this workspace'}.` : SIGN_UP_FIRST}
+          {joined
+            ? `You are already in ${to?.name ?? 'this workspace'}.`
+            : `Sign up to join ${to?.name ?? 'a workspace'}: the link works after that too.`}
         </p>
         <div>
           <Button variant="outline" size="sm" onClick={() => (joined ? enter(joined) : leave())}>

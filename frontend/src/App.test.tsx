@@ -133,7 +133,17 @@ test('Try the demo opens the welcome board, with Home one step back', async () =
 
 test('a board link without access says so and keeps the address', async () => {
   window.history.replaceState(null, '', '/?board=gone')
-  mockFetch(200, { boards: [summary('b1', 'Roadmap')], all: [] }, signedIn)
+  mockFetch(
+    200,
+    { boards: [summary('b1', 'Roadmap')], all: [] },
+    {
+      ...signedIn,
+      '/api/boards/gone/workspace': {
+        status: 404,
+        body: { error: { code: 'not_found', message: 'board not found' } },
+      },
+    },
+  )
   renderApp()
   expect(await screen.findByText("You don't have access to this board.")).toBeInTheDocument()
   expect(address()).toBe('gone')

@@ -53,7 +53,7 @@ A workspace admin opens **Settings → People and access** and presses **Invite*
 
 The invite says which workspace it is to, once an admin has named it: **Settings → People and access → Workspace**. Whoever has the link sees that name.
 
-Someone who has an account signs in from the invite and joins with it. An account can be in more than one workspace; tiko itself has no way to make a second one, so on your server everyone shares the one it came with. Where a person is in several, the top left corner of Home names the open one and switches between them, each browser tab keeps its own, and a role, tracker tokens, API keys and folders in one say nothing about another.
+Someone who has an account signs in from the invite and joins with it. An account can be in more than one workspace; tiko itself has no way to make a second one, so everyone you invite shares the one your server came with; only visitors of a [demo](../demo/) have one each. Where a person is in several, the top left corner of Home names the open one and switches between them, each browser tab keeps its own, and a role, tracker tokens, API keys and folders in one say nothing about another.
 
 ### Change or remove a person
 
@@ -61,7 +61,7 @@ From a person's menu a workspace admin makes them admin or member, or removes th
 
 - keeps their account and can still sign in, but sees no boards of this workspace until an invite brings them back. Opening an invite while signed in joins with the same account;
 - hands their boards to the admin who removed them, with their other members kept, boards in their trash too;
-- loses their tracker tokens and cached tasks, and their open boards close at once.
+- loses their tracker tokens and cached tasks of this workspace, and its boards they have open close at once.
 
 The workspace always keeps at least one active admin: the last one cannot become a member, be removed or be disabled.
 

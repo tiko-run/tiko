@@ -1068,3 +1068,8 @@ def test_a_visitor_signs_up_before_joining_a_workspace(app):
     assert ann.post(f"/api/invites/{token}/join").status_code == 200
     names = [place["name"] for place in ann.get("/api/auth/status").json()["me"]["workspaces"]]
     assert names == ["Default", "Demo"]
+    # Being in both does not keep an account nobody uses.
+    assert app.state.visitors.cleanup(time.time() + 89 * DAY) == 0
+    assert app.state.visitors.cleanup(time.time() + 91 * DAY) == 1
+    assert ann.get("/api/auth/status").json()["signed_in"] is False
+    assert admin.get("/api/boards").status_code == 200

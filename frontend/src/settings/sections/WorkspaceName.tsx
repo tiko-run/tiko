@@ -12,16 +12,17 @@ export function WorkspaceName({ me }: { me: Me }) {
   const current = me.workspace?.name ?? ''
   const [name, setName] = useState(current)
   const save = useMutation({
-    mutationFn: () => renameWorkspace(name.trim()),
-    onSuccess: async (saved) => {
-      setName(saved.name)
+    mutationFn: (next: string) => renameWorkspace(next),
+    onSuccess: async (saved, sent) => {
+      // What was typed while it was being saved stays.
+      setName((now) => (now.trim() === sent ? saved.name : now))
       await queryClient.invalidateQueries({ queryKey: ['auth'] })
       toast.success('Workspace renamed')
     },
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate()
+    save.mutate(name.trim())
   }
   const changed = name.trim() !== '' && name.trim() !== current
   return (

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import psycopg
 from psycopg import sql
@@ -39,7 +39,7 @@ from app.domain.files import Picture, Served, StoredFile
 from app.domain.folders import Folder
 from app.domain.invites import Invite
 from app.domain.members import BoardRole, Member, MemberUser, ShareRole
-from app.domain.onboarding import Onboarding
+from app.domain.onboarding import Onboarding, merged
 from app.domain.people_sync import PeoplePlan
 from app.domain.planning import (
     IndexedStage,
@@ -1587,6 +1587,10 @@ def _delete_people(conn: psycopg.Connection, user_ids: list[str]) -> list[str]:
     return [row["id"] for row in rows]
 
 
+def _onboarding(row: dict[str, Any] | None) -> Onboarding:
+    return Onboarding.model_validate_json(row["state"]) if row else Onboarding()
+
+
 class PgUserRepo(_Repo):
     def __init__(self, db: Database, workspace: str | None = None) -> None:
         super().__init__(db, workspace)
@@ -1680,7 +1684,7 @@ class PgUserRepo(_Repo):
             row = conn.execute(
                 "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
             ).fetchone()
-        return Onboarding.model_validate_json(row["state"]) if row else Onboarding()
+        return _onboarding(row)
 
     def set_onboarding(self, user_id: str, state: Onboarding) -> None:
         with self._tx() as conn:
@@ -1760,14 +1764,20 @@ class PgUserRepo(_Repo):
                 (workspace, user_id, role),
             ).rowcount
             if joined and seen:
+                # Someone who was here before has marks of their own.
+                row = conn.execute(
+                    "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
+                ).fetchone()
+                state = merged(_onboarding(row), seen)
                 conn.execute(
                     "INSERT INTO onboarding (workspace_id, user_id, state)"
-                    " VALUES (%s, %s, %s::jsonb) ON CONFLICT DO NOTHING",
-                    (workspace, user_id, seen),
+                    " VALUES (%s, %s, %s::jsonb)"
+                    " ON CONFLICT (workspace_id, user_id) DO UPDATE SET state = excluded.state",
+                    (workspace, user_id, state.model_dump_json()),
                 )
         return joined == 1
 
-    def _seen_first(self, user_id: str) -> str | None:
+    def _seen_first(self, user_id: str) -> Onboarding | None:
         """The onboarding marks of the person's oldest workspace, read inside it."""
         with self._db.transaction(None) as conn:
             oldest = conn.execute(
@@ -1782,7 +1792,7 @@ class PgUserRepo(_Repo):
             row = conn.execute(
                 "SELECT state FROM onboarding WHERE user_id = %s", (user_id,)
             ).fetchone()
-        return row["state"] if row else None
+        return _onboarding(row) if row else None
 
     def remove_member(self, user_id: str, by_id: str) -> "list[str] | None":
         ws = self._ws
@@ -1869,12 +1879,12 @@ class PgUserRepo(_Repo):
     def delete_unused_members(self, before: str) -> _Gone:
         with self._db.jobs() as conn:
             rows = conn.execute(
-                # A member of one workspace, the default one or a demo one they kept.
+                # In nothing but the default workspace and a demo one they kept.
                 "SELECT u.id FROM users u JOIN memberships m ON m.user_id = u.id"
                 " JOIN workspaces w ON w.id = m.workspace_id"
                 " WHERE u.demo_expires_at IS NULL"
                 " AND COALESCE(u.last_sign_in_at, u.created_at) <= %s"
-                " GROUP BY u.id HAVING COUNT(*) = 1 AND bool_and(m.role <> 'admin')"
+                " GROUP BY u.id HAVING bool_and(m.role <> 'admin')"
                 " AND bool_and(w.kind IN ('default', 'demo'))",
                 (before,),
             ).fetchall()

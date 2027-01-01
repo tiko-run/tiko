@@ -24,17 +24,20 @@ import {
  */
 export type Where = 'asking' | 'open' | 'none' | 'unknown' | 'lost'
 
-/** The workspace of the board in the address, for someone who may have it in another one. */
+const notFound = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
+
+/** The workspace of the board in the address, for someone who may have it in another one.
+ * `failed`: nobody knows yet, which is not the same as no access. */
 export function useBoardWorkspace(board: string | null, enabled: boolean) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ['board-workspace', board],
     queryFn: () => boardWorkspace(board ?? ''),
     enabled: enabled && board !== null,
     staleTime: Infinity,
     // No such board, or not theirs: asking again says the same.
-    retry: (count, error) =>
-      !(error instanceof ApiError && error.code === 'not_found') && count < 1,
+    retry: (count, error) => !notFound(error) && count < 1,
   })
+  return { ...query, failed: query.error && !notFound(query.error) ? query.error : null }
 }
 
 /** Whether the address is another workspace's Home. A board in it would win over the name. */
@@ -75,7 +78,7 @@ export function useWorkspace(
   else if (linked && has(linked)) next = linked
   else if (named && !board && !has(named)) where = 'unknown'
   else if (!several) next = places[0].id
-  else if (board && asked.isPending) where = 'asking'
+  else if (board && (asked.isPending || asked.failed)) where = 'asking'
   else if (board && has(asked.data)) next = asked.data
   else if (named && has(named)) next = named
   else next = has(lastWorkspace()) ? (lastWorkspace() ?? undefined) : places[0].id
