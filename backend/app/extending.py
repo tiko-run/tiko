@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from app.adapters.storage.postgres import Database
 from app.domain.workspaces import WorkspaceLookup
-from app.extensions import CONTRACTS, Extension, Job, Place, Started, Who
+from app.extensions import CONTRACTS, Extension, Job, Place, Started, Who, WorkspaceRules
 
 log = logging.getLogger(__name__)
 
@@ -114,6 +114,15 @@ def _check_jobs(jobs: Sequence[Job]) -> None:
             raise RuntimeError(f"job {job.name} is async def; it runs in a thread and needs def")
 
 
+def _check_rules(rules: WorkspaceRules) -> None:
+    for name in ("quota", "happened"):
+        call = getattr(rules, name, None)
+        if not callable(call):
+            raise RuntimeError(f"its rules for workspaces have no {name}")
+        if _is_async(call):
+            raise RuntimeError(f"{name} is async def; it runs in a thread and needs def")
+
+
 async def repeat(name: str, job: Job) -> None:
     """Runs a job of an extension for as long as the server runs."""
     while True:
@@ -126,9 +135,12 @@ async def repeat(name: str, job: Job) -> None:
 
 def start(
     app: FastAPI, db: Database, lookup: WorkspaceLookup, found: Sequence[Found]
-) -> list[tuple[str, Job]]:
-    """Adds the routes of each extension; returns its name with each of its jobs."""
+) -> tuple[list[tuple[str, Job]], WorkspaceRules | None]:
+    """Adds the routes of each extension; returns its name with each of its jobs, and the rules
+    for workspaces if one brings them."""
     jobs = []
+    rules: WorkspaceRules | None = None
+    ruled_by = ""
     for name, extension, version in found:
         try:
             db.allow_extensions()
@@ -138,6 +150,11 @@ def start(
             if not isinstance(started, Started):
                 raise RuntimeError("start did not return an app.extensions.Started")
             _check_jobs(started.jobs)
+            if started.workspaces is not None:
+                _check_rules(started.workspaces)
+                if rules is not None:
+                    raise RuntimeError(f"{ruled_by} already brings rules for workspaces")
+                rules, ruled_by = started.workspaces, name
             if started.router is not None:
                 _check_routes(started.router)
                 app.include_router(started.router, prefix=f"/api/ext/{name}", tags=[name])
@@ -145,4 +162,4 @@ def start(
             _refuse(name, str(error) or repr(error), error)
         jobs += [(name, job) for job in started.jobs]
         log.info("extension %s %s started", name, version)
-    return jobs
+    return jobs, rules

@@ -279,7 +279,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
-        <NoWorkspace />
+        <NoWorkspace canCreate={!!auth.data?.me?.can_create_workspace} />
         {serverAdmin && <UpdateBanner />}
         <SettingsDialog />
       </main>

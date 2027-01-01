@@ -12,8 +12,14 @@ from app.extending import Found
 from app.extensions import Extension, Job, Started
 from app.main import create_app
 from tests.conftest import add_account, add_workspace, signed_in
+from tests.extensions.limits import Limits
 from tests.extensions.notes import NOTES
 from tests.extensions.notes import extension as notes
+
+
+class Waits(Limits):
+    async def quota(self, user_id: str): ...
+
 
 NOWHERE = "postgresql://nobody@127.0.0.1:9/none"
 
@@ -123,6 +129,27 @@ def test_a_package_that_cannot_be_imported(tmp_path, monkeypatch, capsys):
 def test_what_is_wrong_from_the_outside_is_refused_before_the_database(capsys, found, why):
     # Nothing listens there: reaching for the database would be another error.
     assert refusal(capsys, lambda: app_with(*found, database_url=NOWHERE)).startswith(why)
+
+
+@pytest.mark.parametrize(
+    ("found", "why"),
+    [
+        (
+            [Limits().found("one"), Limits().found("two")],
+            "extension two: one already brings rules for workspaces",
+        ),
+        (
+            [made(start=lambda host: Started(workspaces=object()))],
+            "extension made: its rules for workspaces have no quota",
+        ),
+        (
+            [made(start=lambda host: Started(workspaces=Waits()))],
+            "extension made: quota is async def",
+        ),
+    ],
+)
+def test_rules_that_cannot_work_are_refused(capsys, found, why):
+    assert refusal(capsys, lambda: app_with(*found)).startswith(why)
 
 
 def router(add) -> APIRouter:

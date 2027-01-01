@@ -1,12 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { signOut } from '@/api/auth'
 import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
+import { NewWorkspace } from '@/home/NewWorkspace'
 import { toastError } from '@/lib/toast'
 import { openSettings } from '@/settings/store'
 
 /** What a person removed from their workspace sees: the account works, the boards are gone. */
-export function NoWorkspace() {
+export function NoWorkspace({ canCreate }: { canCreate: boolean }) {
+  const [creating, setCreating] = useState(false)
   const leave = useMutation({
     mutationFn: signOut,
     // A full load drops the cache of the account that signed out.
@@ -22,10 +25,17 @@ export function NoWorkspace() {
       <div className="flex flex-col gap-1">
         <p className="text-body font-medium">You are not in a workspace.</p>
         <p className="text-muted-foreground text-body">
-          Ask an admin for an invite link and open it here.
+          {canCreate
+            ? 'Create one, or ask an admin for an invite link and open it here.'
+            : 'Ask an admin for an invite link and open it here.'}
         </p>
       </div>
       <div className="flex gap-2">
+        {canCreate && (
+          <Button size="sm" onClick={() => setCreating(true)}>
+            New workspace
+          </Button>
+        )}
         <Button variant="outline" size="sm" onClick={() => openSettings('profile')}>
           Settings
         </Button>
@@ -33,6 +43,7 @@ export function NoWorkspace() {
           Sign out
         </Button>
       </div>
+      {canCreate && <NewWorkspace open={creating} onOpenChange={setCreating} />}
     </div>
   )
 }

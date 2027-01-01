@@ -63,6 +63,7 @@
   "GET /api/update": "server",
   "POST /api/update": "server",
   "GET /api/version": "server",
+  "POST /api/workspaces": "server",
   "POST /api/version/check": "server",
   "GET /api/boards": "workspace",
   "POST /api/boards": "workspace",

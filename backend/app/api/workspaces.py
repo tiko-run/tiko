@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPerson, MembershipsDep, WorkspaceAdmin
 from app.domain import workspaces as service
+from app.domain.errors import NotFound
+from app.domain.ownership import Ownership
 from app.domain.workspaces import Leaving, Place, WorkspaceLookup, workspace_here
 
 router = APIRouter(tags=["workspaces"])
@@ -32,6 +34,21 @@ def entry(place: Place) -> WorkspaceEntry:
 
 class NameIn(BaseModel):
     name: str = Field(max_length=200)
+
+
+def creating(request: Request) -> Ownership:
+    """Without an extension that sets the rules the route is not there."""
+    ownership: Ownership = request.app.state.ownership
+    if ownership.rules is None:
+        raise NotFound("Not Found")
+    return ownership
+
+
+@router.post("/workspaces", status_code=201)
+def create_workspace(
+    body: NameIn, person: CurrentPerson, ownership: Annotated[Ownership, Depends(creating)]
+) -> WorkspaceEntry:
+    return entry(ownership.create(person, body.name))
 
 
 @router.patch("/workspace")

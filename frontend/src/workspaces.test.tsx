@@ -28,7 +28,13 @@ const BOARDS: Record<string, ReturnType<typeof board>[]> = {
 
 /** A server with two workspaces; `places` is what Mira is in, and may change under the page. */
 function server(places: { id: string; name: string; role: string }[]) {
-  const state = { places, lookupDown: false, person: 'u1' }
+  const state = {
+    places,
+    lookupDown: false,
+    person: 'u1',
+    canCreate: undefined as boolean | undefined,
+    refusal: null as object | null,
+  }
   const refuse = (status: number, code: string) =>
     Response.json({ error: { code, message: code } }, { status })
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
@@ -45,9 +51,14 @@ function server(places: { id: string; name: string; role: string }[]) {
           role: only?.role ?? null,
           workspace: only && { id: only.id, name: only.name },
           workspaces: state.places,
+          can_create_workspace: state.canCreate,
         },
       })
     }
+    if (path === '/api/workspaces')
+      return state.refusal
+        ? Response.json({ error: state.refusal }, { status: 409 })
+        : Response.json({ id: 'cedar', name: 'Cedar', role: 'admin', owner: true }, { status: 201 })
     const home = Object.keys(BOARDS).find(
       (id) => path === `/api/boards/${BOARDS[id][0].id}/workspace`,
     )
@@ -308,4 +319,124 @@ test('tabs on two workspaces each lead for their own reminders', async () => {
     render(<Tab />).unmount()
   }
   expect(names).toEqual(['tiko.reminders:acme', 'tiko.reminders:birch'])
+})
+
+/** Home of someone who may create a workspace, with the menu open. */
+async function openMenu(places: { id: string; name: string; role: string }[]) {
+  const served = server(places)
+  served.state.canCreate = true
+  open('/')
+  fireEvent.click(await screen.findByRole('button', { name: /^Workspace: / }))
+  return { ...served, row: await screen.findByRole('option', { name: 'New workspace' }) }
+}
+
+async function askFor(name: string) {
+  const dialog = await screen.findByRole('dialog', { name: 'New workspace' })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), {
+    target: { value: name },
+  })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
+  return dialog
+}
+
+test('a server that lets people create one offers it, to someone in one workspace too', async () => {
+  const { fetch, row } = await openMenu([birch])
+  expect(here()).toBe('/')
+  // One workspace leaves nothing to look for.
+  expect(screen.queryByRole('combobox', { name: 'Find a workspace' })).toBeNull()
+  fireEvent.click(row)
+  await askFor('  Cedar ')
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/cedar'))
+  const sent = fetch.mock.calls.find(([url]) => url === '/api/workspaces')
+  expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ name: 'Cedar' })
+})
+
+test('one more than allowed is refused in the words of the server', async () => {
+  const { state, row } = await openMenu([acme, birch])
+  state.refusal = {
+    code: 'workspace_limit',
+    message: 'One more needs a word with us.',
+    action: { label: 'Contact us', url: 'https://example.com/more' },
+  }
+  fireEvent.click(row)
+  const dialog = await askFor('Cedar')
+  expect(await within(dialog).findByText('One more needs a word with us.')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('textbox')).toBeNull()
+  const link = within(dialog).getByRole('link', { name: 'Contact us' })
+  expect(link).toHaveAttribute('href', 'https://example.com/more')
+  expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  expect(loadPage).not.toHaveBeenCalled()
+})
+
+test('a refusal without an action has only Close, and another error keeps the name', async () => {
+  const { state, row } = await openMenu([acme, birch])
+  state.refusal = { code: 'conflict', message: 'Try again.' }
+  fireEvent.click(row)
+  const dialog = await askFor('Cedar')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Try again.')
+  expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveValue('Cedar')
+  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Cedar 2' } })
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull())
+  state.refusal = { code: 'workspace_limit', message: 'No more.' }
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
+  expect(await within(dialog).findByText('No more.')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('link')).toBeNull()
+})
+
+test('the keyboard reaches New workspace, whatever is typed', async () => {
+  await openMenu([acme, birch])
+  const field = screen.getByRole('combobox', { name: 'Find a workspace' })
+  fireEvent.change(field, { target: { value: 'bir' } })
+  expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
+    'Birch',
+    'New workspace',
+  ])
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  expect(screen.getByRole('option', { name: 'New workspace', selected: true })).toBeInTheDocument()
+  fireEvent.keyDown(field, { key: 'Enter' })
+  expect(await screen.findByRole('dialog', { name: 'New workspace' })).toBeInTheDocument()
+})
+
+test('with one workspace the arrows work without a field', async () => {
+  await openMenu([birch])
+  const list = screen.getByRole('listbox', { name: 'Workspaces' })
+  fireEvent.keyDown(list, { key: 'ArrowDown' })
+  fireEvent.keyDown(list, { key: 'Enter' })
+  expect(await screen.findByRole('dialog', { name: 'New workspace' })).toBeInTheDocument()
+})
+
+test('someone in no workspace can create their first', async () => {
+  const { state } = server([])
+  state.canCreate = true
+  open('/')
+  fireEvent.click(await screen.findByRole('button', { name: 'New workspace' }))
+  await askFor('Cedar')
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/cedar'))
+})
+
+test('a server that does not say so offers nothing', async () => {
+  server([acme, birch])
+  open('/')
+  fireEvent.click(await screen.findByRole('button', { name: 'Workspace: Acme' }))
+  expect(await screen.findAllByRole('option')).toHaveLength(2)
+  expect(screen.queryByText('New workspace')).toBeNull()
+})
+
+test('a workspace on its way is not left behind by Cancel, Esc or a second try', async () => {
+  const { fetch, row } = await openMenu([birch])
+  fireEvent.click(row)
+  const served = fetch.getMockImplementation()!
+  let answer = () => {}
+  fetch.mockImplementation(async (url, init) => {
+    if (url === '/api/workspaces') await new Promise<void>((done) => (answer = done))
+    return served(url, init)
+  })
+  const dialog = await askFor('Cedar')
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled())
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+  expect(screen.getByRole('dialog', { name: 'New workspace' })).toBeInTheDocument()
+  answer()
+  await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/w/cedar'))
+  expect(fetch.mock.calls.filter(([url]) => url === '/api/workspaces')).toHaveLength(1)
 })

@@ -1,4 +1,5 @@
-"""All an extension may import from tiko; specs/077-extension-point/contracts/extension.md."""
+"""All an extension may import from tiko. Routes, tables and jobs:
+specs/077-extension-point/contracts/extension.md; rules for workspaces: app/domain/ownership.py."""
 
 from __future__ import annotations
 
@@ -9,13 +10,27 @@ from importlib.resources.abc import Traversable
 from typing import TYPE_CHECKING, Any, Protocol
 
 from app.domain.errors import DomainError
+from app.domain.ownership import Action, Quota, WorkspaceEvent, WorkspaceRules
 from app.domain.workspaces import Place
 
 if TYPE_CHECKING:
     import psycopg
     from fastapi import APIRouter, Request
 
-__all__ = ["CONTRACTS", "Extension", "Host", "Job", "Place", "Refused", "Started", "Who"]
+__all__ = [
+    "CONTRACTS",
+    "Action",
+    "Extension",
+    "Host",
+    "Job",
+    "Place",
+    "Quota",
+    "Refused",
+    "Started",
+    "Who",
+    "WorkspaceEvent",
+    "WorkspaceRules",
+]
 
 # The contracts this server keeps.
 CONTRACTS = frozenset({1})
@@ -59,6 +74,8 @@ class Job:
 class Started:
     router: APIRouter | None = None
     jobs: Sequence[Job] = ()
+    # From one extension of a server at most.
+    workspaces: WorkspaceRules | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

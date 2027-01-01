@@ -54,6 +54,7 @@ from app.domain.files import DEMO_QUOTA_MB, Files, clean_files
 from app.domain.invites import Invites
 from app.domain.members import Members
 from app.domain.my_tasks import MyTasksService
+from app.domain.ownership import Ownership
 from app.domain.planning import Planning
 from app.domain.ports import (
     BoardCopies,
@@ -402,8 +403,13 @@ def create_app(
         app.state.live,
     )
     rooms.locks = app.state.voting.running_elements
+    app.state.ownership = Ownership(users)
     app.state.memberships = Memberships(
-        users, app.state.sessions, app.state.live, on_removed=app.state.api_keys.end_for_member
+        users,
+        app.state.sessions,
+        app.state.live,
+        on_removed=app.state.api_keys.end_for_member,
+        owns_up_to=app.state.ownership.limit,
     )
     # Added before the request context, so it runs inside it and 401s are logged and counted.
     metrics_token = (
@@ -596,7 +602,9 @@ def create_app(
             transport=error_transport,
         )
     app.include_router(router)
-    extension_jobs = extending.start(app, db, app.state.workspaces, found)
+    extension_jobs, app.state.ownership.rules = extending.start(
+        app, db, app.state.workspaces, found
+    )
     app.mount("/api/v1", v1.create(app.state))
     app.state.mcp = mcp.mount(app)
 

@@ -118,6 +118,7 @@ const SERVER = new Set([
   'v1',
   'mcp',
   'hooks',
+  'workspaces',
 ])
 
 function namesItself(method: string, path: string) {

@@ -37,6 +37,7 @@ from app.domain.boards import (
 from app.domain.copies import Copy, CopyInfo, Latest, Written
 from app.domain.day import Widgets
 from app.domain.errors import (
+    AccountDisabled,
     Forbidden,
     NotFound,
     OwnerMustStay,
@@ -44,6 +45,7 @@ from app.domain.errors import (
     ValidationFailed,
     VersionConflict,
     VoteClosed,
+    WorkspaceLimit,
 )
 from app.domain.files import Picture, Served, StoredFile
 from app.domain.folders import Folder
@@ -529,6 +531,13 @@ def _owner(conn: psycopg.Connection, workspace: str) -> str | None:
     if row["kind"] == "demo":
         raise Forbidden("A demo workspace cannot be left or handed over.")
     return row["owner_id"]
+
+
+def _workspaces_owned(conn: psycopg.Connection, user_id: str) -> int:
+    """Lock people first. A demo workspace has no owner in this sense."""
+    return conn.execute(
+        "SELECT COUNT(*) AS n FROM workspaces WHERE owner_id = %s AND kind <> 'demo'", (user_id,)
+    ).fetchone()["n"]
 
 
 def _lock_workspace(conn: psycopg.Connection, workspace: str) -> None:
@@ -1926,19 +1935,50 @@ class PgUserRepo(_Repo):
             )
             _settle(conn, [self._ws])
 
-    def hand_over(self, by_id: str, user_id: str) -> None:
+    def create_workspace(self, user_id: str, name: str, limit: int | None) -> str | None:
+        workspace, seen = uuid.uuid4().hex, self._seen_first(user_id)
+        with self._db.transaction(workspace) as conn:
+            _lock_people(conn)
+            # Disabled a moment ago: the workspace would start without an owner.
+            if conn.execute("SELECT disabled_at FROM users WHERE id = %s", (user_id,)).fetchone()[
+                "disabled_at"
+            ]:
+                raise AccountDisabled("This account is disabled. Ask your admin.")
+            if limit is not None and _workspaces_owned(conn, user_id) >= limit:
+                return None
+            conn.execute(
+                "INSERT INTO workspaces (id, name, kind, owner_id, created_at)"
+                " VALUES (%s, %s, 'regular', %s, %s)",
+                (workspace, name, user_id, now_iso()),
+            )
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'admin')",
+                (workspace, user_id),
+            )
+            _seed(conn, workspace)
+            if seen:
+                conn.execute(
+                    "INSERT INTO onboarding (workspace_id, user_id, state)"
+                    " VALUES (%s, %s, %s::jsonb)",
+                    (workspace, user_id, seen.model_dump_json()),
+                )
+        return workspace
+
+    def hand_over(self, by_id: str, user_id: str, limit: int | None = None) -> None:
         ws = self._ws
         with self._tx() as conn:
             _lock_people(conn)
             if _owner(conn, ws) != by_id:
                 raise Forbidden("Only the owner of the workspace can hand it over.")
             heir = conn.execute(
-                f"SELECT u.disabled_at FROM {_MEMBER_FROM} WHERE u.id = %s", (ws, user_id)
+                f"SELECT u.name, u.disabled_at FROM {_MEMBER_FROM} WHERE u.id = %s", (ws, user_id)
             ).fetchone()
             if heir is None:
                 raise NotFound("person not found")
             if heir["disabled_at"] is not None:
                 raise ValidationFailed("This account is disabled.")
+            if limit is not None and user_id != by_id and _workspaces_owned(conn, user_id) >= limit:
+                raise WorkspaceLimit(f"{heir['name']} cannot own another workspace.")
             conn.execute(
                 "UPDATE memberships SET role = 'admin' WHERE workspace_id = %s AND user_id = %s",
                 (ws, user_id),
