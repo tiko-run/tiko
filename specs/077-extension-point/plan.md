@@ -15,7 +15,7 @@
 - **`app/extensions.py`** holds the contract's types and nothing that imports FastAPI at run time beyond the router's type. Loading and the host are in **`app/extending.py`**, called from `create_app`. The domain knows of neither.
 - **`create_app`** takes `extensions` like its other test seams: `None` looks for entry points, tests pass their own.
 - **Order**: entry points are found and their import, name and contract checked before the database is opened, so a refused extension changes nothing. Then tiko's migrations, the SQLite copy and the steps that follow it, as today; then the extensions' migrations and `start`, after the services they ask exist; then their routers, after tiko's.
-- **Migration `022_extension_role.sql`** creates `tiko_ext` without login, lets the owner switch to it, and grants `USAGE` on `public` and `REFERENCES (id)` on `users` and `workspaces`. `_refuse_bypass` checks it with the other two. The role is there on every server; the schemas are not. An owner that may not create or grant roles skips this with a warning in the log. The role is then required only when an extension is loaded, and the message names the statements a database admin has to run.
+- **The role** is made by `Database.allow_extensions`, called only when an extension is loaded, and not by a migration: a server without extensions does not change, whatever its owner may do. It creates `tiko_ext` without login, lets the owner switch to it, and grants `USAGE` on `public` and `REFERENCES (id)` on `users` and `workspaces`. `_refuse_bypass` checks it like the other two. When the owner may not create or grant roles, the start is refused with the statements a database admin has to run.
 - **Extension migrations** run on a connection of their own under the same advisory lock. The owner creates the schema for `tiko_ext`; the list table and the files are made as `tiko_ext`, with `search_path` set to the schema. Before each file's transaction ends, a query over `pg_constraint` looks for foreign keys to `public` without `CASCADE` or `SET NULL`, so a file that breaks the rule leaves nothing.
 - **Transactions** use a third pool of two connections as `tiko_ext`, opened only when an extension is loaded. Whatever an extension leaves behind on a connection stays away from tiko's requests, and a slow one does not take theirs. `search_path` is set for the transaction.
 - **Jobs** run beside housekeeping in process 0, and are cancelled the same way.
@@ -50,5 +50,6 @@ Nothing a person does with a board changes, so API v1 and MCP stay as they are. 
 ## Risks
 
 - **The contract is a promise.** It is kept small, has a number, and stays out of the guide until something real uses it.
+- **A dump with an extension's tables** restores only where the role exists. On a new machine the image with the extension has to start once before the restore; the guide says so.
 - **Going back** to the version before leaves the role and the schemas, which it ignores.
 - **Two more connections per process** with an extension loaded: the guide's sum for `max_connections` has to count them.

@@ -72,6 +72,8 @@ MIGRATIONS = sorted(
     for path in (Path(__file__).parent / "pg_migrations").glob("*.sql")
 )
 APP_ROLE, JOBS_ROLE = "tiko_app", "tiko_jobs"
+# Extensions work as it: no rights on the tables here, only to refer to two of them (spec 077).
+EXT_ROLE = "tiko_ext"
 # Any constant works; it only has to be the same in every process of this app.
 _MIGRATION_LOCK = 0x7469_6B6F
 
@@ -112,7 +114,7 @@ class Database:
         self._url = url
         with _connect(url) as conn:
             self._migrate(conn)
-            _refuse_bypass(conn)
+            _refuse_bypass(conn, APP_ROLE, JOBS_ROLE)
             self.default_workspace = _default_workspace(conn)
         self._app = self._pool(APP_ROLE, pool_size)
         self._jobs = self._pool(JOBS_ROLE, 2)
@@ -140,12 +142,17 @@ class Database:
             open=True,
         )
 
+    def allow_extensions(self) -> None:
+        """Makes the role extensions work as. Called only when one is loaded, so a server
+        without them stays as it is."""
+        with _connect(self._url) as conn, _migrating(conn):
+            _extension_role(conn)
+            _refuse_bypass(conn, EXT_ROLE)
+
     @staticmethod
     def _migrate(conn: psycopg.Connection) -> None:
-        # Several processes start together; one applies, the others find it done. The table too:
-        # IF NOT EXISTS does not make two creations at once safe.
-        conn.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_LOCK,))
-        try:
+        # The table too: IF NOT EXISTS does not make two creations at once safe.
+        with _migrating(conn):
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS schema_migrations"
                 " (number integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
@@ -158,8 +165,6 @@ class Database:
                     conn.execute(path.read_text())
                     conn.execute("INSERT INTO schema_migrations (number) VALUES (%s)", (number,))
                 log.info("database migrated to %s", number)
-        finally:
-            conn.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_LOCK,))
 
     def close(self) -> None:
         self._app.close()
@@ -216,8 +221,42 @@ def shared(url: str) -> Database:
     return Database(url)
 
 
-def _refuse_bypass(conn: psycopg.Connection) -> None:
-    for role in (APP_ROLE, JOBS_ROLE):
+@contextmanager
+def _migrating(conn: psycopg.Connection) -> Iterator[None]:
+    """Several processes start together; one changes the schema, the others find it done."""
+    conn.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_LOCK,))
+    try:
+        yield
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_LOCK,))
+
+
+def _extension_role(conn: psycopg.Connection) -> None:
+    role = sql.Identifier(EXT_ROLE)
+    # Each only when missing: an owner who may not do it can have had it done by an admin.
+    exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (EXT_ROLE,)).fetchone()
+    try:
+        if not exists:
+            conn.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(role))
+        may = conn.execute("SELECT pg_has_role(%s, 'SET') AS may", (EXT_ROLE,)).fetchone()["may"]
+        if not may:
+            conn.execute(
+                sql.SQL("GRANT {} TO CURRENT_USER WITH SET TRUE, INHERIT FALSE").format(role)
+            )
+    except psycopg.errors.InsufficientPrivilege as error:
+        owner = conn.info.user
+        raise RuntimeError(
+            f"extensions need the database role {EXT_ROLE}, and {owner} may not set it up."
+            f" As a superuser run: CREATE ROLE {EXT_ROLE} NOLOGIN;"
+            f' GRANT {EXT_ROLE} TO "{owner}" WITH SET TRUE, INHERIT FALSE;'
+        ) from error
+    # Every time: a database restored from before the first extension lacks them.
+    conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(role))
+    conn.execute(sql.SQL("GRANT REFERENCES (id) ON users, workspaces TO {}").format(role))
+
+
+def _refuse_bypass(conn: psycopg.Connection, *roles: str) -> None:
+    for role in roles:
         row = conn.execute(
             "SELECT r.rolsuper, r.rolbypassrls,"
             " EXISTS (SELECT 1 FROM pg_class c WHERE c.relowner = r.oid"
