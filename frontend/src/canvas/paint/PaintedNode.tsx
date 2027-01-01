@@ -83,6 +83,8 @@ export function paintedView<P extends NodeProps, L = null>(
       current: true,
       up: false,
     }
+    const boxed = empty && !floor
+    useEffect(() => (boxed ? stage?.name(id) : undefined), [stage, id, boxed])
     if (stage?.failed()) return <Old {...props} />
     if (floor && size)
       return (

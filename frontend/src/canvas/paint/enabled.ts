@@ -39,4 +39,5 @@ export const setGaveUp = (now: boolean) => {
   gaveUp = now
 }
 
+export const CHROMIUM = /chrom(e|ium)\//i.test(navigator.userAgent)
 export const SAFARI = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent)

@@ -31,6 +31,8 @@ type Item = {
   /** At this zoom a picture of it would be larger than the GPU takes: HTML while it is so. */
   big: boolean
   live: boolean
+  /** What a screen reader hears while it is a picture. */
+  said: string
   /** A frame's fill is painted while it is in hand too, apart from the rest of its picture. */
   filled: object | null
   cannot: boolean
@@ -465,7 +467,8 @@ export function createStage(store: Store, live: LiveView) {
         }
       : null
     if (root) root.style.transform = transform
-    name(item.id)
+    const type = store.getState().nodeLookup.get(item.id)?.type
+    if (type) item.said = spoken(type, wrapper)
     return { picture, size: { width, height }, box: exactly(wrapper), turn, spot }
   }
 
@@ -484,13 +487,6 @@ export function createStage(store: Store, live: LiveView) {
     item.spot = found.spot
     item.taken = item.filled = item.version
     return true
-  }
-
-  /** A screen reader hears the text inside; an empty box needs it as a name. */
-  const name = (id: string) => {
-    const wrapper = wrapperOf(id)
-    const type = store.getState().nodeLookup.get(id)?.type
-    if (wrapper && type) wrapper.setAttribute('aria-label', spoken(type, wrapper))
   }
 
   /** A frame in hand is HTML but for its fill, which takes a new color or size at once. */
@@ -1055,6 +1051,11 @@ export function createStage(store: Store, live: LiveView) {
         made.destroy(true)
         return
       }
+      // Where WebGL 2 does not start, PixiJS takes WebGL 1 or a plain canvas; HTML is faster.
+      if ((made.renderer as WebGLRenderer).context?.webGLVersion !== 2) {
+        made.destroy(true)
+        throw new Error('no WebGL 2')
+      }
       app = made
       made.canvas.className = 'board-paint'
       attach()
@@ -1144,6 +1145,15 @@ export function createStage(store: Store, live: LiveView) {
         up: item.up,
       }
     },
+    /**
+     * A screen reader hears the text inside; an empty box needs it as a name. Gives back what takes
+     * the name off: the text in HTML may change.
+     */
+    name(id: string) {
+      const wrapper = wrapperOf(id)
+      wrapper?.setAttribute('aria-label', items.get(id)?.said ?? '')
+      return () => wrapper?.removeAttribute('aria-label')
+    },
     watch(id: string, floor: boolean, redraw: () => void) {
       const known = items.get(id)
       if (known) known.redraw = redraw
@@ -1158,6 +1168,7 @@ export function createStage(store: Store, live: LiveView) {
           spot: null,
           big: false,
           live: false,
+          said: '',
           filled: null,
           cannot: false,
           redraw,

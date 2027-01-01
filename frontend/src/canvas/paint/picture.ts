@@ -1,4 +1,4 @@
-import { SAFARI } from '@/canvas/paint/enabled'
+import { CHROMIUM, SAFARI } from '@/canvas/paint/enabled'
 
 /**
  * A picture of an element taken from its own HTML: the browser has laid it out already, so
@@ -176,6 +176,7 @@ export function takePicture(
     const upper = style.textTransform === 'uppercase'
     const collapses = !/^(pre$|pre-wrap|break-spaces)/.test(style.whiteSpace)
     let run: Extract<Step, { kind: 'text' }> | null = null
+    const runs: Extract<Step, { kind: 'text' }>[] = []
     // Cut by the box with dots at the end: the letters that fit, and the dots.
     const cuts =
       style.textOverflow === 'ellipsis' &&
@@ -236,9 +237,17 @@ export function takePicture(
       const ascent = ascentOf(look.font)
       run = { kind: 'text', text: upper ? text.toUpperCase() : text, x, y, w, h, ascent, ...look }
       steps.push(run)
+      runs.push(run)
     }
     for (const word of words.segment(node.data))
       if (collapses || word.segment !== '\n') add(word.index, word.index + word.segment.length)
+    // Safari rounds where a part of a line is, but not the line.
+    range.selectNodeContents(node)
+    for (const r of range.getClientRects()) {
+      const [x, y] = [(r.left - at.left) / k, (r.top - at.top) / k]
+      const near = runs.find((run) => Math.abs(run.x - x) < 1.5 && Math.abs(run.y - y) < 1.5)
+      if (near) Object.assign(near, { x, y })
+    }
   }
 
   const visit = (el: Element, above: number) => {
@@ -492,8 +501,8 @@ export function paint(
       let base = step.ascent
         ? step.y + step.ascent
         : Math.round(step.y + (step.h * up) / (up + down))
-      // Chrome's is a whole pixel; what is left over comes of dividing the zoom out.
-      if (Math.abs(base - Math.round(base)) < 0.05) base = Math.round(base)
+      // Chrome puts a baseline on a whole pixel of the element, at any zoom.
+      if (CHROMIUM) base = Math.round(base)
       g.fillText(step.text, step.x, base)
       if (step.line) {
         const size = up
