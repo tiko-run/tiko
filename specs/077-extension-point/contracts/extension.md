@@ -84,11 +84,11 @@ In a transaction:
 
 ## Jobs
 
-`Job(name=…, every_s=…, run=…)` runs `run()` in a thread of the first server process, soon after the start and then `every_s` seconds after the last run ended. An error is logged and the next run comes as usual. A restart can interrupt a run, and two servers can overlap during an update, so a job must be safe to run again.
+`Job(name=…, every_s=…, run=…)` runs `run()`, a plain `def`, in a thread of the first server process, soon after the start and then `every_s` seconds after the last run ended. An error is logged and the next run comes as usual. A restart can interrupt a run, and two servers can overlap during an update, so a job must be safe to run again.
 
 ## When the start is refused
 
-The process ends with one log line that names the extension and the reason: it cannot be imported, the name is wrong or taken twice, the contract is not known, a migration failed, a foreign key breaks the rules above, the role `tiko_ext` is missing, `start` raised, or the router holds something else than `def` routes over HTTP. Import, name and contract are checked before any migration, those of tiko included.
+The process ends with one log line that names the extension and the reason: it cannot be imported, the name is wrong or taken twice, the contract is not known, a migration failed, a foreign key breaks the rules above, the role `tiko_ext` is missing, `start` raised, a job is `async def` or has no pause between its runs, or the router holds something else than `def` routes over HTTP. Import, name and contract are checked before any migration, those of tiko included.
 
 ## Changing this contract
 

@@ -1,5 +1,6 @@
 """Finds the installed extensions and starts them (spec 077)."""
 
+import asyncio
 import inspect
 import logging
 import re
@@ -8,13 +9,14 @@ from contextlib import AbstractContextManager
 from importlib.metadata import entry_points
 from typing import Any, NamedTuple, NoReturn
 
+import anyio.to_thread
 import psycopg
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.routing import APIRoute, iter_route_contexts
 
 from app.adapters.storage.postgres import Database
 from app.domain.workspaces import WorkspaceLookup
-from app.extensions import CONTRACTS, Extension, Place, Started, Who
+from app.extensions import CONTRACTS, Extension, Job, Place, Started, Who
 
 log = logging.getLogger(__name__)
 
@@ -97,7 +99,29 @@ def _check_routes(router: APIRouter) -> None:
             raise RuntimeError(f"{path} is async def; the host needs def")
 
 
-def start(app: FastAPI, db: Database, lookup: WorkspaceLookup, found: Sequence[Found]) -> None:
+def _check_jobs(jobs: Sequence[Job]) -> None:
+    for job in jobs:
+        if job.every_s <= 0:
+            raise RuntimeError(f"job {job.name} needs a pause between its runs")
+        if inspect.iscoroutinefunction(job.run):
+            raise RuntimeError(f"job {job.name} is async def; it runs in a thread and needs def")
+
+
+async def repeat(name: str, job: Job) -> None:
+    """Runs a job of an extension for as long as the server runs."""
+    while True:
+        try:
+            await anyio.to_thread.run_sync(job.run)
+        except Exception:
+            log.exception("extension %s: job %s failed", name, job.name)
+        await asyncio.sleep(job.every_s)
+
+
+def start(
+    app: FastAPI, db: Database, lookup: WorkspaceLookup, found: Sequence[Found]
+) -> list[tuple[str, Job]]:
+    """Adds the routes of each extension; returns its name with each of its jobs."""
+    jobs = []
     for name, extension, version in found:
         try:
             db.allow_extensions()
@@ -106,9 +130,12 @@ def start(app: FastAPI, db: Database, lookup: WorkspaceLookup, found: Sequence[F
             started = extension.start(_Host(name, db, lookup))
             if not isinstance(started, Started):
                 raise RuntimeError("start did not return an app.extensions.Started")
+            _check_jobs(started.jobs)
             if started.router is not None:
                 _check_routes(started.router)
                 app.include_router(started.router, prefix=f"/api/ext/{name}", tags=[name])
         except Exception as error:
             _refuse(name, str(error) or repr(error), error)
+        jobs += [(name, job) for job in started.jobs]
         log.info("extension %s %s started", name, version)
+    return jobs

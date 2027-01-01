@@ -283,6 +283,11 @@ def create_app(
             if settings.tiko_worker == 0
             else None
         )
+        repeating = (
+            [asyncio.create_task(extending.repeat(*job)) for job in extension_jobs]
+            if settings.tiko_worker == 0
+            else []
+        )
         if workers:
             await workers.listen()
         # Each process counts its own, so each has a port: Prometheus reads them all.
@@ -309,6 +314,8 @@ def create_app(
             keeper.cancel()
         if forgetter:
             forgetter.cancel()
+        for task in repeating:
+            task.cancel()
         if workers:
             await workers.close()
         # Open boards are saved and their sockets told to come back.
@@ -589,7 +596,7 @@ def create_app(
             transport=error_transport,
         )
     app.include_router(router)
-    extending.start(app, db, app.state.workspaces, found)
+    extension_jobs = extending.start(app, db, app.state.workspaces, found)
     app.mount("/api/v1", v1.create(app.state))
     app.state.mcp = mcp.mount(app)
 

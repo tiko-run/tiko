@@ -1,6 +1,7 @@
 """Spec 077: an extension from its package to an answer, and what refuses the start."""
 
 import json
+import threading
 
 import pytest
 from fastapi import APIRouter, FastAPI
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.extending import Found
-from app.extensions import Extension, Started
+from app.extensions import Extension, Job, Started
 from app.main import create_app
 from tests.conftest import add_account, add_workspace, signed_in
 from tests.extensions.notes import extension as notes
@@ -157,6 +158,18 @@ def test_a_router_may_hold_others():
     assert signed_in(app).get("/api/ext/made/deep/in").json() == "yes"
 
 
+@pytest.mark.parametrize(
+    ("job", "why"),
+    [
+        (Job(name="busy", every_s=0, run=print), "job busy needs a pause"),
+        (Job(name="later", every_s=1, run=later), "job later is async def"),
+    ],
+)
+def test_jobs_that_cannot_run_are_refused(capsys, job, why):
+    found = made(start=lambda host: Started(jobs=[job]))
+    assert refusal(capsys, lambda: app_with(found)).startswith(f"extension made: {why}")
+
+
 def test_a_failed_migration_or_start_is_refused(capsys, tmp_path):
     (tmp_path / "001_init.sql").write_text("nope")
     line = refusal(capsys, lambda: app_with(made(migrations=tmp_path)))
@@ -175,3 +188,56 @@ def test_an_owner_who_may_not_make_the_role_is_refused(capsys, owned):
     line = refusal(capsys, lambda: app_with(NOTES, database_url=db._url))
     assert line.startswith("extension notes: extensions need the database role")
     assert "CREATE ROLE" in line
+
+
+def test_a_job_runs_again_and_outlives_an_error(capsys):
+    counted, runs = threading.Event(), []
+
+    def start(host):
+        def run():
+            runs.append(threading.current_thread())
+            if len(runs) == 1:
+                raise ValueError("made-up")
+            with host.transaction() as conn:
+                assert conn.execute("SELECT count(*) AS n FROM notes").fetchone() == {"n": 0}
+            if len(runs) == 3:
+                counted.set()
+
+        return Started(jobs=[Job(name="count", every_s=0.01, run=run)])
+
+    with TestClient(app_with(made(migrations=notes.migrations, start=start))) as client:
+        assert counted.wait(5)
+        assert client.get("/health").status_code == 200
+    assert threading.main_thread() not in runs
+    errors = [line for line in logged(capsys) if line["level"] == "error"]
+    assert [line["msg"] for line in errors] == ["extension made: job count failed"]
+    after = len(runs)
+    assert not threading.Event().wait(0.1) and len(runs) == after
+
+
+def test_only_the_first_process_runs_jobs():
+    ran = {}
+    for worker in (1, 0):
+        ran[worker] = threading.Event()
+        job = Job(name="once", every_s=60, run=ran[worker].set)
+        with TestClient(
+            app_with(made(start=lambda host, job=job: Started(jobs=[job])), tiko_worker=worker)
+        ):
+            ran[worker].wait(0.3 if worker else 5)
+    assert (ran[0].is_set(), ran[1].is_set()) == (True, False)
+
+
+def test_an_error_in_a_route_ends_that_request_only():
+    def fail():
+        raise ValueError("made-up")
+
+    routes = router(lambda r: r.add_api_route("/fail", fail))
+    routes.add_api_route("/fine", lambda: "yes")
+    app = app_with(made(start=lambda host: Started(router=routes)))
+    client = TestClient(app, raise_server_exceptions=False, cookies=signed_in(app).cookies)
+    failed = client.get("/api/ext/made/fail")
+    assert (failed.status_code, failed.json()) == (
+        500,
+        {"error": {"code": "internal", "message": "internal server error"}},
+    )
+    assert client.get("/api/ext/made/fine").json() == "yes"
