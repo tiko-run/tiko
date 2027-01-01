@@ -28,6 +28,8 @@ make help         # all commands
 
 The backend tests need Docker for that Postgres, or `TIKO_TEST_DATABASE_URL` pointing at a server of yours as a role that may create databases.
 
+On Linux without a display Firefox needs a virtual one: `xvfb-run -a -s "-screen 0 5000x4000x24" make pictures`.
+
 Optional: `pre-commit install` runs fast checks on commit and `make check` on push.
 
 In a second `git worktree`, run `scripts/worktree-setup.sh` once: it installs the frontend dependencies and gives the worktree its own compose project and ports, so two stacks run side by side.

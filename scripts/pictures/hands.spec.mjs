@@ -1,6 +1,6 @@
 // What a picture must not lose of a live element, and the way back to HTML.
 import { card, note, shape, text } from "./boards.mjs";
-import { compare } from "./compare.mjs";
+import { compare, linesOf } from "./compare.mjs";
 import { expect, shot, still, test } from "./board.mjs";
 
 const box = (page, id) =>
@@ -59,7 +59,7 @@ test("an arrow made by another person is there", async ({ board, open }) => {
   await draw(other, "a", { x: end.x, y: end.y + end.height / 2 });
   await expect(arrows(other)).toHaveCount(1);
   await expect
-    .poll(() => seen.evaluate(() => window.tikoStage.stats().arrows))
+    .poll(() => seen.evaluate(() => window.tikoStage.stats().drawnArrows))
     .toBe(1);
 });
 
@@ -76,8 +76,18 @@ test("arrows hold to texts of any size", async ({ board, open }) => {
   const edges = nodes
     .slice(1)
     .map(({ id }, i) => ({ id: `e${i}`, source: `t${i}`, target: id }));
-  const page = await open(await board(nodes, edges), "canvas");
+  const id = await board(nodes, edges);
+  const page = await open(id, "canvas");
   await expect(arrows(page)).toHaveCount(edges.length);
+  // Each ends where it does in HTML.
+  const html = await shot(await open(id, "html"));
+  const { squares, moved, missing } = await compare(
+    page,
+    html,
+    await shot(page),
+    await linesOf(page),
+  );
+  expect([squares, moved, missing]).toEqual([[], [], []]);
 });
 
 test("a screen reader hears the type and the text", async ({ board, open }) => {

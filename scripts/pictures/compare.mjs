@@ -71,14 +71,13 @@ export function compare(page, html, canvas, lines) {
       const moved = [];
       const missing = [];
       const REACH = 5;
-      for (const { text, x, y, w, h } of lines) {
-        if (
-          x < REACH ||
-          y < REACH ||
-          x + w > width - REACH ||
-          y + h > height - REACH
-        )
-          continue;
+      for (const { text, ...line } of lines) {
+        // What is seen of it, with room to look for it around.
+        const x = Math.max(line.x, REACH);
+        const y = Math.max(line.y, REACH);
+        const w = Math.min(line.x + line.w, width - REACH) - x;
+        const h = Math.min(line.y + line.h, height - REACH) - y;
+        if (w < 8 || h < 5) continue;
         const at = { x, y, w, h };
         const inked = ink(a.px, at);
         // One that lies under another element is seen in neither.
