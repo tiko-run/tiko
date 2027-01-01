@@ -8,6 +8,7 @@ from app.api.gate import BEFORE_NEW_PASSWORD, HOOKS, is_open
 from app.config import Settings
 from app.main import create_app
 from tests.conftest import PASSWORD
+from tests.extensions.notes import NOTES
 
 NEW = "a-new-long-password"
 
@@ -18,11 +19,16 @@ def login(client: TestClient, password: str) -> int:
 
 
 @pytest.fixture
-def fresh(tmp_path, monkeypatch):
+def extensions():
+    return ()
+
+
+@pytest.fixture
+def fresh(tmp_path, monkeypatch, extensions):
     """A first start without TIKO_PASSWORD: the admin's password is generated into a file."""
     monkeypatch.delenv("TIKO_PASSWORD")
     path = tmp_path / "password"
-    app = create_app(Settings(db_path=":memory:", password_file=str(path)))
+    app = create_app(Settings(db_path=":memory:", password_file=str(path)), extensions=extensions)
     client = TestClient(app)
     password = path.read_text().strip()
     assert login(client, password) == 204
@@ -33,6 +39,7 @@ def _open(path: str, method: str) -> bool:
     return is_open({"path": path, "method": method}) or path in BEFORE_NEW_PASSWORD
 
 
+@pytest.mark.parametrize("extensions", [(), (NOTES,)], ids=["alone", "with-notes"])
 def test_the_first_admin_reaches_nothing_but_the_new_password(fresh):
     app, client, _, _ = fresh
     assert client.get("/api/auth/status").json()["me"]["must_change_password"] is True
