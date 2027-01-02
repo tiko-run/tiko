@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest'
 import type { SyncSource } from '@/api/boards'
 import type { Task } from '@/api/tasks'
-import { lastFetched, lastSynced, newest, nextDelayS, syncHealth } from '@/board/refresh-timing'
+import {
+  keepUnasked,
+  lastFetched,
+  lastSynced,
+  newest,
+  nextDelayS,
+  syncHealth,
+} from '@/board/refresh-timing'
 
 const ok = (id: string, synced_at = '2026-10-05T10:00:00+00:00'): SyncSource => ({
   id,
@@ -24,6 +31,11 @@ test('polls at the interval unless a tracker asked to wait longer', () => {
   expect(nextDelayS(30, [failing('jira', 120)])).toBe(120)
   expect(nextDelayS(60, [failing('jira', 5)])).toBe(60)
   expect(nextDelayS(30, [failing('jira', 900)])).toBe(300)
+})
+
+test('asks again soon when the server had no thread left for a tracker', () => {
+  const error = { code: 'tracker_busy', message: 'slow', retry_after: 2 }
+  expect(nextDelayS(30, [{ ...failing('github'), error }])).toBe(2)
 })
 
 test('health is green, amber or red by how many trackers fail', () => {
@@ -70,4 +82,17 @@ test('lastFetched picks the newest stored snapshot', () => {
   }
   expect(lastFetched(tasks)).toBe(Date.parse('2026-10-05T10:05:00+00:00'))
   expect(lastFetched({})).toBe(0)
+})
+
+test('a source nobody could ask keeps the cards it had, and only that one', () => {
+  const was = {
+    'A-1': { ...task('A-1', 'Done', '1'), source: 'github' },
+    'B-1': task('B-1', 'New', '1'),
+  }
+  const error = { code: 'tracker_busy', message: 'slow', retry_after: 2 }
+  const busy = { tasks: {}, sources: [{ ...failing('github'), error }, ok('demo')] }
+  expect(Object.keys(keepUnasked(busy, { ...busy, tasks: was }).tasks)).toEqual(['A-1'])
+  expect(
+    keepUnasked({ tasks: {}, sources: [ok('github')] }, { ...busy, tasks: was }).tasks,
+  ).toEqual({})
 })

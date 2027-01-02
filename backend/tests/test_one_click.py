@@ -156,6 +156,7 @@ def test_an_empty_token_is_made_again(tmp_path: Path):
     assert len(ensure_token(path)) > 30
 
 
+@pytest.mark.not_a_tracker
 def test_http_updater_sends_the_token_and_reads_the_status():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bearer tok"
@@ -170,6 +171,7 @@ def test_http_updater_sends_the_token_and_reads_the_status():
         updater.start("2026.11.1", "2026.10.6")
 
 
+@pytest.mark.not_a_tracker
 def test_http_updater_unreachable():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no such host")

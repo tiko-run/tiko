@@ -98,6 +98,7 @@ def test_checks_off_never_call_out():
     assert (view.latest, view.update_available) == (None, False)
 
 
+@pytest.mark.not_a_tracker
 def test_github_feed_reads_releases_with_levels_and_etag():
     seen: list[str | None] = []
 
@@ -155,6 +156,7 @@ def test_installer_mark_is_a_line_of_its_own():
     assert not needs_installer("")
 
 
+@pytest.mark.not_a_tracker
 def test_github_feed_errors_become_unavailable():
     feed = GitHubReleaseFeed(
         "o/r", httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(404)))

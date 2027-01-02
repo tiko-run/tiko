@@ -11,7 +11,7 @@ from app.domain.boards import task_refs
 from app.domain.errors import DomainError, NotFound, TooManyAttempts
 from app.domain.live import ACCESS_CHANGED, ROOM_FULL, room_key
 from app.domain.ports import BoardRepo, TaskProvider
-from app.domain.public import PublicBoard, PublicLinks, guest_tasks, public_board
+from app.domain.public import PublicBoard, PublicLinks, guest_tasks, public_board, without_unasked
 from app.domain.refresh import SourceError, SourceStatus
 from app.domain.settings import SettingsService
 from app.domain.tasks import now_iso
@@ -82,6 +82,7 @@ def refresh_public_board(
     tasks, failed = guest_tasks(
         task_refs(record.doc, settings.provider()), open_sources, settings.base_url()
     )
+    tasks = without_unasked(tasks, failed)
     # Nothing is polled with anyone's token, so only the open sources have a sync to report.
     read = {task.source for task in tasks.values() if task.state == "ok"}
     sources = [

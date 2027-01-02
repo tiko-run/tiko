@@ -192,4 +192,6 @@ def _refresh(board_id: str, request: Request) -> None:
         before,
         lambda: settings.token_stamps(owner),
         max_age_s=settings.refresh_interval_s(),
+        # The answer is read once, not every half a minute: worth a longer wait.
+        patience_s=10,
     )
