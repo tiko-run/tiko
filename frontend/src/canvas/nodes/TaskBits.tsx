@@ -91,7 +91,8 @@ export function TypeIcon({ typeName }: { typeName: string }) {
   return <Icon aria-label={typeName || 'Issue'} className="size-3.5 shrink-0" strokeWidth={1.75} />
 }
 
-const DOT = {
+/** The dot of a status, by its category. */
+export const STATUS_DOT = {
   new: 'bg-status-new-dot',
   indeterminate: 'bg-status-progress-dot',
   done: 'bg-status-done-dot',
@@ -105,7 +106,7 @@ export function StatusLozenge({ task }: { task: Task }) {
         aria-hidden
         className={cn(
           'mr-1 inline-block size-2 rounded-full transition-colors duration-(--motion-slow)',
-          DOT[task.status_category],
+          STATUS_DOT[task.status_category],
         )}
       />
       {task.status_name}

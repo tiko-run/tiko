@@ -17,6 +17,7 @@ from app.domain.accounts import Person
 from app.domain.errors import Forbidden, NotFound, VoteClosed, VoteRefused, VoteRunning
 from app.domain.members import BoardRole
 from app.domain.ports import BoardRepo, LiveBoards, VoteRepo
+from app.domain.sources import readable_key
 
 MAX_ELEMENTS = 500
 PAST_SHOWN = 50
@@ -160,7 +161,8 @@ def element_texts(nodes: list, elements: list[str]) -> dict[str, str]:
         if node.type == "sticky":
             out[node.id] = node.data.text
         elif node.type == "task_card":
-            out[node.id] = node.data.key
+            # An id of no meaning stays out: the page names the card by its task while it is there.
+            out[node.id] = node.data.key if readable_key(node.data.source) else ""
     return out
 
 

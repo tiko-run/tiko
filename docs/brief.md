@@ -49,12 +49,13 @@ The main hypothesis from the research (top by ICE): a lead will trust the canvas
 - Planning mode ([specs/027-planning](../specs/027-planning/spec.md)), off by default: Gantt rows cut into stages with people, one list of people per instance with their time off, columns that inherit down the task tree, saved filters, a person's workload across boards. Money and capacity come later.
 - Selection bar ([specs/023-selection-bar](../specs/023-selection-bar/spec.md)): one bar next to whatever is selected, with only the properties every selected element shares: fill, opacity, outline, text size and bold.
 - Images, GIFs and stickers ([specs/039-media](../specs/039-media/spec.md)): paste a screenshot, drop a file or pick one; each file stored once per workspace in Postgres, smaller copies keep big images light on the canvas; GIFs animate only in view; a sticker panel with a built-in set and the workspace's own pack.
-- Public API and MCP server ([specs/046-api-mcp](../specs/046-api-mcp/spec.md)): personal API keys tied to a workspace, a versioned `/api/v1/` for scripts and integrations, and an MCP server for the person's own AI agent to read boards, add notes and cards and lay them out. Boards only, never the tracker.
+- Public API and MCP server ([specs/046-api-mcp](../specs/046-api-mcp/spec.md)): personal API keys tied to a workspace, a versioned `/api/v1/` for scripts and integrations, and an MCP server for the person's own AI agent to read boards, add notes and cards and lay them out. Boards and tiko's own tasks, never the tracker.
+- tiko's own tasks: title, description, status, priority, days, assignee and parent, shared by the workspace, read by boards as one more tracker and changed on the card. Three statuses and no workflow, no fields of one's own: whoever needs those has a tracker, and tiko reads it.
 - Gantt and Planning reads in the API and MCP ([specs/047-api-gantt](../specs/047-api-gantt/spec.md)): an agent reads the plan as the gantt draws it, with live tasks, stages and people, and a person's load.
 
 **Won't**
 - Confluence, Todoist (only a hook in the provider interface)
-- Two-way sync: changing status and editing a task from the board
+- Two-way sync: changing a task of somebody else's tracker from the board. tiko's own tasks are changed there
 - Jira webhooks
 - Freehand drawing and shapes outside the fixed pack ([specs/022-shapes](../specs/022-shapes/spec.md))
 - Payments

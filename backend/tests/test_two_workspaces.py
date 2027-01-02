@@ -54,7 +54,7 @@ LAST = [
 
 def valid(other: dict) -> dict:
     """A body for each route that takes one, naming the other workspace's rows where it can."""
-    return bodies(other) | {
+    return bodies(other, other) | {
         ("POST", "/api/workspace/close"): {"name": "Renamed"},
         ("PATCH", "/api/me/day"): {"widgets": {"tasks": {"hidden": []}}},
         ("PUT", "/api/me/tracker"): {"token": "made-up", "source": "github"},

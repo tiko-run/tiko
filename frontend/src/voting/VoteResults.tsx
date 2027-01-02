@@ -32,6 +32,7 @@ export function VoteResults({
   onClose,
   onFly,
   exists,
+  nameOf,
 }: {
   boardId: string
   overview: VotesOverview | undefined
@@ -41,6 +42,8 @@ export function VoteResults({
   onClose: () => void
   onFly: (element: string) => void
   exists: (element: string) => boolean
+  /** What the board calls an element the vote kept no words for, as a task with no readable key. */
+  nameOf?: (element: string) => string | undefined
 }) {
   const client = useQueryClient()
   const lookup = useQuery({
@@ -122,7 +125,7 @@ export function VoteResults({
         {roundId === null ? (
           <Past overview={overview} onPick={onPick} />
         ) : round ? (
-          <Ranking round={round} onFly={onFly} exists={exists} />
+          <Ranking round={round} onFly={onFly} exists={exists} nameOf={nameOf} />
         ) : lookup.isError ? (
           <div className="flex items-center gap-2 p-2 text-sm">
             <span className="text-muted-foreground flex-1">The results did not load.</span>
@@ -194,10 +197,13 @@ function Ranking({
   round,
   onFly,
   exists,
+  nameOf,
 }: {
   round: Round
   onFly: (element: string) => void
   exists: (element: string) => boolean
+  /** What the board calls an element the vote kept no words for, as a task with no readable key. */
+  nameOf?: (element: string) => string | undefined
 }) {
   const results = round.results ?? []
   const top = Math.max(1, ...results.map((r) => r.count))
@@ -226,7 +232,7 @@ function Ranking({
                     {index + 1}
                   </span>
                   <span className={cn('line-clamp-2 flex-1', !here && 'text-muted-foreground')}>
-                    {row.text || (here ? 'Untitled' : '')}
+                    {row.text || nameOf?.(row.element) || (here ? 'Untitled' : '')}
                     {!here && <span className="block text-xs italic">No longer on the board</span>}
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">{row.count}</span>

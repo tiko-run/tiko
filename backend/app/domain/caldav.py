@@ -72,14 +72,22 @@ class ListTasks(BaseModel):
     total: int
 
 
-class CalDavSource(TaskProvider, Protocol):
+class FindsByTitle(Protocol):
+    """A tracker whose tasks are found by words of the title."""
+
+    source_id: str
+
+    def find_tasks(self, query: str, list_id: str | None, done: bool, limit: int) -> ListTasks:
+        """`list_id` narrows it to one list of a tracker that has lists."""
+        ...
+
+
+class CalDavSource(TaskProvider, FindsByTitle, Protocol):
     """A person's CalDAV reader: a task provider that also lists its task lists."""
 
     def lists(self) -> list[TaskList]:
         """The account's task lists, without event-only calendars."""
         ...
-
-    def find_tasks(self, query: str, list_id: str | None, done: bool, limit: int) -> ListTasks: ...
 
 
 def no_account(key: str) -> Task:

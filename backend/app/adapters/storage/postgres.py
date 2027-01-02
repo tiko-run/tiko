@@ -44,6 +44,8 @@ from app.domain.errors import (
     LastWay,
     NotFound,
     OwnerMustStay,
+    TaskLimit,
+    TaskNotFound,
     UsernameTaken,
     ValidationFailed,
     VersionConflict,
@@ -57,6 +59,7 @@ from app.domain.folders import Folder
 from app.domain.invites import Invite
 from app.domain.members import BoardRole, Member, MemberUser, ShareRole
 from app.domain.onboarding import Onboarding, merged
+from app.domain.own_tasks import PREFIX, Found, Line, Mine, OwnTask
 from app.domain.people_sync import PeoplePlan
 from app.domain.planning import (
     IndexedStage,
@@ -67,10 +70,12 @@ from app.domain.planning import (
     TimeOff,
 )
 from app.domain.ports import Asked, NewIdentity, Tried
+from app.domain.relations import MAX_CALL
 from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
 from app.domain.services import MyIdentity
 from app.domain.sign_in import Flow
 from app.domain.stickers import PackSticker
+from app.domain.task_changes import ParentTask, TaskChange
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
 from app.domain.webhooks import Deliveries, Delivery, StoredHook, Webhook
@@ -1301,6 +1306,186 @@ class PgDayRepo(_Repo):
                 (json.dumps(after), user_id),
             )
         return after
+
+
+_OWN_TASK = (
+    "SELECT t.id, t.number, t.title, t.description_version, t.status, t.priority,"
+    " t.start_on AS start, t.due_on AS due, t.assignee_id, a.name AS assignee_name,"
+    " EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = t.assignee_id"
+    " AND m.workspace_id = t.workspace_id) AS assignee_here, t.parent_id,"
+    " p.number AS parent_number, p.title AS parent_title, w.name AS author_name,"
+    " t.created_at, t.updated_at, t.done_at FROM own_tasks t"
+    " LEFT JOIN users a ON a.id = t.assignee_id LEFT JOIN users w ON w.id = t.author_id"
+    " LEFT JOIN own_tasks p ON p.workspace_id = t.workspace_id AND p.id = t.parent_id"
+)
+_OWN_WORDS = _OWN_TASK.replace("t.title,", "t.title, t.description,", 1)
+# The column of each field a person writes.
+_OWN_COLUMNS = {
+    "title": "title",
+    "description": "description",
+    "status": "status",
+    "priority": "priority",
+    "start": "start_on",
+    "due": "due_on",
+    "assignee_id": "assignee_id",
+    "parent": "parent_id",
+}
+
+
+def _own_task(row: dict) -> OwnTask:
+    parent, number, title = (row.pop(f"parent_{name}") for name in ("id", "number", "title"))
+    if parent:
+        row["parent"] = ParentTask(key=parent, number=f"{PREFIX}-{number}", title=title)
+    return OwnTask(**row)
+
+
+class PgOwnTaskRepo(_Repo):
+    def get_many(self, ids: list[str], words: bool = False) -> dict[str, OwnTask]:
+        if not ids:
+            return {}
+        select = _OWN_WORDS if words else _OWN_TASK
+        with self._tx() as conn:
+            rows = conn.execute(f"{select} WHERE t.id = ANY(%s)", (ids,)).fetchall()
+        return {row["id"]: _own_task(row) for row in rows}
+
+    def id_of(self, number: int) -> str | None:
+        with self._tx() as conn:
+            row = conn.execute("SELECT id FROM own_tasks WHERE number = %s", (number,)).fetchone()
+        return row["id"] if row else None
+
+    def any(self) -> bool:
+        with self._tx() as conn:
+            row = conn.execute("SELECT 1 FROM own_task_counters WHERE last_number > 0").fetchone()
+        return row is not None
+
+    def find(self, words: list[str], number: int | None, done: bool, limit: int) -> Found:
+        # Folded by the database on both sides, so letters of any alphabet match.
+        where = (
+            "(t.number = %s OR NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) AS word"
+            " WHERE strpos(lower(t.title), lower(word)) = 0))"
+        )
+        args: list = [number, words]
+        if not done:
+            # A number names one task, done or not.
+            where += " AND (t.status <> 'done' OR t.number = %s)"
+            args.append(number)
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"{_OWN_TASK} WHERE {where} ORDER BY (t.number = %s) DESC NULLS LAST,"
+                " t.change DESC LIMIT %s",
+                (*args, number, limit),
+            ).fetchall()
+            total = conn.execute(
+                f"SELECT COUNT(*) AS n FROM own_tasks t WHERE {where}", args
+            ).fetchone()["n"]
+        return Found([_own_task(row) for row in rows], total)
+
+    def open_of(self, user_id: str, limit: int) -> Mine:
+        mine = "t.assignee_id = %s AND t.status <> 'done'"
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"{_OWN_TASK} WHERE {mine} ORDER BY t.due_on NULLS LAST, t.number LIMIT %s",
+                (user_id, limit),
+            ).fetchall()
+            counts = conn.execute(
+                f"SELECT COUNT(*) AS n, COUNT(t.due_on) AS dated FROM own_tasks t WHERE {mine}",
+                (user_id,),
+            ).fetchone()
+        return Mine([_own_task(row) for row in rows], counts["n"], counts["dated"])
+
+    def under(self, ids: list[str]) -> list[OwnTask]:
+        with self._tx() as conn:
+            rows = conn.execute(
+                f"{_OWN_TASK} WHERE t.parent_id = ANY(%s) ORDER BY t.number LIMIT %s",
+                (ids, MAX_CALL),
+            ).fetchall()
+        return [_own_task(row) for row in rows]
+
+    @staticmethod
+    def _one(conn: psycopg.Connection, task_id: str) -> OwnTask:
+        row = conn.execute(f"{_OWN_WORDS} WHERE t.id = %s", (task_id,)).fetchone()
+        if row is None:
+            raise TaskNotFound("This task is not in tiko any more.")
+        return _own_task(row)
+
+    def _next(self, conn: psycopg.Connection, numbers: int = 0) -> dict:
+        """Locks the workspace's tasks for the transaction and counts one more change."""
+        return conn.execute(
+            "INSERT INTO own_task_counters AS c (workspace_id, last_number, last_change)"
+            " VALUES (%(ws)s, %(n)s, 1) ON CONFLICT (workspace_id) DO UPDATE SET"
+            " last_number = c.last_number + %(n)s, last_change = c.last_change + 1"
+            " RETURNING last_number, last_change",
+            {"ws": self._ws, "n": numbers},
+        ).fetchone()
+
+    @staticmethod
+    def _line(conn: psycopg.Connection, task_id: str) -> list[str]:
+        rows = conn.execute(
+            "WITH RECURSIVE line AS (SELECT id, parent_id, 1 AS depth FROM own_tasks WHERE id = %s"
+            " UNION ALL SELECT t.id, t.parent_id, line.depth + 1 FROM own_tasks t"
+            " JOIN line ON t.id = line.parent_id) SELECT id FROM line ORDER BY depth",
+            (task_id,),
+        ).fetchall()
+        return [row["id"] for row in rows]
+
+    def add(
+        self, task_id: str, author_id: str, limit: int, check: Callable[[Line], TaskChange]
+    ) -> OwnTask:
+        with self._tx() as conn:
+            counted = self._next(conn, numbers=1)
+            kept = conn.execute("SELECT COUNT(*) AS n FROM own_tasks").fetchone()["n"]
+            if kept >= limit:
+                raise TaskLimit(f"This workspace already keeps {limit} tasks of its own.")
+            change = check(lambda parent: self._line(conn, parent))
+            conn.execute(
+                "INSERT INTO own_tasks (workspace_id, id, number, title, description, status,"
+                " priority, start_on, due_on, assignee_id, parent_id, author_id, change, done_at)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+                " CASE WHEN %s = 'done' THEN now() END)",
+                (
+                    self._ws,
+                    task_id,
+                    counted["last_number"],
+                    change.title,
+                    change.description,
+                    change.status,
+                    change.priority,
+                    change.start,
+                    change.due,
+                    change.assignee_id,
+                    change.parent,
+                    author_id,
+                    counted["last_change"],
+                    change.status,
+                ),
+            )
+            return self._one(conn, task_id)
+
+    def change(self, task_id: str, check: Callable[[OwnTask, Line], TaskChange]) -> OwnTask:
+        with self._tx() as conn:
+            counted = self._next(conn)
+            before = self._one(conn, task_id)
+            change = check(before, lambda parent: self._line(conn, parent))
+            sent = sorted(change.model_fields_set)
+            if not sent:
+                return before
+            values = {name: getattr(change, name) for name in sent}
+            sets = [f"{_OWN_COLUMNS[name]} = %({name})s" for name in sent]
+            if "description" in values:
+                sets.append(
+                    "description_version = description_version"
+                    " + (description IS DISTINCT FROM %(description)s)::int"
+                )
+            if "status" in values:
+                sets.append(
+                    "done_at = CASE WHEN %(status)s = 'done' THEN coalesce(done_at, now()) END"
+                )
+            conn.execute(
+                f"UPDATE own_tasks SET {', '.join(sets)}, change = %(counted)s,"
+                " updated_at = now() WHERE id = %(task)s",
+                {**values, "counted": counted["last_change"], "task": task_id},
+            )
+            return self._one(conn, task_id)
 
 
 class PgSettingsRepo(_Repo):
@@ -3554,6 +3739,7 @@ PlanningPeopleRepo = PgPlanningPeopleRepo
 UsageCounts = PgUsageCounts
 UserRepo = PgUserRepo
 DayRepo = PgDayRepo
+OwnTaskRepo = PgOwnTaskRepo
 DemoStatusRepo = PgDemoStatusRepo
 Attempts = PgAttempts
 KnownBrowsers = PgKnownBrowsers

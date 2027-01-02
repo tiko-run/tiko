@@ -6,7 +6,14 @@ import { afterEach, expect, test, vi } from 'vitest'
 import sheets from '../../../docs/guide/src/data/trackers.json?raw'
 import { CardSources } from '@/canvas/Toolbar'
 import { MyTracker } from '@/settings/sections/MyTracker'
-import { isKnownSource, isOpaqueKey, prefixNoun, sourceLabel, sourceMark } from '@/sources/registry'
+import {
+  isKnownSource,
+  isOpaqueKey,
+  isWritable,
+  prefixNoun,
+  sourceLabel,
+  sourceMark,
+} from '@/sources/registry'
 
 type Answer = { answer: string; by?: string }
 type Tracker = {
@@ -14,7 +21,7 @@ type Tracker = {
   name: string
   connects: boolean
   readable_key: boolean
-  support: { search: Answer; prefixes: Answer }
+  support: { search: Answer; prefixes: Answer; write_status: Answer }
 }
 
 const { trackers } = JSON.parse(sheets) as { trackers: Tracker[] }
@@ -58,6 +65,7 @@ test('the web app knows every tracker by the name of its support sheet', () => {
     expect(isOpaqueKey(id), `whether the key of ${id} may be shown`).toBe(!readable_key)
     const by = works(support.search) ? support.search.by : undefined
     expect(sourceMark(id)?.search?.by, `how ${id} is searched`).toBe(by)
+    expect(isWritable(id), `whether ${id} takes changes`).toBe(works(support.write_status))
     if (id !== 'demo') expect(prefixNoun(id) !== 'a prefix', id).toBe(works(support.prefixes))
   }
 })
@@ -80,7 +88,7 @@ test('every tracker that can be searched has a tab in the card tool', async () =
   const searched = anywhere.filter((t) => works(t.support.search)).map((t) => t.name)
   await screen.findByRole('radio', { name: 'CalDAV' })
   const tabs = screen.getAllByRole('radio').map((tab) => tab.textContent)
-  expect(tabs.toSorted()).toEqual(['Keys and queries', ...searched].toSorted())
+  expect(tabs.toSorted()).toEqual(['Keys and queries', 'tiko', ...searched].toSorted())
 })
 
 test('key prefixes offer the tracker of the instance and those that claim a bare key', async () => {
@@ -89,7 +97,7 @@ test('key prefixes offer the tracker of the instance and those that claim a bare
     show(<MyTracker me={me} />, provider, ['CORE'])
     await screen.findByRole('radiogroup', { name: 'Tracker for CORE' })
     const offered = screen.getAllByRole('radio').map((option) => option.textContent)
-    expect(offered.toSorted()).toEqual([provider, ...claiming].map(sourceLabel).toSorted())
+    expect(offered.toSorted()).toEqual([provider, 'tiko', ...claiming].map(sourceLabel).toSorted())
     cleanup()
   }
 })

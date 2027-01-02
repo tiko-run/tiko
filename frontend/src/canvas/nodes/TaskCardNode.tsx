@@ -2,19 +2,20 @@ import { type NodeProps } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { useViewportStart } from '@/canvas/viewport-start'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { useArrival } from '@/canvas/arrive'
 import { cn } from '@/lib/utils'
 import { useTask } from '@/canvas/tasks-context'
 import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
 import { cardLook, clip } from '@/canvas/nodes/card-look'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { MiniCard } from '@/canvas/nodes/MiniCard'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
 import { VoteControl } from '@/voting/VoteControl'
 import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
 import { openSettings } from '@/settings/store'
-import { credentialName, shortKey, sourceName } from '@/sources/registry'
+import { credentialName, isLocal, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 
@@ -79,7 +80,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                   done && 'line-through',
                 )}
               >
-                {shortKey(task?.source ?? data.source, data.key, task?.type_name)}
+                {shortKey(task?.source ?? data.source, data.key, task)}
               </span>
             ) : (
               <a
@@ -91,14 +92,18 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                   done && 'line-through',
                 )}
               >
-                {shortKey(task?.source ?? data.source, data.key, task?.type_name)}
+                {shortKey(task?.source ?? data.source, data.key, task)}
               </a>
             )}
             {/* A long first word goes under the key instead of breaking the key at its hyphen. */}
             <wbr />
             {!task && <span className="text-muted-foreground">Loading…</span>}
             {task?.state === 'not_found' && (
-              <span className="text-muted-foreground">Not found or no access</span>
+              <span className="text-muted-foreground">
+                {isLocal(task.source) && task.summary
+                  ? `${clip(task.summary)} · not in this workspace`
+                  : 'Not found or no access'}
+              </span>
             )}
             {(noToken || notConnected) && task.summary && (
               // What was last seen of the task, until its tracker can be asked again.
@@ -149,9 +154,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
           </div>
         </PopoverAnchor>
         {task && !missing && (
-          <PopoverContent
-            align="start"
-            className="w-80 p-3"
+          <MiniCard
+            source={task.source}
             // A press on the card itself is its own click, which toggles; closing here too
             // would open the mini-card again at once.
             onPointerDownOutside={(event) => {
@@ -159,7 +163,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             }}
           >
             <CardDetails task={task} />
-          </PopoverContent>
+          </MiniCard>
         )}
       </Popover>
       <Reactions id={id} data={data} />

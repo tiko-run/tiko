@@ -6,7 +6,13 @@ from dataclasses import fields, replace
 import pytest
 
 from app.domain.errors import InvalidJql, ValidationFailed
-from app.domain.ports import KnowsFields, KnowsMine, KnowsPrefixes, KnowsRelations
+from app.domain.ports import (
+    KnowsFields,
+    KnowsMine,
+    KnowsPrefixes,
+    KnowsRelations,
+    WritesTasks,
+)
 from app.domain.sources import SOURCES
 from app.domain.support import NotYet, Search, Support, Works
 from tests.test_support_sheet import ASSIGNED, OWN
@@ -135,6 +141,41 @@ def guests(bench: Bench) -> bool:
     return True
 
 
+def writes(field: str, value: object) -> Callable[[Bench], bool]:
+    """A field written from tiko, seen by the next person who opens the task."""
+
+    def probe(bench: Bench) -> bool:
+        body = {"source": bench.source, "key": bench.task}
+        sent = bench.ann.patch("/api/tasks/change", json=body | {"change": {field: value}})
+        if not bench.ask(lambda provider: isinstance(provider, WritesTasks)):
+            # Refused by the route as well, whatever a page sends.
+            assert sent.status_code == 422, sent.json()
+            return False
+        wanted = value
+        if field == "assignee_id":
+            wanted = bench.ann.get("/api/auth/status").json()["me"]["id"]
+        if field in ("assignee_id", "parent"):
+            wanted = wanted or bench.rich
+            sent = bench.ann.patch("/api/tasks/change", json=body | {"change": {field: wanted}})
+        assert sent.status_code == 200, sent.json()
+        seen = bench.bob().post("/api/tasks/details", json=body).json()
+        found = {**seen["task"], "title": seen["task"]["summary"], **seen}[field]
+        assert (found["key"] if field == "parent" else found) == wanted
+        return True
+
+    return probe
+
+
+def creates(bench: Bench) -> bool:
+    body = {"source": bench.source, "title": "Made here"}
+    made = bench.ann.post("/api/tasks/create", json=body)
+    if not bench.ask(lambda provider: isinstance(provider, WritesTasks)):
+        assert made.status_code == 422, made.json()
+        return False
+    assert (made.status_code, made.json()["task"]["summary"]) == (201, "Made here")
+    return True
+
+
 PROBES: dict[str, Callable[[Bench], bool]] = {
     "search": search,
     "prefixes": prefixes,
@@ -148,6 +189,13 @@ PROBES: dict[str, Callable[[Bench], bool]] = {
     "links": related("link", "linked"),
     "fields": columns,
     "guests": guests,
+    "create": creates,
+    "write_text": writes("title", "Written here"),
+    "write_status": writes("status", "done"),
+    "write_dates": writes("due", "2026-12-01"),
+    "write_priority": writes("priority", "low"),
+    "write_assignee": writes("assignee_id", None),
+    "write_parent": writes("parent", None),
 }
 
 
@@ -179,6 +227,7 @@ UNFED = {
         "start": "in an answer tiko does not ask for (#489)",
     },
     "linear": {"start": "Linear has no such field"},
+    "tiko": {"labels": "its own tasks have none"},
     "todoist": {"assignee": "a task names its assignee by id only (#500)"},
 }
 
