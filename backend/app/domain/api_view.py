@@ -122,6 +122,8 @@ _COMPACT_CARD = (*_GROUPED, "source", "key", "title", "status")
 
 
 class TaskOut(BaseModel):
+    # What people call one of tiko's own tasks, such as TIKO-12; its key is an id.
+    number: str | None = None
     title: str
     status: str
     assignee: str | None
@@ -268,6 +270,7 @@ def public_task(task: Task | None) -> TaskOut | None:
     if task is None or task.state != "ok":
         return None
     return TaskOut(
+        number=task.number,
         title=task.summary,
         status=task.status_name,
         assignee=task.assignee_name,

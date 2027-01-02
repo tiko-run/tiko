@@ -214,3 +214,33 @@ def test_the_prefix_cache_stays_bounded():
         cache.put("site", f"P{i}", True)
     assert len(cache._known) <= PREFIX_ANSWERS
     assert cache.get("site", f"P{PREFIX_ANSWERS * 2 - 1}") is True
+
+
+# tiko's own numbers next to a Jira.
+
+
+def own_task(client) -> str:
+    made = client.post("/api/tasks/create", json={"source": "tiko", "title": "Call the venue"})
+    return made.json()["task"]["key"]
+
+
+def test_a_number_goes_to_jira_until_tiko_has_a_task(both):
+    _, client, jira, _ = both
+    jira.issues["TIKO-1"] = issue("TIKO-1")
+    assert card(resolve(client, "TIKO-1")) == ("jira", "TIKO-1")
+    own = own_task(client)
+    asks = resolve(client, "TIKO-1")
+    assert asks.status_code == 409
+    assert set(asks.json()["error"]["sources"]) == {"jira", "tiko"}
+    # Each way the question offers works as it is written, and so does a remembered answer.
+    assert card(resolve(client, "tiko:TIKO-1")) == ("tiko", own)
+    assert card(resolve(client, "jira:TIKO-1")) == ("jira", "TIKO-1")
+    assert card(resolve(client, "TIKO-1", "tiko")) == ("tiko", own)
+    assert client.put("/api/me/key-prefixes/TIKO", json={"source": "tiko"}).is_success
+    assert card(resolve(client, "TIKO-1")) == ("tiko", own)
+
+
+def test_a_jira_without_such_a_project_raises_no_question(both):
+    _, client, _, _ = both
+    own = own_task(client)
+    assert card(resolve(client, "tiko-1")) == ("tiko", own)

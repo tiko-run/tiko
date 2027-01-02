@@ -388,7 +388,9 @@ def change_gantt(
     labels = [f"step {i} ({body.steps[i].op}): " for i, _ in asked]
     found = _tasks([ref for _, ref in asked], request, labels) if asked else []
     tasks = {
-        index: Resolved(key=card.key, source=card.source, span=_span(task))
+        index: Resolved(
+            key=card.key, source=card.source, span=_span(task), number=task and task.number
+        )
         for (index, _), (card, task) in zip(asked, found, strict=True)
     }
     plan = planning.read(person, key, request)

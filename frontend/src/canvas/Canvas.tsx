@@ -138,6 +138,7 @@ import { CODE_MAX_CHARS } from '@/canvas/code/languages'
 import { boardRefs, hasMixedSources, tasksOf } from '@/canvas/node-tasks'
 import { useArrivedTasks } from '@/canvas/useArrivedTasks'
 import { BoardTasksContext, indexTasks, taskRef, TasksContext } from '@/canvas/tasks-context'
+import { useChangedTasks } from '@/canvas/changed-tasks'
 import { isLocal } from '@/sources/registry'
 import { BoardSourcesContext } from '@/sources/board-sources'
 import { Toolbar, type Tool } from '@/canvas/Toolbar'
@@ -473,10 +474,16 @@ export function BoardCanvas({
   const [expandedId, setExpandedId] = useState<string | null>(null)
   // The view of it is on its way back into the block.
   const [folding, setFolding] = useState(false)
+  const changed = useChangedTasks()
   const refresh = useRefresh(board.id, { background: !guest && waitsForStatus(nodes), guest })
+  const trackers = (refresh.data?.sources ?? []).filter(({ id }) => !isLocal(id))
   const tasks = useMemo(
-    () => indexTasks(newest([board.tasks, added, refresh.data?.tasks ?? {}]), board.default_source),
-    [board.tasks, board.default_source, added, refresh.data],
+    () =>
+      indexTasks(
+        newest([board.tasks, added, refresh.data?.tasks ?? {}, changed]),
+        board.default_source,
+      ),
+    [board.tasks, board.default_source, added, refresh.data, changed],
   )
   useArrivedTasks(nodes, tasks, refresh.refetch)
   useCardsForMyDay(
@@ -2120,6 +2127,10 @@ export function BoardCanvas({
           onClose={() => setResults(undefined)}
           onFly={jumpTo}
           exists={(id) => nodes.some((n) => n.id === id)}
+          nameOf={(id) => {
+            const node = nodes.find((n) => n.id === id)
+            return node?.type === 'task_card' ? tasks[taskRef(node.data)]?.summary : undefined
+          }}
         />
       )}
       {stackPull.pulled && pulledFrom?.type === 'sticky' && (
@@ -2153,9 +2164,12 @@ export function BoardCanvas({
 
   const indicator = (
     <RefreshIndicator
-      sources={refresh.data?.sources.filter(({ id }) => !isLocal(id)) ?? []}
+      sources={trackers}
       serverError={refresh.error}
-      syncedAt={lastSynced(refresh.data?.sources ?? []) || lastFetched(board.tasks)}
+      syncedAt={
+        // tiko's own tasks say nothing of a tracker that fails; alone, they are what was read.
+        lastSynced(trackers) || lastSynced(refresh.data?.sources ?? []) || lastFetched(board.tasks)
+      }
       refreshing={refresh.isFetching}
       onRefresh={() => void refresh.refetch()}
     />

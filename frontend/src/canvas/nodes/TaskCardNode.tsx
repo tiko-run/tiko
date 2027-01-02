@@ -2,13 +2,14 @@ import { type NodeProps } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { useViewportStart } from '@/canvas/viewport-start'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { useArrival } from '@/canvas/arrive'
 import { cn } from '@/lib/utils'
 import { useTask } from '@/canvas/tasks-context'
 import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
 import { cardLook, clip } from '@/canvas/nodes/card-look'
-import { CardDetails, miniCardWidth } from '@/canvas/nodes/CardDetails'
+import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { MiniCard } from '@/canvas/nodes/MiniCard'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
 import { VoteControl } from '@/voting/VoteControl'
@@ -149,9 +150,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
           </div>
         </PopoverAnchor>
         {task && !missing && (
-          <PopoverContent
-            align="start"
-            className={cn(miniCardWidth(task.source), 'p-3')}
+          <MiniCard
+            source={task.source}
             // A press on the card itself is its own click, which toggles; closing here too
             // would open the mini-card again at once.
             onPointerDownOutside={(event) => {
@@ -159,7 +159,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             }}
           >
             <CardDetails task={task} />
-          </PopoverContent>
+          </MiniCard>
         )}
       </Popover>
       <Reactions id={id} data={data} />

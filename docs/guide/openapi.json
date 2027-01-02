@@ -5715,6 +5715,17 @@
       },
       "TaskOut": {
         "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
           "title": {
             "type": "string",
             "title": "Title"

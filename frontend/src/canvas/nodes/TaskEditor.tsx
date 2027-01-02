@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowRightFromLine,
   ArrowRightToLine,
@@ -9,16 +9,11 @@ import {
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { getAuthStatus } from '@/api/auth'
-import { findColleagues, type refreshBoard } from '@/api/boards'
+import { findColleagues } from '@/api/boards'
 import { ApiError } from '@/api/client'
-import {
-  changeTask,
-  getTaskDetails,
-  type Task,
-  type TaskChange,
-  type TaskDetails,
-} from '@/api/tasks'
+import { getTaskDetails, type Task, type TaskChange, type TaskDetails } from '@/api/tasks'
 import { useToday } from '@/calendar/useToday'
+import { writeTask } from '@/canvas/changed-tasks'
 import { STATUS_DOT } from '@/canvas/nodes/TaskBits'
 import { errorMessage } from '@/canvas/refs'
 import { taskRef } from '@/canvas/tasks-context'
@@ -51,26 +46,6 @@ const MAX_DESCRIPTION = 20_000
 // A search field over a handful of names would be in the way.
 const FEW = 8
 
-type Refreshed = Awaited<ReturnType<typeof refreshBoard>>
-
-/** Shows the changed task everywhere this tab has it, without asking the other trackers. */
-function spread(client: QueryClient, details: TaskDetails) {
-  const { task } = details
-  const ref = taskRef(task)
-  client.setQueryData(['task-details', ref], details)
-  // A refresh on its way read the task as it was.
-  void client
-    .cancelQueries({ queryKey: ['refresh'] })
-    .then(() =>
-      client.setQueriesData<Refreshed>(
-        { queryKey: ['refresh'] },
-        (data) => data && { ...data, tasks: { ...data.tasks, [ref]: task } },
-      ),
-    )
-  void client.invalidateQueries({ queryKey: ['my-tasks'] })
-  void client.invalidateQueries({ queryKey: ['find-tasks', task.source] })
-}
-
 /** The task as it will read once the change is stored. */
 function shownWith(task: Task, change: TaskChange, assignee?: string | null): Task {
   const status = STATUSES.find(({ value }) => value === change.status)
@@ -97,23 +72,23 @@ export function TaskEditor({ task: given, planned }: { task: Task; planned?: str
   })
   // What was sent and not answered yet, drawn over the stored task.
   const [sent, setSent] = useState<{ change: TaskChange; assignee?: string | null }[]>([])
-  // One at a time, or an earlier answer could land over a later one.
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
-  const stored = details.data?.task ?? given
+  const read = details.data?.task
+  // The board may have heard of a change since the card was opened.
+  const stored = read && read.fetched_at >= given.fetched_at ? read : given
   const task = sent.reduce((t, s) => shownWith(t, s.change, s.assignee), stored)
+  const handed = sent.findLast(({ change }) => change.assignee_id !== undefined)
+  const assigneeId = handed ? handed.change.assignee_id : details.data?.assignee_id
 
-  const change = (next: TaskChange, assignee?: string | null) => {
+  const change = async (next: TaskChange, assignee?: string | null) => {
     const item = { change: next, assignee }
     setSent((all) => [...all, item])
-    queue.current = queue.current.then(async () => {
-      try {
-        spread(client, await changeTask(given, next))
-      } catch (error) {
-        toast.error('Not changed', { description: errorMessage(error) })
-      } finally {
-        setSent((all) => all.filter((other) => other !== item))
-      }
-    })
+    try {
+      await writeTask(client, given, next)
+    } catch (error) {
+      toast.error('Not changed', { description: errorMessage(error) })
+    } finally {
+      setSent((all) => all.filter((other) => other !== item))
+    }
   }
 
   return (
@@ -124,13 +99,13 @@ export function TaskEditor({ task: given, planned }: { task: Task; planned?: str
           {shortKey(task.source, task.key, task)}
         </span>
       </div>
-      <TitleField value={task.summary} onSave={(title) => change({ title })} />
+      <TitleField value={task.summary} onSave={(title) => void change({ title })} />
       <div className="mt-1 grid grid-cols-6 gap-1">
         <StatusChip task={task} onPick={(status) => change({ status })} />
         <AssigneeChip
           task={task}
-          id={details.data?.assignee_id}
-          here={details.data?.assignee_here ?? true}
+          id={assigneeId}
+          here={handed !== undefined || (details.data?.assignee_here ?? true)}
           onPick={(person) => change({ assignee_id: person?.id ?? null }, person?.name)}
         />
         <PriorityChip task={task} onPick={(priority) => change({ priority })} />
@@ -251,47 +226,64 @@ function TitleField({ value, onSave }: { value: string; onSave: (title: string) 
   )
 }
 
+/** Words that could not be saved, when there is no card left to show them in. */
+function offerWords(text: string, reason: string) {
+  toast.error('Description not saved', {
+    description: reason,
+    duration: Infinity,
+    closeButton: true,
+    action: { label: 'Copy my text', onClick: () => void navigator.clipboard.writeText(text) },
+  })
+}
+
 function DescriptionField({ details }: { details: TaskDetails }) {
   const client = useQueryClient()
   const field = useRef<HTMLTextAreaElement>(null)
   // The version the person began to type over, not one that came while they typed.
   const seen = useRef(details.description_version)
   const [saving, setSaving] = useState<string | null>(null)
+  // The last words on their way: what is typed next is compared with them, not with the stored.
+  const last = useRef<string | null>(null)
   // Words that met somebody else's: both stay until the person picks.
   const [clash, setClash] = useState<{ mine: string; version: number } | null>(null)
-  const mounted = useRef(true)
+  const open = useRef({ mounted: true, clash })
   useEffect(() => {
-    mounted.current = true
+    open.current.clash = clash
+  })
+  useEffect(() => {
+    const state = open.current
+    state.mounted = true
     return () => {
-      mounted.current = false
+      state.mounted = false
+      if (state.clash) offerWords(state.clash.mine, 'Somebody else changed it meanwhile.')
     }
   }, [])
 
   const send = async (text: string, version: number) => {
     setSaving(text)
+    last.current = text
     try {
-      spread(client, await changeTask(details.task, { description: text }, version))
+      await writeTask(client, details.task, { description: text }, version)
       setClash(null)
+      open.current.clash = null
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'description_changed' && mounted.current) {
+      if (
+        error instanceof ApiError &&
+        error.code === 'description_changed' &&
+        open.current.mounted
+      ) {
         setClash({ mine: text, version: Number(error.details.description_version) })
         void client.invalidateQueries({ queryKey: ['task-details', taskRef(details.task)] })
-      } else {
-        toast.error('Description not saved', {
-          description: errorMessage(error),
-          duration: 20_000,
-          action: {
-            label: 'Copy my text',
-            onClick: () => void navigator.clipboard.writeText(text),
-          },
-        })
-      }
+      } else offerWords(text, errorMessage(error))
     } finally {
-      setSaving(null)
+      if (last.current === text) {
+        last.current = null
+        setSaving(null)
+      }
     }
   }
   const { draft, setDraft, save } = useDraft((text) => {
-    if (text !== details.description || clash) void send(text, seen.current)
+    if (text !== (last.current ?? details.description)) void send(text, seen.current)
   })
   useEscape(draft !== null, () => field.current?.blur())
 
@@ -533,17 +525,20 @@ function People({
   onPick: (person: { id: string; name: string } | null) => void
 }) {
   const [query, setQuery] = useState('')
-  const me = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me?.id
+  const me = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus }).data?.me
   const all = useQuery({ queryKey: ['colleagues', ''], queryFn: () => findColleagues('') })
   const found = useQuery({
     queryKey: ['colleagues', query.trim()],
     queryFn: () => findColleagues(query.trim()),
     placeholderData: (previous) => previous,
   })
-  const people = (found.data?.people ?? []).toSorted(
-    // The person themselves first: most tasks are taken, not handed out.
-    (a, b) => Number(b.id === me) - Number(a.id === me),
-  )
+  const listed = found.data?.people ?? []
+  // The person themselves first, and there even when the server's first page leaves them out:
+  // most tasks are taken, not handed out.
+  const people = [
+    ...(me && (!query.trim() || listed.some((p) => p.id === me.id)) ? [me] : []),
+    ...listed.filter((p) => p.id !== me?.id),
+  ]
   return (
     <>
       {(all.data?.people.length ?? 0) > FEW && (
@@ -562,7 +557,7 @@ function People({
           label="Assignee"
           options={people.map((p) => ({
             value: p.id,
-            name: p.id === me ? `${p.name} (you)` : p.name,
+            name: p.id === me?.id ? `${p.name} (you)` : p.name,
           }))}
           value={chosen}
           none="Nobody"

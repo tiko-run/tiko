@@ -59,7 +59,9 @@ Line = Callable[[str], list[str]]
 
 
 class OwnTaskRepo(Protocol):
-    def get_many(self, ids: list[str]) -> dict[str, OwnTask]: ...
+    def get_many(self, ids: list[str], words: bool = False) -> dict[str, OwnTask]:
+        """Without `words` the descriptions are left out: a board never shows them."""
+        ...
 
     def id_of(self, number: int) -> str | None: ...
 
@@ -104,7 +106,7 @@ class OwnTasks:
         self._is_here = is_here
 
     def get(self, task_id: str) -> OwnTask:
-        task = self.repo.get_many([task_id]).get(task_id)
+        task = self.repo.get_many([task_id], words=True).get(task_id)
         if task is None:
             raise TaskNotFound("This task is not in tiko any more.")
         return task

@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from app.api import deps
 from app.domain.caldav import MAX_LIST_TASKS, PICKER_TASKS, CalDavSource, FindTasksIn, ListTasks
@@ -12,7 +12,7 @@ from app.domain.related_tasks import find_related
 from app.domain.relations import MAX_CALL, TaskGroups
 from app.domain.sources import SOURCES, resolve_task
 from app.domain.support import Works
-from app.domain.task_changes import NEEDS, TaskChange, TaskDetails, Title
+from app.domain.task_changes import NEEDS, TaskChange, TaskDetails, Title, storable
 from app.domain.tasks import MAX_REF, MAX_SEARCH, SOURCE_PATTERN, Task, search_tasks
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -118,7 +118,7 @@ def caldav_tasks(
 class FindIn(BaseModel):
     source: str = Field(pattern=SOURCE_PATTERN)
     # Words of the title, or a number such as TIKO-12; empty: the ones changed last.
-    query: str = Field(default="", max_length=200)
+    query: Annotated[str, AfterValidator(storable)] = Field(default="", max_length=200)
     done: bool = False
     limit: int = Field(default=PICKER_TASKS, ge=1, le=MAX_LIST_TASKS)
 
@@ -139,7 +139,7 @@ class CreateIn(BaseModel):
 
 class NamedTask(BaseModel):
     source: str = Field(pattern=SOURCE_PATTERN)
-    key: str = Field(max_length=100)
+    key: Annotated[str, AfterValidator(storable)] = Field(max_length=100)
 
 
 class ChangeIn(NamedTask):

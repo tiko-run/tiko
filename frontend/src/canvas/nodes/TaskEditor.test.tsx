@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Task, TaskDetails } from '@/api/tasks'
 import { CardDetails } from '@/canvas/nodes/CardDetails'
 import { GuestContext } from '@/canvas/readonly'
 
-const KEY = 'a'.repeat(32)
-const TASK: Task = {
+let made = 0
+let TASK: Task
+const task = (): Task => ({
   source: 'tiko',
-  key: KEY,
+  // A new one each time: the page remembers what it wrote to a task.
+  key: String(++made).padStart(32, '0'),
   number: 'TIKO-1',
   state: 'ok',
   summary: 'Call the venue',
@@ -22,14 +25,18 @@ const TASK: Task = {
   fetched_at: '2027-01-02T00:00:00Z',
   start: '2027-01-10',
   due: null,
-}
+})
 let stored: TaskDetails
 let changes: Record<string, unknown>[]
+// Answers wait here when a test holds them; the server has stored the change by then.
+let held: (() => void)[] | null
 let refuse: { code: string; message: string; [more: string]: unknown } | null
 
 beforeEach(() => {
+  TASK = task()
   changes = []
   refuse = null
+  held = null
   stored = {
     task: TASK,
     description: 'Ask about the stage.',
@@ -46,18 +53,34 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/details')) return Response.json(stored)
+      const answer = async (body: unknown, status = 200) => {
+        const text = JSON.stringify(body)
+        if (held) await new Promise<void>((resolve) => held!.push(resolve))
+        return new Response(text, { status, headers: { 'content-type': 'application/json' } })
+      }
+      if (url.endsWith('/details')) return answer(stored)
       if (url.includes('/directory'))
         return Response.json({ people: [{ id: 'u2', username: 'ben', name: 'Ben Arden' }] })
       if (!url.endsWith('/change')) return Response.json({})
       const body = JSON.parse(String(init?.body))
       changes.push(body)
-      if (refuse) return Response.json({ error: refuse }, { status: 409 })
-      const { title, description } = body.change
-      if (title) stored = { ...stored, task: { ...stored.task, summary: title } }
-      if (description !== undefined)
+      if (refuse) return answer({ error: refuse }, 409)
+      const { title, description, status } = body.change
+      if (description !== undefined && body.description_version !== stored.description_version) {
+        const { description: theirs, description_version } = stored
+        const code = 'description_changed'
+        return answer(
+          { error: { code, message: 'Changed.', description: theirs, description_version } },
+          409,
+        )
+      }
+      stored = { ...stored, task: { ...stored.task, fetched_at: new Date().toISOString() } }
+      if (title) stored.task.summary = title
+      if (status === 'done')
+        stored.task = { ...stored.task, status_name: 'Done', status_category: 'done' }
+      if (description !== undefined && description !== stored.description)
         stored = { ...stored, description, description_version: stored.description_version + 1 }
-      return Response.json(stored)
+      return answer(stored)
     }),
   )
 })
@@ -139,22 +162,91 @@ test('words typed are kept when the card closes around them', async () => {
   expect(changes[0].description_version).toBe(4)
 })
 
-test('two descriptions at once: the person picks, and no words are lost', async () => {
-  show()
-  const field = await screen.findByDisplayValue('Ask about the stage.')
-  fireEvent.change(field, { target: { value: 'Mine' } })
-  refuse = {
-    code: 'description_changed',
-    message: 'Changed.',
-    description: 'Theirs',
-    description_version: 5,
-  }
-  stored = { ...stored, description: 'Theirs', description_version: 5 }
+const type = (field: HTMLElement, value: string) => {
+  fireEvent.change(field, { target: { value } })
   fireEvent.blur(field)
+}
+const release = () =>
+  waitFor(() => expect(held!.length).toBeGreaterThan(0)).then(() => held!.shift()!())
+const openCard = async () => {
+  const shown = show()
+  return { ...shown, field: await screen.findByDisplayValue('Ask about the stage.') }
+}
+const somebodyWrites = () => {
+  stored = { ...stored, description: 'Theirs', description_version: 9 }
+}
+
+test('two descriptions at once: the person picks', async () => {
+  const { field } = await openCard()
+  somebodyWrites()
+  type(field, 'Mine')
   expect(await screen.findByText('Theirs')).toBeInTheDocument()
   expect(field).toHaveValue('Mine')
-  refuse = null
   fireEvent.click(screen.getByRole('button', { name: 'Keep mine' }))
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-  expect(changes.at(-1)).toMatchObject({ change: { description: 'Mine' }, description_version: 5 })
+  expect(stored.description).toBe('Mine')
+})
+
+test('words in a conflict are offered when the card closes', async () => {
+  const error = vi.spyOn(toast, 'error')
+  const { field, unmount } = await openCard()
+  somebodyWrites()
+  type(field, 'Mine')
+  await screen.findByText('Theirs')
+  unmount()
+  expect(error).toHaveBeenCalledWith('Description not saved', expect.anything())
+})
+
+test('writing on before the first save answers is no conflict with oneself', async () => {
+  const { field } = await openCard()
+  held = []
+  type(field, 'One')
+  type(field, 'One two')
+  await release()
+  await release()
+  await waitFor(() => expect(stored.description).toBe('One two'))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(field).toHaveValue('One two')
+})
+
+test('a description taken back before its save answers is taken back', async () => {
+  const { field } = await openCard()
+  held = []
+  type(field, 'Other')
+  type(field, 'Ask about the stage.')
+  await release()
+  await release()
+  await waitFor(() => expect(stored.description_version).toBe(6))
+  expect(stored.description).toBe('Ask about the stage.')
+})
+
+test('a slow description does not take a later status back', async () => {
+  const { field } = await openCard()
+  held = []
+  type(field, 'Other')
+  fireEvent.click(screen.getByRole('button', { name: 'Status: To do' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Done' }))
+  // The second waits for the answer of the first.
+  await waitFor(() => expect(held).toHaveLength(1))
+  expect(sent()).toEqual([{ description: 'Other' }])
+  await release()
+  await release()
+  await waitFor(() => expect(stored.task.status_name).toBe('Done'))
+  await act(async () => {})
+  expect(screen.getByRole('button', { name: 'Status: Done' })).toBeInTheDocument()
+  expect(field).toHaveValue('Other')
+})
+
+test('a read that began before a change does not bring the old task back', async () => {
+  held = []
+  show()
+  await waitFor(() => expect(held).toHaveLength(1))
+  const late = held.shift()!
+  held = null
+  fireEvent.click(screen.getByRole('button', { name: 'Status: To do' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Done' }))
+  await screen.findByDisplayValue('Ask about the stage.')
+  late()
+  await act(async () => {})
+  expect(screen.getByRole('button', { name: 'Status: Done' })).toBeInTheDocument()
 })

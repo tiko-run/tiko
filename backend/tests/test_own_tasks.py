@@ -277,3 +277,34 @@ def test_the_public_api_finds_own_tasks_by_words(app, ann):
     assert [(t["number"], t["title"]) for t in found["tasks"]] == [("TIKO-1", "Call the venue")]
     both = key.post("/api/v1/tasks/search", json=body | {"done": True}).json()
     assert both["total"] == 2
+
+
+@pytest.mark.parametrize("text", ["a\0b", "half \ud83d"])
+def test_what_cannot_be_stored_is_refused(ann, text):
+    import json
+
+    key = make(ann)["key"]
+    for path, body in (
+        ("create", {"source": "tiko", "title": text}),
+        ("find", {"source": "tiko", "query": text}),
+        ("details", {"source": "tiko", "key": text}),
+    ):
+        sent = ann.post(f"/api/tasks/{path}", content=json.dumps(body))
+        assert sent.status_code == 422, path
+    body = {"source": "tiko", "key": key, "change": {"description": text}}
+    assert ann.patch("/api/tasks/change", content=json.dumps(body)).status_code == 422
+
+
+def test_a_vote_never_shows_the_id_of_a_task(ann):
+    key = make(ann)["key"]
+    card = {"id": "a", "type": "task_card", "position": {"x": 0, "y": 0}}
+    doc = {"nodes": [card | {"data": {"key": key, "source": "tiko"}}], "edges": []}
+    board = ann.post("/api/boards", json={"name": "b"}).json()["id"]
+    ann.put(f"/api/boards/{board}", json={"version": 1, "doc": doc})
+    vote = ann.post(f"/api/boards/{board}/votes", json={"name": "v", "elements": ["a"]}).json()
+    path = f"/api/boards/{board}/votes/{vote['id']}"
+    ann.post(f"{path}/ballot", json={"element": "a", "delta": 1})
+    assert ann.post(f"{path}/end").is_success
+    results = ann.get(path)
+    assert results.json()["results"][0]["count"] == 1
+    assert key not in results.text

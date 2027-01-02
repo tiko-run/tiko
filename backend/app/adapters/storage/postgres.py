@@ -1309,7 +1309,7 @@ class PgDayRepo(_Repo):
 
 
 _OWN_TASK = (
-    "SELECT t.id, t.number, t.title, t.description, t.description_version, t.status, t.priority,"
+    "SELECT t.id, t.number, t.title, t.description_version, t.status, t.priority,"
     " t.start_on AS start, t.due_on AS due, t.assignee_id, a.name AS assignee_name,"
     " EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = t.assignee_id"
     " AND m.workspace_id = t.workspace_id) AS assignee_here, t.parent_id,"
@@ -1318,6 +1318,7 @@ _OWN_TASK = (
     " LEFT JOIN users a ON a.id = t.assignee_id LEFT JOIN users w ON w.id = t.author_id"
     " LEFT JOIN own_tasks p ON p.workspace_id = t.workspace_id AND p.id = t.parent_id"
 )
+_OWN_WORDS = _OWN_TASK.replace("t.title,", "t.title, t.description,", 1)
 # The column of each field a person writes.
 _OWN_COLUMNS = {
     "title": "title",
@@ -1339,11 +1340,12 @@ def _own_task(row: dict) -> OwnTask:
 
 
 class PgOwnTaskRepo(_Repo):
-    def get_many(self, ids: list[str]) -> dict[str, OwnTask]:
+    def get_many(self, ids: list[str], words: bool = False) -> dict[str, OwnTask]:
         if not ids:
             return {}
+        select = _OWN_WORDS if words else _OWN_TASK
         with self._tx() as conn:
-            rows = conn.execute(f"{_OWN_TASK} WHERE t.id = ANY(%s)", (ids,)).fetchall()
+            rows = conn.execute(f"{select} WHERE t.id = ANY(%s)", (ids,)).fetchall()
         return {row["id"]: _own_task(row) for row in rows}
 
     def id_of(self, number: int) -> str | None:
@@ -1454,7 +1456,7 @@ class PgOwnTaskRepo(_Repo):
     def change(self, task_id: str, check: Callable[[OwnTask, Line], TaskChange]) -> None:
         with self._tx() as conn:
             counted = self._next(conn)
-            row = conn.execute(f"{_OWN_TASK} WHERE t.id = %s", (task_id,)).fetchone()
+            row = conn.execute(f"{_OWN_WORDS} WHERE t.id = %s", (task_id,)).fetchone()
             if row is None:
                 raise TaskNotFound("This task is not in tiko any more.")
             change = check(_own_task(row), lambda parent: self._line(conn, parent))

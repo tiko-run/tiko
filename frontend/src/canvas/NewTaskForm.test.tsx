@@ -109,3 +109,13 @@ test('a refused task keeps what was typed', async () => {
   expect(field).toHaveValue('One more')
   expect(onDone).not.toHaveBeenCalled()
 })
+
+test('a title that looks like a key can still be made', async () => {
+  const { onDone, type, enter, field } = show()
+  type('COVID-19')
+  await screen.findByText('Add COVID-19 from your tracker')
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  enter()
+  await waitFor(() => expect(onDone).toHaveBeenCalled())
+  expect(made()).toEqual(['COVID-19'])
+})

@@ -1,12 +1,12 @@
 import { LocateFixed } from 'lucide-react'
 import { useState } from 'react'
 import type { Task } from '@/api/tasks'
-import { CardDetails, miniCardWidth } from '@/canvas/nodes/CardDetails'
+import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { MiniCard } from '@/canvas/nodes/MiniCard'
 import { Overdue, StatusLozenge } from '@/canvas/nodes/TaskBits'
 import { taskRef } from '@/canvas/tasks-context'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cn } from '@/lib/utils'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { formatDate, parseDay, type Day } from '@/modules/gantt/timeline'
 import { shortKey } from '@/sources/registry'
 import { SourceMark } from '@/sources/SourceMark'
@@ -60,10 +60,10 @@ export function TaskLine({ task, now, status = false }: Props) {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className={cn(miniCardWidth(task.source), 'p-3')}>
+        <MiniCard source={task.source}>
           <CardDetails task={task} mine />
           <ShowOnBoard task={task} />
-        </PopoverContent>
+        </MiniCard>
       </Popover>
     </li>
   )

@@ -14,8 +14,15 @@ Status = Literal["todo", "doing", "done"]
 Priority = Literal["high", "medium", "low"]
 
 
+def storable(text: str) -> str:
+    """Refuses what the database cannot keep: a NUL and half of a surrogate pair."""
+    if "\0" in text or not text.isprintable() and any("\ud800" <= c <= "\udfff" for c in text):
+        raise ValueError("holds characters that cannot be stored")
+    return text
+
+
 def _one_line(text: str) -> str:
-    return " ".join(text.split())
+    return " ".join(storable(text).split())
 
 
 Title = Annotated[
@@ -31,14 +38,16 @@ class TaskChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: Title = ""
-    description: str = Field(default="", max_length=MAX_DESCRIPTION)
+    description: Annotated[str, AfterValidator(storable)] = Field(
+        default="", max_length=MAX_DESCRIPTION
+    )
     status: Status = "todo"
     priority: Priority | None = None
     start: date | None = None
     due: date | None = None
-    assignee_id: str | None = Field(default=None, max_length=64)
+    assignee_id: str | None = Field(default=None, pattern=r"^[\w-]{1,64}$")
     # The key of a task of the same tracker.
-    parent: str | None = Field(default=None, max_length=64)
+    parent: str | None = Field(default=None, pattern=r"^[\w-]{1,64}$")
 
 
 # The capability of the support sheet each field needs.

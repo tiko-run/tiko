@@ -14,7 +14,6 @@ import { shortKey } from '@/sources/registry'
 const SEARCH_DELAY_MS = 150
 // As the server takes it: words past this find nothing more.
 const MAX_QUERY = 200
-const MAX_TITLE = 500
 
 type Choice = { id: string } & (
   { kind: 'new'; title: string } | { kind: 'refs'; refs: string[] } | { kind: 'task'; task: Task }
@@ -31,7 +30,7 @@ export function NewTaskForm({
   onDone: () => void
 }) {
   const [input, setInput] = useState('')
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState<string | null>(null)
   const list = useId()
   const client = useQueryClient()
   const title = input.trim()
@@ -46,18 +45,20 @@ export function NewTaskForm({
   // A key or a link pasted here means a task of a tracker, never a title.
   const refs = pastedRefs(title)?.refs
   const named = tasks.find((task) => task.number?.toLowerCase() === title.toLowerCase())
-  const first: Choice[] = named
-    ? []
-    : refs
-      ? [{ id: 'refs', kind: 'refs', refs }]
-      : title
-        ? [{ id: 'new', kind: 'new', title }]
-        : []
+  const first: Choice[] = []
+  if (!named && refs) first.push({ id: 'refs', kind: 'refs', refs })
+  // "COVID-19" looks like a key and may still be a title; a link may not.
+  if (!named && title && (!refs || (refs.length === 1 && !refs[0].includes('/'))))
+    first.push({ id: 'new', kind: 'new', title })
   const choices: Choice[] = [
     ...first,
     ...tasks.map((task): Choice => ({ id: task.key, kind: 'task', task })),
   ]
-  const current = Math.min(at, choices.length - 1)
+  // By id: what is found while the person moves through the list does not move the choice.
+  const current = Math.max(
+    0,
+    choices.findIndex(({ id }) => id === at),
+  )
 
   const add = useMutation({
     mutationFn: async (choice: Choice) => {
@@ -83,9 +84,10 @@ export function NewTaskForm({
       choose(choices[current])
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      const next = current + (event.key === 'ArrowDown' ? 1 : -1)
-      setAt(Math.max(0, Math.min(next, choices.length - 1)))
-      document.getElementById(`${list}-${choices[next]?.id}`)?.scrollIntoView({ block: 'nearest' })
+      const next = choices[current + (event.key === 'ArrowDown' ? 1 : -1)]
+      if (!next) return
+      setAt(next.id)
+      document.getElementById(`${list}-${next.id}`)?.scrollIntoView({ block: 'nearest' })
     }
   }
   const caption = title ? 'Already in tiko' : 'Changed last'
@@ -100,10 +102,9 @@ export function NewTaskForm({
         aria-activedescendant={choices[current] && `${list}-${choices[current].id}`}
         placeholder="Name a new task or find one"
         value={input}
-        maxLength={MAX_TITLE}
         onChange={(event) => {
           setInput(event.target.value)
-          setAt(0)
+          setAt(null)
           add.reset()
         }}
         onKeyDown={onKeyDown}
@@ -130,7 +131,7 @@ export function NewTaskForm({
                 disabled={add.isPending}
                 onClick={() => choose(choice)}
               >
-                <ChoiceRow choice={choice} />
+                <ChoiceRow choice={choice} current={i === current} />
               </Button>
             </div>
           ))}
@@ -150,7 +151,7 @@ export function NewTaskForm({
   )
 }
 
-function ChoiceRow({ choice }: { choice: Choice }) {
+function ChoiceRow({ choice, current }: { choice: Choice; current: boolean }) {
   if (choice.kind === 'task') {
     const { task } = choice
     return (
@@ -180,7 +181,7 @@ function ChoiceRow({ choice }: { choice: Choice }) {
           `Add ${choice.refs[0]} from your tracker`
         )}
       </span>
-      <Kbd>Enter</Kbd>
+      {current && <Kbd>Enter</Kbd>}
     </>
   )
 }

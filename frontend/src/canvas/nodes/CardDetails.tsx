@@ -20,9 +20,6 @@ type Props = {
   mine?: boolean
 }
 
-/** How wide the mini-card of a tracker's tasks is: one with fields to change needs the room. */
-export const miniCardWidth = (source: string) => (isWritable(source) ? 'w-88' : 'w-80')
-
 /** White on the label's own color while it reads (WCAG AA, 4.5:1), black otherwise. */
 function textOn(hex: string) {
   const [r, g, b] = [0, 2, 4].map((i) => {

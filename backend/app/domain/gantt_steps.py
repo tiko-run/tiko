@@ -184,6 +184,8 @@ class Resolved(BaseModel):
     key: str
     source: str
     span: tuple[date, date] | None = None
+    # What people call it, when the key is an id.
+    number: str | None = None
 
 
 class BroughtTask(Brought):
@@ -394,7 +396,7 @@ class Plan:
                 raise Failed(f"task {step.task} not found")
             existing = self.planned(task.key, task.source)
             if existing:
-                raise Failed(f"{task.key} is already in this plan as row {existing}")
+                raise Failed(f"{task.number or task.key} is already in this plan as row {existing}")
             if step.done is not None:
                 raise Failed("a task row takes done from its tracker")
             row.update(key=task.key, source=task.source)
@@ -470,7 +472,7 @@ class Plan:
                 raise Failed(f"task {step.task} not found")
             existing = self.planned(task.key, task.source)
             if existing:
-                raise Failed(f"{task.key} is already in this plan as row {existing}")
+                raise Failed(f"{task.number or task.key} is already in this plan as row {existing}")
             row.update(key=task.key, source=task.source, follow=True)
             row.pop("done", None)
             following = not parent

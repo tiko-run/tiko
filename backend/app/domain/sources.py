@@ -370,6 +370,9 @@ def jira_not_connected(base_url: str | None, reason: DomainError) -> NotConnecte
     )
 
 
+_EXPLICIT = re.compile(r"([a-z][a-z0-9_]{0,39}):(?!//)(.+)")
+
+
 def route_ref(
     ref: str,
     providers: dict[str, TaskProvider],
@@ -380,6 +383,13 @@ def route_ref(
     """The tracker and the key a typed ref or a link names: a link or key only one tracker
     uses goes to it on any instance; a bare key to the tracker that knows its prefix, or the
     one the person chose; everything else to the instance's tracker."""
+    if source is None and (explicit := _EXPLICIT.fullmatch(ref.strip())):
+        # `tiko:TIKO-1`, as the question about a bare key words it.
+        named, key = explicit.groups()
+        if named in providers and named in SOURCES:
+            if SOURCES[named].valid(key):
+                return named, key
+            ref, source = key, named
     if source is not None:
         return _named(ref, source, providers, default_source)
     for found in SOURCES.values():
