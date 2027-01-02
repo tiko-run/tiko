@@ -201,7 +201,9 @@ export default function App() {
   }, [queryClient])
 
   // The key keeps it one board from page to page, and lets it leave over Home.
-  const door = (shown: boolean) => <DoorBoard key="door" shown={shown} />
+  const door = (shown: boolean, waits = false) => (
+    <DoorBoard key="door" shown={shown} waits={waits} />
+  )
 
   if (mounted && publicToken) {
     const checking = auth.isPending || behindLink.isFetching
@@ -309,6 +311,8 @@ export default function App() {
   }
 
   const error = auth.error ?? boards.error
+  const loading =
+    !mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)
   const help = (home: boolean) => (
     <div
       className={cn(
@@ -323,10 +327,8 @@ export default function App() {
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
       <h1 className="sr-only">tiko</h1>
-      {door(false)}
-      {(!mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)) && (
-        <Skeleton className="absolute inset-0 rounded-none" />
-      )}
+      {door(false, loading)}
+      {loading && <Skeleton className="absolute inset-0 rounded-none" />}
       {error && (
         <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">
           <AlertDescription>{error.message}</AlertDescription>

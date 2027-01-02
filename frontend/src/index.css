@@ -433,6 +433,11 @@
 /* The board behind the pages before Home. Coming in, its things part to the sides over Home. */
 .door-board {
   background: radial-gradient(circle, var(--grid) 1px, transparent 1.3px) center / 24px 24px;
+  /* Over the page that is still loading. */
+  &[data-waiting] {
+    z-index: 20;
+    background-color: var(--background);
+  }
   &[data-leaving] {
     z-index: 20;
     animation: overlay-fade-out var(--motion-open) var(--ease-enter) forwards;

@@ -154,7 +154,7 @@ Dark theme (a cool graphite, never near-black; surfaces step up in lightness: ca
 - Arriving: a card added from the toolbar flies from its button to its place (320ms), a new note or a card added on a spot rises 8px into it (200ms), several cards follow one another by 25ms. What is pasted, duplicated or made by someone else just appears.
 - A board opens out of its picture on Home (420ms) and folds back into it (320ms) with both pages live, one over the other, and only the clip of the board moving; the picture stands in while the board loads. With reduced motion it just opens.
 - An expanded module opens out of its block on the board (420ms) and folds back into it (280ms): the view has its final size at once and only its clip moves. The bars in sight stretch from their start, 45ms apart, and the block on the board draws again as soon as the view starts back.
-- Coming in: the cards and notes of `DoorBoard` part to the sides over Home and fade (420ms, `ease-enter`). With reduced motion they are just gone.
+- Coming in: the cards and notes of `DoorBoard` part to the sides over Home and fade (420ms, `ease-enter`). They wait for Home to load first, so they never part over an empty page. With reduced motion they are just gone.
 - Status change: the dot turns to its new color (300ms).
 - Timer: a gone-off cube pulses a coral ring until it is done or snoozed; a cube the board moved to scales up and back three times (400ms).
 - Any other element the board moved to (search, timer list) blinks a 4px `--primary` ring at 45% three times (400ms).

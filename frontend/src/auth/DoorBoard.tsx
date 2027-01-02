@@ -29,21 +29,24 @@ const at = ({ x, y }: Spot): CSSProperties => ({
   top: `calc(50% + ${y}rem)`,
 })
 
-/** A made-up board behind the pages before Home. Its things part when the person comes in. */
-export function DoorBoard({ shown }: { shown: boolean }) {
+/** A made-up board behind the pages before Home. Its things part when the person comes in, once
+ * what is behind them has loaded: until then it `waits`. */
+export function DoorBoard({ shown, waits = false }: { shown: boolean; waits?: boolean }) {
   const [gone, setGone] = useState(!shown)
   if (shown && gone) setGone(false)
+  const leaving = !shown && !waits
   useEffect(() => {
-    if (shown) return
+    if (!leaving) return
     const timer = setTimeout(() => setGone(true), LEAVE_MS)
     return () => clearTimeout(timer)
-  }, [shown])
+  }, [leaving])
   if (gone) return null
   return (
     <div
       aria-hidden="true"
       data-testid="door-board"
-      data-leaving={!shown || undefined}
+      data-waiting={(!shown && waits) || undefined}
+      data-leaving={leaving || undefined}
       className="door-board pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       {THINGS.map((thing) => {
