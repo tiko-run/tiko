@@ -6,6 +6,7 @@ import { listBoards } from '@/api/boards'
 import { AUTH_REQUIRED_EVENT, PASSWORD_CHANGE_EVENT, WORKSPACE_GONE_EVENT } from '@/api/client'
 import { boardByPublicLink, readPublicToken } from '@/api/public'
 import { AcceptInvite, readInviteLink } from '@/auth/AcceptInvite'
+import { DoorBoard } from '@/auth/DoorBoard'
 import { NoWorkspace } from '@/auth/NoWorkspace'
 import { NewPassword } from '@/auth/NewPassword'
 import { OtherWorkspace } from '@/auth/OtherWorkspace'
@@ -199,11 +200,17 @@ export default function App() {
     }
   }, [queryClient])
 
+  // The key keeps it one board from page to page, and lets it leave over Home.
+  const door = (shown: boolean, waits = false) => (
+    <DoorBoard key="door" shown={shown} waits={waits} />
+  )
+
   if (mounted && publicToken) {
     const checking = auth.isPending || behindLink.isFetching
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(signingIn && !signedIn)}
         {signingIn && !signedIn ? (
           <>
             <SignIn
@@ -249,6 +256,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <AcceptInvite link={inviteLink} auth={auth} />
       </main>
     )
@@ -258,6 +266,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <SignIn demo={auth.data.demo} onSignedIn={() => void queryClient.invalidateQueries()} />
       </main>
     )
@@ -267,6 +276,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <NewPassword
           username={auth.data.me.username}
           onDone={() => void queryClient.invalidateQueries()}
@@ -279,6 +289,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <NoWorkspace
           canCreate={!!auth.data?.me?.can_create_workspace}
           closed={auth.data?.me?.closed_workspaces}
@@ -293,12 +304,15 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <OtherWorkspace lost={where === 'lost'} places={places} />
       </main>
     )
   }
 
   const error = auth.error ?? boards.error
+  const loading =
+    !mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)
   const help = (home: boolean) => (
     <div
       className={cn(
@@ -313,9 +327,9 @@ export default function App() {
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
       <h1 className="sr-only">tiko</h1>
-      {(!mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)) && (
-        <Skeleton className="absolute inset-0 rounded-none" />
-      )}
+      {/* An error is for the person to read, so nothing waits over it. */}
+      {door(false, loading && !error && !elsewhere.failed)}
+      {loading && <Skeleton className="absolute inset-0 rounded-none" />}
       {error && (
         <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">
           <AlertDescription>{error.message}</AlertDescription>

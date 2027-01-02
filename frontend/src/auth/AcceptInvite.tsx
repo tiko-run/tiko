@@ -3,8 +3,8 @@ import { useEffect, useState, type ComponentProps, type FormEvent } from 'react'
 import { signOut, type Me, type Place } from '@/api/auth'
 import { ApiError } from '@/api/client'
 import { acceptInvite, joinInvite, openInvite, type InviteInfo } from '@/api/people'
+import { DoorCard } from '@/auth/DoorCard'
 import { SignIn } from '@/auth/SignIn'
-import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -229,11 +229,7 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   }
   const invite = info.data?.kind === 'invite'
   return (
-    <div className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-4">
-      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
-        <Emblem className="size-6" />
-        tiko
-      </p>
+    <DoorCard>
       {(info.isPending || (invite && auth.isPending)) && (
         <p className="text-muted-foreground text-body">Checking the link…</p>
       )}
@@ -251,6 +247,6 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
       {info.isSuccess && (!invite || (!auth.isPending && !me)) && (
         <AcceptForm token={link.token} info={info.data} onSignIn={() => setSigningIn(true)} />
       )}
-    </div>
+    </DoorCard>
   )
 }
