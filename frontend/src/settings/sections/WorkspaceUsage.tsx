@@ -1,20 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { readUsage, type Use } from '@/api/auth'
 import { Button } from '@/components/ui/button'
+import { shownSize } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { Group, Item } from '@/settings/sections/Section'
 
-const MB = 1024 ** 2
-const GB = 1024 ** 3
 const NEARLY = 0.8
 const NAMES: Record<string, string> = { boards: 'Boards', bytes: 'Media' }
-
-/** Rounded down, as the server says it: nearly full must not read as full. */
-function size(bytes: number) {
-  const [unit, name] = bytes >= GB ? [GB, 'GB'] : [MB, 'MB']
-  const whole = name === 'MB' && bytes >= 10 * MB
-  return `${whole ? Math.floor(bytes / unit) : Math.floor((bytes * 10) / unit) / 10} ${name}`
-}
 
 /** How full the workspace is; nothing where nothing has a limit. */
 export function WorkspaceUsage() {
@@ -48,7 +40,7 @@ export function WorkspaceUsage() {
 }
 
 function UseRow({ use: { kind, used, limit } }: { use: Use }) {
-  const show = kind === 'bytes' ? size : String
+  const show = kind === 'bytes' ? shownSize : String
   const share = limit ? used / limit : 1
   const full = share >= 1
   return (

@@ -423,7 +423,7 @@ def _add_pictures(
                     stored[old] = files.add(raw, bundle.manifest.files[old], person_id, board_id).id
                 except FileQuota as exc:
                     left = sum(len(bundle.files.get(f, b"")) for f in pending - stored.keys())
-                    need = f"The board's pictures need about {_mb(left)} MB in all."
+                    need = f"About {_mb(left)} MB of the board's pictures are left to add."
                     exc.message = f"{need} {exc.message}"
                     if said := exc.for_admins.get("message"):
                         exc.for_admins["message"] = f"{need} {said}"

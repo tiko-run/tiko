@@ -16,7 +16,10 @@ KINDS: tuple[Kind, ...] = ("boards", "bytes")
 # What an admin can do when the extension does not say, or there is none.
 _HINTS: dict[Kind, str] = {
     "boards": "Move one to the trash to make room.",
-    "bytes": "A picture no board shows any more frees its room in a week.",
+    "bytes": (
+        "A picture frees its room a week after it is gone from every board, the trash, saved"
+        " copies and the sticker pack."
+    ),
 }
 _FULL: dict[Kind, type[DomainError]] = {"boards": BoardLimit, "bytes": FileQuota}
 
@@ -115,12 +118,13 @@ class Rooms:
 
 
 def _size(n: int, up: bool = False) -> str:
-    """Rounded against the reader's hopes: what is taken or left down, what is needed up."""
+    """Rounded against the reader's hopes: what is taken or left down, what is needed up. The
+    web app shows sizes by the same rule: frontend/src/lib/sizes.ts."""
     unit, name = (1024**3, "GB") if n >= 1024**3 else (1024**2, "MB")
-    # Whole megabytes past ten; "1 of 2 MB" would hide that it is all but full.
-    parts = 1 if name == "MB" and n >= 10 * unit else 10
+    small = n < 10 * unit
+    parts = (100 if small else 10) if name == "GB" else (10 if small else 1)
     counted = -(-n * parts // unit) if up else n * parts // unit
-    return f"{counted / parts:.1f}".removesuffix(".0") + f" {name}"
+    return f"{counted / parts:g} {name}"
 
 
 def _said(kind: Kind, most: int, taken: int, more: int) -> str:

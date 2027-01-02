@@ -2,10 +2,12 @@
 
 import inspect
 import io
+import json
 import re
 import threading
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -19,6 +21,7 @@ from app.extensions import Extension, Started
 from app.main import create_app
 from tests.conftest import signed_in
 from tests.extensions.rooms import RoomSaid
+from tests.test_api_keys import make_key, with_key
 from tests.test_people import invite, join
 
 MB = 1024 * 1024
@@ -168,6 +171,7 @@ def test_a_first_visit_and_a_new_board_at_once_do_not_lock_each_other(monkeypatc
         thread.start()
     for thread in threads:
         thread.join(20)
+    assert not any(thread.is_alive() for thread in threads)
     assert failed == []
 
 
@@ -317,15 +321,27 @@ def test_room_is_optional_for_an_extension():
     assert Started().room is None and Extension(contract=1, start=lambda _: Started())
 
 
-@pytest.mark.parametrize(
-    ("n", "down", "up"),
-    [
-        (0, "0 MB", "0 MB"),
-        (2 * MB - 1, "1.9 MB", "2 MB"),
-        (999 * MB + 5, "999 MB", "1000 MB"),
-        (1024 * MB, "1 GB", "1 GB"),
-        (1536 * MB, "1.5 GB", "1.5 GB"),
-    ],
-)
-def test_sizes_never_promise_more_than_there_is(n, down, up):
-    assert (_size(n), _size(n, up=True)) == (down, up)
+SIZES = json.loads((Path(__file__).parents[2] / "frontend/src/lib/sizes.fixtures.json").read_text())
+
+
+@pytest.mark.parametrize(("n", "shown"), SIZES)
+def test_sizes_read_as_in_the_web_app(n, shown):
+    assert _size(n) == shown
+
+
+def test_what_is_needed_is_rounded_up():
+    assert [_size(n, up=True) for n in (0, 2 * MB - 1, 10 * MB + 5, 1024 * MB)] == [
+        "0 MB",
+        "2 MB",
+        "11 MB",
+        "1 GB",
+    ]
+
+
+def test_an_admins_api_key_is_told_what_the_admin_is():
+    said = RoomSaid(boards=1)
+    client = signed_in(app_with(said))
+    boards_of(client)
+    key = with_key(client.app, make_key(client, scope="write")["token"])
+    told = key.post("/api/v1/boards", json={"name": "C"}).json()["error"]
+    assert told["code"] == "board_limit" and told["action"]["label"] == "Contact us"

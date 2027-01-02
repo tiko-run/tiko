@@ -152,7 +152,9 @@ def register_error_handlers(app: FastAPI) -> None:
         body["error"].update(exc.details)
         person = getattr(request.state, "person", None)
         # A demo visitor is alone in their workspace: there is no admin to ask.
-        if person is not None and (person.role == "admin" or person.demo_expires_at):
+        # A key works as a member; who its person is in the workspace stands apart.
+        role = getattr(request.state, "workspace_role", None) or getattr(person, "role", None)
+        if person is not None and (role == "admin" or person.demo_expires_at):
             body["error"].update(exc.for_admins)
         return JSONResponse(body, status_code=_status(exc), headers=headers)
 

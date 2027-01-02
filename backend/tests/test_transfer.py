@@ -338,7 +338,7 @@ def test_pictures_past_the_quota_fail_the_whole_import_and_leave_no_board():
     response = import_file(client, data)
     assert response.status_code == 507, response.text
     told = response.json()["error"]["message"]
-    assert re.search(r"about \d+ MB in all\. This picture needs .* of the 1 MB", told)
+    assert re.match(r"About \d+ MB of the board's pictures are left to add\. This picture", told)
     assert client.get("/api/boards").json()["boards"] == []
     assert client.get("/api/trash").json()["boards"] == []
 
