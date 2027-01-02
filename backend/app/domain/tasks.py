@@ -37,6 +37,10 @@ _TODOIST_LINK_RE = re.compile(
     rf"^https?://(?:app\.)?todoist\.com/app/task/(?:[^/?#]*-)?({_TODOIST_ID})(?:[/?#].*)?$"
 )
 
+# tiko's own tasks; the key is an id, as their number means another task on another server.
+OWN = "tiko"
+_OWN_KEY_RE = re.compile(r"[0-9a-f]{32}")
+
 # A Todoist link carries the task's name, percent-encoded.
 MAX_REF = 4000
 
@@ -81,6 +85,8 @@ class Task(BaseModel):
     # The tracker the task comes from, a provider's `source_id`.
     source: str
     key: str
+    # What people call the task when the key is an id of no meaning to them: `TIKO-12`.
+    number: str | None = None
     # not_found also covers a task the person's own token may not see: Jira hides both alike.
     # private: a guest of a public board sees the key only.
     # not_connected: this instance does not read the task's tracker, as on a board from elsewhere.
@@ -121,6 +127,11 @@ class Task(BaseModel):
     @property
     def ref(self) -> str:
         return task_ref(self.source, self.key)
+
+
+def own_key(ref: str) -> str | None:
+    """The ref when it is the id of one of tiko's own tasks."""
+    return ref if _OWN_KEY_RE.fullmatch(ref) else None
 
 
 def valid_uid(uid: str) -> bool:

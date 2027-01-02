@@ -20,6 +20,7 @@ from app.domain.errors import (
 )
 from app.domain.places import places
 from app.domain.ports import BoardRepo, SnapshotRepo, TaskProvider
+from app.domain.sources import is_local
 from app.domain.tasks import Task, now_iso, split_ref, task_ref
 from app.domain.workspaces import current_workspace
 
@@ -354,7 +355,12 @@ _UNREAD = ("no_token", "not_connected")
 
 
 def _kept(tasks: list[Task], snapshots: SnapshotRepo) -> list[Task]:
-    unread = [task.ref for task in tasks if task.state in _UNREAD]
+    unread = [
+        task.ref
+        for task in tasks
+        # A task missing from tiko's own database came with a board from another tiko.
+        if task.state in _UNREAD or (task.state == "not_found" and is_local(task.source))
+    ]
     if not unread:
         return tasks
     cached = snapshots.get_many(unread)

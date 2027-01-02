@@ -15,6 +15,16 @@ An empty field lists the last five inputs that added a card, newest first. Pick 
 - **A range** for every task in between: `DEV-1 - DEV-20` or `DEV-1..20`.
 - **GitHub tasks** work on every tiko, whatever tracker is connected: see [GitHub](#github).
 
+## tiko's own tasks
+
+| What | Example |
+|---|---|
+| A new task, in the card tool's tiko tab | `Call the venue` |
+| A few words of one that is there, in the same tab | `venue` |
+| A number | `TIKO-12` |
+
+More in [tiko's own tasks](../own-tasks/), coming in the next release.
+
 ## Jira Data Center and Jira Cloud
 
 | What | Example |

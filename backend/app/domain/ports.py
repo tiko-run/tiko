@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from app.domain.services import MyIdentity
     from app.domain.sign_in import Flow
     from app.domain.stickers import PackSticker, Sticker
+    from app.domain.task_changes import TaskChange, TaskDetails
     from app.domain.tasks import MyTasks, SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
     from app.domain.voting import Ballot, Participant, Round
@@ -125,6 +126,28 @@ class KnowsPrefixes(Protocol):
     def key_for(self, identifier: str) -> str:
         """The key a bare identifier like `ENG-12` has in this tracker."""
         ...
+
+
+@runtime_checkable
+class WritesTasks(Protocol):
+    """A tracker that takes new tasks and changes; the sheet says which fields."""
+
+    source_id: str
+
+    def details(self, key: str) -> TaskDetails:
+        """The task with what only its editor needs."""
+        ...
+
+    def create(self, change: TaskChange) -> Task: ...
+
+    def change(self, key: str, change: TaskChange, description_version: int | None) -> TaskDetails:
+        """Changes the fields set in `change`. DescriptionChanged when the description is not
+        the one of `description_version` any more."""
+        ...
+
+
+class OwnTaskSource(TaskProvider, WritesTasks, Protocol):
+    """tiko's own tasks as one more tracker."""
 
 
 class NamedField(Protocol):

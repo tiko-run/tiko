@@ -3483,6 +3483,17 @@
             "type": "string",
             "title": "Key"
           },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -5147,7 +5158,8 @@
               "caldav",
               "github",
               "linear",
-              "todoist"
+              "todoist",
+              "tiko"
             ],
             "title": "Source"
           },
@@ -5703,6 +5715,17 @@
       },
       "TaskOut": {
         "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
           "title": {
             "type": "string",
             "title": "Title"

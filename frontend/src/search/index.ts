@@ -10,7 +10,7 @@ import { compileFilters, FIELDS, passes, type Facets, type Filter } from './quer
 
 /** A card's key as search lists it; one that means nothing gives way to the task's list. */
 function cardLabel(source: string | undefined, key: string, task: Task | undefined) {
-  return isOpaqueKey(source) ? shortKey(source, key, task?.type_name) : key
+  return isOpaqueKey(source) ? shortKey(source, key, task) : key
 }
 
 export type EntryKind =

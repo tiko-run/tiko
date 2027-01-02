@@ -269,10 +269,10 @@ def test_the_demo_tasks_count_only_where_they_are_the_tracker():
     assert ann.get("/api/me/tasks/nothing").status_code == 404
 
 
-def test_a_demo_visitor_has_the_demo_tasks_only():
+def test_a_demo_visitor_has_the_demo_tasks_and_their_own():
     app = create_app(Settings(db_path=":memory:", tiko_demo=True))
     guest = visitor(app)
-    assert [s["id"] for s in guest.get("/api/me/tasks").json()["sources"]] == ["demo"]
+    assert [s["id"] for s in guest.get("/api/me/tasks").json()["sources"]] == ["tiko", "demo"]
     assert len(guest.get("/api/me/tasks/demo").json()["tasks"]) == 5
     assert guest.get("/api/me/tasks/github").status_code == 404
 

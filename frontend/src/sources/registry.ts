@@ -1,3 +1,4 @@
+import type { Task } from '@/api/tasks'
 import githubMarkDark from '@/sources/marks/github-dark.svg'
 import githubMark from '@/sources/marks/github.svg'
 import jiraMark from '@/sources/marks/jira.svg'
@@ -32,6 +33,10 @@ type Source = {
   markAlone?: true
   /** The key as a card shows it, when it is not the key itself. */
   shortKey?: (key: string, listName?: string) => string
+  /** Its tasks live in tiko itself: there is no sync to report. */
+  local?: true
+  /** Its tasks can be made and changed from tiko, as its support sheet says. */
+  writes?: true
   /** The key is an id that means nothing to people: it is shown nowhere. */
   opaqueKey?: true
   /** A key only this tracker uses, as a regular expression without anchors; typed or pasted
@@ -137,6 +142,16 @@ const SOURCES: Record<string, Source> = {
     search: { by: 'query', example: '#Work & 7 days', ownLanguage: true },
   },
   demo: { name: 'the demo tracker', search: { by: 'query' } },
+  tiko: {
+    name: 'tiko',
+    local: true,
+    writes: true,
+    opaqueKey: true,
+    // A task nobody can read has no number either.
+    shortKey: () => 'Task',
+    prefixNoun: 'its own tasks',
+    search: { by: 'titles' },
+  },
 }
 
 export function sourceName(id: string) {
@@ -158,10 +173,25 @@ export function sourceMark(id: string) {
   return Object.hasOwn(SOURCES, id) ? SOURCES[id] : undefined
 }
 
-/** The key as a card shows it. */
-export function shortKey(source: string | undefined, key: string, listName?: string) {
+/** The key as a card shows it, or the number people call the task by. */
+export function shortKey(
+  source: string | undefined,
+  key: string,
+  task?: Pick<Task, 'type_name' | 'number'>,
+) {
+  if (task?.number) return task.number
   const found = source && Object.hasOwn(SOURCES, source) ? SOURCES[source] : undefined
-  return found?.shortKey ? found.shortKey(key, listName) : key
+  return found?.shortKey ? found.shortKey(key, task?.type_name) : key
+}
+
+/** Whether the mini-card of its tasks changes them. */
+export function isWritable(source: string) {
+  return Object.hasOwn(SOURCES, source) && SOURCES[source].writes === true
+}
+
+/** Whether its tasks are tiko's own. */
+export function isLocal(source: string) {
+  return Object.hasOwn(SOURCES, source) && SOURCES[source].local === true
 }
 
 /** Whether the key means nothing to people, so no text may show it. */
@@ -215,7 +245,12 @@ export const QUERY_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
   s.token && s.search?.by === 'query' ? [{ id, name: s.name, example: s.search.example }] : [],
 )
 
+/** Where a new task is made: each has a tab in the card tool that also finds the ones there. */
+export const OWN_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
+  s.local ? [{ id, name: s.name }] : [],
+)
+
 /** Trackers that take a bare key like `ENG-12` on any instance, next to the instance's own. */
 export const PREFIX_SOURCES = Object.entries(SOURCES).flatMap(([id, s]) =>
-  s.token && s.prefixNoun ? [id] : [],
+  (s.token || s.local) && s.prefixNoun ? [id] : [],
 )

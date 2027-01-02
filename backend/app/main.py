@@ -43,6 +43,7 @@ from app.adapters.tasks.jira_cloud import JiraCloudProvider
 from app.adapters.tasks.jira_dc import JiraDateFields, JiraDcProvider, JiraPrefixes
 from app.adapters.tasks.jira_kind import check_site, find_kind
 from app.adapters.tasks.linear import LinearReaders
+from app.adapters.tasks.own import OwnTaskProvider
 from app.adapters.tasks.todoist import TodoistReaders
 from app.adapters.updater.http import HttpUpdater, ensure_token
 from app.api import mcp, v1
@@ -63,6 +64,7 @@ from app.domain.invites import Invites
 from app.domain.members import Members
 from app.domain.my_tasks import MyTasksService
 from app.domain.newcomers import Newcomers
+from app.domain.own_tasks import OwnTasks
 from app.domain.ownership import Ownership
 from app.domain.places import THREADS, places
 from app.domain.planning import Planning
@@ -550,7 +552,14 @@ def create_app(
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
 
+    def is_here(user_id: str) -> bool:
+        found = users.get(user_id)
+        return found is not None and not found.disabled
+
     app.state.snapshots = storage.SnapshotRepo(db)
+    own = OwnTasks(storage.OwnTaskRepo(db), is_here)
+    # Built per request, for its person.
+    app.state.own_tasks = partial(OwnTaskProvider, own)
     app.state.prefix_choices = storage.PrefixChoiceRepo(db)
     app.state.day = storage.DayRepo(db)
     box = FernetSecretBox(key) if key else NullSecretBox()

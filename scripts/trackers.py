@@ -20,6 +20,16 @@ LABELS = {
     "links": "Linked tasks",
     "fields": "Its fields as Gantt columns",
     "guests": "Full card on a public link",
+    "write_status": "Make and change tasks in tiko",
+}
+# No tracker takes some of these and not others yet, so the guide says it once, by the status.
+TOGETHER = {
+    "create",
+    "write_text",
+    "write_dates",
+    "write_priority",
+    "write_assignee",
+    "write_parent",
 }
 
 
@@ -33,7 +43,7 @@ def answer(given: object) -> dict:
 
 
 def trackers() -> dict:
-    names = [f.name for f in fields(Support)]
+    names = [f.name for f in fields(Support) if f.name not in TOGETHER]
     return {
         "capabilities": [{"id": name, "label": LABELS[name]} for name in names],
         "trackers": [

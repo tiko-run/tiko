@@ -1511,6 +1511,17 @@
             "title": "Key",
             "type": "string"
           },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -3175,7 +3186,8 @@
               "caldav",
               "github",
               "linear",
-              "todoist"
+              "todoist",
+              "tiko"
             ],
             "title": "Source",
             "type": "string"
@@ -3734,6 +3746,17 @@
           "fetched_at": {
             "title": "Fetched At",
             "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
           },
           "status": {
             "title": "Status",

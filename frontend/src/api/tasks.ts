@@ -5,6 +5,8 @@ export const taskSchema = z.object({
   // The tracker the task comes from; with the key it makes the task's ref.
   source: z.string(),
   key: z.string(),
+  /** What people call the task when its key is an id: "TIKO-12". */
+  number: z.string().nullable().optional(),
   // private: on a public board a task from a tracker shows a guest its key only.
   state: z.enum(['ok', 'not_found', 'no_token', 'private', 'not_connected']),
   summary: z.string(),
@@ -29,6 +31,65 @@ export const taskSchema = z.object({
 })
 
 export type Task = z.infer<typeof taskSchema>
+
+const detailsSchema = z.object({
+  task: taskSchema,
+  description: z.string(),
+  // Sent back with a new description, so nobody writes over words they have not seen.
+  description_version: z.number(),
+  status: z.enum(['todo', 'doing', 'done']),
+  priority: z.enum(['high', 'medium', 'low']).nullable(),
+  assignee_id: z.string().nullable(),
+  /** False once the assignee left the workspace. */
+  assignee_here: z.boolean(),
+  parent: z.object({ key: z.string(), number: z.string(), title: z.string() }).nullable(),
+  author_name: z.string().nullable(),
+  created_at: z.string(),
+  done_at: z.string().nullable(),
+})
+export type TaskDetails = z.infer<typeof detailsSchema>
+
+/** Only the fields sent change; null empties one. */
+export type TaskChange = {
+  title?: string
+  description?: string
+  status?: TaskDetails['status']
+  priority?: TaskDetails['priority']
+  start?: string | null
+  due?: string | null
+  assignee_id?: string | null
+}
+
+type Named = { source: string; key: string }
+
+export function createTask(source: string, title: string) {
+  return fetchJson('/api/tasks/create', z.object({ task: taskSchema }), {
+    method: 'POST',
+    body: JSON.stringify({ source, title }),
+  }).then((body) => body.task)
+}
+
+/** Tasks by words of the title; without words, the ones changed last. */
+export function findTasks(source: string, query: string, done: boolean) {
+  return fetchJson('/api/tasks/find', z.object({ tasks: z.array(taskSchema), total: z.number() }), {
+    method: 'POST',
+    body: JSON.stringify({ source, query, done }),
+  })
+}
+
+export function getTaskDetails({ source, key }: Named) {
+  return fetchJson('/api/tasks/details', detailsSchema, {
+    method: 'POST',
+    body: JSON.stringify({ source, key }),
+  })
+}
+
+export function changeTask({ source, key }: Named, change: TaskChange, version?: number) {
+  return fetchJson('/api/tasks/change', detailsSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ source, key, change, description_version: version }),
+  })
+}
 
 /** `source` names the tracker of a bare key whose prefix two trackers know. */
 export function resolveTask(ref: string, source?: string) {

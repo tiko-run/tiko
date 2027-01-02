@@ -21,6 +21,7 @@ from app.domain.tasks import (
     KEY_RE,
     LINEAR,
     LINEAR_KEY_RE,
+    OWN,
     TODOIST,
     NotConnected,
     Task,
@@ -28,7 +29,9 @@ from app.domain.tasks import (
     github_url,
     linear_key,
     linear_url,
+    own_key,
     parse_ref,
+    split_ref,
     todoist_key,
     todoist_url,
     valid_todoist_id,
@@ -46,6 +49,24 @@ def _no_link(key: str, base_url: str | None) -> str:
 
 def _jira_link(key: str, base_url: str | None) -> str:
     return f"{base_url}/browse/{key}" if base_url else ""
+
+
+def _only_read(reason: str) -> dict[str, No]:
+    return {
+        name: No(reason)
+        for name in (
+            "create",
+            "write_text",
+            "write_status",
+            "write_dates",
+            "write_priority",
+            "write_assignee",
+            "write_parent",
+        )
+    }
+
+
+_READ = _only_read("tiko only reads this tracker.")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -70,6 +91,9 @@ class Source:
     usage: str | None
     # False when the key is an id that means nothing to people, so a preview leaves it out.
     readable_key: bool
+    # Its tasks live in tiko's own database: reading them waits for nobody, takes no credential
+    # and is never answered from a copy.
+    local: bool
     # What tiko does with its tasks.
     support: Support
 
@@ -100,6 +124,7 @@ SOURCES: dict[str, Source] = {
             usage="jira_dc",
             readable_key=True,
             # Data Center and Cloud: every reader knows only the source, and their answers match.
+            local=False,
             support=Support(
                 search=Search(by="query"),
                 prefixes=Works(),
@@ -115,6 +140,7 @@ SOURCES: dict[str, Source] = {
                 links=Works(),
                 fields=Works(),
                 guests=No("Reading Jira takes a personal token, and a guest has none."),
+                **_READ,
             ),
         ),
         Source(
@@ -127,6 +153,7 @@ SOURCES: dict[str, Source] = {
             token_url=None,
             usage="demo",
             readable_key=True,
+            local=False,
             support=Support(
                 search=Search(by="query"),
                 prefixes=Works(),
@@ -140,6 +167,7 @@ SOURCES: dict[str, Source] = {
                 links=Works(),
                 fields=Works(),
                 guests=Works(),
+                **_only_read("The demo tasks are made up and stay as they are."),
             ),
         ),
         Source(
@@ -152,6 +180,7 @@ SOURCES: dict[str, Source] = {
             token_url=None,
             usage=None,
             readable_key=False,
+            local=False,
             support=Support(
                 search=Search(by="titles"),
                 prefixes=No("A task's id is long and means nothing to people."),
@@ -165,6 +194,7 @@ SOURCES: dict[str, Source] = {
                 links=No("Most task apps save only a task's parent."),
                 fields=No("CalDAV has no standard way to define custom fields."),
                 guests=No("Reading CalDAV takes a personal account, and a guest has none."),
+                **_READ,
             ),
         ),
         Source(
@@ -177,6 +207,7 @@ SOURCES: dict[str, Source] = {
             token_url="https://api.github.com",
             usage=GITHUB,
             readable_key=True,
+            local=False,
             support=Support(
                 search=NotYet(487),
                 prefixes=No("A key has no prefix: it names the repository, like owner/repo#12."),
@@ -190,6 +221,7 @@ SOURCES: dict[str, Source] = {
                 links=NotYet(488),
                 fields=NotYet(489),
                 guests=Works("Only for public repositories."),
+                **_READ,
             ),
         ),
         Source(
@@ -202,6 +234,7 @@ SOURCES: dict[str, Source] = {
             token_url="https://api.linear.app",
             usage=LINEAR,
             readable_key=True,
+            local=False,
             support=Support(
                 search=Search(by="query"),
                 prefixes=Works(),
@@ -215,6 +248,7 @@ SOURCES: dict[str, Source] = {
                 links=NotYet(490),
                 fields=NotYet(491),
                 guests=No("Reading Linear takes a personal key, and a guest has none."),
+                **_READ,
             ),
         ),
         Source(
@@ -227,6 +261,7 @@ SOURCES: dict[str, Source] = {
             token_url="https://api.todoist.com",
             usage=None,
             readable_key=False,
+            local=False,
             support=Support(
                 search=Search(by="query"),
                 prefixes=No("A task's id is long and means nothing to people."),
@@ -242,6 +277,40 @@ SOURCES: dict[str, Source] = {
                 links=No("Todoist does not link tasks to each other."),
                 fields=NotYet(500),
                 guests=No("Reading Todoist takes a personal token, and a guest has none."),
+                **_READ,
+            ),
+        ),
+        Source(
+            id=OWN,
+            name="tiko",
+            valid=lambda key: own_key(key) is not None,
+            own_ref=own_key,
+            guest_link=_no_link,
+            credential=None,
+            token_url=None,
+            usage=None,
+            readable_key=False,
+            local=True,
+            support=Support(
+                search=Search(by="titles"),
+                prefixes=Works("By its number, like TIKO-12."),
+                assignee=Works(),
+                mine=Works(),
+                priority=Works(),
+                labels=No("A task in tiko has no labels."),
+                start=Works(),
+                due=Works(),
+                children=Works(),
+                links=No("A task in tiko has a parent and no other links."),
+                fields=No("A task in tiko has no fields of your own."),
+                guests=Works("Without the description."),
+                create=Works(),
+                write_text=Works(),
+                write_status=Works(),
+                write_dates=Works(),
+                write_priority=Works(),
+                write_assignee=Works(),
+                write_parent=Works(),
             ),
         ),
     )
@@ -252,6 +321,11 @@ def valid_key(source: str | None, key: str) -> bool:
     """Whether the key has the shape its tracker uses; a missing source is the instance's."""
     found = SOURCES.get(source or "")
     return found.valid(key) if found else bool(KEY_RE.match(key))
+
+
+def is_local(source: str) -> bool:
+    """Whether its tasks live in tiko's own database."""
+    return source in SOURCES and SOURCES[source].local
 
 
 def readable_key(source: str | None) -> bool:
@@ -301,6 +375,9 @@ def jira_not_connected(base_url: str | None, reason: DomainError) -> NotConnecte
     )
 
 
+_EXPLICIT = re.compile(r"([a-z][a-z0-9_]{0,39}):(?!//)(.+)")
+
+
 def route_ref(
     ref: str,
     providers: dict[str, TaskProvider],
@@ -311,6 +388,13 @@ def route_ref(
     """The tracker and the key a typed ref or a link names: a link or key only one tracker
     uses goes to it on any instance; a bare key to the tracker that knows its prefix, or the
     one the person chose; everything else to the instance's tracker."""
+    if source is None and (explicit := _EXPLICIT.fullmatch(ref.strip())):
+        # `tiko:TIKO-1`, as the question about a bare key words it.
+        named, key = explicit.groups()
+        if named in providers and named in SOURCES:
+            if SOURCES[named].valid(key):
+                return named, key
+            ref, source = key, named
     if source is not None:
         return _named(ref, source, providers, default_source)
     for found in SOURCES.values():
@@ -353,16 +437,16 @@ def _by_prefix(
     if not KEY_RE.match(identifier):
         return None
     prefix = identifier.rpartition("-")[0]
-    # Only trackers a person connects with a credential of their own claim a bare key from the
-    # instance's tracker; the demo tasks every request can read never do. Such a tracker that
-    # cannot be asked claims nothing: while Linear is down a question on every Jira key would
-    # stop everyone, and `linear:ENG-12` still reaches it.
+    # Only trackers a person connects with a credential of their own, and tiko's own tasks, claim
+    # a bare key from the instance's tracker; the demo tasks every request can read never do. Such
+    # a tracker that cannot be asked claims nothing: while Linear is down a question on every Jira
+    # key would stop everyone, and `linear:ENG-12` still reaches it.
     known = [
         p
         for sid, p in providers.items()
         if sid != default_source
         and sid in SOURCES
-        and SOURCES[sid].credential
+        and (SOURCES[sid].credential or SOURCES[sid].local)
         and isinstance(p, KnowsPrefixes)
         and p.has_prefix(prefix)
     ]
@@ -381,6 +465,52 @@ def _by_prefix(
     # The short form: `linear:ENG-12` takes the person's own workspace, with no request here.
     refs = " or ".join(f"{s}:{identifier}" for s in claims)
     raise AmbiguousKey(f"{prefix} is known to {names}: write {refs}.", prefix, list(claims))
+
+
+class CurrentSnapshots:
+    """A person's snapshots, where a task of tiko's own database is read from it: a copy would
+    show others what it was. A copy is kept only of a task this workspace does not have, as on a
+    board from another tiko: what the file said of it is all there is."""
+
+    def __init__(self, kept: SnapshotRepo, local: dict[str, TaskProvider]) -> None:
+        self._kept = kept
+        self._local = local
+        # Asked for and not in the database; only these may have a copy.
+        self._missing: set[str] = set()
+
+    def scoped(self, owner: str) -> "CurrentSnapshots":
+        return CurrentSnapshots(self._kept.scoped(owner), self._local)
+
+    def get_many(self, refs: list[str]) -> dict[str, Task]:
+        keys: dict[str, list[str]] = {}
+        others = []
+        for ref in refs:
+            source, key = split_ref(ref)
+            if source in self._local:
+                keys.setdefault(source, []).append(key)
+            else:
+                others.append(ref)
+        found = self._kept.get_many(others)
+        for source, asked in keys.items():
+            read = self._local[source].poll(asked)
+            found |= {task.ref: task for task in read}
+            self._missing |= {task.ref for task in read if task.state == "not_found"}
+        copies = self._kept.get_many([ref for ref in found if ref in self._missing])
+        return found | {
+            ref: copy.model_copy(update={"state": "not_found"}) for ref, copy in copies.items()
+        }
+
+    def put_many(self, tasks: list[Task]) -> None:
+        self._kept.put_many(
+            [
+                task
+                for task in tasks
+                if task.source not in self._local or (task.ref in self._missing and task.summary)
+            ]
+        )
+
+    def forget(self, source: str) -> None:
+        self._kept.forget(source)
 
 
 def resolve_task(

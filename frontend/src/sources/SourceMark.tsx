@@ -3,7 +3,7 @@ import { useContext } from 'react'
 import { Emblem } from '@/components/Emblem'
 import { cn } from '@/lib/utils'
 import { BoardSourcesContext } from '@/sources/board-sources'
-import { isKnownSource, sourceMark, sourceName } from '@/sources/registry'
+import { isKnownSource, isLocal, sourceMark, sourceName } from '@/sources/registry'
 
 /** The small logo of the tracker a task comes from. */
 export function SourceMark({ source, className }: { source: string; className?: string }) {
@@ -27,8 +27,9 @@ export function SourceMark({ source, className }: { source: string; className?: 
     )
   }
   if (isKnownSource(source)) {
+    const label = isLocal(source) ? 'tiko' : 'Demo task'
     return (
-      <span role="img" aria-label="Demo task" title="Demo task" className={size}>
+      <span role="img" aria-label={label} title={label} className={size}>
         <Emblem className="size-full" />
       </span>
     )

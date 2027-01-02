@@ -273,7 +273,7 @@ function CardWords({
       <span
         className={cn('text-primary mr-1.5 font-mono text-xs tabular-nums', done && 'line-through')}
       >
-        {shortKey(task.source ?? data.source, data.key, task.type_name)}
+        {shortKey(task.source ?? data.source, data.key, task)}
       </span>
       <wbr />
       {!data.collapsed && (

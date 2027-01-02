@@ -43,7 +43,7 @@ export function AddTask({ adding: { day, at }, edit, undated, onClose }: Props) 
                     variant="row"
                     size="row"
                     type="button"
-                    aria-label={`${shortKey(task.source, task.key, task.type_name)} ${task.summary}`}
+                    aria-label={`${shortKey(task.source, task.key, task)} ${task.summary}`}
                     className="px-1"
                     onClick={() => {
                       edit.onPlan(task, { start: day, end: day })
@@ -52,7 +52,7 @@ export function AddTask({ adding: { day, at }, edit, undated, onClose }: Props) 
                   >
                     <BoardSourceMark source={task.source} />
                     <span className="text-primary font-mono text-xs">
-                      {shortKey(task.source, task.key, task.type_name)}
+                      {shortKey(task.source, task.key, task)}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{task.summary}</span>
                   </Button>

@@ -70,6 +70,14 @@ class Support:
     fields: Answer
     # A guest of a public link sees the task in full, not only its key.
     guests: Answer
+    # A new task from tiko, and changes of one, each written back at once.
+    create: Answer
+    write_text: Answer
+    write_status: Answer
+    write_dates: Answer
+    write_priority: Answer
+    write_assignee: Answer
+    write_parent: Answer
 
     def __post_init__(self) -> None:
         for field in fields(self):
