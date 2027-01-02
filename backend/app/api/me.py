@@ -421,11 +421,11 @@ def list_api_keys(person: CurrentPerson, keys: ApiKeysDep) -> ApiKeyList:
 
 @router.post("/api-keys", status_code=201, dependencies=[NotDemoVisitor])
 def create_api_key(
-    body: KeyIn, person: CurrentPerson, keys: ApiKeysDep, accounts: AccountsDep, request: Request
+    body: KeyIn, person: CurrentPerson, keys: ApiKeysDep, request: Request
 ) -> ApiKeyMade:
     # A key outlives the session, so it takes more than one: the password, or a recent sign-in of
     # someone who has none.
-    trusted = not accounts.has_password(person)
+    trusted = not deps.has_password(request, person)
     if trusted:
         request.app.state.sign_in.need_fresh(request.state.session, time.time())
     key, token = keys.create(person, _workspace(), body, trusted)

@@ -277,6 +277,9 @@ class Settings(BaseSettings):
         real_mail = isinstance(self.smtp, SmtpServer)
         if self.tiko_passwords == "off" and not real_mail:
             raise ValueError("TIKO_PASSWORDS=off needs a mail server in TIKO_SMTP_URL")
+        if self.tiko_passwords == "off" and self.tiko_demo:
+            # Whoever signs up there keeps a username and a password, and nothing else.
+            raise ValueError("TIKO_PASSWORDS=off does not go with TIKO_DEMO yet")
         if self.tiko_admin_email and "@" not in self.tiko_admin_email.strip("@"):
             raise ValueError("TIKO_ADMIN_EMAIL is an e-mail address")
         if self.tiko_sign_up != "open":

@@ -231,6 +231,11 @@ def by_password(request: Request) -> None:
         raise NotFound("not found")
 
 
+def has_password(request: Request, person: Person) -> bool:
+    """One they can use: a server without passwords still keeps those of before."""
+    return request.app.state.passwords and accounts(request).has_password(person)
+
+
 def not_on_demo(request: Request) -> None:
     if is_demo(request):
         raise Forbidden("This is switched off where anyone can sign up.")

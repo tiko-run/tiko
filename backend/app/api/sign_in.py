@@ -340,7 +340,7 @@ def my_sign_in(person: CurrentPerson, accounts: AccountsDep, request: Request) -
     sign_in: SignIn = request.app.state.sign_in
     return MySignIn(
         email=accounts.email(person.id),
-        has_password=accounts.has_password(person),
+        has_password=deps.has_password(request, person),
         services=[ServiceView(**one._asdict()) for one in sign_in.services_of(person)],
     )
 

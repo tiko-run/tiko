@@ -162,7 +162,8 @@ class SignIn:
         self._sent = sent("mail-server", mail_limit, DAY)
         # The last fifth of a day's letters is for people who have an account: a flood of sign-ups
         # must not close the door to them.
-        self._sent_to_new = sent("mail-server", max(1, mail_limit * 4 // 5), DAY)
+        self._for_new = mail_limit * 4 // 5
+        self._sent_to_new = sent("mail-server", self._for_new, DAY)
         # Counted the same way as the letters, so an address without an account takes as long.
         self._not_sent = sent("mail-none", mail_limit, DAY)
         self._wrong_for = wrong("code", 20, DAY)
@@ -575,6 +576,8 @@ class SignIn:
                 self._not_sent.fail("", now)
                 return
         try:
+            if new and not self._for_new:
+                raise TooManyAttempts(SENT_TOO_MANY, int(DAY))
             (self._sent_to_new if new else self._sent).spend("", now)
         except TooManyAttempts:
             # Others took the last letters since the check. Refused here, the answer would tell

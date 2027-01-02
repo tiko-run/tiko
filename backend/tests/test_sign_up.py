@@ -246,6 +246,13 @@ def test_sign_ups_cannot_use_up_the_letters_of_people_who_are_here(box, fake, li
     assert box.letters[-1][0] == ADA
 
 
+def test_one_letter_a_day_is_kept_for_someone_who_is_here(box, fake, limits):
+    app = make(box, fake, [limits.found()], **OPEN, tiko_mail_limit=1)
+    for email in (NEW, ADA):
+        assert browser(app).post("/api/auth/mail", json={"email": email}).status_code == 200
+    assert [to for to, *_ in box.letters] == [ADA]
+
+
 def test_a_long_name_still_makes_a_workspace_name():
     assert own_workspace("x" * 64) == "x" * 52 + "'s workspace"
 
@@ -362,6 +369,17 @@ def test_someone_without_a_password_makes_an_api_key_after_a_recent_sign_in(open
     assert error(refused) == "invalid_credentials"
 
 
+def test_a_password_of_before_is_not_asked_for_once_they_are_off(box, fake):
+    make(box, fake)
+    app = no_passwords(box, fake)
+    client = browser(app)
+    assert by_mail(client, box, ADA) == {}
+    assert client.get("/api/me/sign-in").json()["has_password"] is False
+    client.put(f"/api/w/{default(app)}/settings", json={"api_keys": True})
+    made = client.post(f"/api/w/{default(app)}/me/api-keys", json={"name": "agent"})
+    assert made.status_code == 201, made.text
+
+
 def test_people_shows_addresses_to_admins(closed, box):
     boss = admin_of(closed)
     [person] = boss.get(f"/api/w/{default(closed)}/people").json()["people"]
@@ -420,3 +438,6 @@ def test_a_server_nobody_could_sign_in_to_does_not_start(box, fake, capsys):
     assert "no server admin has an e-mail address" in capsys.readouterr().err
     with pytest.raises(ValidationError, match="TIKO_SMTP_URL"):
         mail_settings(tiko_passwords="off")
+    smtp = "smtps://mail.example.com"
+    with pytest.raises(ValidationError, match="TIKO_DEMO"):
+        mail_settings(tiko_passwords="off", tiko_smtp_url=smtp, tiko_demo=True)
