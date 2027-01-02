@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app.domain.errors import DomainError, NotFound, TrackerBusy
 from app.domain.places import places
 from app.domain.ports import KnowsMine, TaskProvider
-from app.domain.refresh import PATIENCE_S, SourceError, SourceStatus, pause_after
+from app.domain.refresh import PATIENCE_S, SourceError, SourceStatus, busy_error, pause_after
 from app.domain.sources import SOURCES
 from app.domain.support import Works
 from app.domain.tasks import MyTasks, Task, now_iso
@@ -66,8 +66,8 @@ class _Kept:
     used: float
     # Two requests for the same tasks: the second waits a little for the answer of the first.
     lock: threading.Lock = field(default_factory=threading.Lock)
-    # The second is there; a third takes the last answer at once.
-    waiting: bool = False
+    # Held by the second while it waits; a third takes the last answer at once.
+    next: threading.Lock = field(default_factory=threading.Lock)
     asked_at: float | None = None
     found: MyTasks = MyTasks([], False, False)
     synced_at: str | None = None
@@ -114,28 +114,25 @@ class MyTasksService:
             raise NotFound("This tracker is not connected.")
         kept = self._of((current_workspace.get(), person_id, source_id, stamp))
         try:
-            if kept.waiting:
-                raise TrackerBusy
             # The place comes first, so the one who waits for the first answer is counted too.
             with places.take("ask"):
                 if not kept.lock.acquire(blocking=False):
-                    kept.waiting = True
+                    if not kept.next.acquire(blocking=False):
+                        raise TrackerBusy
                     try:
                         if not kept.lock.acquire(timeout=PATIENCE_S):
                             raise TrackerBusy
                     finally:
-                        kept.waiting = False
+                        kept.next.release()
                 try:
                     return self._read(kept, source_id, person_id, provider, interval_s)
                 finally:
                     kept.lock.release()
-        except TrackerBusy as busy:
+        except TrackerBusy:
             error = kept.error
             if error is None and kept.synced_at is None:
                 # Nothing was read yet, and an empty list would say there is nothing to do.
-                error = SourceError(
-                    code=busy.code, message=busy.message, retry_after=busy.retry_after
-                )
+                error = busy_error()
             return _answer(kept, provider, error)
 
     def _read(
@@ -174,6 +171,8 @@ class MyTasksService:
 
 
 def _answer(kept: _Kept, provider: KnowsMine, error: SourceError | None) -> MyTasksAnswer:
+    # Read once: another thread may be putting a new answer here.
+    found = kept.found
     return MyTasksAnswer(
         status=SourceStatus(
             id=provider.source_id,
@@ -182,7 +181,7 @@ def _answer(kept: _Kept, provider: KnowsMine, error: SourceError | None) -> MyTa
             synced_at=kept.synced_at,
             error=error,
         ),
-        tasks=kept.found.tasks,
-        more=kept.found.more,
-        more_dated=kept.found.more_dated,
+        tasks=found.tasks,
+        more=found.more,
+        more_dated=found.more_dated,
     )

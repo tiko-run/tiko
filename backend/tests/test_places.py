@@ -4,6 +4,7 @@ import contextvars
 import threading
 import time
 from contextlib import contextmanager
+from types import SimpleNamespace
 
 import anyio.to_thread
 import httpx
@@ -13,7 +14,10 @@ from pydantic import SecretStr
 
 from app.adapters.network import read_whole
 from app.adapters.tasks.caldav import CalDavReaders
+from app.adapters.tasks.github import GitHubApi
 from app.adapters.tasks.jira_dc import JiraPrefixes
+from app.adapters.tasks.linear import LinearApi
+from app.adapters.tasks.todoist import TodoistApi
 from app.api import transfer
 from app.config import Settings
 from app.domain import my_tasks as my_tasks_module
@@ -468,3 +472,64 @@ def test_everything_one_question_asks_shares_one_deadline(monkeypatch):
         now[0] = MAX_ASKING_S + 1
         with pytest.raises(httpx.ReadTimeout):
             read_whole(client.get("https://jira.example.com"))
+
+
+def test_a_first_refresh_without_a_place_is_asked_again_soon(monkeypatch):
+    bench = JiraDcBench()
+    board = bench.board(bench.task)
+    with no_place(monkeypatch):
+        _, status = bench.refresh(bench.ann, board)
+    assert (status["error"]["code"], status["error"]["retry_after"]) == ("tracker_busy", 2)
+
+
+def test_a_token_is_not_saved_by_a_guess_of_the_kind(monkeypatch):
+    """Cloud needs the e-mail too, and a guess by the name of the site would drop it."""
+    bench = JiraDcBench()
+    settings = bench.app.state.settings
+    with in_workspace(bench.app.state.boards._db.default_workspace):
+        settings._repo.set_many({"jira_kind_url": ""})
+    body = {"token": "new", "source": "jira", "email": "ann@example.com"}
+    with no_place(monkeypatch):
+        refused = bench.ann.put("/api/me/tracker", json=body)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "tracker_busy")
+    settings._find_kind = lambda _url: ("cloud", True)
+    assert bench.ann.put("/api/me/tracker", json=body).status_code == 200
+    assert bench.ann.get("/api/me/tracker").json()["email"] == "ann@example.com"
+
+
+@pytest.mark.parametrize("source", ["github", "linear", "todoist"])
+def test_no_next_request_once_the_time_is_spent(monkeypatch, source):
+    asked = []
+
+    def server(request):
+        asked.append(request)
+        return httpx.Response(200, json={"data": {}})
+
+    now = [0.0]
+    monkeypatch.setattr(places, "_clock", lambda: now[0])
+    client = httpx.Client(transport=httpx.MockTransport(server))
+    ask = {
+        "github": lambda: GitHubApi(client, "t").get("/user"),
+        "linear": lambda: LinearApi(client, "t").query("{viewer{id}}"),
+        "todoist": lambda: TodoistApi(client, "t").get("/user"),
+    }[source]
+    with places.take("ask"):
+        ask()
+        now[0] = MAX_ASKING_S + 1
+        with pytest.raises(TrackerUnreachable) as gone:
+            ask()
+    assert len(asked) == 1 and gone.value.hung
+
+
+def test_imports_that_built_their_trackers_together_are_still_counted(monkeypatch):
+    bench = JiraDcBench()
+    bundle = bench.ann.get(f"/api/boards/{bench.board(bench.task)}/export").content
+    crowd = [0, transfer.MAX_WAITING]
+
+    class Limiter:
+        def statistics(self):
+            return SimpleNamespace(tasks_waiting=crowd.pop(0))
+
+    monkeypatch.setattr(transfer, "_IMPORTING", Limiter())
+    refused = bench.ann.post("/api/boards/import", content=bundle)
+    assert (refused.status_code, crowd) == (429, [])

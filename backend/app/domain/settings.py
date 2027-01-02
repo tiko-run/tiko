@@ -214,8 +214,10 @@ class SettingsService:
         state, token, _ = self._secret(user_id, base_url, kind)
         return state, token
 
-    def jira_kind(self, base_url: str | None = None) -> JiraKind | None:
-        """The kind of the instance's Jira, or of another URL an admin is testing."""
+    def jira_kind(self, base_url: str | None = None, to_save: bool = False) -> JiraKind | None:
+        """The kind of the instance's Jira, or of another URL an admin is testing. While the
+        site is being asked it is guessed by its name; `to_save` raises TrackerBusy instead, as
+        what is stored by a wrong guess stays wrong."""
         stored_url = self.base_url()
         url = base_url or stored_url
         if url is None:
@@ -230,12 +232,16 @@ class SettingsService:
             return guessed[0]
         with self._asking:
             if url in self._asked:
+                if to_save:
+                    raise TrackerBusy
                 return kind_by_host(url)
             self._asked.add(url)
         try:
             with places.take("setup"):
                 kind, sure = self._find_kind(url)
         except TrackerBusy:
+            if to_save:
+                raise
             return kind_by_host(url)
         finally:
             with self._asking:
@@ -458,7 +464,7 @@ class SettingsService:
 
     def _cloud_email(self, user_id: str, url: str, email: str | None) -> str | None:
         """The e-mail to sign in to Jira Cloud with: the one given, else the stored one."""
-        if self.jira_kind(url) != "cloud":
+        if self.jira_kind(url, to_save=True) != "cloud":
             return None
         given = (email or "").strip()
         found = given or self._secret(user_id, url)[2]

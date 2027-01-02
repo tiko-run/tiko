@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app.adapters.network import took_it
+from app.adapters.network import still_time, took_it
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.errors import (
     TaskNotFound,
@@ -186,6 +186,7 @@ class GitHubApi:
         if etag:
             headers["If-None-Match"] = etag
         try:
+            still_time()
             response = self._client.get(f"{API_URL}{path}", params=params, headers=headers)
         except httpx.TimeoutException as exc:
             raise TrackerUnreachable("GitHub did not answer in time.", took_it(exc)) from exc

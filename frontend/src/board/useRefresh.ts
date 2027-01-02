@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshBoard } from '@/api/boards'
 import type { BoardPlanning } from '@/api/planning'
 import { refreshPublicBoard } from '@/api/public'
 import { getSettings } from '@/api/settings'
-import { nextDelayS } from '@/board/refresh-timing'
+import { keepUnasked, nextDelayS } from '@/board/refresh-timing'
 
 const DEFAULT_INTERVAL_S = 30
 
@@ -32,9 +32,15 @@ export function useRefresh(
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings, enabled: !guest })
   const intervalS = guest?.intervalS ?? settings.data?.refresh_interval_s ?? DEFAULT_INTERVAL_S
 
+  const client = useQueryClient()
+  const queryKey = ['refresh', boardId]
+
   return useQuery({
-    queryKey: ['refresh', boardId],
-    queryFn: () => (guest ? refreshPublicBoard(guest.token) : refreshBoard(boardId)),
+    queryKey,
+    queryFn: async () => {
+      const next = await (guest ? refreshPublicBoard(guest.token) : refreshBoard(boardId))
+      return keepUnasked(next, client.getQueryData<typeof next>(queryKey))
+    },
     refetchInterval: (query) => nextDelayS(intervalS, query.state.data?.sources ?? []) * 1000,
     // A timer waiting for a status must see the change while the user is in the tracker's tab.
     refetchIntervalInBackground: background,

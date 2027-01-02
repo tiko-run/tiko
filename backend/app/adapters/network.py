@@ -182,6 +182,12 @@ def _time_left() -> float:
     return MAX_ANSWER_S if left is None else min(MAX_ANSWER_S, left)
 
 
+def still_time() -> None:
+    """For a client without `read_whole`: no next request once the time for all is spent."""
+    if _time_left() <= 0:
+        raise httpx.ReadTimeout("the answers took too long")
+
+
 class _Timed(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, clock: Callable[[], float]) -> None:
         self._stream = stream
@@ -204,8 +210,7 @@ def read_whole(
 ) -> httpx.Response:
     """A streamed answer with its body read, within `MAX_BODY` unpacked bytes and `MAX_ANSWER_S`."""
     try:
-        if _time_left() <= 0:
-            raise httpx.ReadTimeout("the answers took too long")
+        still_time()
         if len(response.headers.get_list("content-encoding", split_commas=True)) > 1:
             # Each layer multiplies what one chunk unpacks to, before its size is known.
             raise httpx.DecodingError("packed more than once")

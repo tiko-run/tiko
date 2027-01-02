@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from app.adapters.network import took_it
+from app.adapters.network import still_time, took_it
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.errors import (
     DomainError,
@@ -166,6 +166,7 @@ class TodoistApi:
         if now < self._blocked_until:
             self._limited(self._blocked_until - now)
         try:
+            still_time()
             response = self._client.get(
                 f"{API_URL}{path}",
                 params=params,

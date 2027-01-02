@@ -8,10 +8,10 @@ from app.api import deps
 from app.api.boards import RefreshOut
 from app.api.live import close, old_shape, serve
 from app.domain.boards import task_refs
-from app.domain.errors import DomainError, NotFound, TooManyAttempts, TrackerBusy
+from app.domain.errors import DomainError, NotFound, TooManyAttempts
 from app.domain.live import ACCESS_CHANGED, ROOM_FULL, room_key
 from app.domain.ports import BoardRepo, TaskProvider
-from app.domain.public import PublicBoard, PublicLinks, guest_tasks, public_board
+from app.domain.public import PublicBoard, PublicLinks, guest_tasks, public_board, without_unasked
 from app.domain.refresh import SourceError, SourceStatus
 from app.domain.settings import SettingsService
 from app.domain.tasks import now_iso
@@ -82,12 +82,7 @@ def refresh_public_board(
     tasks, failed = guest_tasks(
         task_refs(record.doc, settings.provider()), open_sources, settings.base_url()
     )
-    # Nobody was asked about these: the page keeps the cards it has.
-    tasks = {
-        ref: task
-        for ref, task in tasks.items()
-        if not isinstance(failed.get(task.source), TrackerBusy)
-    }
+    tasks = without_unasked(tasks, failed)
     # Nothing is polled with anyone's token, so only the open sources have a sync to report.
     read = {task.source for task in tasks.values() if task.state == "ok"}
     sources = [

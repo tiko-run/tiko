@@ -72,6 +72,11 @@ def pause_after(exc: DomainError, fails: int, interval_s: int) -> int | None:
     return min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**fails))
 
 
+def busy_error() -> SourceError:
+    busy = TrackerBusy()
+    return SourceError(code=busy.code, message=busy.message, retry_after=busy.retry_after)
+
+
 def _key(source_id: str, owner: str) -> tuple[str | None, str, str]:
     # The same person has another token in each workspace.
     return current_workspace.get(), source_id, owner
@@ -255,20 +260,23 @@ class RefreshService:
                     with self._turn(key, patience_s) as source:
                         # After the turn: a change from now on replaces the entry, one before
                         # it shows here. Either way an old address pauses nobody.
-                        if source_id in changed():
-                            raise TrackerBusy
-                        tasks += self._poll(source, source_keys, interval_s, provider)
+                        if source_id not in changed():
+                            tasks += self._poll(source, source_keys, interval_s, provider)
                 except TrackerBusy:
                     skipped.add(source_id)
             with self._lock:
                 source = self._entry(key)
+                error = source.error
+                if source_id in skipped and error is None and source.synced_at is None:
+                    # Nothing came from it yet: the page asks again soon.
+                    error = busy_error()
                 statuses.append(
                     SourceStatus(
                         id=source_id,
                         name=provider.source_name,
-                        state="error" if source.error else "ok",
+                        state="error" if error else "ok",
                         synced_at=source.synced_at,
-                        error=source.error,
+                        error=error,
                         note=provider.source_note,
                     )
                 )

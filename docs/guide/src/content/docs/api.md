@@ -204,7 +204,7 @@ Every error has the same body:
 
 - A board the key does not reach answers `404`, the same as a missing one.
 - When your tracker refuses your credentials, the answer is `403 tracker_unauthorized`: reconnect it in **Settings → Connections**.
-- When trackers answer too slowly to take one more question, the answer is `429 tracker_busy`. Your tracker was not asked, so the call is safe to repeat after `Retry-After` seconds.
+- When trackers answer too slowly to take one more question, the answer is `429 tracker_busy`. Your tracker was not asked, so the call is safe to repeat after `Retry-After` seconds. Reading a board never fails this way: its cards come as tiko last saw them, and `fetched_at` of each tells when that was.
 
 The full list of codes per call is in the [API reference](../reference/).
 
