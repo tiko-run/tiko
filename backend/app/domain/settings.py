@@ -377,7 +377,7 @@ class SettingsService:
             raise ValidationFailed("token: enter your personal access token")
         if url is None:
             raise JiraNotConfigured("An admin sets the Jira URL in Settings first.")
-        email = self._cloud_email(user_id, url, email)
+        email = self._email_to_save(user_id, url, email)
         self._credentials.set(user_id, "jira", self._box.encrypt(_pack(plain, email)), url)
         self._on_token_change(user_id, "jira")
         self._on_token(plain)
@@ -462,13 +462,11 @@ class SettingsService:
         if urlparse(url).scheme != "https" and self.jira_kind(url) == "cloud":
             raise ValidationFailed("base_url: Jira Cloud needs an https:// address")
 
-    def _cloud_email(self, user_id: str, url: str, email: str | None) -> str | None:
-        """The e-mail to sign in to Jira Cloud with: the one given, else the stored one."""
-        if self.jira_kind(url, to_save=True) != "cloud":
-            return None
-        given = (email or "").strip()
-        found = given or self._secret(user_id, url)[2]
-        if not found:
+    def _email_to_save(self, user_id: str, url: str, email: str | None) -> str | None:
+        """The e-mail given, else the stored one. Only Jira Cloud needs it, but a Cloud site
+        that does not answer may pass for Data Center, so it is kept for either."""
+        found = (email or "").strip() or self._secret(user_id, url)[2]
+        if not found and self.jira_kind(url, to_save=True) == "cloud":
             raise ValidationFailed("email: enter the e-mail of your Atlassian account")
         return found
 
@@ -521,7 +519,10 @@ class SettingsService:
         if not cloud_email and plain is not None:
             raise ValidationFailed("email: enter the e-mail of your Atlassian account")
         if not cloud_email:
-            raise JiraNotConfigured("Connect your Jira token in Settings → Connections.")
+            raise JiraNotConfigured(
+                "Jira Cloud needs your Atlassian e-mail too. Enter it with your token in"
+                " Settings → Connections."
+            )
         return JiraCredentials(
             base_url=url,
             token=secret,

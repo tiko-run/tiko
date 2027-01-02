@@ -8,8 +8,10 @@ from app.adapters.tasks.jira_cloud import JiraCloudProvider
 from app.adapters.tasks.jira_kind import find_kind
 from app.domain.errors import InvalidJql, JiraRateLimited, JiraUnauthorized, TaskNotFound
 from app.domain.settings import JiraCredentials
+from app.domain.workspaces import in_workspace
 from tests.jira_cloud_fake import EMAIL, FakeJiraCloud, basic
 from tests.jira_fake import TOKEN, FakeJira, issue
+from tests.trackers.jira import JiraCloudBench
 
 BASE = "https://example.atlassian.net"
 
@@ -144,3 +146,33 @@ def test_kind_of_an_unreachable_site_is_a_guess():
 
     assert find_kind(client(down), BASE) == ("cloud", False)
     assert find_kind(client(down), "https://jira.example.com") == ("dc", False)
+
+
+def test_the_email_outlives_a_site_that_was_down_when_the_token_was_saved():
+    bench = JiraCloudBench()
+    url = "https://tasks.example.com"
+    bench.offline = True
+    saved = bench.ann.put("/api/settings", json={"provider": "jira", "jira": {"base_url": url}})
+    assert saved.json()["jira"]["kind"] == "dc"
+    bench.connect(bench.ann, bench.ann_login)
+    bench.offline = False
+    # The guess is forgotten after a minute.
+    bench.app.state.settings._guessed.clear()
+    connected = bench.ann.get("/api/me/tracker").json()
+    assert (connected["kind"], connected["email"]) == ("cloud", bench.ann_login.body["email"])
+    assert bench.resolve(bench.ann, bench.task).status_code == 200
+
+
+def test_a_token_saved_without_the_email_says_what_is_missing():
+    bench = JiraCloudBench()
+    bench.disconnect(bench.ann)
+    settings = bench.app.state.settings
+    with in_workspace(bench.app.state.boards._db.default_workspace):
+        settings._repo.set_many({"jira_base_url": "https://tasks.example.com"})
+    bench.offline = True
+    saved = bench.ann.put("/api/me/tracker", json={"token": "t", "source": "jira"})
+    assert saved.status_code == 200
+    bench.offline = False
+    settings._guessed.clear()
+    refused = bench.resolve(bench.ann, bench.task).json()["error"]
+    assert refused["code"] == "jira_not_configured" and "e-mail" in refused["message"]
