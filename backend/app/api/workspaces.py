@@ -7,6 +7,7 @@ from app.api.deps import CurrentPerson, MembershipsDep, WorkspaceAdmin
 from app.domain import workspaces as service
 from app.domain.errors import NotFound
 from app.domain.ownership import Ownership
+from app.domain.room import Usage
 from app.domain.workspaces import Closing, Leaving, Place, WorkspaceLookup, workspace_here
 
 router = APIRouter(tags=["workspaces"])
@@ -65,6 +66,13 @@ def reopen_workspace(workspace_id: str, person: CurrentPerson, ownership: Owners
 def closing(person: CurrentPerson, ownership: OwnershipDep) -> Closing:
     """What closing would take away: how many boards, and from how many people."""
     return ownership.closing(person)
+
+
+@router.get("/workspace/usage")
+def usage(person: CurrentPerson, request: Request) -> Usage:
+    """How full the workspace is, by what it has a limit for."""
+    state = request.app.state
+    return state.rooms.usage(workspace_here(), person, state.room_use)
 
 
 @router.post("/workspace/close", status_code=204)

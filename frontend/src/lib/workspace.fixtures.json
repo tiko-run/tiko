@@ -152,6 +152,7 @@
   "PUT /api/workspace/owner": "workspace",
   "POST /api/workspace/close": "workspace",
   "GET /api/workspace/closing": "workspace",
+  "GET /api/workspace/usage": "workspace",
   "GET /api/me/workspace": "workspace",
   "DELETE /api/me/workspace": "workspace",
   "POST /api/auth/mail": "server",

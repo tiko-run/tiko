@@ -1,5 +1,6 @@
 """All an extension may import from tiko. Routes, tables and jobs:
-specs/077-extension-point/contracts/extension.md; rules for workspaces: app/domain/ownership.py."""
+specs/077-extension-point/contracts/extension.md; rules for workspaces: app/domain/ownership.py;
+how much fits in one: app/domain/room.py."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from app.domain.errors import DomainError
 from app.domain.ownership import Action, Quota, WorkspaceEvent, WorkspaceRules
+from app.domain.room import Room
 from app.domain.workspaces import Place
 
 if TYPE_CHECKING:
@@ -26,6 +28,7 @@ __all__ = [
     "Place",
     "Quota",
     "Refused",
+    "Room",
     "Started",
     "Who",
     "WorkspaceEvent",
@@ -76,6 +79,10 @@ class Started:
     jobs: Sequence[Job] = ()
     # From one extension of a server at most.
     workspaces: WorkspaceRules | None = None
+    # How much fits in the workspace with this id; from one extension too. A plain `def`, asked
+    # only when something is added or Settings show what is taken. An error answers 500 and adds
+    # nothing. It must not call `Host.places` inside a transaction of its own.
+    room: Callable[[str], Room] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

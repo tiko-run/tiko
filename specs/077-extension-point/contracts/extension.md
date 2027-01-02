@@ -44,6 +44,7 @@ All three types take their fields by name only.
 | `Extension.start` | Called once in each server process, after the migrations of tiko and of the extension. |
 | `Started.router` | A FastAPI `APIRouter` of ordinary HTTP routes written with `def`, or `None`. An `async def` route, a socket or a mounted app in it refuses the start: the host blocks while it waits for the database, and would stall the live boards. |
 | `Started.jobs` | Repeating jobs, empty by default. |
+| `Started.room` | How much fits in a workspace, or `None`; see below. |
 
 ## Routes
 
@@ -85,6 +86,27 @@ In a transaction:
 
 - A dump of the database holds these tables. On a new machine the image with the extension has to start once before the dump is loaded, so that the role is there.
 - With an extension a server process keeps up to 8 connections to Postgres instead of 6; count them in `max_connections`.
+
+## How much fits in a workspace
+
+```python
+from app.extensions import Action, Room
+
+
+def room(workspace_id: str) -> Room:
+    return Room(
+        limits={"boards": 10, "bytes": 1024**3},
+        message="Ask us for more.",
+        action=Action(label="Contact us", url="https://example.com/more"),
+    )
+```
+
+- One extension of a server at most gives `Started(room=room)`. It is a plain `def` that answers with one quick query and does not call `host.places` inside `host.transaction()`.
+- `limits` is by kind: `boards`, those in the trash aside, and `bytes` of media with its copies. A kind that is missing or `None` has no limit, and one tiko does not count is passed over, so new kinds do not change the contract.
+- tiko asks before it adds a board or a file and when Settings show what is taken, and once for the board a newcomer finds on Home, never when a board is opened or edited. Nothing is kept between questions, so a changed limit holds at once.
+- Past a limit nothing is taken away; only adding is refused. tiko says the numbers itself, and admins of the workspace read `message` and see `action` next to them.
+- With `TIKO_FILES_QUOTA_MB` set too, the smaller one holds.
+- An error answers `500` and adds nothing.
 
 ## Jobs
 

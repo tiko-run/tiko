@@ -186,11 +186,13 @@ class BoardRepo(Protocol):
     def create(
         self, name: str, doc: BoardDoc, owner_id: str, limit: int | None = None
     ) -> str | None:
-        """Returns the new board's id; None when the owner already holds `limit` boards."""
+        """Returns the new board's id; None when the owner already holds `limit` boards. Raises
+        BoardLimit when the workspace has no room for one more."""
         ...
 
     def create_welcome(self, user_id: str, name: str, doc: BoardDoc) -> str | None:
-        """Creates the person's welcome board once, only while they own no board."""
+        """Creates the person's welcome board once, only while they own no board and the
+        workspace has room."""
         ...
 
     def get(self, board_id: str) -> BoardRecord | None: ...
@@ -1074,11 +1076,9 @@ class FileStore(Protocol):
 
     def find(self, sha256: str) -> StoredFile | None: ...
 
-    def add(
-        self, sha256: str, picture: Picture, size: int, uploaded_by: str, quota: int | None
-    ) -> StoredFile | None:
+    def add(self, sha256: str, picture: Picture, size: int, uploaded_by: str) -> StoredFile:
         """Stores the picture; one stored meanwhile with the same hash wins and is returned.
-        None when the workspace's files would pass `quota` bytes, checked with the insert."""
+        Raises FileQuota when the workspace has no room for it."""
         ...
 
     def link(self, board_id: str, file_id: str) -> bool:

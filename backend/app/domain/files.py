@@ -2,7 +2,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from app.domain.errors import FileQuota, FileTooLarge, NotFound, UnsupportedFile
+from app.domain.errors import FileTooLarge, NotFound, UnsupportedFile
 from app.domain.ports import FileStore, PictureMaker, UnusedFiles
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -51,10 +51,9 @@ def _too_large() -> FileTooLarge:
 
 
 class Files:
-    def __init__(self, store: FileStore, maker: PictureMaker, quota_mb: int | None) -> None:
+    def __init__(self, store: FileStore, maker: PictureMaker) -> None:
         self._store = store
         self._maker = maker
-        self._quota = quota_mb * 1024 * 1024 if quota_mb else None
 
     def add(self, data: bytes, mime: str, uploaded_by: str, board_id: str) -> StoredFile:
         """Keeps a picture once per workspace: the same bytes again answer with the stored file.
@@ -69,9 +68,7 @@ class Files:
             picture = self._maker.make(data)
             size = len(picture.data) + sum(len(copy) for copy in picture.copies.values())
             size += len(picture.motion or b"")
-            stored = self._store.add(sha, picture, size, uploaded_by, self._quota)
-            if stored is None:
-                raise FileQuota("There is no room for more pictures in this workspace.")
+            stored = self._store.add(sha, picture, size, uploaded_by)
         if not self._store.link(board_id, stored.id):
             # The cleanup deleted it between the two steps: store it again.
             return self.add(data, mime, uploaded_by, board_id)

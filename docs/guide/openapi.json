@@ -208,7 +208,7 @@
             }
           },
           "409": {
-            "description": "Refused: `board_limit`, the person holds as many as allowed",
+            "description": "Refused: `board_limit`, the person or the workspace holds as many as allowed",
             "content": {
               "application/json": {
                 "schema": {

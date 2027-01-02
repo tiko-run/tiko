@@ -1,8 +1,14 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
+import { errorAction } from '@/api/client'
 import type { FileSource, StoredFile } from '@/api/files'
 
 /** A picture added in this tab: shown from the local copy (a still one for a GIF) until the stored one has loaded. */
-export type Upload = { local: string; error?: string }
+export type Upload = {
+  local: string
+  error?: string
+  /** The way out the server offers next to a refusal. */
+  action?: { label: string; url: string }
+}
 /** What the element looked like when added, so copies of it made meanwhile are found. */
 export type Look = { w: number; h: number; color: string }
 
@@ -55,7 +61,7 @@ export class Uploads {
   retry(id: string) {
     const item = this.items.get(id)
     if (!item?.error) return
-    this.items.set(id, { ...item, error: undefined })
+    this.items.set(id, { ...item, error: undefined, action: undefined })
     this.queue.push(id)
     this.changed()
     this.next()
@@ -96,7 +102,7 @@ export class Uploads {
           // Dropped or replaced meanwhile: a late answer must not touch the element.
           if (!this.current(id, item.generation)) return
           const message = error instanceof Error ? error.message : 'Upload failed'
-          this.items.set(id, { ...item, error: message })
+          this.items.set(id, { ...item, error: message, action: errorAction(error) })
           this.changed()
         })
         .finally(() => {

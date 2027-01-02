@@ -82,6 +82,7 @@ from app.domain.ports import (
 from app.domain.public import PICTURE_WINDOW_S, PublicLinks
 from app.domain.refresh import RefreshService
 from app.domain.reminders import Reminders
+from app.domain.room import Rooms
 from app.domain.services import Service
 from app.domain.sessions import Sessions, iso
 from app.domain.settings import (
@@ -396,7 +397,10 @@ def create_app(
     reminder_index.index_once(db)
     users = storage.UserRepo(db)
     member_repo = storage.MemberRepo(db)
-    app.state.boards = storage.BoardRepo(db)
+    quota_mb = settings.tiko_files_quota_mb or (DEMO_QUOTA_MB if settings.tiko_demo else None)
+    rooms_left = app.state.rooms = Rooms(quota_mb * 1024 * 1024 if quota_mb else None)
+    app.state.room_use = storage.RoomUse(db)
+    app.state.boards = storage.BoardRepo(db, rooms=rooms_left)
     app.state.folders = storage.FolderRepo(db)
     app.state.api_elements = storage.ApiElementRepo(db)
     app.state.unused_files = storage.UnusedFiles(db)
@@ -479,9 +483,8 @@ def create_app(
     )
     app.state.board_limit = settings.tiko_board_limit
     app.state.files = Files(
-        storage.FileStore(db),
+        storage.FileStore(db, rooms=rooms_left),
         PillowPictures(),
-        settings.tiko_files_quota_mb or (DEMO_QUOTA_MB if settings.tiko_demo else None),
     )
     art = LottieStickers(Path(settings.sticker_cache))
     app.state.stickers = Stickers(art, storage.StickerPack(db), app.state.files)
@@ -727,7 +730,7 @@ def create_app(
             transport=error_transport,
         )
     app.include_router(router)
-    extension_jobs, app.state.ownership.rules = extending.start(
+    extension_jobs, app.state.ownership.rules, rooms_left.ask = extending.start(
         app, db, app.state.workspaces, found
     )
     if settings.tiko_sign_up == "open" and app.state.ownership.rules is None:
