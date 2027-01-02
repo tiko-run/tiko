@@ -332,7 +332,8 @@ export default function App() {
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
       <h1 className="sr-only">tiko</h1>
-      {door(false, loading)}
+      {/* An error is for the person to read, so nothing waits over it. */}
+      {door(false, loading && !error && !elsewhere.failed)}
       {loading && <Skeleton className="absolute inset-0 rounded-none" />}
       {error && (
         <Alert variant="destructive" className="absolute top-20 left-1/2 w-96 -translate-x-1/2">

@@ -79,7 +79,22 @@ class TrackerUnavailable(DependencyUnavailable):
 
 
 class TrackerUnreachable(TrackerUnavailable):
-    """No answer at all (network, VPN, timeout): nothing reached the tracker, so no backoff."""
+    """No answer at all. Backoff only when the tracker took the request and then hung: a network
+    or a VPN that comes back shows on the next poll."""
+
+    def __init__(self, message: str, hung: bool = False) -> None:
+        super().__init__(message)
+        self.hung = hung
+
+
+class TrackerBusy(DomainError):
+    """Too many threads wait for trackers; this tracker was not asked."""
+
+    code = "tracker_busy"
+    retry_after = 2
+
+    def __init__(self) -> None:
+        super().__init__("Trackers are answering slowly right now. Try again in a moment.")
 
 
 class CalDavRejected(TrackerUnavailable):
@@ -123,7 +138,7 @@ class JiraUnavailable(TrackerUnavailable):
 
 
 class JiraUnreachable(JiraUnavailable, TrackerUnreachable):
-    """No answer at all (network, VPN, timeout): nothing reached Jira, so no backoff."""
+    """Jira gave no answer at all."""
 
 
 class InvalidCredentials(DomainError):

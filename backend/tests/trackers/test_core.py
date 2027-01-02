@@ -1,5 +1,6 @@
 """What every tracker must do, whatever its sheet says (spec 073)."""
 
+import httpx
 import pytest
 
 from app.domain.sources import SOURCES
@@ -149,3 +150,16 @@ def test_a_guest_gets_only_the_key_of_a_private_task(bench):
         assert SECRET not in answer.text
         hidden = answer.json()["tasks"][bench.ref(bench.private)]
         assert (hidden["key"], hidden["state"]) == (bench.private, "private")
+
+
+@on_benches(NO_REQUESTS)
+def test_a_tracker_that_took_the_request_and_hung_gets_a_pause(bench):
+    board = bench.board(bench.task)
+    bench.settle()
+
+    def hang(request):
+        raise httpx.ReadTimeout("slow")
+
+    answer, bench.answer = bench.answer, hang
+    assert bench.refresh(bench.ann, board)[1]["error"]["retry_after"] == 60
+    bench.answer = answer

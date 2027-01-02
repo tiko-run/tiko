@@ -106,6 +106,11 @@ async def _body(request: Request) -> bytes:
     return bytes(data)
 
 
+def _refuse_a_crowd() -> None:
+    if _IMPORTING.statistics().tasks_waiting >= MAX_WAITING:
+        raise TooManyAttempts("Other boards are importing. Trying again in a moment.", 10)
+
+
 # The body is the file itself: no form parsing for one file.
 @router.post("/import", status_code=201)
 async def import_file(
@@ -117,20 +122,26 @@ async def import_file(
     planning: PlanningDep,
     request: Request,
 ) -> ImportOut:
-    if _IMPORTING.statistics().tasks_waiting >= MAX_WAITING:
-        raise TooManyAttempts("Other boards are importing. Trying again in a moment.", 10)
+    _refuse_a_crowd()
     limit = board_limit(person, request.app.state.board_limit)
+
+    def tracker_sites() -> frozenset[tuple[str, str]]:
+        # Tracker fields stay tracker fields only on a source this instance reads (spec 061).
+        return frozenset(
+            (p.source_id, p.base_host)
+            for p in deps.providers(request).values()
+            if isinstance(p, KnowsFields)
+        )
+
+    # Building the providers may ask Jira: off the event loop, and before the turn, or a Jira
+    # that hangs would hold everyone's import.
+    sites = await anyio.to_thread.run_sync(tracker_sites)
+    # Again, as others may have come while the trackers were built.
+    _refuse_a_crowd()
     async with _IMPORTING:
         data = await _body(request)
 
         def run() -> ImportOut:
-            # Tracker fields stay tracker fields only on a source this instance reads (spec 061);
-            # building the providers may ask Jira, so it runs off the event loop.
-            sites = frozenset(
-                (p.source_id, p.base_host)
-                for p in deps.providers(request).values()
-                if isinstance(p, KnowsFields)
-            )
             return import_board(
                 person, read_bundle(data), boards, files, snapshots, planning, tracker, limit, sites
             )

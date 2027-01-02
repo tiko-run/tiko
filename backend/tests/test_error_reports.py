@@ -1,4 +1,5 @@
 import httpx
+import pytest
 import sentry_sdk
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
@@ -158,6 +159,7 @@ def test_page_gets_the_dsn_only_while_reports_are_on():
     assert admin.get("/api/privacy/page").json()["dsn"] == DSN
 
 
+@pytest.mark.not_a_tracker
 def test_no_trace_headers_on_calls_to_trackers():
     app = app_with(tiko_error_reports=True)
     seen: list[httpx.Request] = []
@@ -188,6 +190,7 @@ def envelope(dsn: str = DSN) -> bytes:
     return f'{{"dsn":"{dsn}"}}\n{{"type":"event"}}\n{{}}\n'.encode()
 
 
+@pytest.mark.not_a_tracker
 def test_page_reports_go_through_the_server_only_while_on():
     app = app_with()
     sent = page_tunnel(app)

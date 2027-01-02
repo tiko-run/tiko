@@ -118,3 +118,4 @@ Both connect from their own cloud, so your tiko must be reachable from the inter
 | `403 api_disabled` | Your admin has switched API keys off | Ask your admin |
 | Fewer boards than you see | The key is for chosen boards, or a board is shared with you in a way the key does not reach. A key gives an admin no more than any member. | Make a key for all your boards |
 | `rate_limited` | You get 120 reads and 20 task searches a minute, counted for you across all your keys | It may try again shortly |
+| `tracker_busy` | Trackers answer too slowly right now, and yours was not asked | It may try again shortly |

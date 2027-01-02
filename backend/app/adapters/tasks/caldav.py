@@ -22,6 +22,7 @@ from app.adapters.network import (
     is_public,
     read_whole,
     resolve_host,
+    took_it,
 )
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.caldav import CalDavAccount, ListTasks, TaskList, no_account
@@ -34,6 +35,7 @@ from app.domain.errors import (
     TrackerUnreachable,
     ValidationFailed,
 )
+from app.domain.places import asks
 from app.domain.tasks import (
     CALDAV,
     MyTasks,
@@ -180,7 +182,7 @@ class CalDavHttp:
                 raise TrackerUnavailable("The CalDAV server sent too much at once.") from exc
             except httpx.TimeoutException as exc:
                 raise TrackerUnreachable(
-                    f"The CalDAV server {host} did not answer in time."
+                    f"The CalDAV server {host} did not answer in time.", took_it(exc)
                 ) from exc
             except httpx.HTTPError as exc:
                 raise TrackerUnreachable(f"The CalDAV server {host} could not be reached.") from exc
@@ -488,6 +490,7 @@ class CalDavReader:
     ) -> None:
         self._http = http
         self._account = account
+        self._hidden = account.hidden
         self._clock = clock
         self._found: Discovery | None = None
         self._lists: dict[str, _List] = {}
@@ -545,6 +548,10 @@ class CalDavReader:
 
     def _refresh_lists(self) -> None:
         now = self._clock()
+        hidden = self._hidden
+        if hidden != self._account.hidden:
+            self._account = replace(self._account, hidden=hidden)
+            self._listed_at = None
         if self._listed_at is not None and now - self._listed_at < MIN_POLL_S:
             return
         home = self._discover().home
@@ -578,6 +585,7 @@ class CalDavReader:
         self._lists = seen
         self._listed_at = now
 
+    @asks("setup")
     def check(self) -> str:
         with self._lock:
             found = self._discover()
@@ -586,6 +594,7 @@ class CalDavReader:
                 raise ValidationFailed("address: this account has no task lists")
             return found.display_name
 
+    @asks("ask")
     def lists(self) -> list[TaskList]:
         with self._lock:
             self._refresh_lists()
@@ -607,6 +616,7 @@ class CalDavReader:
                 found.append((resource.href, todo))
         return found
 
+    @asks("ask")
     def find_tasks(self, query: str, list_id: str | None, done: bool, limit: int) -> ListTasks:
         """Tasks whose title holds `query`, in one list or in every shown one."""
         # The server does the matching, so a list of thousands sends only what matches. The
@@ -642,6 +652,7 @@ class CalDavReader:
             ranked.sort(key=lambda item: item[:3])
             return ListTasks(tasks=[item[3] for item in ranked[:limit]], total=len(ranked))
 
+    @asks("ask")
     def my_tasks(self, limit: int) -> MyTasks:
         """Every open task of the shown lists: a list has no assignees."""
         # By a second reader: this one's lock is held while the server answers, and a board
@@ -649,7 +660,7 @@ class CalDavReader:
         aside = self._aside or CalDavReader(self._http, self._account, self._clock)
         aside._found = aside._found or self._found
         self._aside = aside
-        return nearest(aside._open(self._account.hidden), limit)
+        return nearest(aside._open(self._hidden), limit)
 
     def _open(self, hidden: frozenset[str]) -> list[Task]:
         self.set_hidden(hidden)
@@ -690,6 +701,7 @@ class CalDavReader:
                     return task
         return None
 
+    @asks("ask")
     def resolve(self, key: str) -> Task:
         with self._lock:
             self._refresh_lists()
@@ -728,6 +740,7 @@ class CalDavReader:
             kept.tasks.pop(uid, None)
         return gone
 
+    @asks("poll")
     def poll(self, keys: list[str]) -> list[Task]:
         with self._lock:
             try:
@@ -792,11 +805,9 @@ class CalDavReader:
         return found
 
     def set_hidden(self, hidden: frozenset[str]) -> None:
-        """Takes the person's new list switches; what the reader learnt stays."""
-        with self._lock:
-            if hidden != self._account.hidden:
-                self._account = replace(self._account, hidden=hidden)
-                self._listed_at = None
+        """Takes the person's new list switches; what the reader learnt stays. They apply at
+        the next read: a read that hangs now must not hold whoever hands the reader out."""
+        self._hidden = hidden
 
     def search(self, *_: object) -> NoReturn:
         raise ValidationFailed("CalDAV tasks are added from their list in the card tool.")

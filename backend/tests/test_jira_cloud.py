@@ -122,11 +122,13 @@ def test_suggestions_as_on_data_center():
     assert [v.value for v in cloud.jql_values("status", "do")] == ["Done"]
 
 
+@pytest.mark.not_a_tracker
 def test_kind_from_the_site():
     assert find_kind(client(FakeJiraCloud()), "https://jira.example.com") == ("cloud", True)
     assert find_kind(client(FakeJira()), "https://jira.example.com") == ("dc", True)
 
 
+@pytest.mark.not_a_tracker
 def test_kind_of_a_login_page_by_host():
     def sso(request):
         return httpx.Response(200, text="<html>Log in</html>")
@@ -135,6 +137,7 @@ def test_kind_of_a_login_page_by_host():
     assert find_kind(client(sso), "https://example.atlassian.net") == ("cloud", True)
 
 
+@pytest.mark.not_a_tracker
 def test_kind_of_an_unreachable_site_is_a_guess():
     def down(request):
         raise httpx.ConnectError("refused")

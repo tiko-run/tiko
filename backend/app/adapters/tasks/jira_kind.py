@@ -10,7 +10,7 @@ from app.adapters.network import (
     require_https,
 )
 from app.domain.errors import TrackerAddressRefused, ValidationFailed
-from app.domain.settings import JiraKind
+from app.domain.settings import JiraKind, kind_by_host
 
 
 def check_site(url: str, public_only: Resolver | None) -> None:
@@ -35,11 +35,6 @@ def check_site(url: str, public_only: Resolver | None) -> None:
         raise TrackerAddressRefused(str(exc)) from exc
 
 
-def _by_host(base_url: str) -> JiraKind:
-    host = (urlparse(base_url).hostname or "").lower()
-    return "cloud" if host.endswith(".atlassian.net") else "dc"
-
-
 def find_kind(client: httpx.Client, base_url: str) -> tuple[JiraKind, bool]:
     """Which Jira the site is, and whether the site itself said so.
 
@@ -53,11 +48,11 @@ def find_kind(client: httpx.Client, base_url: str) -> tuple[JiraKind, bool]:
         request.headers.pop("cookie", None)
         response = read_whole(client.send(request, stream=True))
     except Exception:  # noqa: BLE001 — a failed probe must never break the settings page
-        return _by_host(base_url), False
+        return kind_by_host(base_url), False
     try:
         deployment = response.json().get("deploymentType")
     except (ValueError, AttributeError):
         deployment = None
     if isinstance(deployment, str):
         return ("cloud" if deployment.lower() == "cloud" else "dc"), True
-    return _by_host(base_url), True
+    return kind_by_host(base_url), True

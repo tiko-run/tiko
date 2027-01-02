@@ -59,6 +59,7 @@ from app.domain.invites import Invites
 from app.domain.members import Members
 from app.domain.my_tasks import MyTasksService
 from app.domain.ownership import Ownership
+from app.domain.places import THREADS, places
 from app.domain.planning import Planning
 from app.domain.ports import (
     BoardCopies,
@@ -96,6 +97,7 @@ from app.observability import (
     LIVE_OUTBOX,
     LIVE_ROOMS,
     LIVE_SOCKETS,
+    PLACES_BUSY,
     THREADS_BUSY,
     RequestContextMiddleware,
     metrics_response,
@@ -273,6 +275,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # A thread that waits for a tracker costs little; the rest must outnumber them.
+        anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
         # One process cleans up for all of them.
         cleaner = (
             asyncio.create_task(clean_demo(app.state.visitors))
@@ -498,6 +502,12 @@ def create_app(
     if workers:
         workers.heard("tracker_changed", app.state.refresher.reset)
     client = _jira_client(settings, jira_transport, resolver)
+
+    def check_address(url: str) -> None:
+        # Looking a name up may hang like the tracker itself.
+        with places.take("setup"):
+            check_site(url, None if settings.jira_private else resolver)
+
     service = SettingsService(
         storage.SettingsRepo(db),
         credentials,
@@ -509,7 +519,7 @@ def create_app(
         on_token_change=lambda user_id, source: app.state.snapshots.scoped(user_id).forget(source),
         env=_tracker_env(settings),
         find_kind=lambda url: find_kind(client, url),
-        check_address=lambda url: check_site(url, None if settings.jira_private else resolver),
+        check_address=check_address,
     )
     app.state.settings = service
     app.state.planning = Planning(
@@ -681,6 +691,7 @@ def create_app(
         LIVE_SOCKETS.labels("person").set(people)
         LIVE_SOCKETS.labels("guest").set(guests)
         LIVE_OUTBOX.set(fullest)
+        PLACES_BUSY.set(places.busy)
         THREADS_BUSY.set(anyio.to_thread.current_default_thread_limiter().borrowed_tokens)
 
     def demo_gauges() -> None:

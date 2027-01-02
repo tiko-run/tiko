@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from app.domain.accounts import Person, address_key
 from app.domain.attempts import MemoryAttempts
 from app.domain.boards import stage_refs, task_refs, working_ranges
-from app.domain.errors import DomainError, Forbidden, NotFound, TooManyAttempts
+from app.domain.errors import DomainError, Forbidden, NotFound, TooManyAttempts, TrackerBusy
 from app.domain.live import room_key
 from app.domain.members import Members
 from app.domain.planning import BoardPlanning, Planning
@@ -159,6 +159,15 @@ def guest_tasks(
                     source=source, key=key, state="private", url=link, fetched_at=now_iso()
                 )
     return tasks, failed
+
+
+def without_unasked(tasks: dict[str, Task], failed: dict[str, DomainError]) -> dict[str, Task]:
+    """A refresh says nothing of a source nobody could ask: the page keeps the cards it has."""
+    return {
+        ref: task
+        for ref, task in tasks.items()
+        if not isinstance(failed.get(task.source), TrackerBusy)
+    }
 
 
 def public_board(
