@@ -66,9 +66,9 @@ def status(request: Request) -> dict:
     return answer
 
 
-def signed_in(request: Request, token: str) -> Response:
-    """A 204 that starts the session in this browser."""
-    response = Response(status_code=204)
+def signed_in(request: Request, token: str, response: Response | None = None) -> Response:
+    """Starts the session in this browser; a 204 unless another answer is given."""
+    response = response or Response(status_code=204)
     response.set_cookie(
         COOKIE,
         token,
@@ -96,9 +96,11 @@ def login(body: SignInRequest, request: Request, accounts: AccountsDep) -> Respo
     return let_in(request, session, browser)
 
 
-def let_in(request: Request, session: str, browser: str | None) -> Response:
-    """A 204 that starts the session and, for a browser not known yet, remembers it."""
-    response = signed_in(request, session)
+def let_in(
+    request: Request, session: str, browser: str | None, response: Response | None = None
+) -> Response:
+    """Starts the session and, for a browser not known yet, remembers it."""
+    response = signed_in(request, session, response)
     if browser:
         response.set_cookie(
             BROWSER_COOKIE,

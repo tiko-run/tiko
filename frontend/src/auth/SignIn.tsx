@@ -2,14 +2,18 @@ import { useMutation } from '@tanstack/react-query'
 import { LogIn, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '@/api/client'
-import { signIn } from '@/api/auth'
+import { signIn, type Ways } from '@/api/auth'
 import { DemoStart } from '@/auth/DemoStart'
 import { DoorCard } from '@/auth/DoorCard'
+import { FlowSignIn } from '@/auth/FlowSignIn'
 import { MailSignIn } from '@/auth/MailSignIn'
 import { rememberSignIn } from '@/auth/NewPassword'
+import { ServiceButtons } from '@/auth/ServiceButtons'
+import { serviceRefusal } from '@/auth/services'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { takeSaid, type Said } from '@/lib/came-back'
 import { openFirstBoard } from '@/lib/navigation'
 
 const FIRST_PASSWORD_GUIDE = 'https://docs.tiko.run/security/#the-first-password'
@@ -26,12 +30,26 @@ function message(error: Error) {
 type Props = {
   onSignedIn: () => void
   demo?: boolean
-  /** The server sends letters, so a code can stand in for the password. */
-  mail?: boolean
+  /** How else people sign in here. */
+  ways?: Ways
 }
 
-export function SignIn({ onSignedIn, demo = false, mail = false }: Props) {
+export function SignIn({ onSignedIn, demo = false, ways }: Props) {
+  const mail = ways?.mail ?? false
   const [byMail, setByMail] = useState(false)
+  // Stays in the address until the code is in, so a reload comes back to it.
+  const [flow, setFlow] = useState(() => new URLSearchParams(window.location.search).get('flow'))
+  const [[why, service], setRefusal] = useState(() => takeSaid('sign_in_error', 'service'))
+  // Back from the small window of a service; this page stayed where it was.
+  const back = (said: Said) => {
+    setRefusal([said.sign_in_error ?? null, said.service ?? null])
+    if (said.flow) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('flow', said.flow)
+      window.history.replaceState(window.history.state, '', url)
+      setFlow(said.flow)
+    } else if (!said.sign_in_error) onSignedIn()
+  }
   const login = useMutation({
     mutationFn: signIn,
     onSuccess: (_, credentials) => {
@@ -57,9 +75,23 @@ export function SignIn({ onSignedIn, demo = false, mail = false }: Props) {
     }
     return <DemoStart onStarted={started} />
   }
+  if (flow) {
+    const leave = (then: () => void) => () => {
+      takeSaid('flow')
+      then()
+    }
+    return (
+      <FlowSignIn flow={flow} onSignedIn={leave(onSignedIn)} onBack={leave(() => setFlow(null))} />
+    )
+  }
   if (mail && byMail) return <MailSignIn onSignedIn={onSignedIn} onBack={() => setByMail(false)} />
   return (
     <DoorCard>
+      {why && (
+        <p role="alert" className="text-destructive text-ui">
+          {serviceRefusal(why, service)}
+        </p>
+      )}
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sign-in-username">Username</Label>
@@ -95,6 +127,7 @@ export function SignIn({ onSignedIn, demo = false, mail = false }: Props) {
             Get a code by e-mail
           </Button>
         )}
+        {ways && <ServiceButtons names={ways.services} onBack={back} />}
         {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
         {!demo && (
           <p className="text-muted-foreground mt-2 text-center text-ui">

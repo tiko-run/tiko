@@ -1,8 +1,10 @@
+import base64
 from email.utils import parseaddr
 from functools import lru_cache
 from typing import Literal, NamedTuple, Self
 from urllib.parse import SplitResult, parse_qsl, unquote, urlsplit
 
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -26,6 +28,15 @@ def _site_url(value: str) -> str:
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     usual = {"http": 80, "https": 443}[parts.scheme]
     return f"{parts.scheme}://{host}" + (f":{port}" if port and port != usual else "")
+
+
+def _apple_key(value: str) -> str:
+    try:
+        key = base64.b64decode(value, validate=True).decode()
+        load_pem_private_key(key.encode(), None)
+    except (ValueError, TypeError) as error:
+        raise ValueError("TIKO_APPLE_KEY is the .p8 file in base64, on one line") from error
+    return key
 
 
 class SmtpServer(NamedTuple):
@@ -147,6 +158,50 @@ class Settings(BaseSettings):
     # Codes the server sends a day, so a flood of them cannot use up the mail plan.
     tiko_mail_limit: int = Field(default=1000, ge=1)
 
+    # Apps at the services people sign in with, one pair or set for each. They need letters too.
+    # Each sends people back to TIKO_URL/api/auth/services/<google, apple or github>/return.
+    tiko_google_client_id: str = ""
+    tiko_google_client_secret: SecretStr | None = None
+    tiko_github_client_id: str = ""
+    tiko_github_client_secret: SecretStr | None = None
+    tiko_apple_client_id: str = ""
+    tiko_apple_team_id: str = ""
+    tiko_apple_key_id: str = ""
+    # The .p8 file in base64, on one line.
+    tiko_apple_key: SecretStr | None = None
+
+    @property
+    def services(self) -> dict[str, list[str]]:
+        """Settings of the services that are set up, in the order people see them."""
+        names = {
+            "google": ("client_id", "client_secret"),
+            "apple": ("client_id", "team_id", "key_id", "key"),
+            "github": ("client_id", "client_secret"),
+        }
+        found = {}
+        for service, parts in names.items():
+            values = []
+            for part in parts:
+                value = getattr(self, f"tiko_{service}_{part}")
+                values.append(
+                    (
+                        value.get_secret_value() if isinstance(value, SecretStr) else value or ""
+                    ).strip()
+                )
+            if not any(values):
+                continue
+            missing = [
+                f"TIKO_{service}_{part}".upper()
+                for part, value in zip(parts, values, strict=True)
+                if not value
+            ]
+            if missing:
+                raise ValueError(f"sign-in with {service.title()} needs {', '.join(missing)} too")
+            found[service] = values
+        if "apple" in found:
+            found["apple"][-1] = _apple_key(found["apple"][-1])
+        return found
+
     @property
     def smtp(self) -> SmtpServer | Literal["log"] | None:
         url = self.tiko_smtp_url.get_secret_value().strip() if self.tiko_smtp_url else ""
@@ -192,6 +247,15 @@ class Settings(BaseSettings):
         address = parseaddr(self.tiko_mail_from)[1]
         if "@" not in address.strip("@") or not self.tiko_mail_from.isprintable():
             raise ValueError("TIKO_MAIL_FROM is like tiko <tiko@example.com>")
+        return self
+
+    @model_validator(mode="after")
+    def _services_complete(self) -> Self:
+        if self.services and self.smtp is None:
+            # Without a letter nobody can show that an account here and one there are theirs.
+            raise ValueError("sign-in with a service needs TIKO_SMTP_URL too")
+        if "apple" in self.services and not self.tiko_url.startswith("https://"):
+            raise ValueError("sign-in with Apple needs https:// in TIKO_URL")
         return self
 
     @model_validator(mode="after")

@@ -15,7 +15,7 @@ test('a change asks to confirm it is you, then for the code of the new address',
     'fetch',
     vi.fn(async (url: string) => {
       calls.push(url)
-      if (url === '/api/me/sign-in') return json(200, { email, has_password: true })
+      if (url === '/api/me/sign-in') return json(200, { email, has_password: true, services: [] })
       if (url === '/api/me/sign-in/confirm') {
         fresh = true
         return new Response(null, { status: 204 })

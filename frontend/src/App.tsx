@@ -11,6 +11,7 @@ import { NoWorkspace } from '@/auth/NoWorkspace'
 import { NewPassword } from '@/auth/NewPassword'
 import { OtherWorkspace } from '@/auth/OtherWorkspace'
 import { SignIn } from '@/auth/SignIn'
+import { SignInNotes } from '@/auth/SignInNotes'
 import { SettingsDialog } from '@/settings/SettingsDialog'
 import { PrefixDialog } from '@/canvas/PrefixDialog'
 import { Opening } from '@/board/Opening'
@@ -37,6 +38,7 @@ import {
   useAddressBoard,
   useRenameOnOpen,
 } from '@/lib/navigation'
+import { signInGoesOn } from '@/lib/came-back'
 import { ERROR_MS } from '@/lib/toast'
 import { startErrorReports } from '@/lib/errorReports'
 import { loadPage } from '@/lib/page-load'
@@ -91,7 +93,7 @@ export default function App() {
   const [inviteLink] = useState(readInviteLink)
   // A public link is a page of its own, unless the person can open the board anyway.
   const [linkToken] = useState(() => (typeof window === 'undefined' ? null : readPublicToken()))
-  const [signingIn, setSigningIn] = useState(false)
+  const [signingIn, setSigningIn] = useState(signInGoesOn)
   const queryClient = useQueryClient()
   const auth = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus, enabled: mounted })
   // The first admin sees only the new password screen until they set one.
@@ -215,7 +217,7 @@ export default function App() {
           <>
             <SignIn
               demo={auth.data?.demo}
-              mail={auth.data?.ways?.mail}
+              ways={auth.data?.ways}
               // The sign-in form stays until the new session is known, so the guest view does not flash.
               onSignedIn={() =>
                 void queryClient
@@ -270,7 +272,7 @@ export default function App() {
         {door(true)}
         <SignIn
           demo={auth.data.demo}
-          mail={auth.data.ways?.mail}
+          ways={auth.data.ways}
           onSignedIn={() => void queryClient.invalidateQueries()}
         />
       </main>
@@ -301,6 +303,7 @@ export default function App() {
         />
         {serverAdmin && <UpdateBanner />}
         <SettingsDialog />
+        <SignInNotes />
       </main>
     )
   }
@@ -371,6 +374,7 @@ export default function App() {
       {working && missing && help(false)}
       {signedIn && focusVisible && <FocusCapsule />}
       {signedIn && <UpdatedNotice />}
+      {signedIn && <SignInNotes />}
       {serverAdmin && <UpdateBanner />}
       {working && <SettingsDialog />}
       {working && <PrefixDialog />}

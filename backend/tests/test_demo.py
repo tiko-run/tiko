@@ -200,7 +200,7 @@ def test_one_request_makes_a_person_with_a_board_they_can_edit(app):
         "signed_in": False,
         "me": None,
         "demo": True,
-        "ways": {"password": True, "mail": False},
+        "ways": {"password": True, "mail": False, "services": []},
     }
     client = visitor(app)
     person = me(client)

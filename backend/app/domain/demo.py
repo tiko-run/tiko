@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from app.domain import planning_sample as sample
 from app.domain.accounts import (
+    NO_PASSWORD,
     Limiter,
     Person,
     address_key,
@@ -32,8 +33,6 @@ MAX_ALIVE = 500
 MAX_BOARDS = 3
 CLEANUP_EVERY_S = 600
 VISITOR_NAME = "Demo visitor"
-# No password hashes to this, so a demo visitor cannot sign in by password.
-NO_PASSWORD = "!"
 
 
 def touch(users: UserRepo, user_id: str, now: float) -> str | None:

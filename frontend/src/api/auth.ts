@@ -37,7 +37,11 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>
 export type ClosedPlace = NonNullable<Me['closed_workspaces']>[number]
 
-const waysSchema = z.object({ password: z.boolean(), mail: z.boolean() })
+const waysSchema = z.object({
+  password: z.boolean(),
+  mail: z.boolean(),
+  services: z.array(z.string()),
+})
 /** How people sign in on this server. */
 export type Ways = z.infer<typeof waysSchema>
 

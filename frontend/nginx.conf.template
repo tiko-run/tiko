@@ -4,8 +4,18 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# The address of a request without what follows `?`: that may be an invite, or the code a service
+# signs a person in with. The page it came from is left out for the same reason.
+map $request_uri $request_path {
+    ~^(?<asked>[^?]*) $asked;
+}
+log_format no_query '$remote_addr - $remote_user [$time_local] '
+                    '"$request_method $request_path $server_protocol" $status $body_bytes_sent '
+                    '"$http_user_agent"';
+
 server {
     listen 3000;
+    access_log /var/log/nginx/access.log no_query;
     root /usr/share/nginx/html;
 
     # The API gets a new IP on every redeploy (Railway, Render); re-resolve instead of caching it at start.

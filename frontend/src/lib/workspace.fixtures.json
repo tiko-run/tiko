@@ -155,5 +155,11 @@
   "POST /api/auth/mail/code": "server",
   "GET /api/me/sign-in": "server",
   "PUT /api/me/sign-in/email": "server",
-  "POST /api/me/sign-in/confirm": "server"
+  "POST /api/me/sign-in/confirm": "server",
+  "POST /api/auth/services/{name}/start": "server",
+  "GET /api/auth/services/{name}/return": "server",
+  "POST /api/auth/services/{name}/return": "server",
+  "GET /api/auth/flow/{flow_id}": "server",
+  "POST /api/me/sign-in/services/{name}": "server",
+  "DELETE /api/me/sign-in/services/{name}": "server"
 }

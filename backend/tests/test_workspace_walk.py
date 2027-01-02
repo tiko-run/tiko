@@ -153,6 +153,9 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         "prefix": "CORE",
         # Task sources are the instance's, not a workspace's: any one walks its routes.
         "source": "demo",
+        # A wait for a code and a service to sign in with are nobody's workspace either.
+        "flow_id": "none",
+        "name": "google",
         "token": token,
         "workspace": here,
         "workspace_id": here,

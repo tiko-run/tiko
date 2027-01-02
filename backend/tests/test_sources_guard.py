@@ -20,6 +20,7 @@ ALLOWED = {
     "domain/caldav.py": {"caldav"},  # CalDAV's own module
     "domain/settings.py": {"caldav"},  # the CalDAV account, stored as one credential
     "domain/usage.py": {"github", "linear"},  # the names the stats collector accepts
+    "domain/services.py": {"github"},  # GitHub to sign in with, not its tasks
     "api/deps.py": {"github", "linear", "todoist"},  # the list that builds each request's providers
 }
 
