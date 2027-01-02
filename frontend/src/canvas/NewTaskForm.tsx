@@ -3,7 +3,7 @@ import { Link2, Plus } from 'lucide-react'
 import { useId, useState, type KeyboardEvent } from 'react'
 import { createTask, findTasks, type Task } from '@/api/tasks'
 import { StatusLozenge } from '@/canvas/nodes/TaskBits'
-import { errorMessage, MAX_REFS, pastedRefs, resolveAll } from '@/canvas/refs'
+import { errorMessage, MAX_REFS, pastedRefs, resolveAll, type Resolved } from '@/canvas/refs'
 import { Scroller } from '@/components/Scroller'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,23 +55,25 @@ export function NewTaskForm({
     ...tasks.map((task): Choice => ({ id: task.key, kind: 'task', task })),
   ]
   // By id: what is found while the person moves through the list does not move the choice.
+  // A number typed in full is its task, wherever the last search left it in the list.
+  const wanted = at ?? named?.key
   const current = Math.max(
     0,
-    choices.findIndex(({ id }) => id === at),
+    choices.findIndex(({ id }) => id === wanted),
   )
 
   const add = useMutation({
-    mutationFn: async (choice: Choice) => {
-      if (choice.kind === 'task') return [choice.task]
-      if (choice.kind === 'new') return [await createTask(source, choice.title)]
-      const { tasks: resolved, failed } = await resolveAll(choice.refs)
-      if (resolved.length === 0) throw new Error(failed[0]?.message ?? 'Nothing was found.')
-      return resolved
+    mutationFn: async (choice: Choice): Promise<Resolved> => {
+      if (choice.kind === 'refs') return resolveAll(choice.refs)
+      const task = choice.kind === 'task' ? choice.task : await createTask(source, choice.title)
+      return { tasks: [task], failed: [] }
     },
-    onSuccess: (added) => {
+    onSuccess: ({ tasks: added, failed }) => {
       void client.invalidateQueries({ queryKey: ['find-tasks', source] })
-      onAdd(added)
-      onDone()
+      if (added.length > 0) onAdd(added)
+      if (failed.length === 0) onDone()
+      // What was not found stays in the field with its reason, to be fixed.
+      else setInput(failed.map(({ ref }) => ref).join(', '))
     },
   })
   const choose = (choice: Choice | undefined) => {
@@ -142,6 +144,13 @@ export function NewTaskForm({
           )}
         </div>
       </Scroller>
+      {(add.data?.failed.length ?? 0) > 0 && (
+        <ul role="alert" className="text-destructive text-ui">
+          {add.data?.failed.map(({ ref, message }) => (
+            <li key={ref}>{`${ref}: ${message}`}</li>
+          ))}
+        </ul>
+      )}
       {(add.isError || found.isError) && (
         <p role="alert" className="text-destructive text-ui">
           {errorMessage(add.error ?? found.error)}

@@ -119,3 +119,32 @@ test('a title that looks like a key can still be made', async () => {
   await waitFor(() => expect(onDone).toHaveBeenCalled())
   expect(made()).toEqual(['COVID-19'])
 })
+
+test('a number pasted before the search answers takes its own task, not the first one', async () => {
+  kept = [task('TIKO-20', 'The last one'), VENUE]
+  const { onAdd, type, enter } = show()
+  await screen.findByText('The last one')
+  type('TIKO-2')
+  enter()
+  await waitFor(() => expect(onAdd).toHaveBeenCalledWith([VENUE]))
+})
+
+test('keys that were not found stay in the field with their reason', async () => {
+  const { onAdd, onDone, type, enter, field } = show()
+  const answer = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(init?.body).includes('DEV-404')
+      ? Response.json(
+          { error: { code: 'task_not_found', message: 'No such task.' } },
+          { status: 404 },
+        )
+      : answer(url, init),
+  )
+  type('DEV-12, DEV-404')
+  await screen.findByText('Add 2 tasks from your trackers')
+  enter()
+  expect(await screen.findByText('DEV-404: No such task.')).toBeInTheDocument()
+  expect(onAdd.mock.calls[0][0]).toHaveLength(1)
+  expect(field).toHaveValue('DEV-404')
+  expect(onDone).not.toHaveBeenCalled()
+})

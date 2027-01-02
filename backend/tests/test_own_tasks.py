@@ -308,3 +308,40 @@ def test_a_vote_never_shows_the_id_of_a_task(ann):
     results = ann.get(path)
     assert results.json()["results"][0]["count"] == 1
     assert key not in results.text
+
+
+def test_a_change_answers_what_it_left_and_not_what_came_after(own, monkeypatch):
+    tasks, me = own
+    task = tasks.create(me, TaskChange(title="t"))
+    stored = tasks.repo.change
+
+    def then_bob(*args):
+        mine = stored(*args)
+        monkeypatch.setattr(tasks.repo, "change", stored)
+        tasks.change(task.id, TaskChange(description="From Bob"), 2)
+        return mine
+
+    monkeypatch.setattr(tasks.repo, "change", then_bob)
+    mine = tasks.change(task.id, TaskChange(description="From Ann"), 1)
+    # Bob's version here would pass for Ann's own, and her next words would replace his.
+    assert (mine.description, mine.description_version) == ("From Ann", 2)
+    assert tasks.get(task.id).description == "From Bob"
+
+
+def test_a_board_from_another_tiko_keeps_what_its_file_said(app, ann):
+    key = make(ann, due="2027-02-01")["key"]
+    card = {"id": "a", "type": "task_card", "position": {"x": 0, "y": 0}}
+    doc = {"nodes": [card | {"data": {"key": key, "source": "tiko"}}], "edges": []}
+    board = ann.post("/api/boards", json={"name": "b"}).json()["id"]
+    ann.put(f"/api/boards/{board}", json={"version": 1, "doc": doc})
+    file = ann.get(f"/api/boards/{board}/export").content
+    # Another tiko has no such task.
+    with app.state.boards._db.jobs() as conn:
+        conn.execute("DELETE FROM own_tasks")
+    brought = ann.post("/api/boards/import", content=file)
+    assert brought.is_success, brought.text
+    board = brought.json()["board"]["id"]
+    for answer in (ann.get(f"/api/boards/{board}"), ann.post(f"/api/boards/{board}/refresh")):
+        kept = answer.json()["tasks"][f"tiko:{key}"]
+        assert (kept["state"], kept["summary"]) == ("not_found", "Call the venue")
+        assert (kept["number"], kept["due"]) == ("TIKO-1", "2027-02-01")

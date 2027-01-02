@@ -323,6 +323,11 @@ def valid_key(source: str | None, key: str) -> bool:
     return found.valid(key) if found else bool(KEY_RE.match(key))
 
 
+def is_local(source: str) -> bool:
+    """Whether its tasks live in tiko's own database."""
+    return source in SOURCES and SOURCES[source].local
+
+
 def readable_key(source: str | None) -> bool:
     found = SOURCES.get(source or "")
     return found.readable_key if found else True
@@ -464,11 +469,14 @@ def _by_prefix(
 
 class CurrentSnapshots:
     """A person's snapshots, where a task of tiko's own database is read from it: a copy would
-    show others what it was."""
+    show others what it was. A copy is kept only of a task this workspace does not have, as on a
+    board from another tiko: what the file said of it is all there is."""
 
     def __init__(self, kept: SnapshotRepo, local: dict[str, TaskProvider]) -> None:
         self._kept = kept
         self._local = local
+        # Asked for and not in the database; only these may have a copy.
+        self._missing: set[str] = set()
 
     def scoped(self, owner: str) -> "CurrentSnapshots":
         return CurrentSnapshots(self._kept.scoped(owner), self._local)
@@ -484,11 +492,22 @@ class CurrentSnapshots:
                 others.append(ref)
         found = self._kept.get_many(others)
         for source, asked in keys.items():
-            found |= {task.ref: task for task in self._local[source].poll(asked)}
-        return found
+            read = self._local[source].poll(asked)
+            found |= {task.ref: task for task in read}
+            self._missing |= {task.ref for task in read if task.state == "not_found"}
+        copies = self._kept.get_many([ref for ref in found if ref in self._missing])
+        return found | {
+            ref: copy.model_copy(update={"state": "not_found"}) for ref, copy in copies.items()
+        }
 
     def put_many(self, tasks: list[Task]) -> None:
-        self._kept.put_many([task for task in tasks if task.source not in self._local])
+        self._kept.put_many(
+            [
+                task
+                for task in tasks
+                if task.source not in self._local or (task.ref in self._missing and task.summary)
+            ]
+        )
 
     def forget(self, source: str) -> None:
         self._kept.forget(source)

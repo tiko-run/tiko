@@ -83,13 +83,14 @@ class OwnTaskRepo(Protocol):
 
     def add(
         self, task_id: str, author_id: str, limit: int, check: Callable[[Line], TaskChange]
-    ) -> None:
+    ) -> OwnTask:
         """A task with the next number; raises TaskLimit when the workspace keeps `limit`."""
         ...
 
-    def change(self, task_id: str, check: Callable[[OwnTask, Line], TaskChange]) -> None:
+    def change(self, task_id: str, check: Callable[[OwnTask, Line], TaskChange]) -> OwnTask:
         """Stores the fields set in what `check` returns; two changes at once wait for each
-        other, so the rules see what they change. TaskNotFound when it is gone."""
+        other, so the rules see what they change. Answers the task as this change left it, never
+        as a later one did. TaskNotFound when it is gone."""
         ...
 
 
@@ -122,8 +123,7 @@ class OwnTasks:
             _check_parent(task_id, change, line)
             return change
 
-        self.repo.add(task_id, author_id, limit, check)
-        return self.get(task_id)
+        return self.repo.add(task_id, author_id, limit, check)
 
     def change(
         self, task_id: str, change: TaskChange, description_version: int | None = None
@@ -142,8 +142,7 @@ class OwnTasks:
             _check_parent(task_id, change, line)
             return change
 
-        self.repo.change(task_id, check)
-        return self.get(task_id)
+        return self.repo.change(task_id, check)
 
     def _check_assignee(self, change: TaskChange) -> None:
         if change.assignee_id is not None and not self._is_here(change.assignee_id):

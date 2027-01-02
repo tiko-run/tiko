@@ -13,7 +13,7 @@ from app.domain.errors import DomainError, NotFound, TrackerBusy
 from app.domain.places import places
 from app.domain.ports import KnowsMine, TaskProvider
 from app.domain.refresh import PATIENCE_S, SourceError, SourceStatus, busy_error, pause_after
-from app.domain.sources import SOURCES
+from app.domain.sources import SOURCES, is_local
 from app.domain.support import Works
 from app.domain.tasks import MyTasks, Task, now_iso
 from app.domain.workspaces import current_workspace
@@ -56,10 +56,7 @@ def my_sources(
             return "not_covered"
         return "ready" if isinstance(providers[source_id], KnowsMine) else "not_connected"
 
-    def local(source_id: str) -> bool:
-        return source_id in SOURCES and SOURCES[source_id].local
-
-    shown = [s for s in providers if s == tracker or local(s) or (s != "demo" and not visitor)]
+    shown = [s for s in providers if s == tracker or is_local(s) or (s != "demo" and not visitor)]
     return [MySource(id=s, name=providers[s].source_name, state=state(s)) for s in shown]
 
 
@@ -116,7 +113,7 @@ class MyTasksService:
         provider = providers.get(source_id)
         if not isinstance(provider, KnowsMine):
             raise NotFound("This tracker is not connected.")
-        if source_id in SOURCES and SOURCES[source_id].local:
+        if is_local(source_id):
             # Nobody to spare and nothing to wait for: the answer is always the one of now.
             kept = _Kept(used=self._clock(), found=provider.my_tasks(LIMIT), synced_at=now_iso())
             return _answer(kept, provider, None)

@@ -1401,6 +1401,13 @@ class PgOwnTaskRepo(_Repo):
             ).fetchall()
         return [_own_task(row) for row in rows]
 
+    @staticmethod
+    def _one(conn: psycopg.Connection, task_id: str) -> OwnTask:
+        row = conn.execute(f"{_OWN_WORDS} WHERE t.id = %s", (task_id,)).fetchone()
+        if row is None:
+            raise TaskNotFound("This task is not in tiko any more.")
+        return _own_task(row)
+
     def _next(self, conn: psycopg.Connection, numbers: int = 0) -> dict:
         """Locks the workspace's tasks for the transaction and counts one more change."""
         return conn.execute(
@@ -1423,7 +1430,7 @@ class PgOwnTaskRepo(_Repo):
 
     def add(
         self, task_id: str, author_id: str, limit: int, check: Callable[[Line], TaskChange]
-    ) -> None:
+    ) -> OwnTask:
         with self._tx() as conn:
             counted = self._next(conn, numbers=1)
             kept = conn.execute("SELECT COUNT(*) AS n FROM own_tasks").fetchone()["n"]
@@ -1452,17 +1459,16 @@ class PgOwnTaskRepo(_Repo):
                     change.status,
                 ),
             )
+            return self._one(conn, task_id)
 
-    def change(self, task_id: str, check: Callable[[OwnTask, Line], TaskChange]) -> None:
+    def change(self, task_id: str, check: Callable[[OwnTask, Line], TaskChange]) -> OwnTask:
         with self._tx() as conn:
             counted = self._next(conn)
-            row = conn.execute(f"{_OWN_WORDS} WHERE t.id = %s", (task_id,)).fetchone()
-            if row is None:
-                raise TaskNotFound("This task is not in tiko any more.")
-            change = check(_own_task(row), lambda parent: self._line(conn, parent))
+            before = self._one(conn, task_id)
+            change = check(before, lambda parent: self._line(conn, parent))
             sent = sorted(change.model_fields_set)
             if not sent:
-                return
+                return before
             values = {name: getattr(change, name) for name in sent}
             sets = [f"{_OWN_COLUMNS[name]} = %({name})s" for name in sent]
             if "description" in values:
@@ -1479,6 +1485,7 @@ class PgOwnTaskRepo(_Repo):
                 " updated_at = now() WHERE id = %(task)s",
                 {**values, "counted": counted["last_change"], "task": task_id},
             )
+            return self._one(conn, task_id)
 
 
 class PgSettingsRepo(_Repo):

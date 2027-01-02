@@ -15,7 +15,7 @@ import { Reactions } from '@/canvas/nodes/Reactions'
 import { VoteControl } from '@/voting/VoteControl'
 import { Overdue, StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
 import { openSettings } from '@/settings/store'
-import { credentialName, shortKey, sourceName } from '@/sources/registry'
+import { credentialName, isLocal, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 
@@ -99,7 +99,11 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
             <wbr />
             {!task && <span className="text-muted-foreground">Loading…</span>}
             {task?.state === 'not_found' && (
-              <span className="text-muted-foreground">Not found or no access</span>
+              <span className="text-muted-foreground">
+                {isLocal(task.source) && task.summary
+                  ? `${clip(task.summary)} · not in this workspace`
+                  : 'Not found or no access'}
+              </span>
             )}
             {(noToken || notConnected) && task.summary && (
               // What was last seen of the task, until its tracker can be asked again.
