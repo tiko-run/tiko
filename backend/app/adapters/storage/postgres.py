@@ -2557,12 +2557,12 @@ class PgFlowRepo(_Repo):
             ).fetchone()
         return Flow(**{field: row[field] for field in Flow.model_fields}) if row else None
 
-    def new_code(self, flow_id: str, code_hash: str, expires_at: str) -> None:
+    def new_code(self, flow_id: str, code_hash: str, code_expires_at: str, expires_at: str) -> None:
         with self._server_tx() as conn:
             conn.execute(
-                "UPDATE sign_in_flows SET code_hash = %s, code_expires_at = %s, wrong = 0"
-                " WHERE id = %s AND used_at IS NULL",
-                (code_hash, expires_at, flow_id),
+                "UPDATE sign_in_flows SET code_hash = %s, code_expires_at = %s, expires_at = %s,"
+                " wrong = 0 WHERE id = %s AND used_at IS NULL",
+                (code_hash, code_expires_at, expires_at, flow_id),
             )
 
     def take_try(self, flow_id: str, tries: int, now: str) -> Tried | None:

@@ -50,11 +50,15 @@ def _holder(request: Request) -> str:
     return request.cookies.get(_cookie(request)[0]) or secrets.token_urlsafe(32)
 
 
-def _step(request: Request, response: Response, flow: Flow, holder: str) -> dict:
+def _hold(request: Request, response: Response, holder: str) -> None:
     name, secure = _cookie(request)
     response.set_cookie(
         name, holder, max_age=int(FLOW_TTL_S), httponly=True, samesite="lax", secure=secure
     )
+
+
+def _step(request: Request, response: Response, flow: Flow, holder: str) -> dict:
+    _hold(request, response, holder)
     return {"flow": flow.id, "step": "code", "email": flow.email}
 
 
@@ -86,14 +90,17 @@ def start(body: EmailIn, request: Request, response: Response, sign_in: SignInDe
 
 @router.post("/auth/mail/again", status_code=204)
 def again(body: FlowIn, request: Request, sign_in: SignInDep) -> Response:
+    holder = _holder(request)
     sign_in.again(
         body.flow,
-        _holder(request),
+        holder,
         time.time(),
         deps.client_address(request),
         request.cookies.get(BROWSER_COOKIE),
     )
-    return Response(status_code=204)
+    response = Response(status_code=204)
+    _hold(request, response, holder)
+    return response
 
 
 @router.post("/auth/mail/code", status_code=204)

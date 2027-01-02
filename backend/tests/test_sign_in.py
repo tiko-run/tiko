@@ -177,6 +177,47 @@ def test_a_code_dies_after_ten_minutes_and_a_new_one_replaces_it(app, box, clock
     assert enter(client, flow, box.code()).status_code == 204
 
 
+def test_a_code_does_not_open_the_account_that_has_the_address_now(app, box):
+    add_account(app, "bob", {})
+    client = TestClient(app)
+    flow, code = ask(client).json()["flow"], box.code()
+    run_sql(app, "UPDATE users SET email = NULL")
+    run_sql(app, "UPDATE users SET email = ? WHERE username = 'bob'", (ADA,))
+    assert error(enter(client, flow, code)) == "wrong_code"
+    # Nor does another one of the same wait go to them.
+    sent = len(box.letters)
+    assert client.post("/api/auth/mail/again", json={"flow": flow}).status_code == 204
+    assert len(box.letters) == sent
+
+
+def test_another_code_lasts_its_ten_minutes(app, box, clock):
+    client = TestClient(app)
+    flow = ask(client).json()["flow"]
+    clock.ahead = domain.FLOW_TTL_S - 60
+    again = client.post("/api/auth/mail/again", json={"flow": flow})
+    assert "Max-Age=1800" in again.headers["set-cookie"]
+    clock.ahead += domain.CODE_TTL_S - 5
+    assert enter(client, flow, box.code()).status_code == 204
+
+
+def test_letters_asked_for_at_once_stay_under_the_limit(box):
+    app = create_app(mail_settings(tiko_mail_limit=3), mailer=box)
+    run_sql(app, "UPDATE users SET email = ?", (ADA,))
+    service = app.state.sign_in
+    for limiter in service._sent_to:
+        limiter._limit = 1000
+
+    def start(n):
+        try:
+            return service.start(ADA, f"browser{n}", time.time(), "", None) and "asked"
+        except Exception as refused:
+            return refused.code
+
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(start, range(20)))
+    assert len(box.letters) == 3
+
+
 def test_letters_to_one_address_are_limited_and_a_known_browser_is_not_held_up(app, box):
     mine = TestClient(app)
     step = ask(mine).json()

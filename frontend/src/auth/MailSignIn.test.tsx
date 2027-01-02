@@ -74,7 +74,9 @@ test('another code is sent on request', async () => {
   })
   await toCode()
   fireEvent.click(screen.getByRole('button', { name: 'send it again' }))
-  expect(await screen.findByText('Sent. Only the newest code works.')).toBeInTheDocument()
+  expect(await screen.findByText(/only the newest code works/)).toBeInTheDocument()
+  // A second letter may get lost too.
+  expect(screen.getByRole('button', { name: 'Send it again' })).toBeEnabled()
   expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/mail/again')
 })
 

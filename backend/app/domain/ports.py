@@ -835,8 +835,8 @@ class FlowRepo(Protocol):
         """One that is not used or expired, in the browser that started it."""
         ...
 
-    def new_code(self, flow_id: str, code_hash: str, expires_at: str) -> None:
-        """Replaces the code, with all its tries ahead."""
+    def new_code(self, flow_id: str, code_hash: str, code_expires_at: str, expires_at: str) -> None:
+        """Replaces the code, with all its tries ahead, and moves the end of the wait."""
         ...
 
     def take_try(self, flow_id: str, tries: int, now: str) -> Tried | None:

@@ -63,23 +63,19 @@ export function CodeForm({ step, onDone }: { step: CodeStep; onDone: () => void 
         {error && codeMessage(error)}
       </p>
       <p className="text-muted-foreground text-ui">
-        {again.isSuccess ? (
-          'Sent. Only the newest code works.'
-        ) : (
-          <>
-            No letter? Look in spam or{' '}
-            <Button
-              type="button"
-              variant="link"
-              size="inline"
-              disabled={again.isPending}
-              onClick={() => again.mutate()}
-            >
-              send it again
-            </Button>
-            .
-          </>
-        )}
+        {again.isSuccess
+          ? 'Sent, only the newest code works. Still no letter? '
+          : 'No letter? Look in spam or '}
+        <Button
+          type="button"
+          variant="link"
+          size="inline"
+          disabled={again.isPending}
+          onClick={() => again.mutate()}
+        >
+          {again.isSuccess ? 'Send it again' : 'send it again'}
+        </Button>
+        {!again.isSuccess && '.'}
       </p>
     </div>
   )

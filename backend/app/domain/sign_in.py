@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import uuid
@@ -20,11 +21,14 @@ from app.domain.errors import (
     ConfirmSignIn,
     InvalidCredentials,
     SignInExpired,
+    TooManyAttempts,
     ValidationFailed,
     WrongCode,
 )
 from app.domain.ports import Attempts, FlowRepo, KnownBrowsers, Mailer, UserRepo
 from app.domain.sessions import Sessions, iso, token_hash
+
+log = logging.getLogger(__name__)
 
 CODE_TTL_S = 10 * 60.0
 FLOW_TTL_S = 30 * 60.0
@@ -48,7 +52,7 @@ class Flow(BaseModel):
     id: str
     browser_hash: str
     purpose: Purpose
-    # Whose change it is; nobody's while signing in.
+    # Whose change it is, or who had the address when the code was asked for; None: nobody.
     user_id: str | None
     email: str
     code_hash: str
@@ -125,7 +129,10 @@ class SignIn:
     def start(self, email: str, holder: str, now: float, address: str, browser: str | None) -> Flow:
         """Sends a code to an address that has an account. For any other the answer is the same
         and nothing is sent: the server must not write to strangers, nor tell who is here."""
-        return self._ask("sign_in", None, check_email(email), holder, now, address, browser)
+        email = check_email(email)
+        found = self._users.by_email(email)
+        whose = found.id if found else None
+        return self._ask("sign_in", whose, email, holder, now, address, browser)
 
     def confirm(self, person: Person, holder: str, now: float, address: str) -> Flow:
         email = self._users.email(person.id)
@@ -143,11 +150,11 @@ class SignIn:
     def again(
         self, flow_id: str, holder: str, now: float, address: str, browser: str | None
     ) -> None:
-        """Another code for the same wait; the one before stops working."""
+        """Another code for the same wait, which starts anew; the one before stops working."""
         flow = self._open(flow_id, holder, now)
         self._allow(flow.purpose, flow.email, now, address, browser)
         code, code_hash = self._new_code(flow.id)
-        self._flows.new_code(flow.id, code_hash, iso(now + CODE_TTL_S))
+        self._flows.new_code(flow.id, code_hash, iso(now + CODE_TTL_S), iso(now + FLOW_TTL_S))
         self._send_code(flow, code, now)
 
     def enter(
@@ -177,7 +184,7 @@ class SignIn:
         if tried is None:
             raise SignInExpired()
         right = hmac.compare_digest(tried.code_hash, _code_hash(flow.id, code.strip()))
-        found = self._users.by_email(flow.email) if flow.purpose == "sign_in" else None
+        found = self._still_theirs(flow) if flow.purpose == "sign_in" else None
         if not right or (flow.purpose == "sign_in" and found is None):
             for limiter, key in limits:
                 limiter.fail(key, now)
@@ -213,6 +220,12 @@ class SignIn:
         if flow is None:
             raise SignInExpired()
         return flow
+
+    def _still_theirs(self, flow: Flow) -> Person | None:
+        """Who the code signs in: the person it was sent to, while the address is theirs. It may
+        have gone to another account since."""
+        found = self._users.by_email(flow.email)
+        return found if found and found.id == flow.user_id else None
 
     def _new_code(self, flow_id: str) -> tuple[str, str]:
         code = f"{secrets.randbelow(10**6):06}"
@@ -271,10 +284,16 @@ class SignIn:
 
     def _send_code(self, flow: Flow, code: str, now: float) -> None:
         assert self._mailer is not None, "the routes are closed without a mail server"
-        if flow.purpose == "sign_in" and self._users.by_email(flow.email) is None:
+        if flow.purpose == "sign_in" and self._still_theirs(flow) is None:
             self._not_sent.fail("", now)
             return
-        self._sent.fail("", now)
+        try:
+            self._sent.spend("", now)
+        except TooManyAttempts:
+            # Others took the last letters since the check. Refused here, the answer would tell
+            # that the address has an account.
+            log.warning("TIKO_MAIL_LIMIT is reached: a code was not sent")
+            return
         what = (
             f"to use this address for your tiko account at {self._site}"
             if flow.purpose == "email"

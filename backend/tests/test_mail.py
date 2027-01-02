@@ -105,4 +105,8 @@ def test_a_server_that_hangs_holds_up_nobody(serve, monkeypatch, caplog):
         mailer.send("ada@example.com", "hi", "hi")
     assert time.monotonic() - began < 0.25
     assert "a letter was dropped" in caplog.text
-    mailer._pool.shutdown(cancel_futures=True)
+    monkeypatch.setattr(smtp, "CLOSE_S", 0.1)
+    began = time.monotonic()
+    mailer.close()
+    assert time.monotonic() - began < 0.25
+    assert "letters were dropped: the server is stopping" in caplog.text
