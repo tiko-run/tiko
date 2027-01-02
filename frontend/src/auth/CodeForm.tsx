@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
-import { enterCode, mailAgain, type CodeStep } from '@/api/sign-in'
+import { enterCode, mailAgain, type Step } from '@/api/sign-in'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -23,7 +23,7 @@ export function codeMessage(error: Error) {
 }
 
 /** The six digits from a letter. The last one sends them. */
-export function CodeForm({ step, onDone }: { step: CodeStep; onDone: () => void }) {
+export function CodeForm({ step, onDone }: { step: Step; onDone: (next: Step | null) => void }) {
   const [code, setCode] = useState('')
   const enter = useMutation({
     mutationFn: (code: string) => enterCode(step.flow, code),

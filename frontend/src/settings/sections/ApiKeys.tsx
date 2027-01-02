@@ -12,6 +12,7 @@ import {
 } from '@/api/apiKeys'
 import { listBoards } from '@/api/boards'
 import { ApiError } from '@/api/client'
+import { getMySignIn } from '@/api/sign-in'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { copyLink } from '@/lib/copy'
 import { shortDate } from '@/lib/time'
 import { toastError } from '@/lib/toast'
+import { ConfirmIdentity, needsConfirm } from '@/settings/sections/ConfirmIdentity'
+import { MY_SIGN_IN } from '@/settings/sections/EmailRow'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
 
 const API_KEYS = ['api-keys']
@@ -127,6 +130,9 @@ function CreateDialog({
   const [days, setDays] = useState('90')
   const [password, setPassword] = useState('')
   const [wrongPassword, setWrongPassword] = useState<string | null>(null)
+  // Someone who signs in without a password proves it is them by a recent sign-in instead.
+  const mine = useQuery({ queryKey: MY_SIGN_IN, queryFn: getMySignIn, enabled: open })
+  const hasPassword = mine.data?.has_password ?? true
   const create = useMutation({
     mutationFn: () =>
       createApiKey({
@@ -144,7 +150,7 @@ function CreateDialog({
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'invalid_credentials') {
         setWrongPassword(error.message)
-      } else toastError(error)
+      } else if (!needsConfirm(error)) toastError(error)
     },
   })
   const toggle = (id: string) =>
@@ -154,11 +160,28 @@ function CreateDialog({
       else next.add(id)
       return next
     })
-  const ready = name.trim() !== '' && password !== '' && (reach === 'all' || chosen.size > 0)
+  const ready =
+    name.trim() !== '' && (!hasPassword || password !== '') && (reach === 'all' || chosen.size > 0)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (ready) create.mutate()
   }
+  if (needsConfirm(create.error))
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New API key</DialogTitle>
+            <DialogDescription>You signed in a while ago.</DialogDescription>
+          </DialogHeader>
+          <ConfirmIdentity
+            email={mine.data?.email ?? null}
+            hasPassword={hasPassword}
+            onDone={() => create.mutate()}
+          />
+        </DialogContent>
+      </Dialog>
+    )
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -254,23 +277,25 @@ function CreateDialog({
               ))}
             </RadioGroup>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="api-key-password">Current password</Label>
-            <Input
-              id="api-key-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value)
-                setWrongPassword(null)
-              }}
-              maxLength={1024}
-              aria-invalid={wrongPassword !== null}
-              required
-            />
-            {wrongPassword && <p className="text-destructive text-ui">{wrongPassword}</p>}
-          </div>
+          {hasPassword && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="api-key-password">Current password</Label>
+              <Input
+                id="api-key-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  setWrongPassword(null)
+                }}
+                maxLength={1024}
+                aria-invalid={wrongPassword !== null}
+                required
+              />
+              {wrongPassword && <p className="text-destructive text-ui">{wrongPassword}</p>}
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

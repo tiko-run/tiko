@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.domain.services import TITLES
 from app.main import create_app
 from tests.conftest import PASSWORD, add_account, all_rows, query_on, run_sql, signed_in
 from tests.services_fake import APPLE_P8, OTHER_KEY, FakeServices
@@ -108,7 +109,7 @@ def test_the_first_time_a_letter_shows_it_is_one_person_and_then_it_just_signs_i
     said = go(client, fake, name)
     step = client.get(f"/api/auth/flow/{said['flow']}").json()
     assert step == {"flow": said["flow"], "step": "code", "email": ADA, "service": name}
-    assert username(client) is None and "to your account" in box.letters[0][2]
+    assert username(client) is None and f"with {TITLES[name]}" in box.letters[0][2]
     assert enter(client, said["flow"], box.code()).status_code == 204
     assert username(client) == "admin"
     assert "was added to your tiko account" in box.letters[1][2]

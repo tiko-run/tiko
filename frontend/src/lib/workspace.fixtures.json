@@ -165,5 +165,6 @@
   "POST /api/auth/services/{name}/return": "server",
   "GET /api/auth/flow/{flow_id}": "server",
   "POST /api/me/sign-in/services/{name}": "server",
-  "DELETE /api/me/sign-in/services/{name}": "server"
+  "DELETE /api/me/sign-in/services/{name}": "server",
+  "POST /api/auth/flow/{flow_id}/name": "server"
 }

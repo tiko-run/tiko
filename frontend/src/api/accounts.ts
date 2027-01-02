@@ -6,6 +6,7 @@ export const accountSchema = z.object({
   id: z.string(),
   username: z.string(),
   name: z.string(),
+  email: z.string().nullish(),
   server_admin: z.boolean(),
   disabled: z.boolean(),
   in_workspace: z.boolean(),

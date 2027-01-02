@@ -1,3 +1,4 @@
+import { handle } from '@/lib/username'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useState } from 'react'
@@ -15,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toastError } from '@/lib/toast'
+import { useWays } from '@/lib/use-ways'
 import { LinkBox, lastSeen, type Link } from '@/settings/sections/People'
 import { Confirm } from '@/settings/sections/Confirm'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
@@ -67,6 +69,7 @@ function AccountRow({
     onError: toastError,
   })
   const self = account.id === me.id
+  const passwords = useWays()?.password !== false
   return (
     <li className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -75,39 +78,43 @@ function AccountRow({
           {self && <span className="text-muted-foreground"> (you)</span>}
         </span>
         <span className="text-muted-foreground truncate text-caption">
-          {account.username} · {lastSeen(account)}
+          {[handle(account.username, account.email), lastSeen(account)].filter(Boolean).join(' · ')}
         </span>
       </div>
       {!account.in_workspace && <Badge variant="outline">No workspace</Badge>}
       {account.disabled && <Badge variant="outline">Disabled</Badge>}
       {account.server_admin && <Badge variant="secondary">Server admin</Badge>}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="-mr-1.5"
-            aria-label={`Actions for ${account.name}`}
-          >
-            <Ellipsis strokeWidth={1.75} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => reset.mutate()}>Reset password</DropdownMenuItem>
-          {/* The server keeps its admin: they cannot disable themselves. */}
-          {!self && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant={account.disabled ? 'default' : 'destructive'}
-                onSelect={() => (account.disabled ? toggle.mutate() : disable.mutate())}
-              >
-                {account.disabled ? 'Enable' : passesOn.length > 0 ? 'Disable…' : 'Disable'}
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {(passwords || !self) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="-mr-1.5"
+              aria-label={`Actions for ${account.name}`}
+            >
+              <Ellipsis strokeWidth={1.75} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {passwords && (
+              <DropdownMenuItem onSelect={() => reset.mutate()}>Reset password</DropdownMenuItem>
+            )}
+            {/* The server keeps its admin: they cannot disable themselves. */}
+            {!self && (
+              <>
+                {passwords && <DropdownMenuSeparator />}
+                <DropdownMenuItem
+                  variant={account.disabled ? 'default' : 'destructive'}
+                  onSelect={() => (account.disabled ? toggle.mutate() : disable.mutate())}
+                >
+                  {account.disabled ? 'Enable' : passesOn.length > 0 ? 'Disable…' : 'Disable'}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <Confirm
         open={asking}
         onOpenChange={setAsking}
