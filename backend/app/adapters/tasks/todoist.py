@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.adapters.network import still_time, took_it
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.errors import (
     DomainError,
@@ -25,6 +26,7 @@ from app.domain.errors import (
     ValidationFailed,
 )
 from app.domain.jql import JqlValue, JqlVocabulary
+from app.domain.places import asks
 from app.domain.tasks import (
     MAX_SEARCH,
     TODOIST,
@@ -164,13 +166,14 @@ class TodoistApi:
         if now < self._blocked_until:
             self._limited(self._blocked_until - now)
         try:
+            still_time()
             response = self._client.get(
                 f"{API_URL}{path}",
                 params=params,
                 headers={"Authorization": f"Bearer {self._token}", "User-Agent": "tiko"},
             )
         except httpx.TimeoutException as exc:
-            raise TrackerUnreachable("Todoist did not answer in time.") from exc
+            raise TrackerUnreachable("Todoist did not answer in time.", took_it(exc)) from exc
         except httpx.TransportError as exc:
             raise TrackerUnreachable("Todoist is unreachable. Check your network.") from exc
         try:
@@ -290,6 +293,7 @@ class TodoistProvider:
         what = "1 task is" if self._waiting == 1 else f"{self._waiting} tasks are"
         return f"{what} still being checked"
 
+    @asks("setup")
     def check(self) -> str:
         # The answer also holds the account's token: nothing but the name is taken from it.
         name = (self._api.get("/user") or {}).get("full_name")
@@ -441,6 +445,7 @@ class TodoistProvider:
                     # This one alone: the other cards go on.
                     self._known[key].again = now + RETRY_S
 
+    @asks("poll")
     def poll(self, keys: list[str]) -> list[Task]:
         """Tasks from memory while they are fresh; one not read yet comes with a later poll."""
         with self._lock:
@@ -473,6 +478,7 @@ class TodoistProvider:
             fetched_at=now_iso(),
         )
 
+    @asks("ask")
     def resolve(self, key: str) -> Task:
         with self._lock:
             known = self._single(key) if valid_todoist_id(key) else None
@@ -484,6 +490,7 @@ class TodoistProvider:
             self._learn_names([known.item])
             return self._task(key, known)
 
+    @asks("ask")
     def search(self, jql: str, limit: int) -> SearchResult:
         """Open tasks a Todoist filter finds; Todoist gives no count."""
         query = jql.strip()
@@ -520,6 +527,7 @@ class TodoistProvider:
             if not cursor or not got or len(found) >= limit:
                 return found, bool(cursor)
 
+    @asks("ask")
     def my_tasks(self, limit: int) -> MyTasks:
         """Those with a date first: Todoist does not say in what order a filter answers."""
         # Without the lock of the cards: they must not wait for these requests.

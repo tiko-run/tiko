@@ -31,8 +31,27 @@ export class ApiError extends Error {
   }
 }
 
+// The server had no thread left for the tracker and did not ask it, so asking again is safe.
+const BUSY_TRIES = 3
+
 /** Fetches JSON and validates it; throws ApiError with the backend's unified error body. */
-export async function fetchJson<T>(path: string, schema: z.ZodType<T>, init?: RequestInit) {
+export async function fetchJson<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  init?: RequestInit,
+): Promise<T> {
+  for (let left = BUSY_TRIES; ; left--) {
+    try {
+      return await fetchOnce(path, schema, init)
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'tracker_busy' || left === 0) throw error
+      await new Promise((resolve) => setTimeout(resolve, (error.retryAfter ?? 2) * 1000))
+      if (init?.signal?.aborted) throw error
+    }
+  }
+}
+
+async function fetchOnce<T>(path: string, schema: z.ZodType<T>, init?: RequestInit) {
   const response = await fetch(apiPath(path, init?.method), {
     ...init,
     headers: { 'content-type': 'application/json', ...init?.headers },

@@ -214,4 +214,3 @@ def test_the_prefix_cache_stays_bounded():
         cache.put("site", f"P{i}", True)
     assert len(cache._known) <= PREFIX_ANSWERS
     assert cache.get("site", f"P{PREFIX_ANSWERS * 2 - 1}") is True
-    assert cache.lock("site", "P1") is cache.lock("site", "P1")

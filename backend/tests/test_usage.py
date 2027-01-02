@@ -159,6 +159,7 @@ def test_deploy_from_env():
     assert sender.sent[0]["deploy"] == "installer"
 
 
+@pytest.mark.not_a_tracker
 def test_http_sender_posts_json_and_maps_failures():
     seen = []
 

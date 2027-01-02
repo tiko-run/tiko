@@ -14,6 +14,7 @@ from app.adapters.storage import postgres
 from app.api.workspace import kind_of
 from app.config import Settings
 from app.domain.accounts import hash_password
+from app.domain.places import places
 from app.main import create_app
 from tests.jira_fake import FakeJira
 
@@ -23,6 +24,7 @@ PG_SERVER = os.environ.get("TIKO_TEST_DATABASE_URL")
 
 
 def pytest_configure(config):
+    config.addinivalue_line("markers", "not_a_tracker: the fake server here is no tracker's")
     config.addinivalue_line("markers", "shared_rows: the module's tests share one app and its rows")
     if not PG_SERVER:
         raise pytest.UsageError(
@@ -96,6 +98,24 @@ def instance_password(monkeypatch):
     monkeypatch.setenv("TIKO_STATS_URL", "http://127.0.0.1:9/")
     monkeypatch.setenv("TIKO_ERROR_REPORTS", "false")
     monkeypatch.setenv("TIKO_ERROR_REPORTS_DSN", "https://public@127.0.0.1:9/1")
+
+
+@pytest.fixture(autouse=True)
+def every_question_has_a_place(request, monkeypatch):
+    """Whatever asks a tracker takes a place, as `asks` does for a method, and gives it back."""
+    without: list[str] = []
+    answer = httpx.MockTransport.handle_request
+
+    def counted(self, asked):
+        if not places.held():
+            without.append(f"{asked.method} {asked.url}")
+        return answer(self, asked)
+
+    monkeypatch.setattr(httpx.MockTransport, "handle_request", counted)
+    yield
+    if not request.node.get_closest_marker("not_a_tracker"):
+        assert not without, f"asked without a place, see app/domain/places.py: {without}"
+    assert places.busy == 0
 
 
 def all_rows(app) -> str:

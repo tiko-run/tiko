@@ -20,6 +20,7 @@ from app.domain.errors import (
 )
 from app.domain.my_tasks import MySource, MyTasksAnswer, MyTasksService, my_sources
 from app.domain.onboarding import Onboarding, OnboardingChange
+from app.domain.places import places
 from app.domain.ports import DayRepo, PrefixChoiceRepo, SnapshotRepo, TaskProvider
 from app.domain.refresh import RefreshService
 from app.domain.reminders import MyReminders, Reminders
@@ -295,8 +296,9 @@ def connect_caldav(
     reader = readers.reader(account)
     # An account the server does not accept is not stored.
     try:
-        name = reader.check()
-        lists = reader.lists()
+        with places.take("setup"):
+            name = reader.check()
+            lists = reader.lists()
     except CalDavRejected as exc:
         raise ValidationFailed(
             "password: the server did not accept this user name and password"

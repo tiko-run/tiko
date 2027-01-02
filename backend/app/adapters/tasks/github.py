@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.adapters.network import still_time, took_it
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.errors import (
     TaskNotFound,
@@ -18,6 +19,7 @@ from app.domain.errors import (
     TrackerUnreachable,
     ValidationFailed,
 )
+from app.domain.places import asks
 from app.domain.tasks import (
     GITHUB,
     MyTasks,
@@ -45,6 +47,7 @@ MAX_REPOS = 500
 # A task the list of its repository does not reach is read again this often: a deleted issue
 # changes nothing in that list.
 RECHECK_S = 6 * 3600
+_MISSING = object()
 # A long list of due repositories is spread over several refreshes.
 REPOS_PER_POLL = 10
 DEFAULT_RETRY_AFTER_S = 60
@@ -183,9 +186,10 @@ class GitHubApi:
         if etag:
             headers["If-None-Match"] = etag
         try:
+            still_time()
             response = self._client.get(f"{API_URL}{path}", params=params, headers=headers)
         except httpx.TimeoutException as exc:
-            raise TrackerUnreachable("GitHub did not answer in time.") from exc
+            raise TrackerUnreachable("GitHub did not answer in time.", took_it(exc)) from exc
         except httpx.TransportError as exc:
             raise TrackerUnreachable("GitHub is unreachable. Check your network.") from exc
         reported = response.headers.get("x-ratelimit-limit", "")
@@ -394,9 +398,12 @@ class GitHubReader:
     def _answer(self, key: str) -> Task | None:
         name, number = _split(key)
         repo = self._repos.get(name.lower())
-        if repo is None or number not in repo.tasks:
+        if repo is None:
             return None
-        task = repo.tasks[number]
+        # Read once: another thread may be renewing the repository.
+        task = repo.tasks.get(number, _MISSING)
+        if task is _MISSING:
+            return None
         if task is None:
             return Task(
                 source=GITHUB,
@@ -410,6 +417,25 @@ class GitHubReader:
 
     def poll(self, keys: list[str]) -> list[Task]:
         """Tasks from memory; one not read yet is left out and comes with a later poll."""
+        if self._remembers(keys):
+            # Nothing to ask for, so no place is needed: a crowd of guests reads from here.
+            return [task for key in keys if (task := self._answer(key))]
+        return self._ask(keys)
+
+    def _remembers(self, keys: list[str]) -> bool:
+        now, interval = self._clock(), self._interval()
+        for key in keys:
+            name, number = _split(key)
+            repo = self._repos.get(name.lower())
+            if repo is None or repo.polled_at is None or now - repo.polled_at >= interval:
+                return False
+            if number not in repo.tasks:
+                return False
+            repo.asked_at = now
+        return True
+
+    @asks("poll")
+    def _ask(self, keys: list[str]) -> list[Task]:
         with self._lock:
             now = self._clock()
             self._forget(now)
@@ -432,6 +458,7 @@ class GitHubReader:
                 self._refresh(repo, now)
             return [task for key in keys if (task := self._answer(key))]
 
+    @asks("ask")
     def resolve(self, key: str) -> Task:
         with self._lock:
             name, number = _split(key)
@@ -450,6 +477,7 @@ class GitHubReader:
             canonical = "/".join(urlparse(task.url).path.split("/")[1:3]) or name
             return task.model_copy(update={"key": f"{canonical}#{number}"})
 
+    @asks("setup")
     def check(self) -> str:
         if not self._api.has_token:
             return "public access"
@@ -527,6 +555,7 @@ class PersonalGitHub:
     def _reader(self) -> GitHubReader:
         return self._shared if self._clock() < self._rejected_until else self._own
 
+    @asks("poll")
     def poll(self, keys: list[str]) -> list[Task]:
         try:
             return self._reader().poll(keys)
@@ -534,6 +563,7 @@ class PersonalGitHub:
             self._rejected_until = self._clock() + REJECTED_RETRY_S
             return self._shared.poll(keys)
 
+    @asks("ask")
     def resolve(self, key: str) -> Task:
         try:
             return self._reader().resolve(key)
@@ -541,12 +571,14 @@ class PersonalGitHub:
             self._rejected_until = self._clock() + REJECTED_RETRY_S
             return self._shared.resolve(key)
 
+    @asks("ask")
     def my_tasks(self, limit: int) -> MyTasks:
         """Never the shared reader: its token is the server's, and so would be the tasks."""
         if self._clock() < self._rejected_until:
             raise TokenRejected("GitHub rejected your token.")
         return _assigned(self._api, limit)
 
+    @asks("setup")
     def check(self) -> str:
         return self._own.check()
 
