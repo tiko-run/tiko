@@ -1,5 +1,7 @@
+from email.utils import parseaddr
 from functools import lru_cache
-from typing import Literal, Self
+from typing import Literal, NamedTuple, Self
+from urllib.parse import SplitResult, parse_qsl, unquote, urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,6 +11,54 @@ from app.domain.usage import Deploy, HostOs
 # The data folder the updater of compose.release.yml shares with the API; an SQLite release
 # kept its database here.
 DEFAULT_DB_PATH = "data/app.db"
+
+
+def _site_url(value: str) -> str:
+    """The address as browsers send it in Host: lower case, without the usual port."""
+    try:
+        parts = urlsplit(value.strip().rstrip("/"))
+        port = parts.port
+    except ValueError as error:
+        raise ValueError("TIKO_URL is not an address") from error
+    extra = parts.path or parts.query or parts.fragment or "@" in parts.netloc
+    if parts.scheme not in ("http", "https") or not parts.hostname or extra:
+        raise ValueError("TIKO_URL is like https://tiko.example.com, without a path")
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    usual = {"http": 80, "https": 443}[parts.scheme]
+    return f"{parts.scheme}://{host}" + (f":{port}" if port and port != usual else "")
+
+
+class SmtpServer(NamedTuple):
+    host: str
+    port: int
+    tls: Literal["implicit", "starttls", "off"]
+    user: str
+    password: SecretStr
+
+
+def _smtp(url: str) -> SmtpServer:
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as error:
+        raise ValueError("TIKO_SMTP_URL is not an address") from error
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    plain = query.pop("tls", "") == "off"
+    if parts.scheme not in ("smtp", "smtps") or not parts.hostname or query:
+        raise ValueError(
+            "TIKO_SMTP_URL is like smtps://user:password@smtp.example.com:465,"
+            " or smtp:// for a server with STARTTLS"
+        )
+    if parts.scheme == "smtps":
+        return _server(parts, port or 465, "implicit")
+    return _server(parts, port or 587, "off" if plain else "starttls")
+
+
+def _server(
+    parts: SplitResult, port: int, tls: Literal["implicit", "starttls", "off"]
+) -> SmtpServer:
+    password = SecretStr(unquote(parts.password or ""))
+    return SmtpServer(parts.hostname or "", port, tls, unquote(parts.username or ""), password)
 
 
 class Settings(BaseSettings):
@@ -86,6 +136,24 @@ class Settings(BaseSettings):
     # The same for CalDAV alone, such as a home Nextcloud. Empty: as the line above.
     tiko_caldav_private_network: Literal["allow", "deny"] | None = None
 
+    # Where people open tiko, like https://tiko.example.com. Letters name it, and sign-in by
+    # e-mail works only there.
+    tiko_url: str = ""
+    # The server that sends tiko's letters: smtps://user:password@host:465, or smtp:// with
+    # STARTTLS. "log:" prints them to the log instead, for work on tiko itself. Empty: no letters.
+    tiko_smtp_url: SecretStr | None = None
+    # Who letters are from: "tiko <tiko@example.com>".
+    tiko_mail_from: str = ""
+    # Codes the server sends a day, so a flood of them cannot use up the mail plan.
+    tiko_mail_limit: int = Field(default=1000, ge=1)
+
+    @property
+    def smtp(self) -> SmtpServer | Literal["log"] | None:
+        url = self.tiko_smtp_url.get_secret_value().strip() if self.tiko_smtp_url else ""
+        if not url:
+            return None
+        return "log" if url == "log:" else _smtp(url)
+
     @property
     def jira_private(self) -> bool:
         return (self.tiko_private_network or ("deny" if self.tiko_demo else "allow")) == "allow"
@@ -103,6 +171,27 @@ class Settings(BaseSettings):
                 "DATABASE_URL is not set: tiko keeps its data in Postgres; run the installer"
                 " again to add the database, see https://docs.tiko.run/updates/"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _mail_complete(self) -> Self:
+        if self.tiko_url:
+            self.tiko_url = _site_url(self.tiko_url)
+        if self.smtp is None:
+            return self
+        missing = [
+            name
+            for name, value in (
+                ("TIKO_URL", self.tiko_url),
+                ("TIKO_MAIL_FROM", self.tiko_mail_from),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError(f"TIKO_SMTP_URL needs {' and '.join(missing)} too")
+        address = parseaddr(self.tiko_mail_from)[1]
+        if "@" not in address.strip("@") or not self.tiko_mail_from.isprintable():
+            raise ValueError("TIKO_MAIL_FROM is like tiko <tiko@example.com>")
         return self
 
     @model_validator(mode="after")

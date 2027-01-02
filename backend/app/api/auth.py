@@ -56,7 +56,11 @@ def _signed_out() -> Response:
 @router.get("/status")
 def status(request: Request) -> dict:
     person = getattr(request.state, "person", None)
-    answer = {"signed_in": person is not None, "me": me(request, person) if person else None}
+    answer = {
+        "signed_in": person is not None,
+        "me": me(request, person) if person else None,
+        "ways": request.app.state.ways(request),
+    }
     if request.app.state.visitors is not None:
         answer["demo"] = True
     return answer
@@ -89,6 +93,11 @@ def login(body: SignInRequest, request: Request, accounts: AccountsDep) -> Respo
         address=deps.client_address(request),
         browser=request.cookies.get(BROWSER_COOKIE),
     )
+    return let_in(request, session, browser)
+
+
+def let_in(request: Request, session: str, browser: str | None) -> Response:
+    """A 204 that starts the session and, for a browser not known yet, remembers it."""
     response = signed_in(request, session)
     if browser:
         response.set_cookie(

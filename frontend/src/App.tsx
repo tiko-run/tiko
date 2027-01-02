@@ -215,6 +215,7 @@ export default function App() {
           <>
             <SignIn
               demo={auth.data?.demo}
+              mail={auth.data?.ways?.mail}
               // The sign-in form stays until the new session is known, so the guest view does not flash.
               onSignedIn={() =>
                 void queryClient
@@ -267,7 +268,11 @@ export default function App() {
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
         {door(true)}
-        <SignIn demo={auth.data.demo} onSignedIn={() => void queryClient.invalidateQueries()} />
+        <SignIn
+          demo={auth.data.demo}
+          mail={auth.data.ways?.mail}
+          onSignedIn={() => void queryClient.invalidateQueries()}
+        />
       </main>
     )
   }

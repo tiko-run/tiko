@@ -191,6 +191,7 @@ def test_a_key_opens_no_route_outside_v1():
     token = make_key(signed_in(app))["token"]
     client = with_key(app, token)
     signing_in = ("status", "login", "logout", "demo", "signup")
+    signing_in += ("mail", "mail/again", "mail/code")
     open_paths = {f"/api/auth/{name}" for name in signing_in}
     checked = 0
     # app.routes alone holds the included routers, not what is in them.

@@ -279,7 +279,11 @@ class Accounts:
                     self._per_address.fail(place, now)
                 self._per_username.fail(key, now)
             raise InvalidCredentials("Wrong username or password.")
-        person = found[0]
+        return self.let_in(found[0], now, known)
+
+    def let_in(self, person: Person, now: float, known: str | None) -> tuple[str, str | None]:
+        """A session for someone who proved who they are; `known` is their browser's key. The
+        second is a token for a browser that was not known for them yet."""
         if person.disabled:
             raise AccountDisabled("This account is disabled. Ask your admin.")
         self._users.touch_sign_in(person.id)
@@ -288,6 +292,13 @@ class Accounts:
             new_browser = secrets.token_urlsafe(32)
             self._browsers.add(token_hash(new_browser), person.id, now, now - BROWSER_TTL_S)
         return self._sessions.start(person.id, now), new_browser
+
+    def password_is(self, person: Person, password: str) -> bool:
+        found = self._users.find(person.username.lower())
+        return bool(found) and verify_password(password, found[1])
+
+    def email(self, user_id: str) -> str | None:
+        return self._users.email(user_id)
 
     def came_back(self, user_id: str) -> None:
         """Counts as a sign-in: the person proved who they are by a link instead of a password."""

@@ -37,11 +37,16 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>
 export type ClosedPlace = NonNullable<Me['closed_workspaces']>[number]
 
+const waysSchema = z.object({ password: z.boolean(), mail: z.boolean() })
+/** How people sign in on this server. */
+export type Ways = z.infer<typeof waysSchema>
+
 const statusSchema = z.object({
   signed_in: z.boolean(),
   me: meSchema.nullable(),
   // The instance is a public demo: anyone starts without an account.
   demo: z.boolean().optional(),
+  ways: waysSchema.optional(),
 })
 
 export function getAuthStatus() {

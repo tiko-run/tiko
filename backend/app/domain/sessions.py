@@ -58,6 +58,15 @@ class Sessions:
         self._repo.add(token_hash(token), user_id, iso(now + SESSION_TTL_S), iso(now))
         return token
 
+    def prove(self, token: str, now: float) -> None:
+        """The person of this session proved again who they are."""
+        self._repo.prove(token_hash(token), iso(now))
+
+    def proven_since(self, token: str, since: float) -> bool:
+        """Read from storage, never from the cache of this process."""
+        at = self._repo.proven_at(token_hash(token))
+        return at is not None and _ts(at) >= since
+
     def resolve(self, token: str, now: float) -> Person | None:
         key = token_hash(token)
         with self._lock:

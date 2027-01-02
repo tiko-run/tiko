@@ -17,6 +17,7 @@ from app.api import (
     privacy,
     public,
     settings,
+    sign_in,
     stickers,
     tasks,
     transfer,
@@ -27,6 +28,7 @@ from app.api import (
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)
+router.include_router(sign_in.router)
 router.include_router(me.router)
 router.include_router(people.router)
 router.include_router(workspaces.router)

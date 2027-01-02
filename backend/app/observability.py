@@ -57,6 +57,7 @@ DB_HELD_BY_KIND = Summary(
 )
 THREADS_BUSY = Gauge("tiko_threadpool_busy", "Worker threads serving a request")
 PLACES_BUSY = Gauge("tiko_tracker_places_busy", "Worker threads waiting for a tracker")
+MAIL = Counter("tiko_mail", "Letters, by whether they were sent", ["result"])
 DEMO_VISITORS = Gauge("tiko_demo_visitors", "Demo visitors the instance keeps")
 DEMO_LIMIT = Gauge("tiko_demo_limit", "Demo visitors the instance may keep")
 

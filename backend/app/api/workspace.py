@@ -72,7 +72,7 @@ def kind_of(method: str, path: str) -> Kind | None:
         # An invite is made and revoked in a workspace; whoever holds its link needs none.
         return "server" if below and method != "DELETE" else "workspace"
     if root == "me":
-        return "server" if below in ("", "password") else "workspace"
+        return "server" if below.split("/")[0] in ("", "password", "sign-in") else "workspace"
     if root in _SERVER:
         return "server"
     return "workspace" if root in _WORKSPACE else None

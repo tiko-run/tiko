@@ -38,6 +38,7 @@ from app.domain.copies import Copy, CopyInfo, Latest, Written
 from app.domain.day import Widgets
 from app.domain.errors import (
     AccountDisabled,
+    EmailTaken,
     Forbidden,
     NotFound,
     OwnerMustStay,
@@ -63,7 +64,9 @@ from app.domain.planning import (
     StageType,
     TimeOff,
 )
+from app.domain.ports import Tried
 from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
+from app.domain.sign_in import Flow
 from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
 from app.domain.voting import Ballot, Participant, Round
@@ -1924,6 +1927,25 @@ class PgUserRepo(_Repo):
             ).fetchone()
         return (_person(row), row["password_hash"]) if row else None
 
+    def by_email(self, email: str) -> Person | None:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                f"SELECT {_SIGNED_IN} FROM users u WHERE u.email = %s", (email,)
+            ).fetchone()
+        return _person(row) if row else None
+
+    def email(self, user_id: str) -> str | None:
+        with self._server_tx() as conn:
+            row = conn.execute("SELECT email FROM users WHERE id = %s", (user_id,)).fetchone()
+        return row["email"] if row else None
+
+    def set_email(self, user_id: str, email: str) -> None:
+        try:
+            with self._server_tx() as conn:
+                conn.execute("UPDATE users SET email = %s WHERE id = %s", (email, user_id))
+        except UniqueViolation as error:
+            raise EmailTaken("Another account here has this address.") from error
+
     def update(self, person: Person) -> None:
         try:
             with self._server_tx() as conn:
@@ -2473,9 +2495,9 @@ class PgSessionRepo(_Repo):
     def add(self, token_hash: str, user_id: str, expires_at: str, created_at: str) -> None:
         with self._server_tx() as conn:
             conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at, created_at)"
-                " VALUES (%s, %s, %s, %s)",
-                (token_hash, user_id, expires_at, created_at),
+                "INSERT INTO sessions (token_hash, user_id, expires_at, created_at, proven_at)"
+                " VALUES (%s, %s, %s, %s, %s)",
+                (token_hash, user_id, expires_at, created_at, created_at),
             )
 
     def get(self, token_hash: str) -> tuple[Person, str] | None:
@@ -2501,6 +2523,68 @@ class PgSessionRepo(_Repo):
     def delete_expired(self, now: str) -> None:
         with self._server_tx() as conn:
             conn.execute("DELETE FROM sessions WHERE expires_at <= %s", (now,))
+
+    def prove(self, token_hash: str, at: str) -> None:
+        with self._server_tx() as conn:
+            conn.execute(
+                "UPDATE sessions SET proven_at = %s WHERE token_hash = %s", (at, token_hash)
+            )
+
+    def proven_at(self, token_hash: str) -> str | None:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                "SELECT proven_at FROM sessions WHERE token_hash = %s", (token_hash,)
+            ).fetchone()
+        return row["proven_at"] if row else None
+
+
+class PgFlowRepo(_Repo):
+    def add(self, flow: Flow) -> None:
+        with self._server_tx() as conn:
+            conn.execute(
+                "INSERT INTO sign_in_flows (id, browser_hash, purpose, user_id, email, code_hash,"
+                " code_expires_at, expires_at) VALUES (%(id)s, %(browser_hash)s, %(purpose)s,"
+                " %(user_id)s, %(email)s, %(code_hash)s, %(code_expires_at)s, %(expires_at)s)",
+                flow.model_dump(),
+            )
+
+    def get(self, flow_id: str, browser_hash: str, now: str) -> Flow | None:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                "SELECT * FROM sign_in_flows WHERE id = %s AND browser_hash = %s"
+                " AND used_at IS NULL AND expires_at > %s",
+                (flow_id, browser_hash, now),
+            ).fetchone()
+        return Flow(**{field: row[field] for field in Flow.model_fields}) if row else None
+
+    def new_code(self, flow_id: str, code_hash: str, code_expires_at: str, expires_at: str) -> None:
+        with self._server_tx() as conn:
+            conn.execute(
+                "UPDATE sign_in_flows SET code_hash = %s, code_expires_at = %s, expires_at = %s,"
+                " wrong = 0 WHERE id = %s AND used_at IS NULL",
+                (code_hash, code_expires_at, expires_at, flow_id),
+            )
+
+    def take_try(self, flow_id: str, tries: int, now: str) -> Tried | None:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                "UPDATE sign_in_flows SET wrong = wrong + 1 WHERE id = %s AND wrong < %s"
+                " AND used_at IS NULL AND code_expires_at > %s RETURNING code_hash, wrong",
+                (flow_id, tries, now),
+            ).fetchone()
+        return Tried(row["code_hash"], row["wrong"]) if row else None
+
+    def use(self, flow_id: str, now: str) -> bool:
+        with self._server_tx() as conn:
+            cursor = conn.execute(
+                "UPDATE sign_in_flows SET used_at = %s WHERE id = %s AND used_at IS NULL",
+                (now, flow_id),
+            )
+        return cursor.rowcount == 1
+
+    def purge(self, now: str) -> None:
+        with self._server_tx() as conn:
+            conn.execute("DELETE FROM sign_in_flows WHERE expires_at <= %s", (now,))
 
 
 # Named apart, since a key is read next to its person and both have an id and a name.
@@ -3316,6 +3400,7 @@ Attempts = PgAttempts
 KnownBrowsers = PgKnownBrowsers
 PrefixChoiceRepo = PgPrefixChoiceRepo
 SessionRepo = PgSessionRepo
+FlowRepo = PgFlowRepo
 ApiKeyRepo = PgApiKeyRepo
 WebhookRepo = PgWebhookRepo
 ApiElementRepo = PgApiElementRepo

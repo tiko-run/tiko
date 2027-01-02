@@ -30,6 +30,19 @@ The refresh interval is set in **Settings → Tracker**, not in the environment.
 
 To trust a corporate CA, put the bundle in `./data` (for example `data/corp-ca.pem`) and set `JIRA_CA_BUNDLE=data/corp-ca.pem`.
 
+### E-mail
+
+With a mail server people can [sign in with a code](../security/#sign-in-with-a-code) instead of a password. tiko sends nothing else.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `TIKO_URL` | Where people open tiko, like `https://tiko.example.com`, without a path. Codes are offered only at this address | unset |
+| `TIKO_SMTP_URL` | Your mail server: `smtps://user:password@smtp.example.com:465`, or `smtp://user:password@smtp.example.com:587` with STARTTLS. Write `@`, `:`, `/` and `%` in a password as `%40`, `%3A`, `%2F` and `%25`. Add `?tls=off` only for a server on the same machine | unset: no letters |
+| `TIKO_MAIL_FROM` | Who letters are from, like `tiko <tiko@example.com>` | unset |
+| `TIKO_MAIL_LIMIT` | Codes sent a day at most, so nobody can use up your mail plan | `1000` |
+
+The three go together: with `TIKO_SMTP_URL` but without the other two, tiko does not start and the log says what is missing.
+
 ### Limits and the demo
 
 | Variable | Purpose | Default |

@@ -129,7 +129,7 @@ function namesItself(method: string, path: string) {
   const below = rest.join('/')
   if (root === 'boards') return below !== '' && below !== 'import'
   if (root === 'invites') return below !== '' && method !== 'DELETE'
-  if (root === 'me') return below === '' || below === 'password'
+  if (root === 'me') return ['', 'password', 'sign-in'].includes(rest[0] ?? '')
   return SERVER.has(root)
 }
 
