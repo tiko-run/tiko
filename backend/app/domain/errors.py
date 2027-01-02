@@ -165,6 +165,28 @@ class ConfirmSignIn(DomainError):
     code = "confirm_sign_in"
 
 
+class ServiceFailed(DomainError):
+    """A service people sign in with did not say who came."""
+
+    code = "service_failed"
+
+
+class ServiceRefused(DomainError):
+    """A sign-in with a service ends here; `code` tells the page why."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class IdentityTaken(DomainError):
+    code = "taken"
+
+
+class LastWay(DomainError):
+    code = "last_way"
+
+
 class EmailTaken(DomainError):
     code = "email_taken"
 

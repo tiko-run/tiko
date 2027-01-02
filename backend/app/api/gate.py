@@ -30,6 +30,8 @@ OPEN_PATHS = {
     "/api/auth/mail/code",
 }
 INVITES = "/api/invites/"
+# Leaving for a service people sign in with, coming back, and the wait for a code after it.
+SIGNING_IN = ("/api/auth/services/", "/api/auth/flow/")
 # Boards shown by their public link; the routes there only read.
 PUBLIC = "/api/public/"
 METRICS = "/metrics"
@@ -50,7 +52,7 @@ def by_key(path: str) -> bool:
 
 def is_open(scope: Scope) -> bool:
     path = scope["path"]
-    if path in OPEN_PATHS or path.startswith(PUBLIC):
+    if path in OPEN_PATHS or path.startswith((PUBLIC, *SIGNING_IN)):
         return True
     # Reading an invite link and accepting it come before the person has an account.
     token = path.removeprefix(INVITES)

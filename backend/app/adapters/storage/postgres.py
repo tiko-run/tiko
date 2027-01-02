@@ -22,7 +22,7 @@ from psycopg.types.string import TextBinaryLoader, TextLoader
 from psycopg_pool import ConnectionPool
 
 from app.domain import copies
-from app.domain.accounts import Account, PassesOn, Person, PersonRecord, Role
+from app.domain.accounts import NO_PASSWORD, Account, PassesOn, Person, PersonRecord, Role
 from app.domain.api_keys import ApiKey, EndReason, StoredKey
 from app.domain.attempts import BROWSERS_PER_PERSON
 from app.domain.boards import (
@@ -40,6 +40,8 @@ from app.domain.errors import (
     AccountDisabled,
     EmailTaken,
     Forbidden,
+    IdentityTaken,
+    LastWay,
     NotFound,
     OwnerMustStay,
     UsernameTaken,
@@ -64,8 +66,9 @@ from app.domain.planning import (
     StageType,
     TimeOff,
 )
-from app.domain.ports import Tried
+from app.domain.ports import Asked, Tried
 from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
+from app.domain.services import MyIdentity
 from app.domain.sign_in import Flow
 from app.domain.stickers import PackSticker
 from app.domain.tasks import Task, now_iso
@@ -2538,14 +2541,95 @@ class PgSessionRepo(_Repo):
         return row["proven_at"] if row else None
 
 
+class PgIdentityRepo(_Repo):
+    def owner(self, service: str, subject: str) -> Person | None:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                f"SELECT {_SIGNED_IN} FROM user_identities i JOIN users u ON u.id = i.user_id"
+                " WHERE i.provider = %s AND i.subject = %s",
+                (service, subject),
+            ).fetchone()
+        return _person(row) if row else None
+
+    def add(self, user_id: str, service: str, subject: str, email: str | None) -> bool:
+        with self._server_tx() as conn:
+            added = conn.execute(
+                "INSERT INTO user_identities (provider, subject, user_id, email)"
+                " VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (service, subject, user_id, email),
+            )
+            if added.rowcount:
+                return True
+            row = conn.execute(
+                "SELECT 1 FROM user_identities WHERE provider = %s AND subject = %s"
+                " AND user_id = %s",
+                (service, subject, user_id),
+            ).fetchone()
+        if row is None:
+            raise IdentityTaken("This account signs in someone else here.")
+        return False
+
+    def of(self, user_id: str) -> list[MyIdentity]:
+        with self._server_tx() as conn:
+            rows = conn.execute(
+                "SELECT provider, email, added_at FROM user_identities WHERE user_id = %s"
+                " ORDER BY added_at, provider",
+                (user_id,),
+            ).fetchall()
+        return [MyIdentity(r["provider"], r["email"], r["added_at"]) for r in rows]
+
+    def remove(self, user_id: str, service: str, mail: bool) -> bool:
+        with self._server_tx() as conn:
+            # Two removals at once must not leave the person without a way in.
+            person = conn.execute(
+                "SELECT password_hash, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+            ).fetchone()
+            ways = conn.execute(
+                "SELECT provider FROM user_identities WHERE user_id = %s", (user_id,)
+            ).fetchall()
+            if person is None or service not in {row["provider"] for row in ways}:
+                return False
+            by_mail = mail and person["email"] is not None
+            if person["password_hash"] == NO_PASSWORD and not by_mail and len(ways) == 1:
+                raise LastWay("Add another way to sign in first.")
+            conn.execute(
+                "DELETE FROM user_identities WHERE user_id = %s AND provider = %s",
+                (user_id, service),
+            )
+        return True
+
+
 class PgFlowRepo(_Repo):
-    def add(self, flow: Flow) -> None:
+    def answered(self, flow_id: str) -> Asked | None:
+        with self._server_tx() as conn:
+            # The values of before the update: what is given is gone.
+            row = conn.execute(
+                "UPDATE sign_in_flows f SET nonce = NULL, verifier = NULL"
+                " FROM (SELECT id, nonce, verifier FROM sign_in_flows WHERE id = %s FOR UPDATE) was"
+                " WHERE f.id = was.id AND was.nonce IS NOT NULL RETURNING was.nonce, was.verifier",
+                (flow_id,),
+            ).fetchone()
+        return Asked(row["nonce"], row["verifier"]) if row else None
+
+    def came(self, flow_id: str, subject: str, email: str | None, proven: bool) -> None:
+        with self._server_tx() as conn:
+            conn.execute(
+                "UPDATE sign_in_flows SET subject = %s, email = %s, proven = %s WHERE id = %s",
+                (subject, email, proven, flow_id),
+            )
+
+    def whose(self, flow_id: str, user_id: str | None) -> None:
+        with self._server_tx() as conn:
+            conn.execute("UPDATE sign_in_flows SET user_id = %s WHERE id = %s", (user_id, flow_id))
+
+    def add(self, flow: Flow, nonce: str | None = None, verifier: str | None = None) -> None:
         with self._server_tx() as conn:
             conn.execute(
                 "INSERT INTO sign_in_flows (id, browser_hash, purpose, user_id, email, code_hash,"
-                " code_expires_at, expires_at) VALUES (%(id)s, %(browser_hash)s, %(purpose)s,"
-                " %(user_id)s, %(email)s, %(code_hash)s, %(code_expires_at)s, %(expires_at)s)",
-                flow.model_dump(),
+                " code_expires_at, expires_at, service, nonce, verifier) VALUES (%(id)s,"
+                " %(browser_hash)s, %(purpose)s, %(user_id)s, %(email)s, %(code_hash)s,"
+                " %(code_expires_at)s, %(expires_at)s, %(service)s, %(nonce)s, %(verifier)s)",
+                {**flow.model_dump(), "nonce": nonce, "verifier": verifier},
             )
 
     def get(self, flow_id: str, browser_hash: str, now: str) -> Flow | None:
@@ -3401,6 +3485,7 @@ KnownBrowsers = PgKnownBrowsers
 PrefixChoiceRepo = PgPrefixChoiceRepo
 SessionRepo = PgSessionRepo
 FlowRepo = PgFlowRepo
+IdentityRepo = PgIdentityRepo
 ApiKeyRepo = PgApiKeyRepo
 WebhookRepo = PgWebhookRepo
 ApiElementRepo = PgApiElementRepo

@@ -28,6 +28,9 @@ from app.domain.sessions import Sessions, iso, token_hash
 
 Role = Literal["admin", "member"]
 
+# In place of a hash: no password matches it.
+NO_PASSWORD = "!"
+
 LAST_ADMIN = "The workspace needs another admin first."
 
 USERNAME = re.compile(r"[A-Za-z0-9._-]{3,32}")
@@ -296,6 +299,10 @@ class Accounts:
     def password_is(self, person: Person, password: str) -> bool:
         found = self._users.find(person.username.lower())
         return bool(found) and verify_password(password, found[1])
+
+    def has_password(self, person: Person) -> bool:
+        found = self._users.find(person.username.lower())
+        return bool(found) and found[1] != NO_PASSWORD
 
     def email(self, user_id: str) -> str | None:
         return self._users.email(user_id)

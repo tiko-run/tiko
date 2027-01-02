@@ -186,6 +186,9 @@ def test_only_an_admin_sees_how_many_keys_are_live(app, admin):
     assert member.get("/api/settings").json()["api_keys_live"] is None
 
 
+SIGNED_OUT = ("/api/public/", "/api/invites/", "/api/auth/services/", "/api/auth/flow/")
+
+
 def test_a_key_opens_no_route_outside_v1():
     app = create_app(Settings(db_path=":memory:"), extensions=[NOTES])
     token = make_key(signed_in(app))["token"]
@@ -198,7 +201,7 @@ def test_a_key_opens_no_route_outside_v1():
     for route in iter_route_contexts(app.routes):
         if not isinstance(route.original_route, APIRoute) or not route.path.startswith("/api/"):
             continue
-        if route.path in open_paths or route.path.startswith(("/api/public/", "/api/invites/")):
+        if route.path in open_paths or route.path.startswith(SIGNED_OUT):
             continue
         path = re.sub(r"\{[^}]+\}", "x", route.path)
         for method in route.methods - {"HEAD"}:

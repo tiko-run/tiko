@@ -27,6 +27,9 @@ from app.adapters.network import PublicTransport, Resolver, resolve_host
 from app.adapters.pictures import PillowPictures
 from app.adapters.releases.github import GitHubReleaseFeed
 from app.adapters.secrets.fernet import FernetSecretBox, NullSecretBox
+from app.adapters.services.apple import Apple
+from app.adapters.services.github import GitHub
+from app.adapters.services.google import Google
 from app.adapters.stats.http import HttpStatsSender
 from app.adapters.stickers.lottie import LottieStickers
 from app.adapters.storage import copy_sqlite, demo_split, gantt_split, reminder_index
@@ -75,6 +78,7 @@ from app.domain.ports import (
 from app.domain.public import PICTURE_WINDOW_S, PublicLinks
 from app.domain.refresh import RefreshService
 from app.domain.reminders import Reminders
+from app.domain.services import Service
 from app.domain.sessions import Sessions, iso
 from app.domain.settings import (
     JiraCredentials,
@@ -127,6 +131,19 @@ def _jira_client(
     return httpx.Client(
         verify=verify, timeout=httpx.Timeout(15.0, connect=5.0), transport=transport
     )
+
+
+def _services(settings: Settings, transport: httpx.BaseTransport | None) -> dict[str, Service]:
+    """The services people sign in with here, by name."""
+    made: dict[str, Callable[..., Service]] = {"google": Google, "apple": Apple, "github": GitHub}
+    # No redirects: a secret goes only to the address in the code.
+    client = httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0), transport=transport)
+    found = {}
+    for name, values in settings.services.items():
+        register_secret(values[-1])
+        back = f"{settings.tiko_url}/api/auth/services/{name}/return"
+        found[name] = made[name](client, *values, back)
+    return found
 
 
 def _password(settings: Settings) -> str:
@@ -211,6 +228,7 @@ def create_app(
     clock: Callable[[], float] = time.time,
     extensions: Sequence[extending.Found] | None = None,
     mailer: Mailer | None = None,
+    service_transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
@@ -413,12 +431,14 @@ def create_app(
             mailer = SmtpMailer(settings.smtp, settings.tiko_mail_from)
     flows = storage.FlowRepo(db)
     app.state.site_url = settings.tiko_url
+    app.state.services = _services(settings, service_transport)
     app.state.ways = ways
     app.state.sign_in = SignIn(
         users,
         app.state.accounts,
         app.state.sessions,
         flows,
+        storage.IdentityRepo(db),
         browsers,
         attempts,
         mailer,

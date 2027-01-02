@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     )
     from app.domain.relations import Related
     from app.domain.reminders import MyReminders, WaitingReminder
+    from app.domain.services import MyIdentity
     from app.domain.sign_in import Flow
     from app.domain.stickers import PackSticker, Sticker
     from app.domain.tasks import MyTasks, SearchResult, Task, TrackerField
@@ -826,13 +827,51 @@ class Tried(NamedTuple):
     used: int
 
 
+class Asked(NamedTuple):
+    nonce: str
+    verifier: str
+
+
+class IdentityRepo(Protocol):
+    """Which account of a service signs in whom. Global."""
+
+    def owner(self, service: str, subject: str) -> Person | None: ...
+
+    def add(self, user_id: str, service: str, subject: str, email: str | None) -> bool:
+        """False when it is theirs already. Raises IdentityTaken when it is someone else's, or
+        the person has another account of this service."""
+        ...
+
+    def of(self, user_id: str) -> list[MyIdentity]: ...
+
+    def remove(self, user_id: str, service: str, mail: bool) -> bool:
+        """False when there is none. Raises LastWay when nothing else would let the person in;
+        `mail` says whether codes are sent here."""
+        ...
+
+
 class FlowRepo(Protocol):
     """Sign-ins and confirmations that wait for a code. Global."""
 
-    def add(self, flow: Flow) -> None: ...
+    def add(self, flow: Flow, nonce: str | None = None, verifier: str | None = None) -> None:
+        """`nonce` and `verifier` go to a service and are given back once, by `answered`."""
+        ...
 
     def get(self, flow_id: str, browser_hash: str, now: str) -> Flow | None:
         """One that is not used or expired, in the browser that started it."""
+        ...
+
+    def answered(self, flow_id: str) -> Asked | None:
+        """What was sent to the service with this wait, given once: an answer that comes again
+        finds None."""
+        ...
+
+    def came(self, flow_id: str, subject: str, email: str | None, proven: bool) -> None:
+        """Keeps who the service says came."""
+        ...
+
+    def whose(self, flow_id: str, user_id: str | None) -> None:
+        """Who the code of this wait is for, once its address is known."""
         ...
 
     def new_code(self, flow_id: str, code_hash: str, code_expires_at: str, expires_at: str) -> None:

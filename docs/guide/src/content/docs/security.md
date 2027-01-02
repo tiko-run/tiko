@@ -48,6 +48,16 @@ Where tiko is connected to a [mail server](../configuration/#e-mail), a code can
 - **An address without an account** gets no letter, and the page answers the same, so nobody learns who is here.
 - **Limits:** 5 codes an hour and 10 a day for one address, and 20 wrong codes a day. A browser you signed in from before is not held up by what others ask for.
 
+### Sign in with Google, Apple or GitHub
+
+Where the person who runs tiko [set it up](../configuration/#google-apple-and-github), the sign-in page has a button for each service.
+
+- **The first time**, if your e-mail there is the one in your tiko profile, tiko sends a code to it. Enter it, and from then on the button alone signs you in.
+- **Another address there?** Sign in as usual and press **Add** next to the service in **Settings → Profile**.
+- **Remove** it in the same place. Your other ways to sign in stay, and you get a letter about the change.
+- **tiko knows you by the service's own account number**, so a changed address there changes nothing here. It reads the address and nothing else.
+- **A button does not make an account:** people still come by [invite](#invite-people).
+
 ## People
 
 Three roles keep the people who use tiko apart from the person who runs it:
@@ -118,7 +128,7 @@ Each person connects their own tracker token in **Settings → Connections**, an
 
 ## What tiko stores
 
-- **Your boards, settings and account:** username, name, password hash and, if you add it, your e-mail address.
+- **Your boards, settings and account:** username, name, password hash and, if you add them, your e-mail address and the number and address of your account at a service you sign in with.
 - **Each person's tracker token**, encrypted with `TIKO_SECRET_KEY` and kept with the URL it was entered for. It is never sent back to the browser, written to logs or sent to another URL.
 - **A cached copy of each card:** key, summary, status, type, assignee, priority and last update, kept apart for each person.
 
@@ -128,6 +138,7 @@ Each person connects their own tracker token in **Settings → Connections**, an
 |---|---|---|
 | The tracker URL you configure | Tasks for the cards | — |
 | Your mail server | Codes to sign in and a note about a changed address | leave `TIKO_SMTP_URL` empty |
+| Google, Apple or GitHub | Who is signing in, when someone presses the service's button | leave their keys empty |
 | The GitHub API | The latest tiko release; no data about you or your boards is sent | `UPDATE_CHECK=false` |
 | The usage stats collector, once a day | A few counts with no personal data; every field is in [Usage stats](../privacy/) | `TIKO_USAGE_STATS=false`, or **Settings → Privacy** |
 

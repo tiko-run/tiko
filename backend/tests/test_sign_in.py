@@ -278,10 +278,18 @@ def test_what_is_not_an_address_is_refused(app, box, email):
 def test_without_a_mail_server_nothing_is_offered():
     app = create_app(Settings(db_path=":memory:"))
     client = signed_in(app)
-    assert client.get("/api/auth/status").json()["ways"] == {"password": True, "mail": False}
+    assert client.get("/api/auth/status").json()["ways"] == {
+        "password": True,
+        "mail": False,
+        "services": [],
+    }
     assert ask(client).status_code == 404
     assert client.put("/api/me/sign-in/email", json={"email": ADA}).status_code == 404
-    assert client.get("/api/me/sign-in").json() == {"email": None, "has_password": True}
+    assert client.get("/api/me/sign-in").json() == {
+        "email": None,
+        "has_password": True,
+        "services": [],
+    }
 
 
 def test_at_another_address_of_the_server_mail_is_not_offered(app):

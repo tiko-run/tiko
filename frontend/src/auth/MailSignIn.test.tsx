@@ -16,7 +16,7 @@ function show(replies: Record<string, () => Response>, mail = true) {
   const onSignedIn = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SignIn mail={mail} onSignedIn={onSignedIn} />
+      <SignIn ways={{ password: true, mail, services: [] }} onSignedIn={onSignedIn} />
     </QueryClientProvider>,
   )
   return { fetchMock, onSignedIn }

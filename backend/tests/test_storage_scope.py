@@ -35,7 +35,18 @@ WITHOUT_WORKSPACE = {
         "proven_at",
     },
     # Someone signing in has no workspace yet.
-    "PgFlowRepo": {"add", "get", "new_code", "take_try", "use", "purge"},
+    "PgFlowRepo": {
+        "add",
+        "get",
+        "answered",
+        "came",
+        "whose",
+        "new_code",
+        "take_try",
+        "use",
+        "purge",
+    },
+    "PgIdentityRepo": {"owner", "add", "of", "remove"},
     # The account, not a place in a workspace.
     "PgUserRepo": {
         "count",

@@ -11,6 +11,7 @@
 | sentry-sdk | MIT | Error reports from the API, off unless an admin turns them on |
 | httpx | BSD-3-Clause | HTTP client for Jira Data Center |
 | cryptography | Apache-2.0 / BSD-3-Clause | Fernet encryption of the Jira token |
+| PyJWT | MIT | Checks the signed answers of Google and Apple, and signs the one Apple asks for |
 | pycrdt | MIT | Shared document (CRDT) of a live board on the server; bundles Yrs (MIT) |
 | icalendar | BSD-2-Clause | Reads the tasks of a CalDAV server; brings python-dateutil (BSD-3-Clause) and tzdata (Apache-2.0) |
 | psycopg 3 (`psycopg[binary]`) | LGPL-3.0 | Postgres driver; the wheel bundles libpq (PostgreSQL License) |
@@ -33,6 +34,8 @@
 | Jira icon (`frontend/src/sources/marks/jira.svg`, from `@atlaskit/logo` 23.3.1) | Apache-2.0 for the file; the mark is a trademark of Atlassian, used unchanged under its [trademark guidelines](https://www.atlassian.com/legal/trademark) | Marks tasks that come from Jira |
 | simple-icons 16 (devDependency of `site/`) | CC0-1.0 for the files; each mark is a trademark of its owner, shown unchanged in its brand color to name trackers on the landing page | Logos of trackers other than Jira and GitHub on tiko.run |
 | GitHub mark (`frontend/src/sources/marks/github.svg` and `github-dark.svg`, the `mark-github` icon of GitHub's Octicons) | MIT for the files; the mark is a trademark of GitHub, used unchanged in black and in white under its [logo policy](https://docs.github.com/en/site-policy/other-site-policies/github-logo-policy) | Marks tasks that come from GitHub |
+| Google "G" (`frontend/src/auth/marks/google.png`, the `g-logo.png` of Google's sign-in branding guidelines) | A trademark of Google, used unchanged and in its own colors under its [branding guidelines](https://developers.google.com/identity/branding-guidelines) | The button to sign in with Google |
+| Apple logo (`frontend/src/auth/marks/apple.svg` and `apple-dark.svg`, from simple-icons 16) | CC0-1.0 for the files; a trademark of Apple, shown in black and in white | The button to sign in with Apple |
 | Linear logo (`frontend/src/sources/marks/linear.svg` and `linear-dark.svg`, the `logo-dark` and `logo-light` files of Linear's brand assets) | A trademark of Linear, used unchanged with Linear's written consent, under its [brand guidelines](https://linear.app/brand) | Marks tasks that come from Linear |
 | Todoist logomark (`frontend/src/sources/marks/todoist.svg` and `todoist-dark.svg`, the `Color` and `White` icons of Todoist's brand assets) | A trademark of Doist, used unchanged under its [brand guidelines](https://www.todoist.com/brand-assets/todoist-logo.zip); tiko is not created by, affiliated with, or supported by Todoist | Marks tasks that come from Todoist |
 | React Flow (@xyflow/react) | MIT | Infinite canvas, nodes and edges |

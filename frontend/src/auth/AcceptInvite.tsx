@@ -8,6 +8,7 @@ import { SignIn } from '@/auth/SignIn'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { signInGoesOn } from '@/lib/came-back'
 import { replacePage } from '@/lib/page-load'
 import { placesOf, workspaceHref } from '@/lib/workspace'
 
@@ -200,7 +201,7 @@ function AcceptForm({
 /** The page an invite or password reset link opens, before or instead of signing in. */
 export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   const queryClient = useQueryClient()
-  const [signingIn, setSigningIn] = useState(false)
+  const [signingIn, setSigningIn] = useState(signInGoesOn)
   const info = useQuery({
     queryKey: ['invite', link.token],
     queryFn: () => openInvite(link.token),
@@ -220,7 +221,7 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   if (signingIn && !me) {
     return (
       <SignIn
-        mail={auth.data?.ways?.mail}
+        ways={auth.data?.ways}
         onSignedIn={() => {
           setSigningIn(false)
           void queryClient.invalidateQueries({ queryKey: ['auth'] })

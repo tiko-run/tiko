@@ -1,11 +1,14 @@
-"""Signing in with a code sent by e-mail, and confirming it is still you before changing how."""
+"""Signing in with a code sent by e-mail or with a service, and confirming it is still you before
+changing how."""
 
 import hashlib
 import hmac
 import logging
 import re
 import secrets
+import threading
 import uuid
+from contextlib import suppress
 from typing import Literal, NamedTuple
 
 from pydantic import BaseModel
@@ -18,14 +21,27 @@ from app.domain.accounts import (
     address_key,
 )
 from app.domain.errors import (
+    AccountDisabled,
     ConfirmSignIn,
+    IdentityTaken,
     InvalidCredentials,
+    NotFound,
+    ServiceFailed,
+    ServiceRefused,
     SignInExpired,
     TooManyAttempts,
     ValidationFailed,
     WrongCode,
 )
-from app.domain.ports import Attempts, FlowRepo, KnownBrowsers, Mailer, UserRepo
+from app.domain.ports import (
+    Attempts,
+    FlowRepo,
+    IdentityRepo,
+    KnownBrowsers,
+    Mailer,
+    UserRepo,
+)
+from app.domain.services import TITLES, MyIdentity, Service, ServiceName
 from app.domain.sessions import Sessions, iso, token_hash
 
 log = logging.getLogger(__name__)
@@ -36,12 +52,15 @@ FLOW_TTL_S = 30 * 60.0
 TRIES = 5
 # How recent a proof a change of how the person signs in asks for.
 FRESH_S = 10 * 60.0
+# Threads of this process that may wait for services at once: one that hangs leaves the rest to
+# boards.
+ASKING = 10
 HOUR, DAY = 3600.0, 24 * 3600.0
 MAX_EMAIL = 254
 # Only what a letter cannot be sent without: the code is what checks the address.
 _EMAIL = re.compile(r"[^\s@<>,;:\"()\[\]\\]+@[^\s@<>,;:\"()\[\]\\]+\.[^\s@<>,;:\"()\[\]\\.]+")
 
-Purpose = Literal["sign_in", "confirm", "email"]
+Purpose = Literal["sign_in", "confirm", "email", "add"]
 SENT_TOO_MANY = "Too many codes were asked for. Try again later."
 WRONG_TOO_MANY = "Too many wrong codes. Try again later."
 
@@ -54,10 +73,15 @@ class Flow(BaseModel):
     purpose: Purpose
     # Whose change it is, or who had the address when the code was asked for; None: nobody.
     user_id: str | None
-    email: str
-    code_hash: str
-    code_expires_at: str
+    # None while the person is at a service and has not come back.
+    email: str | None = None
+    code_hash: str | None = None
+    code_expires_at: str | None = None
     expires_at: str
+    service: ServiceName | None = None
+    # Who came back, and whether the service checked the address.
+    subject: str | None = None
+    proven: bool = False
 
 
 class Came(NamedTuple):
@@ -67,6 +91,13 @@ class Came(NamedTuple):
     session: str | None = None
     # A token for a browser that was not known for this person yet.
     browser: str | None = None
+
+
+class Arrived(NamedTuple):
+    """Where coming back from a service led: in, to a code, or to one more way to sign in."""
+
+    came: Came | None = None
+    wait: str | None = None
 
 
 def check_email(value: str) -> str:
@@ -87,6 +118,7 @@ class SignIn:
         accounts: Accounts,
         sessions: Sessions,
         flows: FlowRepo,
+        identities: IdentityRepo,
         browsers: KnownBrowsers,
         attempts: Attempts,
         mailer: Mailer | None,
@@ -98,6 +130,7 @@ class SignIn:
         self._accounts = accounts
         self._sessions = sessions
         self._flows = flows
+        self._identities = identities
         self._browsers = browsers
         self._attempts = attempts
         self._mailer = mailer
@@ -120,6 +153,10 @@ class SignIn:
         self._wrong_from = wrong("code-address", 10, 15 * 60.0)
         self._wrong_server = wrong("code-server", 30, 60.0)
         self._wrong_by_known = wrong("code-browser", 10, 15 * 60.0)
+        self._asking = threading.BoundedSemaphore(ASKING)
+        self._went_from = Limiter(
+            "service-address", 60, HOUR, "Too many sign-ins. Try again later.", attempts
+        )
         self._wrong_password = Limiter("confirm", 10, 15 * 60.0, attempts=attempts)
 
     @property
@@ -193,7 +230,13 @@ class SignIn:
             raise SignInExpired()
         if flow.purpose == "sign_in":
             assert found is not None
-            return Came(*self._accounts.let_in(found, now, known))
+            came = Came(*self._accounts.let_in(found, now, known))
+            if flow.service and flow.subject:
+                # They are in by the code either way; a service account that signs in someone
+                # else, or a second one of theirs, is only not added.
+                with suppress(IdentityTaken):
+                    self._add(found.id, flow.service, flow.subject, flow.email)
+            return came
         # A change belongs to the session that asked for it, and to nobody who signed in since.
         person = self._sessions.resolve(session, now) if session else None
         if person is None or session is None or person.id != flow.user_id:
@@ -215,9 +258,148 @@ class SignIn:
         if not self._sessions.proven_since(session, now - FRESH_S):
             raise ConfirmSignIn("Confirm it is you first.")
 
+    def leave(
+        self,
+        service: Service,
+        holder: str,
+        now: float,
+        address: str,
+        person: Person | None = None,
+        session: str | None = None,
+    ) -> str:
+        """Where to send the person to say yes to a service. With a person: to add the service to
+        the ways they sign in."""
+        if person:
+            assert session is not None
+            self.need_fresh(session, now)
+        if address:
+            self._went_from.spend(address_key(address), now)
+        nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
+        flow = Flow(
+            id=uuid.uuid4().hex,
+            browser_hash=token_hash(holder),
+            purpose="add" if person else "sign_in",
+            user_id=person.id if person else None,
+            expires_at=iso(now + FLOW_TTL_S),
+            service=service.name,
+        )
+        self._flows.add(flow, nonce, verifier)
+        return service.address(flow.id, nonce, verifier)
+
+    def hear(self, service: Service, flow_id: str, code: str, holder: str, now: float) -> None:
+        """Asks the service who came back with this code; once for each wait."""
+        flow = self._at(service.name, flow_id, holder, now)
+        asked = self._flows.answered(flow.id)
+        if asked is None:
+            raise SignInExpired()
+        if not self._asking.acquire(blocking=False):
+            raise ServiceFailed("too many people wait for services already")
+        try:
+            who = service.identity(code, asked.nonce, asked.verifier)
+        finally:
+            self._asking.release()
+        try:
+            email = check_email(who.email) if who.email else None
+        except ValidationFailed:
+            email = None
+        self._flows.came(flow.id, who.subject, email, who.proven and email is not None)
+
+    def arrive(
+        self,
+        service: Service,
+        flow_id: str,
+        holder: str,
+        now: float,
+        address: str,
+        browser: str | None,
+        session: str | None,
+    ) -> Arrived:
+        """Lets in whom the service named. ServiceRefused tells why it does not."""
+        flow = self._at(service.name, flow_id, holder, now)
+        if flow.subject is None:
+            raise SignInExpired()
+        if flow.code_hash:
+            # The page was loaded again: the code is on its way already.
+            return Arrived(wait=flow.id)
+        if flow.purpose == "add":
+            person = self._sessions.resolve(session, now) if session else None
+            if person is None or person.id != flow.user_id or not self._used(flow, now):
+                raise SignInExpired()
+            try:
+                self._add(person.id, service.name, flow.subject, flow.email)
+            except IdentityTaken as taken:
+                raise ServiceRefused("taken") from taken
+            return Arrived()
+        owner = self._identities.owner(service.name, flow.subject)
+        if owner:
+            if not self._used(flow, now):
+                raise SignInExpired()
+            known = self._known_as(browser, owner.id, now)
+            try:
+                return Arrived(came=Came(*self._accounts.let_in(owner, now, known)))
+            except AccountDisabled as disabled:
+                raise ServiceRefused("disabled") from disabled
+        if flow.email is None:
+            raise ServiceRefused("no_email")
+        found = self._users.by_email(flow.email)
+        if found is None and flow.proven:
+            raise ServiceRefused("no_account")
+        # The address has an account: a letter to it says the two are one person, since a
+        # service account may outlive the mailbox it was made with. An address the service did
+        # not check goes the same way with no account too, or the answer would tell.
+        try:
+            self._allow("sign_in", flow.email, now, address, browser)
+        except TooManyAttempts as limit:
+            raise ServiceRefused("too_many") from limit
+        whose = found.id if found else None
+        self._flows.whose(flow.id, whose)
+        code, code_hash = self._new_code(flow.id)
+        self._flows.new_code(flow.id, code_hash, iso(now + CODE_TTL_S), iso(now + FLOW_TTL_S))
+        self._send_code(flow.model_copy(update={"user_id": whose}), code, now)
+        return Arrived(wait=flow.id)
+
+    def waits(self, flow_id: str, holder: str, now: float) -> Flow:
+        """The wait for a code, for a page that was loaded again."""
+        return self._open(flow_id, holder, now)
+
+    def services_of(self, person: Person) -> list[MyIdentity]:
+        return self._identities.of(person.id)
+
+    def remove_service(
+        self, person: Person, service: ServiceName, session: str, now: float
+    ) -> None:
+        self.need_fresh(session, now)
+        if not self._identities.remove(person.id, service, self.by_mail):
+            raise NotFound("not found")
+        self._tell(person.id, f"{TITLES[service]} was removed from", "can no longer sign in with")
+
+    def _at(self, service: ServiceName, flow_id: str, holder: str, now: float) -> Flow:
+        flow = self._flows.get(flow_id, token_hash(holder), iso(now))
+        if flow is None or flow.service != service:
+            raise SignInExpired()
+        return flow
+
+    def _used(self, flow: Flow, now: float) -> bool:
+        return self._flows.use(flow.id, iso(now))
+
+    def _add(self, user_id: str, service: ServiceName, subject: str, email: str | None) -> None:
+        if self._identities.add(user_id, service, subject, email):
+            self._tell(user_id, f"{TITLES[service]} was added to", "can now sign in with")
+
+    def _tell(self, user_id: str, what: str, can: str) -> None:
+        to = self._users.email(user_id)
+        if to and self._mailer:
+            self._mailer.send(
+                to,
+                "How you sign in to tiko was changed",
+                f"{what} your tiko account at {self._site}: you {can} it.\n\n"
+                "If this was not you, look at Settings, Profile, Sign-in, and write to whoever"
+                " runs this tiko.\n",
+            )
+
     def _open(self, flow_id: str, holder: str, now: float) -> Flow:
         flow = self._flows.get(flow_id, token_hash(holder), iso(now))
-        if flow is None:
+        if flow is None or flow.code_hash is None:
             raise SignInExpired()
         return flow
 
@@ -261,12 +443,14 @@ class SignIn:
     def _known(self, browser: str | None, email: str, now: float) -> str | None:
         """The key of a browser the person of this address signed in from before: what
         strangers ask for in their name does not hold it up."""
+        found = self._users.by_email(email) if browser else None
+        return self._known_as(browser, found.id, now) if found else None
+
+    def _known_as(self, browser: str | None, user_id: str, now: float) -> str | None:
         if not browser:
             return None
-        found, key = self._users.by_email(email), token_hash(browser)
-        if found is None or self._browsers.owner(key, now - BROWSER_TTL_S) != found.id:
-            return None
-        return key
+        key = token_hash(browser)
+        return key if self._browsers.owner(key, now - BROWSER_TTL_S) == user_id else None
 
     def _allow(
         self, purpose: Purpose, email: str, now: float, address: str, browser: str | None
@@ -294,13 +478,14 @@ class SignIn:
             # that the address has an account.
             log.warning("TIKO_MAIL_LIMIT is reached: a code was not sent")
             return
-        what = (
-            f"to use this address for your tiko account at {self._site}"
-            if flow.purpose == "email"
-            else f"to sign in to tiko at {self._site}"
-            if flow.purpose == "sign_in"
-            else f"to confirm it is you in tiko at {self._site}"
-        )
+        if flow.purpose == "email":
+            what = f"to use this address for your tiko account at {self._site}"
+        elif flow.purpose == "confirm":
+            what = f"to confirm it is you in tiko at {self._site}"
+        else:
+            what = f"to sign in to tiko at {self._site}"
+            if flow.service:
+                what += f" and add {TITLES[flow.service]} to your account"
         self._mailer.send(
             flow.email,
             f"{code} is your tiko code",

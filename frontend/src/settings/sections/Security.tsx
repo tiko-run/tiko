@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toastError } from '@/lib/toast'
 import { EmailRow } from '@/settings/sections/EmailRow'
+import { ServiceRow } from '@/settings/sections/ServiceRow'
 import { Fold, Group, Item } from '@/settings/sections/Section'
 import { openSettings, useSettingsSection } from '@/settings/store'
 
@@ -96,6 +97,9 @@ export function SignIn({ me }: { me: Me }) {
   return (
     <Group title="Sign-in">
       {auth.data?.ways?.mail && <EmailRow />}
+      {auth.data?.ways?.services.map((name) => (
+        <ServiceRow key={name} name={name} />
+      ))}
       <Fold
         title="Password"
         hint="A new one signs out your other devices."
