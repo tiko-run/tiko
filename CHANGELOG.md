@@ -58,6 +58,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A mistyped Jira URL, such as one with two ports, is refused when you save it, instead of breaking boards later. Keep a user name and password out of the address.
 - A slow Jira or CalDAV server holds cards up for less: reading an answer stops after a minute or 20 MB.
 - One slow tracker no longer holds up everyone: your cards refresh at your own tracker's pace, and boards, search and settings open as usual while somebody else's Jira or CalDAV server hangs. A new Jira URL is saved at once too, without waiting for the old one.
+- A Jira Cloud token saved while the site was down says what is missing once the site is back: your Atlassian e-mail. An e-mail sent with the token is no longer lost.
 
 ## [2026.12.3] - 2026-12-25
 
