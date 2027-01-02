@@ -2,7 +2,8 @@
 
 const KEY = 'tiko.leftFrom'
 // What the server says on the way back from a service.
-const SAID = ['flow', 'sign_in_error', 'service', 'added', 'settings']
+export const SAID = ['flow', 'sign_in_error', 'service', 'added', 'settings']
+export type Said = Record<string, string>
 
 /** Goes to a service's page; the way back leads here again, to a board or an invite. */
 export function leaveFor(url: string) {
@@ -30,7 +31,8 @@ export function comeBack() {
   if (said.length < here.searchParams.size) return
   const to = new URL(left, window.location.origin)
   if (to.origin !== here.origin) return
-  for (const name of SAID) to.searchParams.delete(name)
+  // The open section of Settings stays, unless the server names one.
+  for (const name of SAID) if (name !== 'settings') to.searchParams.delete(name)
   for (const [name, value] of said) to.searchParams.set(name, value)
   window.history.replaceState(null, '', to)
 }

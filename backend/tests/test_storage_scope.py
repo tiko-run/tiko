@@ -40,7 +40,7 @@ WITHOUT_WORKSPACE = {
         "get",
         "answered",
         "came",
-        "whose",
+        "first_code",
         "new_code",
         "take_try",
         "use",

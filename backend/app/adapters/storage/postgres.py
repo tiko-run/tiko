@@ -2618,9 +2618,21 @@ class PgFlowRepo(_Repo):
                 (subject, email, proven, flow_id),
             )
 
-    def whose(self, flow_id: str, user_id: str | None) -> None:
+    def first_code(
+        self,
+        flow_id: str,
+        user_id: str | None,
+        code_hash: str,
+        code_expires_at: str,
+        expires_at: str,
+    ) -> bool:
         with self._server_tx() as conn:
-            conn.execute("UPDATE sign_in_flows SET user_id = %s WHERE id = %s", (user_id, flow_id))
+            cursor = conn.execute(
+                "UPDATE sign_in_flows SET user_id = %s, code_hash = %s, code_expires_at = %s,"
+                " expires_at = %s WHERE id = %s AND code_hash IS NULL AND used_at IS NULL",
+                (user_id, code_hash, code_expires_at, expires_at, flow_id),
+            )
+        return cursor.rowcount == 1
 
     def add(self, flow: Flow, nonce: str | None = None, verifier: str | None = None) -> None:
         with self._server_tx() as conn:

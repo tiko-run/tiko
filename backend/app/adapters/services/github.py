@@ -54,9 +54,13 @@ class GitHub:
             "x-github-api-version": "2022-11-28",
         }
         person = asked(self._client, "GET", f"{API}/user", headers=headers)
-        emails = asked(self._client, "GET", f"{API}/user/emails", headers=headers)
-        if not isinstance(person.get("id"), int) or not isinstance(emails, list):
+        # The main one may be anywhere in the list; a hundred is the most of a page.
+        emails = asked(
+            self._client, "GET", f"{API}/user/emails?per_page=100", list, headers=headers
+        )
+        if not isinstance(person.get("id"), int):
             raise ServiceFailed("GitHub did not say who came")
         # The one letters to the person go to, and only if GitHub checked it.
-        email = next((e["email"] for e in emails if e.get("primary") and e.get("verified")), None)
+        main = (e for e in emails if isinstance(e, dict) and e.get("primary") and e.get("verified"))
+        email = next((e.get("email") for e in main), None)
         return Identity(str(person["id"]), email, email is not None)

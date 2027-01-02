@@ -303,6 +303,7 @@ export default function App() {
         />
         {serverAdmin && <UpdateBanner />}
         <SettingsDialog />
+        <SignInNotes />
       </main>
     )
   }

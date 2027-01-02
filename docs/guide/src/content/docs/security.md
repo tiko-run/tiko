@@ -50,7 +50,7 @@ Where tiko is connected to a [mail server](../configuration/#e-mail), a code can
 
 ### Sign in with Google, Apple or GitHub
 
-Where the person who runs tiko [set it up](../configuration/#google-apple-and-github), the sign-in page has a button for each service.
+Where the person who runs tiko [set it up](../configuration/#google-apple-and-github), the sign-in page has a button for each service. It opens in a small window that closes by itself; on a phone it opens in the same tab.
 
 - **The first time**, if your e-mail there is the one in your tiko profile, tiko sends a code to it. Enter it, and from then on the button alone signs you in.
 - **Another address there?** Sign in as usual and press **Add** next to the service in **Settings → Profile**.

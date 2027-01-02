@@ -13,7 +13,7 @@ import { serviceRefusal } from '@/auth/services'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { takeSaid } from '@/lib/came-back'
+import { takeSaid, type Said } from '@/lib/came-back'
 import { openFirstBoard } from '@/lib/navigation'
 
 const FIRST_PASSWORD_GUIDE = 'https://docs.tiko.run/security/#the-first-password'
@@ -39,7 +39,17 @@ export function SignIn({ onSignedIn, demo = false, ways }: Props) {
   const [byMail, setByMail] = useState(false)
   // Stays in the address until the code is in, so a reload comes back to it.
   const [flow, setFlow] = useState(() => new URLSearchParams(window.location.search).get('flow'))
-  const [[why, service]] = useState(() => takeSaid('sign_in_error', 'service'))
+  const [[why, service], setRefusal] = useState(() => takeSaid('sign_in_error', 'service'))
+  // Back from the small window of a service; this page stayed where it was.
+  const back = (said: Said) => {
+    setRefusal([said.sign_in_error ?? null, said.service ?? null])
+    if (said.flow) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('flow', said.flow)
+      window.history.replaceState(window.history.state, '', url)
+      setFlow(said.flow)
+    } else if (!said.sign_in_error) onSignedIn()
+  }
   const login = useMutation({
     mutationFn: signIn,
     onSuccess: (_, credentials) => {
@@ -117,7 +127,7 @@ export function SignIn({ onSignedIn, demo = false, ways }: Props) {
             Get a code by e-mail
           </Button>
         )}
-        {ways && <ServiceButtons names={ways.services} />}
+        {ways && <ServiceButtons names={ways.services} onBack={back} />}
         {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
         {!demo && (
           <p className="text-muted-foreground mt-2 text-center text-ui">

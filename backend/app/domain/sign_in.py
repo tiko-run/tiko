@@ -352,10 +352,11 @@ class SignIn:
         except TooManyAttempts as limit:
             raise ServiceRefused("too_many") from limit
         whose = found.id if found else None
-        self._flows.whose(flow.id, whose)
         code, code_hash = self._new_code(flow.id)
-        self._flows.new_code(flow.id, code_hash, iso(now + CODE_TTL_S), iso(now + FLOW_TTL_S))
-        self._send_code(flow.model_copy(update={"user_id": whose}), code, now)
+        ends = iso(now + CODE_TTL_S), iso(now + FLOW_TTL_S)
+        # A browser may ask twice at once: one of the two sends the letter.
+        if self._flows.first_code(flow.id, whose, code_hash, *ends):
+            self._send_code(flow.model_copy(update={"user_id": whose}), code, now)
         return Arrived(wait=flow.id)
 
     def waits(self, flow_id: str, holder: str, now: float) -> Flow:

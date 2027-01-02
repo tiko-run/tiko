@@ -870,8 +870,15 @@ class FlowRepo(Protocol):
         """Keeps who the service says came."""
         ...
 
-    def whose(self, flow_id: str, user_id: str | None) -> None:
-        """Who the code of this wait is for, once its address is known."""
+    def first_code(
+        self,
+        flow_id: str,
+        user_id: str | None,
+        code_hash: str,
+        code_expires_at: str,
+        expires_at: str,
+    ) -> bool:
+        """Starts the wait for a code, and who it is for; False when it waits already."""
         ...
 
     def new_code(self, flow_id: str, code_hash: str, code_expires_at: str, expires_at: str) -> None:

@@ -1,6 +1,7 @@
 """Signing in with Google, Apple and GitHub."""
 
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlsplit
 
@@ -326,6 +327,38 @@ def test_a_service_that_hangs_takes_only_its_share_of_threads(app, fake):
         service._asking.acquire()
     assert go(browser(app), fake, "google")["sign_in_error"] == "unavailable"
     assert fake.exchanges == 0
+
+
+@pytest.mark.parametrize("body", ["null", "[]", '"text"', "{}"])
+@pytest.mark.parametrize("name", NAMES)
+def test_an_answer_of_another_shape_is_a_failure_and_not_a_crash(box, name, body):
+    answer = httpx.MockTransport(lambda _: httpx.Response(200, text=body))
+    app = create_app(mail_settings(**SET), mailer=box, service_transport=answer)
+    client = browser(app)
+    state = parse_qs(urlsplit(leave(client, name)).query)["state"][0]
+    assert back(client, name, "code", state)["sign_in_error"] == "unavailable"
+
+
+def test_two_returns_at_once_send_one_letter(app, box, fake):
+    client = browser(app)
+    code, state = fake.agree(leave(client, "google"))
+    service, signing = app.state.services["google"], app.state.sign_in
+    holder = client.cookies["__Host-tiko_flow"]
+    signing.hear(service, state, code, holder, time.time())
+    with ThreadPoolExecutor(4) as pool:
+        waits = pool.map(
+            lambda _: signing.arrive(service, state, holder, time.time(), "", None, None), range(4)
+        )
+        assert {one.wait for one in waits} == {state}
+    assert len(box.letters) == 1
+    assert enter(client, state, box.code()).status_code == 204
+
+
+def test_a_cookie_we_did_not_make_is_not_sent_back(app):
+    client = browser(app)
+    client.cookies.set("__Host-tiko_flow", "x")
+    leave(client, "google")
+    assert len(client.cookies.get("__Host-tiko_flow", domain="testserver.local")) == 43
 
 
 def test_secrets_and_codes_are_not_kept_or_logged(app, box, fake, caplog):

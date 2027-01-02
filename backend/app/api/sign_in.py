@@ -1,6 +1,7 @@
 """Signing in by e-mail or with a service, and the person's own ways to sign in."""
 
 import logging
+import re
 import secrets
 import time
 from collections.abc import Mapping
@@ -28,6 +29,8 @@ from app.domain.sign_in import FLOW_TTL_S, Flow, SignIn
 log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
+
+_HOLDER = re.compile(r"[\w-]{43}", re.ASCII)
 
 
 def ways(request: Request) -> dict:
@@ -65,7 +68,9 @@ def _cookie(request: Request) -> tuple[str, bool]:
 
 def _holder(request: Request) -> str:
     """What ties a wait for a code to this browser; one for all of its waits."""
-    return request.cookies.get(_cookie(request)[0]) or secrets.token_urlsafe(32)
+    kept = request.cookies.get(_cookie(request)[0], "")
+    # Only what we could have made: it goes back into a cookie.
+    return kept if _HOLDER.fullmatch(kept) else secrets.token_urlsafe(32)
 
 
 def _hold(request: Request, response: Response, holder: str) -> None:
@@ -242,9 +247,8 @@ def posted_back(
         _hear(request, service, answer, request.cookies.get(POSTED, ""))
     except DomainError as error:
         return _refused(service, error)
-    response = _to(request.url.path, state=answer.get("state", ""))
-    response.delete_cookie(POSTED, httponly=True, samesite="none", secure=True)
-    return response
+    # The cookie stays for a second tab that is at Apple too; it ends by itself.
+    return _to(request.url.path, state=answer.get("state", ""))
 
 
 @router.get("/auth/services/{name}/return")

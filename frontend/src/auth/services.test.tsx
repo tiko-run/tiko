@@ -75,6 +75,26 @@ test('a refusal is said once, in words', () => {
   expect(address()).toBe('/')
 })
 
+test('a word of the address that is no reason of ours is still said in words', () => {
+  window.history.replaceState(null, '', '/?sign_in_error=__proto__&service=google')
+  show(<SignIn ways={ways} onSignedIn={vi.fn()} />, {})
+  expect(screen.getByRole('alert')).toHaveTextContent('Google did not answer as it should')
+})
+
+test('a service the server no longer offers can be removed, and not added', async () => {
+  const services = [{ name: 'google', email: null, added_at: '2027-01-02T10:00:00Z' }]
+  const mine = () => json(200, { email: null, has_password: true, services })
+  show(
+    <>
+      <ServiceRow name="google" offered={false} />
+      <ServiceRow name="apple" offered={false} />
+    </>,
+    { '/api/me/sign-in': mine },
+  )
+  expect(await screen.findByRole('button', { name: 'Remove Google' })).toBeEnabled()
+  expect(screen.queryByText('Apple')).toBeNull()
+})
+
 test('the step with the code outlives a reload and leaves the address when it is over', async () => {
   window.history.replaceState(null, '', '/?flow=f1')
   const onSignedIn = vi.fn()

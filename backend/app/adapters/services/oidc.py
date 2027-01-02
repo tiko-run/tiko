@@ -18,9 +18,11 @@ KEYS_AGAIN_S = 60.0
 LEEWAY_S = 60
 
 
-def asked(client: httpx.Client, method: str, url: str, **kwargs: Any) -> Any:
-    """The JSON of an answer. What a service says about an error stays out of the log: it may
-    repeat the code or the secret."""
+def asked[T: (dict, list)](
+    client: httpx.Client, method: str, url: str, kind: type[T] = dict, **kwargs: Any
+) -> T:
+    """The JSON of an answer, an object unless a list is asked for. What a service says about an
+    error stays out of the log: it may repeat the code or the secret."""
     try:
         response = client.request(method, url, **kwargs)
         body = response.json()
@@ -28,6 +30,8 @@ def asked(client: httpx.Client, method: str, url: str, **kwargs: Any) -> Any:
         raise ServiceFailed(f"{httpx.URL(url).host}: {type(error).__name__}") from error
     if response.status_code != 200:
         raise ServiceFailed(f"{httpx.URL(url).host} answered {response.status_code}")
+    if not isinstance(body, kind):
+        raise ServiceFailed(f"{httpx.URL(url).host} answered with something else")
     return body
 
 

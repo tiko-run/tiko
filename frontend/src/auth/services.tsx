@@ -39,5 +39,7 @@ export function serviceRefusal(why: string, name: string | null) {
     disabled: 'This account is disabled. Ask your admin.',
     too_many: 'Too many codes were asked for. Try again later.',
   }
-  return said[why] ?? `${title} did not answer as it should. Try again in a minute.`
+  // `why` is from the address, so it may be any word.
+  if (Object.hasOwn(said, why)) return said[why]
+  return `${title} did not answer as it should. Try again in a minute.`
 }

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { ApiError } from '@/api/client'
 import { confirmByMail, confirmByPassword, type CodeStep } from '@/api/sign-in'
 import { CodeForm, codeMessage } from '@/auth/CodeForm'
@@ -33,6 +33,7 @@ export function Sent({ step, onDone }: { step: CodeStep; onDone: () => void }) {
 
 /** Asked before a change of how the person signs in, when they signed in a while ago. */
 export function ConfirmIdentity({ email, onDone }: { email: string | null; onDone: () => void }) {
+  const id = useId()
   const [password, setPassword] = useState('')
   const byPassword = useMutation({
     mutationFn: () => confirmByPassword(password),
@@ -47,9 +48,9 @@ export function ConfirmIdentity({ email, onDone }: { email: string | null; onDon
   return (
     <form onSubmit={submit} className="flex max-w-80 flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="confirm-password">Confirm it is you</Label>
+        <Label htmlFor={id}>Confirm it is you</Label>
         <Input
-          id="confirm-password"
+          id={id}
           type="password"
           placeholder="Your password"
           autoComplete="current-password"
