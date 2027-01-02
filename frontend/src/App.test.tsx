@@ -188,6 +188,32 @@ test('asks for username and password and opens the boards after signing in', asy
   expect(await screen.findByText(/No boards yet/)).toBeInTheDocument()
 })
 
+test('an error after signing in is not covered by the board behind the sign-in page', async () => {
+  window.history.replaceState(null, '', '/?board=b9')
+  let signedIn = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      if (path === '/api/auth/login') {
+        signedIn = true
+        return new Response(null, { status: 204 })
+      }
+      if (path === '/api/auth/status')
+        return Response.json({ signed_in: signedIn, me: signedIn ? me : null })
+      if (path.endsWith('/workspace'))
+        return Response.json({ error: { code: 'internal', message: 'down' } }, { status: 500 })
+      return Response.json({ boards: [], all: [] })
+    }),
+  )
+  renderApp()
+  fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'ann' } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } })
+  fireEvent.click(screen.getByRole('button', { name: /Sign in/ }))
+  const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 })
+  expect(retry).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByTestId('door-board')).toBeNull())
+})
+
 test('names wrong credentials', async () => {
   mockFetch(
     200,
