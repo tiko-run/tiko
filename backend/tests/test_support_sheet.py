@@ -14,8 +14,8 @@ import pytest
 from typing_extensions import get_protocol_members, is_protocol
 
 import app.domain
-from app.domain.sources import SOURCES
 from app.domain.support import No, NotYet, Search, Support, Works
+from app.domain.task_changes import NEEDS
 from app.domain.tasks import Task
 
 APP = Path(app.domain.__file__).parents[1]
@@ -48,7 +48,12 @@ ASSIGNED: dict[str, str | tuple[str, ...]] = {
     "KnowsPrefixes.source_id": CORE,
     "KnowsPrefixes.has_prefix": "prefixes",
     "KnowsPrefixes.key_for": "prefixes",
-    "CalDavSource.find_tasks": "search",
+    "FindsByTitle.source_id": CORE,
+    "FindsByTitle.find_tasks": "search",
+    "WritesTasks.source_id": CORE,
+    "WritesTasks.details": ("write_text", "write_status", "write_priority"),
+    "WritesTasks.create": "create",
+    "WritesTasks.change": tuple(sorted(set(NEEDS.values()))),
     "CalDavSource.lists": OWN,
     "JiraChoices.source_id": CORE,
     "JiraChoices.date_fields": OWN,
@@ -56,6 +61,7 @@ ASSIGNED: dict[str, str | tuple[str, ...]] = {
     "DemoTasks.set_status": OWN,
     "Task.source": CORE,
     "Task.key": CORE,
+    "Task.number": "prefixes",
     "Task.state": CORE,
     "Task.summary": CORE,
     "Task.status_name": CORE,
@@ -133,11 +139,6 @@ def test_a_new_tracker_protocol_is_seen():
 
     module = SimpleNamespace(Known=Known, CanWrite=CanWrite, Unrelated=Unrelated)
     assert tracker_methods([module]) == {"Known.source_id", "Known.read", "CanWrite.set_status"}
-
-
-def test_only_caldav_is_searched_by_titles():
-    """Its route and its picker are wired to CalDAV by name: a second source needs a port first."""
-    assert [s.id for s in SOURCES.values() if s.search_by == "titles"] == ["caldav"]
 
 
 ADAPTER_IMPORT = re.compile(r"^\s*(from|import) app\.adapters", re.MULTILINE)

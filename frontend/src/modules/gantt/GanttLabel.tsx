@@ -94,7 +94,7 @@ export function GanttLabel({
   const name =
     row.key && !isOpaqueKey(task?.source ?? row.source)
       ? row.key
-      : task?.summary || (row.key ? 'Task' : row.title || 'row')
+      : task?.number || task?.summary || (row.key ? 'Task' : row.title || 'row')
   return (
     <div
       onPointerDown={down}
@@ -182,7 +182,7 @@ export function GanttLabel({
                 done && 'line-through',
               )}
             >
-              {shortKey(task?.source ?? row.source, row.key, task?.type_name)}
+              {shortKey(task?.source ?? row.source, row.key, task)}
             </a>
           ) : (
             <span
@@ -191,7 +191,7 @@ export function GanttLabel({
                 done && 'line-through',
               )}
             >
-              {shortKey(task?.source ?? row.source, row.key, task?.type_name)}
+              {shortKey(task?.source ?? row.source, row.key, task)}
             </span>
           )}
           <span className={cn('truncate', done && 'line-through')} title={task?.summary}>

@@ -37,7 +37,7 @@ STICKY = {
 }
 
 
-def bodies(own: dict) -> dict[tuple[str, str], dict]:
+def bodies(own: dict, other: dict) -> dict[tuple[str, str], dict]:
     """Bodies that pass validation, so a request reaches the lookup of the row it names."""
     return {
         ("PUT", "/api/boards/{board_id}"): {"version": 1, "doc": {"nodes": [], "edges": []}},
@@ -60,6 +60,15 @@ def bodies(own: dict) -> dict[tuple[str, str], dict]:
         ("PATCH", "/api/planning/fields/{field_id}"): {"name": "Taken"},
         ("PUT", "/api/demo/tasks/{key}/status"): {"status": "Done"},
         ("POST", "/api/tasks/resolve"): {"ref": "DEMO-1"},
+        ("POST", "/api/tasks/create"): {"source": "tiko", "title": "Taken"},
+        ("POST", "/api/tasks/find"): {"source": "tiko", "done": True},
+        # The other workspace's task, by its id.
+        ("POST", "/api/tasks/details"): {"source": "tiko", "key": other.get("task", "f" * 32)},
+        ("PATCH", "/api/tasks/change"): {
+            "source": "tiko",
+            "key": other.get("task", "f" * 32),
+            "change": {"title": "Taken"},
+        },
         ("PATCH", "/api/folders/{folder_id}"): {"name": "Taken"},
         ("PUT", "/api/boards/{board_id}/folder"): {"folder_id": own["folder_id"]},
         ("PUT", "/api/ext/notes/{workspace_id}"): {"text": "Taken"},
@@ -126,6 +135,7 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         copy_id = copies.add(board_id, client.app.state.boards.get(board_id).doc, None, "key")
     finally:
         current_workspace.reset(token_ws)
+    task = ok(client.post("/api/tasks/create", json={"source": "tiko", "title": f"task-{tag}"}))
     # 404 where the app runs without the extension.
     note = client.put(f"/api/ext/notes/{here}", json={"text": f"note-{tag}"})
     assert note.status_code in (200, 404)
@@ -134,6 +144,7 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
     return {
         "board_id": board_id,
         "user_id": me["id"],
+        "task": task["task"]["key"],
         "person_id": person,
         "off_id": off["off"][0]["id"],
         "type_id": type_id["id"],
@@ -162,6 +173,7 @@ def fill(client: TestClient, tag: str, day: str) -> dict:
         "markers": [
             f"board-{tag}",
             f"note-{tag}",
+            f"task-{tag}",
             f"person-{tag}",
             f"type-{tag}",
             f"field-{tag}",
@@ -201,7 +213,7 @@ def workspace_rows(app, workspace: str) -> list[str]:
 def walk(app, client: TestClient, own: dict, other: dict, only=None) -> list[str]:
     """Every route with the other workspace's ids; returns what went wrong."""
     wrong = []
-    sent = bodies(own)
+    sent = bodies(own, other)
     for path, methods in app.openapi()["paths"].items():
         if path.startswith(BY_TOKEN) or (path.startswith(SERVER) and own["server"]):
             continue

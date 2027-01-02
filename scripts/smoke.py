@@ -135,6 +135,12 @@ try:
     )
     check(status == 200 and body["task"]["key"] == "DEMO-2", "resolve by link")
 
+    status, body = call("POST", f"{API}/api/tasks/create", {"source": "tiko", "title": "smoke"})
+    check(status == 201 and body["task"]["number"].startswith("TIKO-"), "make a task in tiko")
+    own = {"source": "tiko", "key": body["task"]["key"]}
+    status, body = call("PATCH", f"{API}/api/tasks/change", own | {"change": {"status": "done"}})
+    check(status == 200 and body["task"]["status_category"] == "done", "finish it")
+
     # A GitHub key goes to the GitHub source on any instance. The answer depends on the
     # network and on GitHub's limit, so only the routing is checked: never "not a key".
     status, body = call("POST", f"{API}/api/tasks/resolve", {"ref": "octo-org/widgets#1"})

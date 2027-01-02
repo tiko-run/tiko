@@ -177,6 +177,7 @@ def test_search_reads_the_demo_tasks(app, admin):
     assert set(body["tasks"][0]) == {
         "source",
         "key",
+        "number",
         "title",
         "status",
         "assignee",

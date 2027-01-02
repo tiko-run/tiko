@@ -5,26 +5,29 @@ from fastapi import Depends, Request
 
 from app.domain.accounts import Accounts, Person
 from app.domain.api_keys import ApiKeys
-from app.domain.caldav import CalDavSource, NoCalDav
+from app.domain.caldav import CalDavSource, FindsByTitle, NoCalDav
 from app.domain.errors import Forbidden, JiraNotConfigured, ValidationFailed
 from app.domain.invites import Invites
 from app.domain.members import BoardRole, Members
 from app.domain.my_tasks import MyTasksService
+from app.domain.own_tasks import MAX_TASKS, MAX_VISITOR_TASKS
 from app.domain.ports import (
     BoardRepo,
     DayRepo,
     DemoTasks,
     LiveBoards,
+    OwnTaskSource,
     PrefixChoiceRepo,
     SnapshotRepo,
     TaskProvider,
+    WritesTasks,
 )
 from app.domain.public import PublicLinks
 from app.domain.refresh import RefreshService
 from app.domain.reminders import Reminders
 from app.domain.sessions import Sessions
 from app.domain.settings import Provider, SettingsService
-from app.domain.sources import SOURCES, jira_not_connected
+from app.domain.sources import SOURCES, CurrentSnapshots, jira_not_connected
 from app.domain.tasks import GITHUB, LINEAR, TODOIST, NotConnected, linear_url, todoist_url
 from app.domain.workspaces import Memberships
 
@@ -59,7 +62,9 @@ def _statuses_owner(request: Request) -> str:
 
 def snapshots(request: Request) -> SnapshotRepo:
     """The person's own task cache: what one token can see never reaches another person."""
-    return request.app.state.snapshots.scoped(current_person(request).id)
+    own = own_tasks(request)
+    kept = request.app.state.snapshots.scoped(current_person(request).id)
+    return CurrentSnapshots(kept, {own.source_id: own})
 
 
 def settings(request: Request) -> SettingsService:
@@ -72,10 +77,10 @@ def token_stamps(request: Request) -> dict[str, str | None]:
 
 
 def providers(request: Request) -> dict[str, TaskProvider]:
-    """Every tracker this request can read, by source id: the demo tasks, GitHub, CalDAV,
-    Linear and Todoist always, and Jira with the signed-in person's own token when the instance
-    is set to it."""
-    builders = (demo, _github, caldav_source, _linear, _todoist)
+    """Every tracker this request can read, by source id: tiko's own tasks, the demo tasks,
+    GitHub, CalDAV, Linear and Todoist always, and Jira with the signed-in person's own token
+    when the instance is set to it."""
+    builders = (own_tasks, demo, _github, caldav_source, _linear, _todoist)
     found = {p.source_id: p for p in (build(request) for build in builders)}
     if tracker(request) == "jira":
         settings: SettingsService = request.app.state.settings
@@ -164,6 +169,30 @@ def query_provider(request: Request, source: str | None = None) -> TaskProvider:
     readers = providers(request)
     if found is None or found.search_by != "query" or source not in readers:
         raise ValidationFailed(f"source: {source} takes no query here")
+    return readers[source]
+
+
+def own_tasks(request: Request) -> OwnTaskSource:
+    """tiko's own tasks, written in the name of the request's person."""
+    limit = MAX_VISITOR_TASKS if is_visitor(request) else MAX_TASKS
+    return request.app.state.own_tasks(current_person(request).id, limit)
+
+
+def writer(request: Request, source: str) -> WritesTasks:
+    """The tracker that takes changes; one that is only read is refused."""
+    found = providers(request).get(source)
+    if not isinstance(found, WritesTasks):
+        name = SOURCES[source].name if source in SOURCES else source
+        raise ValidationFailed(f"source: tiko does not write to {name}")
+    return found
+
+
+def title_finder(request: Request, source: str) -> FindsByTitle:
+    """The tracker to ask for words of a title."""
+    found = SOURCES.get(source)
+    readers = providers(request)
+    if found is None or found.search_by != "titles" or source not in readers:
+        raise ValidationFailed(f"source: {source} is not searched by titles")
     return readers[source]
 
 

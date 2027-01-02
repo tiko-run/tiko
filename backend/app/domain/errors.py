@@ -50,6 +50,20 @@ class TaskNotFound(DomainError):
     code = "task_not_found"
 
 
+class TaskLimit(DomainError):
+    code = "task_limit"
+
+
+class DescriptionChanged(DomainError):
+    """Somebody else wrote the description since the person opened it."""
+
+    code = "description_changed"
+
+    def __init__(self, description: str, version: int) -> None:
+        super().__init__("Somebody else changed this description meanwhile.")
+        self.details = {"description": description, "description_version": version}
+
+
 class SecretKeyMissing(DomainError):
     code = "secret_key_missing"
 

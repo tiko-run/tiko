@@ -13,5 +13,9 @@ export const useReadOnly = () => {
   return board || locked
 }
 
+/** True for a guest of a public link, who changes no task. A viewer of a board may: a task belongs
+ *  to the workspace, not to the board. */
+export const GuestContext = createContext(false)
+
 /** True when the board is zoomed so far out that elements are drawn as blocks. */
 export const FarContext = createContext(false)

@@ -47,6 +47,10 @@
     {
       "id": "guests",
       "label": "Full card on a public link"
+    },
+    {
+      "id": "write_status",
+      "label": "Make and change tasks in tiko"
     }
   ],
   "trackers": [
@@ -104,6 +108,10 @@
         "guests": {
           "answer": "no",
           "text": "Reading Jira takes a personal token, and a guest has none."
+        },
+        "write_status": {
+          "answer": "no",
+          "text": "tiko only reads this tracker."
         }
       }
     },
@@ -161,6 +169,10 @@
         "guests": {
           "answer": "works",
           "text": ""
+        },
+        "write_status": {
+          "answer": "no",
+          "text": "The demo tasks are made up and stay as they are."
         }
       }
     },
@@ -218,6 +230,10 @@
         "guests": {
           "answer": "no",
           "text": "Reading CalDAV takes a personal account, and a guest has none."
+        },
+        "write_status": {
+          "answer": "no",
+          "text": "tiko only reads this tracker."
         }
       }
     },
@@ -274,6 +290,10 @@
         "guests": {
           "answer": "works",
           "text": "Only for public repositories."
+        },
+        "write_status": {
+          "answer": "no",
+          "text": "tiko only reads this tracker."
         }
       }
     },
@@ -331,6 +351,10 @@
         "guests": {
           "answer": "no",
           "text": "Reading Linear takes a personal key, and a guest has none."
+        },
+        "write_status": {
+          "answer": "no",
+          "text": "tiko only reads this tracker."
         }
       }
     },
@@ -388,6 +412,71 @@
         "guests": {
           "answer": "no",
           "text": "Reading Todoist takes a personal token, and a guest has none."
+        },
+        "write_status": {
+          "answer": "no",
+          "text": "tiko only reads this tracker."
+        }
+      }
+    },
+    {
+      "id": "tiko",
+      "name": "tiko",
+      "connects": false,
+      "readable_key": false,
+      "support": {
+        "search": {
+          "answer": "works",
+          "text": "",
+          "by": "titles"
+        },
+        "prefixes": {
+          "answer": "works",
+          "text": "By its number, like TIKO-12."
+        },
+        "assignee": {
+          "answer": "works",
+          "text": ""
+        },
+        "mine": {
+          "answer": "works",
+          "text": ""
+        },
+        "priority": {
+          "answer": "works",
+          "text": ""
+        },
+        "labels": {
+          "answer": "no",
+          "text": "A task in tiko has no labels."
+        },
+        "start": {
+          "answer": "works",
+          "text": ""
+        },
+        "due": {
+          "answer": "works",
+          "text": ""
+        },
+        "children": {
+          "answer": "works",
+          "text": ""
+        },
+        "links": {
+          "answer": "no",
+          "text": "A task in tiko has a parent and no other links."
+        },
+        "fields": {
+          "answer": "no",
+          "text": "A task in tiko has no fields of your own."
+        },
+        "guests": {
+          "answer": "works",
+          "text": "Without the description."
+        },
+        "write_status": {
+          "answer": "works",
+          "text": ""
         }
       }
     }

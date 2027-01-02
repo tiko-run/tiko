@@ -5,14 +5,19 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.api import deps
-from app.domain.caldav import CalDavSource, FindTasksIn, ListTasks
+from app.domain.caldav import MAX_LIST_TASKS, PICKER_TASKS, CalDavSource, FindTasksIn, ListTasks
+from app.domain.errors import ValidationFailed
 from app.domain.ports import SnapshotRepo, TaskProvider
 from app.domain.related_tasks import find_related
 from app.domain.relations import MAX_CALL, TaskGroups
-from app.domain.sources import resolve_task
+from app.domain.sources import SOURCES, resolve_task
+from app.domain.support import Works
+from app.domain.task_changes import NEEDS, TaskChange, TaskDetails, Title
 from app.domain.tasks import MAX_REF, MAX_SEARCH, SOURCE_PATTERN, Task, search_tasks
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
+
+Snapshots = Annotated[SnapshotRepo, Depends(deps.snapshots)]
 
 
 class ResolveIn(BaseModel):
@@ -108,3 +113,63 @@ def caldav_tasks(
     found = caldav.find_tasks(body.query, body.list_id, body.done, body.limit)
     snapshots.put_many(found.tasks)
     return found
+
+
+class FindIn(BaseModel):
+    source: str = Field(pattern=SOURCE_PATTERN)
+    # Words of the title, or a number such as TIKO-12; empty: the ones changed last.
+    query: str = Field(default="", max_length=200)
+    done: bool = False
+    limit: int = Field(default=PICKER_TASKS, ge=1, le=MAX_LIST_TASKS)
+
+
+@router.post("/find")
+def find_tasks(body: FindIn, request: Request, snapshots: Snapshots) -> ListTasks:
+    """Tasks by words of the title, to pick cards from."""
+    finder = deps.title_finder(request, body.source)
+    found = finder.find_tasks(body.query, None, body.done, body.limit)
+    snapshots.put_many(found.tasks)
+    return found
+
+
+class CreateIn(BaseModel):
+    source: str = Field(pattern=SOURCE_PATTERN)
+    title: Title
+
+
+class NamedTask(BaseModel):
+    source: str = Field(pattern=SOURCE_PATTERN)
+    key: str = Field(max_length=100)
+
+
+class ChangeIn(NamedTask):
+    change: TaskChange
+    # The version of the description the person had before them.
+    description_version: int | None = None
+
+
+def _may(source: str, *capabilities: str) -> None:
+    """The sheet decides what is written where, so a page asks for nothing it was not offered."""
+    found = SOURCES.get(source)
+    for name in capabilities:
+        if found is None or not isinstance(getattr(found.support, name), Works):
+            raise ValidationFailed(f"source: tiko does not write this to {source}")
+
+
+@router.post("/create", status_code=201)
+def create_task(body: CreateIn, request: Request) -> ResolveOut:
+    _may(body.source, "create")
+    return ResolveOut(task=deps.writer(request, body.source).create(TaskChange(title=body.title)))
+
+
+@router.post("/details")
+def task_details(body: NamedTask, request: Request) -> TaskDetails:
+    """The task with its description, for the card that edits it."""
+    return deps.writer(request, body.source).details(body.key)
+
+
+@router.patch("/change")
+def change_task(body: ChangeIn, request: Request) -> TaskDetails:
+    _may(body.source, *{NEEDS[name] for name in body.change.model_fields_set})
+    writer = deps.writer(request, body.source)
+    return writer.change(body.key, body.change, body.description_version)

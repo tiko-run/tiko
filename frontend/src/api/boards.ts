@@ -177,6 +177,11 @@ export function findPeople(query: string, boardId: string) {
   return fetchJson(`/api/people/directory?${params}`, directorySchema)
 }
 
+/** People of the workspace by name, at most 20 of them. */
+export function findColleagues(query: string) {
+  return fetchJson(`/api/people/directory?${new URLSearchParams({ q: query })}`, directorySchema)
+}
+
 export function createBoard(name: string) {
   return fetchJson('/api/boards', summarySchema, {
     method: 'POST',

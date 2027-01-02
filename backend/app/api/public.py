@@ -32,7 +32,8 @@ def _open_sources(request: Request, board_id: str, boards: BoardRepo) -> dict[st
     state = request.app.state
     demo: TaskProvider = state.demo.scoped(owner)
     github: TaskProvider = state.github
-    return {demo.source_id: demo, github.source_id: github}
+    own: TaskProvider = state.own_tasks()
+    return {p.source_id: p for p in (own, demo, github)}
 
 
 def _error(exc: DomainError) -> SourceError:

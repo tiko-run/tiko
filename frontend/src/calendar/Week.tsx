@@ -217,7 +217,7 @@ function BarText({ bar: { task }, density, mine }: { bar: Bar; density: Density;
       </span>
       <span className="block truncate">
         {mark}
-        <span className="font-mono">{shortKey(task.source, task.key, task.type_name)}</span>
+        <span className="font-mono">{shortKey(task.source, task.key, task)}</span>
         {!mine && task.assignee_name && ` · ${task.assignee_name}`}
       </span>
     </>
@@ -225,7 +225,7 @@ function BarText({ bar: { task }, density, mine }: { bar: Bar; density: Density;
 }
 
 function labelOf({ task, late, moved, start, to }: Bar) {
-  const key = shortKey(task.source, task.key, task.type_name)
+  const key = shortKey(task.source, task.key, task)
   const when =
     moved || !(task.due || task.start)
       ? `planned ${formatSpan({ start, end: to })}`

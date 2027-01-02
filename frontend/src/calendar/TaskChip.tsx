@@ -5,10 +5,11 @@ import type { CalendarEdit, Press } from '@/calendar/edit'
 import { trackerDays } from '@/calendar/grid'
 import { PlanDays } from '@/calendar/PlanDays'
 import type { Plan } from '@/calendar/settings'
-import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { CardDetails, miniCardWidth } from '@/canvas/nodes/CardDetails'
 import { taskRef } from '@/canvas/tasks-context'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { formatSpan } from '@/modules/gantt/timeline'
 
 /** What every list and grid of the calendar passes to its tasks. */
@@ -62,7 +63,7 @@ export function TaskChip({ chips, id, task, label, children, ...button }: Props)
           {children}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-3">
+      <PopoverContent align="start" className={cn(miniCardWidth(task.source), 'p-3')}>
         <CardDetails task={task} planned={days && formatSpan(days)} mine={mine} />
         {below?.(task)}
         {edit && shown && (

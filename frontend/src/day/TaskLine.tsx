@@ -1,11 +1,12 @@
 import { LocateFixed } from 'lucide-react'
 import { useState } from 'react'
 import type { Task } from '@/api/tasks'
-import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { CardDetails, miniCardWidth } from '@/canvas/nodes/CardDetails'
 import { Overdue, StatusLozenge } from '@/canvas/nodes/TaskBits'
 import { taskRef } from '@/canvas/tasks-context'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { formatDate, parseDay, type Day } from '@/modules/gantt/timeline'
 import { shortKey } from '@/sources/registry'
 import { SourceMark } from '@/sources/SourceMark'
@@ -43,7 +44,7 @@ export function TaskLine({ task, now, status = false }: Props) {
               </span>
               <span className="text-muted-foreground flex items-center text-caption tabular-nums">
                 <span className="text-primary max-w-1/2 shrink-0 truncate font-mono">
-                  {shortKey(task.source, task.key, task.type_name)}
+                  {shortKey(task.source, task.key, task)}
                 </span>
                 {task.due && parseDay(task.due) < now ? (
                   <Overdue task={task} />
@@ -59,7 +60,7 @@ export function TaskLine({ task, now, status = false }: Props) {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 p-3">
+        <PopoverContent align="start" className={cn(miniCardWidth(task.source), 'p-3')}>
           <CardDetails task={task} mine />
           <ShowOnBoard task={task} />
         </PopoverContent>

@@ -23,11 +23,11 @@ router = APIRouter(
 class SearchIn(BaseModel):
     source: Literal[tuple(SOURCES)]
     # JQL for Jira and Linear (or a Linear view link); a Todoist filter; words of the title for
-    # CalDAV; quoted words for the demo tasks.
+    # CalDAV and tiko's own tasks; quoted words for the demo tasks.
     query: str = Field(default="", max_length=2000)
-    # CalDAV only: include done tasks.
+    # CalDAV and tiko only: include done tasks.
     done: bool = False
-    # 50 by default, 20 for CalDAV, as its task picker shows.
+    # 50 by default, 20 for CalDAV and tiko, as their task pickers show.
     limit: int | None = Field(default=None, ge=1, le=MAX_SEARCH)
 
     @model_validator(mode="after")
@@ -36,13 +36,17 @@ class SearchIn(BaseModel):
         if self.limit is None:
             self.limit = PICKER_TASKS if titles else 50
         if titles and self.limit > MAX_LIST_TASKS:
-            raise ValueError(f"CalDAV returns at most {MAX_LIST_TASKS} tasks a call")
+            raise ValueError(
+                f"{SOURCES[self.source].name} returns at most {MAX_LIST_TASKS} tasks a call"
+            )
         return self
 
 
 class FoundTask(BaseModel):
     source: str
     key: str
+    # What people call one of tiko's own tasks, such as TIKO-12; its key is an id.
+    number: str | None = None
     title: str
     status: str
     assignee: str | None
@@ -64,6 +68,7 @@ def _found(task: Task) -> FoundTask:
     return FoundTask(
         source=task.source,
         key=task.key,
+        number=task.number,
         title=task.summary,
         status=task.status_name,
         assignee=task.assignee_name,
@@ -81,7 +86,8 @@ def search(body: SearchIn, request: Request) -> SearchOut:
     if source.search_by is None:
         raise ValidationFailed(f"{source.name} has no search here: add a card by its key or link.")
     if source.search_by == "titles":
-        found = deps.caldav_source(request).find_tasks(body.query, None, body.done, body.limit)
+        finder = deps.title_finder(request, body.source)
+        found = finder.find_tasks(body.query, None, body.done, body.limit)
         snapshots.put_many(found.tasks)
         return SearchOut(tasks=[_found(t) for t in found.tasks], total=found.total)
     providers = deps.providers(request)

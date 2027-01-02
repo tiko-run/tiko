@@ -19,12 +19,13 @@ import { getCalDav } from '@/api/caldav'
 import { getTracker } from '@/api/settings'
 import { searchTasks, type Task } from '@/api/tasks'
 import { CalDavPicker } from '@/canvas/CalDavPicker'
+import { NewTaskForm } from '@/canvas/NewTaskForm'
 import { useImagePicker } from '@/canvas/ImagePicker'
 import { MoreTools } from '@/canvas/MoreTools'
 import { StickerPicker } from '@/canvas/StickerPicker'
 import type { StickerChoice } from '@/canvas/stickers'
 import { SHAPES, shapePath, type ShapeKind } from '@/canvas/shapes'
-import { hasOwnLanguage, QUERY_SOURCES } from '@/sources/registry'
+import { hasOwnLanguage, OWN_SOURCES, QUERY_SOURCES } from '@/sources/registry'
 import {
   errorMessage,
   hasRange,
@@ -233,6 +234,25 @@ export function AddCardForm({
   )
 }
 
+const TAB_KEY = 'tiko.card.tab'
+
+/** The tab used last, so a person who adds the same kind of task finds it open. */
+function readTab() {
+  try {
+    return localStorage.getItem(TAB_KEY) ?? 'keys'
+  } catch {
+    return 'keys'
+  }
+}
+
+function keepTab(tab: string) {
+  try {
+    localStorage.setItem(TAB_KEY, tab)
+  } catch {
+    // Storage is off: the form opens on the first tab.
+  }
+}
+
 /** The card form, with a tab for each connected tracker that has a query of its own and for CalDAV lists. */
 export function CardSources({
   onAdd,
@@ -245,15 +265,22 @@ export function CardSources({
 }) {
   const caldav = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
   const tracker = useQuery({ queryKey: ['tracker'], queryFn: getTracker })
-  const [tab, setTab] = useState('keys')
+  const [picked, setPicked] = useState(readTab)
   const queries = QUERY_SOURCES.filter(({ id }) => tracker.data?.tokens[id] === 'set')
-  const query = queries.find(({ id }) => id === tab)
   const tabs = [
     ['keys', 'Keys and queries'],
+    ...OWN_SOURCES.map(({ id, name }) => [id, name]),
     ...queries.map(({ id, name }) => [id, name]),
     ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV']] : []),
   ]
-  if (tabs.length === 1) return <AddCardForm onAdd={onAdd} onDone={onDone} listBelow={listBelow} />
+  // The last one used may be of a tracker that is connected no more.
+  const tab = tabs.some(([id]) => id === picked) ? picked : 'keys'
+  const query = queries.find(({ id }) => id === tab)
+  const own = OWN_SOURCES.find(({ id }) => id === tab)
+  const setTab = (value: string) => {
+    setPicked(value)
+    keepTab(value)
+  }
   const picker = (
     <ToggleGroup
       type="single"
@@ -273,6 +300,8 @@ export function CardSources({
   const form =
     tab === 'caldav' ? (
       <CalDavPicker onAdd={onAdd} onDone={onDone} />
+    ) : own ? (
+      <NewTaskForm source={own.id} onAdd={onAdd} onDone={onDone} />
     ) : query ? (
       <AddCardForm
         key={query.id}

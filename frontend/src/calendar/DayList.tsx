@@ -59,7 +59,7 @@ type RowProps = {
 }
 
 export function TaskRow({ task, place, chips }: RowProps) {
-  const key = shortKey(task.source, task.key, task.type_name)
+  const key = shortKey(task.source, task.key, task)
   const done = task.status_category === 'done'
   return (
     <TaskChip

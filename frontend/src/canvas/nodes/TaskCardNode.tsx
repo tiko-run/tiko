@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { useTask } from '@/canvas/tasks-context'
 import type { TaskCardNode as TaskCardNodeType } from '@/canvas/types'
 import { cardLook, clip } from '@/canvas/nodes/card-look'
-import { CardDetails } from '@/canvas/nodes/CardDetails'
+import { CardDetails, miniCardWidth } from '@/canvas/nodes/CardDetails'
 import { Handles } from '@/canvas/nodes/Handles'
 import { Reactions } from '@/canvas/nodes/Reactions'
 import { VoteControl } from '@/voting/VoteControl'
@@ -79,7 +79,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                   done && 'line-through',
                 )}
               >
-                {shortKey(task?.source ?? data.source, data.key, task?.type_name)}
+                {shortKey(task?.source ?? data.source, data.key, task)}
               </span>
             ) : (
               <a
@@ -91,7 +91,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                   done && 'line-through',
                 )}
               >
-                {shortKey(task?.source ?? data.source, data.key, task?.type_name)}
+                {shortKey(task?.source ?? data.source, data.key, task)}
               </a>
             )}
             {/* A long first word goes under the key instead of breaking the key at its hyphen. */}
@@ -151,7 +151,7 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
         {task && !missing && (
           <PopoverContent
             align="start"
-            className="w-80 p-3"
+            className={cn(miniCardWidth(task.source), 'p-3')}
             // A press on the card itself is its own click, which toggles; closing here too
             // would open the mini-card again at once.
             onPointerDownOutside={(event) => {

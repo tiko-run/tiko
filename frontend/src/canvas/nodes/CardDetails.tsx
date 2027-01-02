@@ -1,10 +1,13 @@
 import { ExternalLink } from 'lucide-react'
+import { useContext } from 'react'
 import type { Task } from '@/api/tasks'
+import { TaskEditor } from '@/canvas/nodes/TaskEditor'
+import { GuestContext } from '@/canvas/readonly'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { StatusLozenge, TypeIcon } from '@/canvas/nodes/TaskBits'
-import { isOpaqueKey, shortKey, sourceName } from '@/sources/registry'
+import { isOpaqueKey, isWritable, shortKey, sourceName } from '@/sources/registry'
 import { SourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 import { formatDate, parseDay } from '@/modules/gantt/timeline'
@@ -16,6 +19,9 @@ type Props = {
   /** Shown among the person's own tasks only, so whose it is says nothing. */
   mine?: boolean
 }
+
+/** How wide the mini-card of a tracker's tasks is: one with fields to change needs the room. */
+export const miniCardWidth = (source: string) => (isWritable(source) ? 'w-88' : 'w-80')
 
 /** White on the label's own color while it reads (WCAG AA, 4.5:1), black otherwise. */
 function textOn(hex: string) {
@@ -51,7 +57,15 @@ function trackerDate(iso: string) {
 }
 
 /** Mini-card: who has the task, when it last moved, what its tracker adds, and a way there. */
-export function CardDetails({ task, planned, mine = false }: Props) {
+export function CardDetails(props: Props) {
+  const guest = useContext(GuestContext)
+  const { task, planned } = props
+  if (!guest && task.state === 'ok' && isWritable(task.source))
+    return <TaskEditor task={task} planned={planned} />
+  return <TaskFacts {...props} />
+}
+
+function TaskFacts({ task, planned, mine = false }: Props) {
   const linkProps = useTaskLinkProps()
   const done = task.status_category === 'done'
   const updated = relativeTime(task.updated)
@@ -78,7 +92,7 @@ export function CardDetails({ task, planned, mine = false }: Props) {
           <TypeIcon typeName={task.type_name} />
         </span>
         <span className={cn('text-primary font-mono text-xs tabular-nums', done && 'line-through')}>
-          {personal ? shortKey(task.source, task.key, task.type_name) : task.key}
+          {personal ? shortKey(task.source, task.key, task) : task.key}
         </span>
         <StatusLozenge task={task} />
       </div>
