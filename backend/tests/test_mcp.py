@@ -57,7 +57,7 @@ def call(url: str, token: str, steps, mode: str = "auto", host: str | None = Non
 
     async def run():
         headers = {"authorization": f"Bearer {token}"} | ({"host": host} if host else {})
-        http = httpx2.AsyncClient(headers=headers)
+        http = httpx2.AsyncClient(headers=headers, timeout=30)
         transport = streamable_http_client(f"{url}/api/mcp", http_client=http)
         async with Client(transport, mode=mode) as client:
             return await steps(client)
