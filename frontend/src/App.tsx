@@ -6,6 +6,7 @@ import { listBoards } from '@/api/boards'
 import { AUTH_REQUIRED_EVENT, PASSWORD_CHANGE_EVENT, WORKSPACE_GONE_EVENT } from '@/api/client'
 import { boardByPublicLink, readPublicToken } from '@/api/public'
 import { AcceptInvite, readInviteLink } from '@/auth/AcceptInvite'
+import { DoorBoard } from '@/auth/DoorBoard'
 import { NoWorkspace } from '@/auth/NoWorkspace'
 import { NewPassword } from '@/auth/NewPassword'
 import { OtherWorkspace } from '@/auth/OtherWorkspace'
@@ -199,11 +200,15 @@ export default function App() {
     }
   }, [queryClient])
 
+  // The key keeps it one board from page to page, and lets it leave over Home.
+  const door = (shown: boolean) => <DoorBoard key="door" shown={shown} />
+
   if (mounted && publicToken) {
     const checking = auth.isPending || behindLink.isFetching
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(signingIn && !signedIn)}
         {signingIn && !signedIn ? (
           <>
             <SignIn
@@ -249,6 +254,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <AcceptInvite link={inviteLink} auth={auth} />
       </main>
     )
@@ -258,6 +264,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <SignIn demo={auth.data.demo} onSignedIn={() => void queryClient.invalidateQueries()} />
       </main>
     )
@@ -267,6 +274,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <NewPassword
           username={auth.data.me.username}
           onDone={() => void queryClient.invalidateQueries()}
@@ -279,6 +287,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <NoWorkspace
           canCreate={!!auth.data?.me?.can_create_workspace}
           closed={auth.data?.me?.closed_workspaces}
@@ -293,6 +302,7 @@ export default function App() {
     return (
       <main className="bg-background relative h-dvh w-full overflow-hidden">
         <h1 className="sr-only">tiko</h1>
+        {door(true)}
         <OtherWorkspace lost={where === 'lost'} places={places} />
       </main>
     )
@@ -313,6 +323,7 @@ export default function App() {
   return (
     <main className="bg-background relative h-dvh w-full overflow-hidden">
       <h1 className="sr-only">tiko</h1>
+      {door(false)}
       {(!mounted || auth.isPending || (signedIn && boards.isPending) || (absent && !missing)) && (
         <Skeleton className="absolute inset-0 rounded-none" />
       )}

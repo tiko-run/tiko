@@ -430,6 +430,35 @@
     transition: none;
   }
 }
+/* The board behind the pages before Home. Coming in, its things part to the sides over Home. */
+.door-board {
+  background: radial-gradient(circle, var(--grid) 1px, transparent 1.3px) center / 24px 24px;
+  &[data-leaving] {
+    z-index: 20;
+    animation: overlay-fade-out var(--motion-open) var(--ease-enter) forwards;
+  }
+  &[data-leaving] .door-left {
+    animation: door-left var(--motion-open) var(--ease-enter) forwards;
+  }
+  &[data-leaving] .door-right {
+    animation: door-right var(--motion-open) var(--ease-enter) forwards;
+  }
+}
+@keyframes door-left {
+  to {
+    transform: translate3d(-30vw, 0, 0);
+  }
+}
+@keyframes door-right {
+  to {
+    transform: translate3d(30vw, 0, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door-board[data-leaving] {
+    display: none;
+  }
+}
 @keyframes sheet-in {
   from {
     opacity: 0;

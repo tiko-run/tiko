@@ -4,8 +4,8 @@ import type { FormEvent } from 'react'
 import { ApiError } from '@/api/client'
 import { signIn } from '@/api/auth'
 import { DemoStart } from '@/auth/DemoStart'
+import { DoorCard } from '@/auth/DoorCard'
 import { rememberSignIn } from '@/auth/NewPassword'
-import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -49,60 +49,55 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
     return <DemoStart onStarted={started} />
   }
   return (
-    <form
-      onSubmit={submit}
-      className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-3"
-    >
-      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
-        <Emblem className="size-6" />
-        tiko
-      </p>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sign-in-username">Username</Label>
-        <Input
-          id="sign-in-username"
-          name="username"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          maxLength={64}
-          autoFocus
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sign-in-password">Password</Label>
-        <Input
-          id="sign-in-password"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          maxLength={1024}
-        />
-      </div>
-      <Button type="submit" disabled={login.isPending}>
-        <LogIn strokeWidth={1.75} />
-        Sign in
-      </Button>
-      {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
-      {!demo && (
-        <p className="text-muted-foreground mt-2 text-center text-ui">
-          <Button asChild variant="link" className="h-auto p-0 text-ui">
-            <a href={FIRST_PASSWORD_GUIDE} target="_blank" rel="noreferrer">
-              First time here?
-            </a>
-          </Button>
-        </p>
-      )}
-      {demo && (
-        <p className="text-muted-foreground mt-2 text-center text-ui">
-          Just looking?{' '}
-          <Button asChild variant="link" className="h-auto p-0 text-ui">
-            <a href="/demo">Try the demo</a>
-          </Button>
-        </p>
-      )}
-    </form>
+    <DoorCard>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="sign-in-username">Username</Label>
+          <Input
+            id="sign-in-username"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            maxLength={64}
+            autoFocus
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="sign-in-password">Password</Label>
+          <Input
+            id="sign-in-password"
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            maxLength={1024}
+          />
+        </div>
+        <Button type="submit" disabled={login.isPending}>
+          <LogIn strokeWidth={1.75} />
+          Sign in
+        </Button>
+        {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
+        {!demo && (
+          <p className="text-muted-foreground mt-2 text-center text-ui">
+            <Button asChild variant="link" className="h-auto p-0 text-ui">
+              <a href={FIRST_PASSWORD_GUIDE} target="_blank" rel="noreferrer">
+                First time here?
+              </a>
+            </Button>
+          </p>
+        )}
+        {demo && (
+          <p className="text-muted-foreground mt-2 text-center text-ui">
+            Just looking?{' '}
+            <Button asChild variant="link" className="h-auto p-0 text-ui">
+              <a href="/demo">Try the demo</a>
+            </Button>
+          </p>
+        )}
+      </form>
+    </DoorCard>
   )
 }

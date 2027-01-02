@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - See at a glance who can open a board: **Share** lists people, everyone in the workspace and guests in one place, with one button for the board link and another for the public one. It stays on the screen with a hundred people on the board, and one field both adds people and finds who is there already. See [Share a board](https://docs.tiko.run/working-together/#share-a-board).
+- The first page shows what tiko is: signing in, an invite, a new password and the demo now lie on a small board with cards and notes, which part when you come in.
 - tiko has a new, quieter look: cool greys, softer shadows instead of outlines, a dot for the status on a card, and color left to your statuses and notes. In the dark theme sticky notes are deep instead of bright. Menus open out of the button you pressed, and the tool in hand is easy to see.
 - Settings are sorted by whose they are: **You**, **Workspace** and **Server**. Your password is in **Profile**, every tracker you can connect is one row in **Connections** (was My tracker), what people may do is next to them in **People and access**, and **Planning** has a tab for each list.
 - Pick days in a calendar that looks the same in every browser, or type them the way you say them: "jan 5", "tomorrow". One calendar sets both the first and the last day of a Gantt, a Calendar or someone's time off, and days off are added with a click each.

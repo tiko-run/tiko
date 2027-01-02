@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Play } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { startDemo } from '@/api/auth'
-import { Emblem } from '@/components/Emblem'
+import { DoorCard } from '@/auth/DoorCard'
 import { Button } from '@/components/ui/button'
 
 function message(error: Error) {
@@ -17,13 +17,9 @@ function message(error: Error) {
 export function DemoStart({ onStarted }: { onStarted: () => void }) {
   const start = useMutation({ mutationFn: startDemo, onSuccess: onStarted })
   return (
-    <div className="absolute top-1/2 left-1/2 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 text-center">
-      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
-        <Emblem className="size-6" />
-        tiko
-      </p>
+    <DoorCard>
       <p className="text-muted-foreground text-body">Infinite canvas for your tasks</p>
-      <Button className="mt-2 w-full" disabled={start.isPending} onClick={() => start.mutate()}>
+      <Button disabled={start.isPending} onClick={() => start.mutate()}>
         <Play strokeWidth={1.75} />
         Try the demo
       </Button>
@@ -32,12 +28,12 @@ export function DemoStart({ onStarted }: { onStarted: () => void }) {
         real work data out of the demo.
       </p>
       {start.isError && <p className="text-destructive text-sm">{message(start.error)}</p>}
-      <p className="text-muted-foreground mt-2 text-ui">
+      <p className="text-muted-foreground text-ui">
         Already have an account?{' '}
         <Button asChild variant="link" className="h-auto p-0 text-ui">
           <a href="/">Sign in</a>
         </Button>
       </p>
-    </div>
+    </DoorCard>
   )
 }

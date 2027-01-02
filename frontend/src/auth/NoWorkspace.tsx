@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { signOut, type ClosedPlace } from '@/api/auth'
-import { Emblem } from '@/components/Emblem'
+import { DoorCard } from '@/auth/DoorCard'
 import { Scroller } from '@/components/Scroller'
 import { Button } from '@/components/ui/button'
 import { NewWorkspace } from '@/home/NewWorkspace'
@@ -23,11 +23,7 @@ export function NoWorkspace({ canCreate, closed = [] }: Props) {
     onError: toastError,
   })
   return (
-    <div className="absolute top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-4">
-      <p className="flex items-center gap-2 text-heading font-semibold tracking-[-0.03em]">
-        <Emblem className="size-6" />
-        tiko
-      </p>
+    <DoorCard className="max-h-[calc(100dvh-1.5rem)]">
       <div className="flex flex-col gap-1">
         <p className="text-body font-medium">You are not in a workspace.</p>
         <p className="text-muted-foreground text-body">
@@ -75,6 +71,6 @@ export function NoWorkspace({ canCreate, closed = [] }: Props) {
         </Button>
       </div>
       {canCreate && <NewWorkspace open={creating} onOpenChange={setCreating} />}
-    </div>
+    </DoorCard>
   )
 }
