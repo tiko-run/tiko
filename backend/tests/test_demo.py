@@ -98,7 +98,7 @@ rows = all_rows
 
 
 def test_without_the_switch_nothing_is_there(client):
-    assert client.get("/api/auth/status").json().keys() == {"signed_in", "me"}
+    assert client.get("/api/auth/status").json().keys() == {"signed_in", "me", "ways"}
     assert TestClient(client.app).post("/api/auth/demo").status_code == 404
     assert client.post("/api/auth/demo").status_code == 404
 
@@ -200,6 +200,7 @@ def test_one_request_makes_a_person_with_a_board_they_can_edit(app):
         "signed_in": False,
         "me": None,
         "demo": True,
+        "ways": {"password": True, "mail": False},
     }
     client = visitor(app)
     person = me(client)
