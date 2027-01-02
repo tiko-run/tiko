@@ -96,6 +96,7 @@ export function FlowSignIn({ flow, open, onSignedIn, onBack }: Props) {
       <DoorCard>
         <Words title="What should people call you?">Others see this name on shared boards.</Words>
         <NameForm flow={flow} onDone={() => next(null)} />
+        {back}
       </DoorCard>
     )
   return (

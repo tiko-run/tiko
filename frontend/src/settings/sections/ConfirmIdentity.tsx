@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
+import { signOut } from '@/api/auth'
 import { ApiError } from '@/api/client'
 import { confirmByMail, confirmByPassword, type Step } from '@/api/sign-in'
 import { CodeForm, codeMessage } from '@/auth/CodeForm'
@@ -42,11 +43,27 @@ export function ConfirmIdentity({ email, hasPassword, onDone }: Confirm) {
     onSuccess: onDone,
   })
   const byMail = useMutation({ mutationFn: confirmByMail })
+  const leave = useMutation({ mutationFn: signOut, onSuccess: () => window.location.reload() })
   if (byMail.data) return <Sent step={byMail.data} onDone={onDone} />
   const submit = (event: FormEvent) => {
     event.preventDefault()
     byPassword.mutate()
   }
+  if (!hasPassword && !email)
+    return (
+      <div className="flex max-w-80 flex-col gap-3">
+        <p className="text-ui">
+          You signed in a while ago. Sign out and sign in again, then come back here: that confirms
+          it is you.
+        </p>
+        <Problem error={leave.error} />
+        <div>
+          <Button type="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
+            Sign out
+          </Button>
+        </div>
+      </div>
+    )
   if (!hasPassword)
     return (
       <div className="flex max-w-80 flex-col gap-3">

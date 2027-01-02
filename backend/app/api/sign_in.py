@@ -45,6 +45,8 @@ def ways(request: Request) -> dict:
         "services": list(request.app.state.services) if home else [],
         "sign_up": "open" if sign_in.open_to_all else "invite",
         **request.app.state.legal,
+        # Where the rest works, for a page opened at another address.
+        "url": "" if home else request.app.state.site_url,
     }
 
 

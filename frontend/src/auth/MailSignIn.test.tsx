@@ -151,3 +151,9 @@ test('an invite goes along with the address', async () => {
     invite: 'abc',
   })
 })
+
+test('at another address of a server without passwords the page says where to sign in', () => {
+  const ways = { ...open, mail: false, services: [], url: 'https://tiko.example.com' }
+  show({}, true, { ways })
+  expect(screen.getByRole('link', { name: ways.url })).toHaveAttribute('href', ways.url)
+})

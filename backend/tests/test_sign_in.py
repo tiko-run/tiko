@@ -285,6 +285,7 @@ def test_without_a_mail_server_nothing_is_offered():
         "sign_up": "invite",
         "terms_url": "",
         "privacy_url": "",
+        "url": "",
     }
     assert ask(client).status_code == 404
     assert client.put("/api/me/sign-in/email", json={"email": ADA}).status_code == 404
@@ -297,7 +298,8 @@ def test_without_a_mail_server_nothing_is_offered():
 
 def test_at_another_address_of_the_server_mail_is_not_offered(app):
     client = TestClient(app, base_url="http://10.0.0.5")
-    assert client.get("/api/auth/status").json()["ways"]["mail"] is False
+    ways = client.get("/api/auth/status").json()["ways"]
+    assert ways["mail"] is False and ways["url"] == SITE
     assert ask(client).status_code == 404
 
 

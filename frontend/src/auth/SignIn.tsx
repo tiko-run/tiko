@@ -155,6 +155,15 @@ export function SignIn({ onSignedIn, demo = false, ways, invite, intro, children
         {refusal}
         {ways.services.length > 0 && <div className="flex flex-col gap-2">{services}</div>}
         {mail && <MailForm invite={invite} onSent={wait} />}
+        {!mail && ways.services.length === 0 && ways.url && (
+          <p className="text-body">
+            Signing in works at{' '}
+            <Button asChild variant="link" size="inline" className="text-body">
+              <a href={ways.url}>{ways.url}</a>
+            </Button>
+            .
+          </p>
+        )}
         {foot}
       </DoorCard>
     )

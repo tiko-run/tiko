@@ -27,6 +27,7 @@ PLAIN_WAYS = {
     "sign_up": "invite",
     "terms_url": "",
     "privacy_url": "",
+    "url": "",
 }
 # A Postgres server to run the suite on, as a role that may create databases.
 PG_SERVER = os.environ.get("TIKO_TEST_DATABASE_URL")
