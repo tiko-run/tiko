@@ -10,12 +10,14 @@ import { Fold } from '@/settings/sections/Section'
 
 export const MY_SIGN_IN = ['my-sign-in']
 
-function EmailForm({ now, onDone }: { now: string | null; onDone: () => void }) {
+type Form = { now: string | null; hasPassword: boolean; onDone: () => void }
+
+function EmailForm({ now, hasPassword, onDone }: Form) {
   const [email, setEmail] = useState('')
   const change = useMutation({ mutationFn: () => changeEmail(email.trim()) })
   if (change.data) return <Sent step={change.data} onDone={onDone} />
   if (needsConfirm(change.error))
-    return <ConfirmIdentity email={now} onDone={() => change.mutate()} />
+    return <ConfirmIdentity email={now} hasPassword={hasPassword} onDone={() => change.mutate()} />
   const submit = (event: FormEvent) => {
     event.preventDefault()
     change.mutate()
@@ -62,6 +64,7 @@ export function EmailRow() {
     >
       <EmailForm
         now={email}
+        hasPassword={mine.data.has_password}
         onDone={() => {
           setOpen(false)
           toast.success(email ? 'E-mail changed' : 'E-mail added')

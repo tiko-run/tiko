@@ -659,11 +659,34 @@ class UpdateBackups(Protocol):
         ...
 
 
+class NewIdentity(NamedTuple):
+    service: str
+    subject: str
+    email: str | None
+
+
 class UserRepo(Protocol):
     def count(self) -> int: ...
 
-    def add(self, person: Person, password_hash: str) -> None:
-        """Raises UsernameTaken."""
+    def add(
+        self,
+        person: Person,
+        password_hash: str,
+        email: str | None = None,
+        identity: NewIdentity | None = None,
+    ) -> None:
+        """A new account in the workspace of the request. Raises UsernameTaken, EmailTaken,
+        IdentityTaken."""
+        ...
+
+    def add_newcomer(
+        self, person: Person, password_hash: str, email: str, identity: NewIdentity | None
+    ) -> None:
+        """A new account in no workspace yet. Raises as `add` does."""
+        ...
+
+    def reachable_admin(self) -> bool:
+        """Whether an active server admin has an e-mail address."""
         ...
 
     def add_visitor(self, person: Person, password_hash: str) -> str:
@@ -866,8 +889,15 @@ class FlowRepo(Protocol):
         finds None."""
         ...
 
-    def came(self, flow_id: str, subject: str, email: str | None, proven: bool) -> None:
+    def came(
+        self, flow_id: str, subject: str, email: str | None, proven: bool, name: str | None
+    ) -> None:
         """Keeps who the service says came."""
+        ...
+
+    def confirm(self, flow_id: str) -> bool:
+        """The address is theirs: the wait goes on for a name, and its code is over. False when
+        it was confirmed already."""
         ...
 
     def first_code(

@@ -66,7 +66,7 @@ from app.domain.planning import (
     StageType,
     TimeOff,
 )
-from app.domain.ports import Asked, Tried
+from app.domain.ports import Asked, NewIdentity, Tried
 from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
 from app.domain.services import MyIdentity
 from app.domain.sign_in import Flow
@@ -1810,6 +1810,7 @@ def _account(row: dict, passed: dict[str, list[PassesOn]]) -> Account:
         id=row["id"],
         username=row["username"],
         name=row["name"],
+        email=row["email"],
         server_admin=row["server_admin"],
         disabled=row["disabled_at"] is not None,
         in_workspace=row["in_workspace"],
@@ -1822,7 +1823,7 @@ def _account(row: dict, passed: dict[str, list[PassesOn]]) -> Account:
 
 _HAND_OVER_FIRST = "Hand the workspace over first."
 _ACCOUNT = (
-    "id, username, name, server_admin, disabled_at, last_sign_in_at, created_at,"
+    "id, username, name, email, server_admin, disabled_at, last_sign_in_at, created_at,"
     " must_change_password,"
     f" EXISTS (SELECT 1 FROM memberships i {_IN_OPEN} WHERE i.user_id = users.id) AS in_workspace"
 )
@@ -1857,6 +1858,51 @@ def _onboarding(row: dict[str, Any] | None) -> Onboarding:
     return Onboarding.model_validate_json(row["state"]) if row else Onboarding()
 
 
+@contextmanager
+def _taken() -> Iterator[None]:
+    """Says which part of a new account somebody else has."""
+    try:
+        yield
+    except UniqueViolation as error:
+        where = error.diag.constraint_name or ""
+        if where == "users_email_key":
+            raise EmailTaken("Another account here has this address.") from error
+        if where.startswith("user_identities"):
+            raise IdentityTaken("This account signs in someone else here.") from error
+        raise UsernameTaken("This username is taken.") from error
+
+
+def _new_user(
+    conn: psycopg.Connection,
+    person: Person,
+    password_hash: str,
+    email: str | None,
+    identity: NewIdentity | None,
+) -> None:
+    conn.execute(
+        "INSERT INTO users (id, username, name, password_hash, email, created_at,"
+        " demo_expires_at, server_admin, must_change_password)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (
+            person.id,
+            person.username,
+            person.name,
+            password_hash,
+            email,
+            now_iso(),
+            person.demo_expires_at,
+            person.server_admin,
+            person.must_change_password,
+        ),
+    )
+    if identity:
+        conn.execute(
+            "INSERT INTO user_identities (provider, subject, user_id, email)"
+            " VALUES (%s, %s, %s, %s)",
+            (identity.service, identity.subject, person.id, identity.email),
+        )
+
+
 class PgUserRepo(_Repo):
     def __init__(self, db: Database, workspace: str | None = None) -> None:
         super().__init__(db, workspace)
@@ -1867,32 +1913,35 @@ class PgUserRepo(_Repo):
         with self._server_tx() as conn:
             return conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
 
-    def add(self, person: Person, password_hash: str) -> None:
-        try:
-            with self._tx() as conn:
-                _lock_members(conn, self._ws)
-                conn.execute(
-                    "INSERT INTO users (id, username, name, password_hash, created_at,"
-                    " demo_expires_at, server_admin, must_change_password)"
-                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                    (
-                        person.id,
-                        person.username,
-                        person.name,
-                        password_hash,
-                        now_iso(),
-                        person.demo_expires_at,
-                        person.server_admin,
-                        person.must_change_password,
-                    ),
-                )
-                conn.execute(
-                    "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
-                    (self._ws, person.id, person.role),
-                )
-                _settle(conn, [self._ws])
-        except UniqueViolation as error:
-            raise UsernameTaken("This username is taken.") from error
+    def add(
+        self,
+        person: Person,
+        password_hash: str,
+        email: str | None = None,
+        identity: NewIdentity | None = None,
+    ) -> None:
+        with _taken(), self._tx() as conn:
+            _lock_members(conn, self._ws)
+            _new_user(conn, person, password_hash, email, identity)
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, %s)",
+                (self._ws, person.id, person.role),
+            )
+            _settle(conn, [self._ws])
+
+    def add_newcomer(
+        self, person: Person, password_hash: str, email: str, identity: NewIdentity | None
+    ) -> None:
+        with _taken(), self._server_tx() as conn:
+            _new_user(conn, person, password_hash, email, identity)
+
+    def reachable_admin(self) -> bool:
+        with self._server_tx() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM users WHERE server_admin AND disabled_at IS NULL"
+                " AND email IS NOT NULL LIMIT 1"
+            ).fetchone()
+        return row is not None
 
     def add_visitor(self, person: Person, password_hash: str) -> str:
         workspace = uuid.uuid4().hex
@@ -1991,7 +2040,7 @@ class PgUserRepo(_Repo):
     def list(self) -> list[PersonRecord]:
         with self._tx() as conn:
             rows = conn.execute(
-                f"SELECT {_PERSON}, u.last_sign_in_at, u.created_at, {_OWNS} AS owner"
+                f"SELECT {_PERSON}, u.email, u.last_sign_in_at, u.created_at, {_OWNS} AS owner"
                 f" FROM {_MEMBER_FROM} JOIN workspaces w ON w.id = m.workspace_id"
                 " WHERE u.demo_expires_at IS NULL ORDER BY lower(u.name), lower(u.username)",
                 (self._ws,),
@@ -2000,6 +2049,7 @@ class PgUserRepo(_Repo):
             PersonRecord(
                 **_person(row).model_dump(),
                 owner=row["owner"],
+                email=row["email"],
                 last_sign_in_at=row["last_sign_in_at"],
                 created_at=row["created_at"],
             )
@@ -2611,12 +2661,24 @@ class PgFlowRepo(_Repo):
             ).fetchone()
         return Asked(row["nonce"], row["verifier"]) if row else None
 
-    def came(self, flow_id: str, subject: str, email: str | None, proven: bool) -> None:
+    def came(
+        self, flow_id: str, subject: str, email: str | None, proven: bool, name: str | None
+    ) -> None:
         with self._server_tx() as conn:
             conn.execute(
-                "UPDATE sign_in_flows SET subject = %s, email = %s, proven = %s WHERE id = %s",
-                (subject, email, proven, flow_id),
+                "UPDATE sign_in_flows SET subject = %s, email = %s, proven = %s, name = %s"
+                " WHERE id = %s",
+                (subject, email, proven, name, flow_id),
             )
+
+    def confirm(self, flow_id: str) -> bool:
+        with self._server_tx() as conn:
+            cursor = conn.execute(
+                "UPDATE sign_in_flows SET confirmed = true, code_hash = NULL"
+                " WHERE id = %s AND NOT confirmed AND used_at IS NULL",
+                (flow_id,),
+            )
+        return cursor.rowcount == 1
 
     def first_code(
         self,
@@ -2638,9 +2700,10 @@ class PgFlowRepo(_Repo):
         with self._server_tx() as conn:
             conn.execute(
                 "INSERT INTO sign_in_flows (id, browser_hash, purpose, user_id, email, code_hash,"
-                " code_expires_at, expires_at, service, nonce, verifier) VALUES (%(id)s,"
-                " %(browser_hash)s, %(purpose)s, %(user_id)s, %(email)s, %(code_hash)s,"
-                " %(code_expires_at)s, %(expires_at)s, %(service)s, %(nonce)s, %(verifier)s)",
+                " code_expires_at, expires_at, service, nonce, verifier, invite_hash) VALUES ("
+                "%(id)s, %(browser_hash)s, %(purpose)s, %(user_id)s, %(email)s, %(code_hash)s,"
+                " %(code_expires_at)s, %(expires_at)s, %(service)s, %(nonce)s, %(verifier)s,"
+                " %(invite_hash)s)",
                 {**flow.model_dump(), "nonce": nonce, "verifier": verifier},
             )
 

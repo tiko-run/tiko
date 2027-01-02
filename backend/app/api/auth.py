@@ -84,7 +84,7 @@ def signed_in(request: Request, token: str, response: Response | None = None) ->
 BROWSER_COOKIE = "tiko_device"
 
 
-@router.post("/login", status_code=204)
+@router.post("/login", status_code=204, dependencies=[deps.ByPassword])
 def login(body: SignInRequest, request: Request, accounts: AccountsDep) -> Response:
     session, browser = accounts.sign_in(
         body.username,

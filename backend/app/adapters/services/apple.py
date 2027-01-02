@@ -46,7 +46,7 @@ class Apple:
             redirect_uri=self._back,
             response_type="code",
             response_mode="form_post",
-            scope="email",
+            scope="name email",
             state=state,
             nonce=nonce,
         )

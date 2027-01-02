@@ -3,7 +3,7 @@ import time
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.api.deps import AccountsDep, CurrentServerAdmin, InvitesDep
+from app.api.deps import AccountsDep, ByPassword, CurrentServerAdmin, InvitesDep
 from app.api.people import InviteLink, link
 from app.domain.accounts import Account, PassesOn
 
@@ -14,6 +14,7 @@ class AccountView(BaseModel):
     id: str
     username: str
     name: str
+    email: str | None
     server_admin: bool
     disabled: bool
     in_workspace: bool
@@ -47,6 +48,6 @@ def change_account(
     return _view(accounts.set_disabled(user_id, body.disabled))
 
 
-@router.post("/{user_id}/reset", status_code=201)
+@router.post("/{user_id}/reset", status_code=201, dependencies=[ByPassword])
 def reset_link(user_id: str, admin: CurrentServerAdmin, invites: InvitesDep) -> InviteLink:
     return link(*invites.reset(admin.id, user_id, time.time()))

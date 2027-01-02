@@ -15,6 +15,7 @@ class Identity(NamedTuple):
     email: str | None
     # The service checked that the address is theirs.
     proven: bool
+    name: str | None = None
 
 
 class Service(Protocol):
@@ -29,6 +30,13 @@ class Service(Protocol):
     def identity(self, code: str, nonce: str, verifier: str) -> Identity:
         """Who came back with this code. Raises ServiceFailed."""
         ...
+
+
+def said_name(value: object) -> str | None:
+    """A name as a service gives it, cut to what an account takes; None when there is none."""
+    if not isinstance(value, str):
+        return None
+    return "".join(c for c in value if c.isprintable()).strip()[:64].strip() or None
 
 
 class MyIdentity(NamedTuple):
