@@ -149,5 +149,11 @@
   "POST /api/workspace/close": "workspace",
   "GET /api/workspace/closing": "workspace",
   "GET /api/me/workspace": "workspace",
-  "DELETE /api/me/workspace": "workspace"
+  "DELETE /api/me/workspace": "workspace",
+  "POST /api/auth/mail": "server",
+  "POST /api/auth/mail/again": "server",
+  "POST /api/auth/mail/code": "server",
+  "GET /api/me/sign-in": "server",
+  "PUT /api/me/sign-in/email": "server",
+  "POST /api/me/sign-in/confirm": "server"
 }

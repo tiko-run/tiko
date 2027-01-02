@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ComponentProps, type FormEvent } from 'react'
-import { signOut, type Me, type Place } from '@/api/auth'
+import { signOut, type Me, type Place, type Ways } from '@/api/auth'
 import { ApiError } from '@/api/client'
 import { acceptInvite, joinInvite, openInvite, type InviteInfo } from '@/api/people'
 import { DoorCard } from '@/auth/DoorCard'
@@ -13,7 +13,7 @@ import { placesOf, workspaceHref } from '@/lib/workspace'
 
 export type InviteLink = { kind: 'invite' | 'reset'; token: string }
 
-type Auth = { isPending: boolean; data?: { signed_in: boolean; me: Me | null } }
+type Auth = { isPending: boolean; data?: { signed_in: boolean; me: Me | null; ways?: Ways } }
 
 /** `?invite=<token>` or `?reset=<token>` from the address, if the page was opened by a link. */
 export function readInviteLink(): InviteLink | null {
@@ -220,6 +220,7 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   if (signingIn && !me) {
     return (
       <SignIn
+        mail={auth.data?.ways?.mail}
         onSignedIn={() => {
           setSigningIn(false)
           void queryClient.invalidateQueries({ queryKey: ['auth'] })

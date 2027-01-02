@@ -1,12 +1,13 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { daysLeft, listApiKeys } from '@/api/apiKeys'
-import { changePassword, signOutEverywhere, type Me } from '@/api/auth'
+import { changePassword, getAuthStatus, signOutEverywhere, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toastError } from '@/lib/toast'
+import { EmailRow } from '@/settings/sections/EmailRow'
 import { Fold, Group, Item } from '@/settings/sections/Section'
 import { openSettings, useSettingsSection } from '@/settings/store'
 
@@ -85,6 +86,7 @@ function PasswordForm({ username }: { username: string }) {
 export function SignIn({ me }: { me: Me }) {
   // A link to the password, from the commands for one, comes to it opened.
   const [changing, setChanging] = useState(useSettingsSection() === 'security')
+  const auth = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus })
   // A reload drops every cached board and task along with the session.
   const everywhere = useMutation({
     mutationFn: signOutEverywhere,
@@ -93,6 +95,7 @@ export function SignIn({ me }: { me: Me }) {
   })
   return (
     <Group title="Sign-in">
+      {auth.data?.ways?.mail && <EmailRow />}
       <Fold
         title="Password"
         hint="A new one signs out your other devices."

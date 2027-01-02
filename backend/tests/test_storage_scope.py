@@ -25,11 +25,24 @@ WITHOUT_WORKSPACE = {
     "PgUsageCounts": {"people", "boards", "boards_active", "sources"},
     "PgAttempts": {"recent", "add", "add_under", "forget", "spend", "drop"},
     "PgKnownBrowsers": {"add", "owner", "forget"},
-    "PgSessionRepo": {"add", "get", "delete", "delete_for_user", "delete_expired"},
+    "PgSessionRepo": {
+        "add",
+        "get",
+        "delete",
+        "delete_for_user",
+        "delete_expired",
+        "prove",
+        "proven_at",
+    },
+    # Someone signing in has no workspace yet.
+    "PgFlowRepo": {"add", "get", "new_code", "take_try", "use", "purge"},
     # The account, not a place in a workspace.
     "PgUserRepo": {
         "count",
         "find",
+        "by_email",
+        "email",
+        "set_email",
         "update",
         "set_password",
         "set_disabled",

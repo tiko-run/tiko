@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { LogIn } from 'lucide-react'
-import type { FormEvent } from 'react'
+import { LogIn, Mail } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { ApiError } from '@/api/client'
 import { signIn } from '@/api/auth'
 import { DemoStart } from '@/auth/DemoStart'
 import { DoorCard } from '@/auth/DoorCard'
+import { MailSignIn } from '@/auth/MailSignIn'
 import { rememberSignIn } from '@/auth/NewPassword'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,7 +23,15 @@ function message(error: Error) {
   return error.message
 }
 
-export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; demo?: boolean }) {
+type Props = {
+  onSignedIn: () => void
+  demo?: boolean
+  /** The server sends letters, so a code can stand in for the password. */
+  mail?: boolean
+}
+
+export function SignIn({ onSignedIn, demo = false, mail = false }: Props) {
+  const [byMail, setByMail] = useState(false)
   const login = useMutation({
     mutationFn: signIn,
     onSuccess: (_, credentials) => {
@@ -48,6 +57,7 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
     }
     return <DemoStart onStarted={started} />
   }
+  if (mail && byMail) return <MailSignIn onSignedIn={onSignedIn} onBack={() => setByMail(false)} />
   return (
     <DoorCard>
       <form onSubmit={submit} className="flex flex-col gap-3">
@@ -79,6 +89,12 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
           <LogIn strokeWidth={1.75} />
           Sign in
         </Button>
+        {mail && (
+          <Button type="button" variant="outline" onClick={() => setByMail(true)}>
+            <Mail strokeWidth={1.75} />
+            Get a code by e-mail
+          </Button>
+        )}
         {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
         {!demo && (
           <p className="text-muted-foreground mt-2 text-center text-ui">

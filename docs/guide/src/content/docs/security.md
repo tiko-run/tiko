@@ -36,6 +36,18 @@ That password sat in a log, a file or a hosting variable, so the first sign-in a
 - **Wrong passwords:** after 10 for one username in 15 minutes, sign-in for that username pauses until the window passes.
 - **HTTPS:** use it on the open internet. Railway and Render give you HTTPS.
 
+### Sign in with a code
+
+Where tiko is connected to a [mail server](../configuration/#e-mail), a code can stand in for your password:
+
+1. Add your address in **Settings → Profile → E-mail** and enter the code sent to it.
+2. Next time, choose **Get a code by e-mail** on the sign-in page.
+
+- **A code** works for 10 minutes, once, in the browser that asked for it. Five wrong tries end it.
+- **Changing the address** asks for your password or a code first, unless you signed in within the last 10 minutes. The old address gets a letter about the change.
+- **An address without an account** gets no letter, and the page answers the same, so nobody learns who is here.
+- **Limits:** 5 codes an hour and 10 a day for one address, and 20 wrong codes a day. A browser you signed in from before is not held up by what others ask for.
+
 ## People
 
 Three roles keep the people who use tiko apart from the person who runs it:
@@ -106,7 +118,7 @@ Each person connects their own tracker token in **Settings → Connections**, an
 
 ## What tiko stores
 
-- **Your boards, settings and account:** username, name and password hash.
+- **Your boards, settings and account:** username, name, password hash and, if you add it, your e-mail address.
 - **Each person's tracker token**, encrypted with `TIKO_SECRET_KEY` and kept with the URL it was entered for. It is never sent back to the browser, written to logs or sent to another URL.
 - **A cached copy of each card:** key, summary, status, type, assignee, priority and last update, kept apart for each person.
 
@@ -115,6 +127,7 @@ Each person connects their own tracker token in **Settings → Connections**, an
 | Where | Why | Turn it off |
 |---|---|---|
 | The tracker URL you configure | Tasks for the cards | — |
+| Your mail server | Codes to sign in and a note about a changed address | leave `TIKO_SMTP_URL` empty |
 | The GitHub API | The latest tiko release; no data about you or your boards is sent | `UPDATE_CHECK=false` |
 | The usage stats collector, once a day | A few counts with no personal data; every field is in [Usage stats](../privacy/) | `TIKO_USAGE_STATS=false`, or **Settings → Privacy** |
 

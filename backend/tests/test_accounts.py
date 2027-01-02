@@ -182,7 +182,11 @@ def test_health_and_status_stay_open(gated, path):
 
 
 def test_sign_in_sets_a_session_cookie(gated):
-    assert gated.get("/api/auth/status").json() == {"signed_in": False, "me": None}
+    assert gated.get("/api/auth/status").json() == {
+        "signed_in": False,
+        "me": None,
+        "ways": {"password": True, "mail": False},
+    }
     response = login(gated)
     assert response.status_code == 204
     cookie = response.headers["set-cookie"]

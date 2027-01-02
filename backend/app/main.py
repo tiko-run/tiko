@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import anyio.to_thread
 import httpx
@@ -21,6 +22,7 @@ from app.adapters import password_file
 from app.adapters.errors import sentry as error_reports
 from app.adapters.live.rooms import LiveRooms
 from app.adapters.live.workers import Workers
+from app.adapters.mail.smtp import LogMailer, SmtpMailer
 from app.adapters.network import PublicTransport, Resolver, resolve_host
 from app.adapters.pictures import PillowPictures
 from app.adapters.releases.github import GitHubReleaseFeed
@@ -43,6 +45,7 @@ from app.api import mcp, v1
 from app.api.errors import register_error_handlers
 from app.api.gate import PasswordGate
 from app.api.routes import router
+from app.api.sign_in import ways
 from app.api.workspace import WorkspaceAddress, WorkspaceScope
 from app.config import DEFAULT_DB_PATH, Settings, get_settings
 from app.domain import demo, usage
@@ -60,7 +63,9 @@ from app.domain.planning import Planning
 from app.domain.ports import (
     BoardCopies,
     BoardRepo,
+    FlowRepo,
     FolderRepo,
+    Mailer,
     ReleaseFeed,
     StatsSender,
     UnusedFiles,
@@ -76,6 +81,7 @@ from app.domain.settings import (
     SettingsService,
     normalize_base_url,
 )
+from app.domain.sign_in import SignIn
 from app.domain.stickers import Stickers
 from app.domain.tasks import GITHUB, LINEAR, TODOIST
 from app.domain.updates import OneClickUpdate, UpdateService
@@ -202,6 +208,7 @@ def create_app(
     error_transport: type[Transport] | None = None,
     clock: Callable[[], float] = time.time,
     extensions: Sequence[extending.Found] | None = None,
+    mailer: Mailer | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
@@ -227,6 +234,7 @@ def create_app(
         keys: ApiKeys,
         copies: BoardCopies,
         ownership: Ownership,
+        flows: FlowRepo,
     ) -> None:
         while True:
             try:
@@ -242,6 +250,7 @@ def create_app(
                 ended = await anyio.to_thread.run_sync(keys.purge)
                 if ended:
                     log.info("housekeeping: %d ended API keys deleted", ended)
+                await anyio.to_thread.run_sync(flows.purge, iso(time.time()))
                 old = (datetime.now(UTC) - timedelta(days=KEEP_DAYS)).isoformat()
                 expired = await anyio.to_thread.run_sync(copies.purge, old)
                 if expired:
@@ -279,6 +288,7 @@ def create_app(
                     app.state.api_keys,
                     app.state.copies,
                     app.state.ownership,
+                    flows,
                 )
             )
             if settings.tiko_worker == 0
@@ -331,6 +341,8 @@ def create_app(
             task.cancel()
         if workers:
             await workers.close()
+        if mailer:
+            await anyio.to_thread.run_sync(mailer.close)
         # Open boards are saved and their sockets told to come back.
         await rooms.shutdown()
 
@@ -381,12 +393,33 @@ def create_app(
         workers.heard("end_session", app.state.sessions.uncache)
         workers.heard("end_person", app.state.sessions.uncache_person)
         workers.heard("recheck_person", app.state.sessions.uncache_person)
+    browsers = storage.KnownBrowsers(db)
     app.state.accounts = Accounts(
         users,
         app.state.sessions,
         attempts,
-        storage.KnownBrowsers(db),
+        browsers,
         forget_first_password=partial(password_file.remove, settings.password_file),
+    )
+    if mailer is None and settings.smtp:
+        if settings.smtp == "log":
+            mailer = LogMailer()
+        else:
+            register_secret(settings.smtp.password.get_secret_value())
+            mailer = SmtpMailer(settings.smtp, settings.tiko_mail_from)
+    flows = storage.FlowRepo(db)
+    app.state.site_url = settings.tiko_url
+    app.state.ways = ways
+    app.state.sign_in = SignIn(
+        users,
+        app.state.accounts,
+        app.state.sessions,
+        flows,
+        browsers,
+        attempts,
+        mailer,
+        urlsplit(settings.tiko_url).netloc,
+        settings.tiko_mail_limit,
     )
     app.state.board_limit = settings.tiko_board_limit
     app.state.files = Files(

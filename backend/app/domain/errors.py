@@ -130,6 +130,30 @@ class InvalidCredentials(DomainError):
     code = "invalid_credentials"
 
 
+class WrongCode(DomainError):
+    code = "wrong_code"
+
+    def __init__(self, left: int) -> None:
+        super().__init__("This code is wrong.")
+        # Tries the code still has.
+        self.details = {"left": left}
+
+
+class SignInExpired(DomainError):
+    code = "sign_in_expired"
+
+    def __init__(self) -> None:
+        super().__init__("This code no longer works. Ask for a new one.")
+
+
+class ConfirmSignIn(DomainError):
+    code = "confirm_sign_in"
+
+
+class EmailTaken(DomainError):
+    code = "email_taken"
+
+
 class AccountDisabled(DomainError):
     code = "account_disabled"
 

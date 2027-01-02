@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, NamedTuple, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from app.domain.accounts import Account, Person, PersonRecord, Role
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     )
     from app.domain.relations import Related
     from app.domain.reminders import MyReminders, WaitingReminder
+    from app.domain.sign_in import Flow
     from app.domain.stickers import PackSticker, Sticker
     from app.domain.tasks import MyTasks, SearchResult, Task, TrackerField
     from app.domain.updates import Release, UpdaterStatus
@@ -672,6 +673,16 @@ class UserRepo(Protocol):
         """The person and their password hash, matching the username without regard to case."""
         ...
 
+    def by_email(self, email: str) -> Person | None:
+        """The account with this address, which is kept in lower case."""
+        ...
+
+    def email(self, user_id: str) -> str | None: ...
+
+    def set_email(self, user_id: str, email: str) -> None:
+        """Raises EmailTaken."""
+        ...
+
     def update(self, person: Person) -> None:
         """Saves name and username; raises UsernameTaken."""
         ...
@@ -801,6 +812,54 @@ class SessionRepo(Protocol):
     def delete_for_user(self, user_id: str, keep: str | None) -> None: ...
 
     def delete_expired(self, now: str) -> None: ...
+
+    def prove(self, token_hash: str, at: str) -> None:
+        """The person proved again who they are; `add` counts as the first time."""
+        ...
+
+    def proven_at(self, token_hash: str) -> str | None: ...
+
+
+class Tried(NamedTuple):
+    code_hash: str
+    # Tries the code has had, this one included.
+    used: int
+
+
+class FlowRepo(Protocol):
+    """Sign-ins and confirmations that wait for a code. Global."""
+
+    def add(self, flow: Flow) -> None: ...
+
+    def get(self, flow_id: str, browser_hash: str, now: str) -> Flow | None:
+        """One that is not used or expired, in the browser that started it."""
+        ...
+
+    def new_code(self, flow_id: str, code_hash: str, expires_at: str) -> None:
+        """Replaces the code, with all its tries ahead."""
+        ...
+
+    def take_try(self, flow_id: str, tries: int, now: str) -> Tried | None:
+        """Counts a try and returns the code to compare with; None when the code has none left,
+        is too old or used. One step."""
+        ...
+
+    def use(self, flow_id: str, now: str) -> bool:
+        """False when another request used it first."""
+        ...
+
+    def purge(self, now: str) -> None:
+        """Deletes the expired ones."""
+        ...
+
+
+class Mailer(Protocol):
+    def send(self, to: str, subject: str, text: str) -> None:
+        """Returns at once and never raises: the person is told that a letter is on its way
+        whether or not it gets there."""
+        ...
+
+    def close(self) -> None: ...
 
 
 # Named before the class, whose own `list` method would shadow the type there.

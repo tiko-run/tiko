@@ -24,6 +24,10 @@ OPEN_PATHS = {
     # Answers 404 unless the instance is a demo.
     "/api/auth/demo",
     "/api/auth/signup",
+    # Answer 404 unless the server sends mail.
+    "/api/auth/mail",
+    "/api/auth/mail/again",
+    "/api/auth/mail/code",
 }
 INVITES = "/api/invites/"
 # Boards shown by their public link; the routes there only read.
