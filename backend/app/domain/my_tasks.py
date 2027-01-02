@@ -9,9 +9,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.domain.errors import DomainError, NotFound
+from app.domain.errors import DomainError, NotFound, TrackerBusy
+from app.domain.places import places
 from app.domain.ports import KnowsMine, TaskProvider
-from app.domain.refresh import SourceError, SourceStatus, pause_after
+from app.domain.refresh import PATIENCE_S, SourceError, SourceStatus, pause_after
 from app.domain.sources import SOURCES
 from app.domain.support import Works
 from app.domain.tasks import MyTasks, Task, now_iso
@@ -63,8 +64,10 @@ class _Kept:
     """What one tracker last answered one person, read with one token."""
 
     used: float
-    # Two requests for the same tasks: the second waits and takes the answer of the first.
+    # Two requests for the same tasks: the second waits a little for the answer of the first.
     lock: threading.Lock = field(default_factory=threading.Lock)
+    # The second is there; a third takes the last answer at once.
+    waiting: bool = False
     asked_at: float | None = None
     found: MyTasks = MyTasks([], False, False)
     synced_at: str | None = None
@@ -74,8 +77,8 @@ class _Kept:
 
 
 class MyTasksService:
-    """Asks trackers apart from the boards' refresh: that one holds a lock while it asks, and a
-    slow tracker here must not hold back anybody's board."""
+    """Asks trackers apart from the boards' refresh: a slow tracker here must not hold back the
+    person's boards."""
 
     def __init__(
         self,
@@ -110,29 +113,50 @@ class MyTasksService:
         if not isinstance(provider, KnowsMine):
             raise NotFound("This tracker is not connected.")
         kept = self._of((current_workspace.get(), person_id, source_id, stamp))
-        with kept.lock:
+        try:
+            if kept.waiting:
+                raise TrackerBusy
+            # The place comes first, so the one who waits for the first answer is counted too.
+            with places.take("ask"):
+                if not kept.lock.acquire(blocking=False):
+                    kept.waiting = True
+                    try:
+                        if not kept.lock.acquire(timeout=PATIENCE_S):
+                            raise TrackerBusy
+                    finally:
+                        kept.waiting = False
+                try:
+                    return self._read(kept, source_id, person_id, provider, interval_s)
+                finally:
+                    kept.lock.release()
+        except TrackerBusy as busy:
             error = kept.error
-            now = self._clock()
-            if now < kept.paused_until:
-                left = math.ceil(kept.paused_until - now)
-                error = error and error.model_copy(update={"retry_after": left})
-            elif kept.asked_at is None or now - kept.asked_at >= interval_s / 2:
-                error = self._board_pause(source_id, person_id)
-                if error is None:
-                    self._ask(kept, provider, interval_s)
-                    error = kept.error
-            return MyTasksAnswer(
-                status=SourceStatus(
-                    id=source_id,
-                    name=provider.source_name,
-                    state="error" if error else "ok",
-                    synced_at=kept.synced_at,
-                    error=error,
-                ),
-                tasks=kept.found.tasks,
-                more=kept.found.more,
-                more_dated=kept.found.more_dated,
-            )
+            if error is None and kept.synced_at is None:
+                # Nothing was read yet, and an empty list would say there is nothing to do.
+                error = SourceError(
+                    code=busy.code, message=busy.message, retry_after=busy.retry_after
+                )
+            return _answer(kept, provider, error)
+
+    def _read(
+        self,
+        kept: _Kept,
+        source_id: str,
+        person_id: str,
+        provider: KnowsMine,
+        interval_s: int,
+    ) -> MyTasksAnswer:
+        error = kept.error
+        now = self._clock()
+        if now < kept.paused_until:
+            left = math.ceil(kept.paused_until - now)
+            error = error and error.model_copy(update={"retry_after": left})
+        elif kept.asked_at is None or now - kept.asked_at >= interval_s / 2:
+            error = self._board_pause(source_id, person_id)
+            if error is None:
+                self._ask(kept, provider, interval_s)
+                error = kept.error
+        return _answer(kept, provider, error)
 
     def _ask(self, kept: _Kept, provider: KnowsMine, interval_s: int) -> None:
         try:
@@ -147,3 +171,18 @@ class MyTasksService:
             kept.error, kept.fails, kept.synced_at = None, 0, now_iso()
         # From the answer on: a slow tracker is not asked again at once.
         kept.asked_at = self._clock()
+
+
+def _answer(kept: _Kept, provider: KnowsMine, error: SourceError | None) -> MyTasksAnswer:
+    return MyTasksAnswer(
+        status=SourceStatus(
+            id=provider.source_id,
+            name=provider.source_name,
+            state="error" if error else "ok",
+            synced_at=kept.synced_at,
+            error=error,
+        ),
+        tasks=kept.found.tasks,
+        more=kept.found.more,
+        more_dated=kept.found.more_dated,
+    )

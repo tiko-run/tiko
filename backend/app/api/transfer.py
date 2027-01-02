@@ -120,17 +120,22 @@ async def import_file(
     if _IMPORTING.statistics().tasks_waiting >= MAX_WAITING:
         raise TooManyAttempts("Other boards are importing. Trying again in a moment.", 10)
     limit = board_limit(person, request.app.state.board_limit)
+
+    def tracker_sites() -> frozenset[tuple[str, str]]:
+        # Tracker fields stay tracker fields only on a source this instance reads (spec 061).
+        return frozenset(
+            (p.source_id, p.base_host)
+            for p in deps.providers(request).values()
+            if isinstance(p, KnowsFields)
+        )
+
+    # Building the providers may ask Jira: off the event loop, and before the turn, or a Jira
+    # that hangs would hold everyone's import.
+    sites = await anyio.to_thread.run_sync(tracker_sites)
     async with _IMPORTING:
         data = await _body(request)
 
         def run() -> ImportOut:
-            # Tracker fields stay tracker fields only on a source this instance reads (spec 061);
-            # building the providers may ask Jira, so it runs off the event loop.
-            sites = frozenset(
-                (p.source_id, p.base_host)
-                for p in deps.providers(request).values()
-                if isinstance(p, KnowsFields)
-            )
             return import_board(
                 person, read_bundle(data), boards, files, snapshots, planning, tracker, limit, sites
             )

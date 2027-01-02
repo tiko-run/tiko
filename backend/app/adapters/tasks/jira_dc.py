@@ -3,13 +3,14 @@ import html
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import NamedTuple
 from urllib.parse import quote, urlparse
 
 import httpx
 
-from app.adapters.network import AddressRefused, AnswerTooBig, read_whole
+from app.adapters.network import AddressRefused, AnswerTooBig, read_whole, took_it
 from app.domain.errors import (
     InvalidJql,
     JiraRateLimited,
@@ -19,6 +20,7 @@ from app.domain.errors import (
     TaskNotFound,
 )
 from app.domain.jql import JqlField, JqlValue, JqlVocabulary
+from app.domain.places import asks
 from app.domain.relations import CHILDREN, MAX_CALL, SUBTASKS, Related
 from app.domain.settings import JiraCredentials
 from app.domain.tasks import (
@@ -44,7 +46,6 @@ PREFIX_TTL_S = 3600
 PREFIX_MISS_TTL_S = 600
 # Answers kept across all people, and locks the lookups share.
 PREFIX_ANSWERS = 5000
-PREFIX_LOCKS = 64
 # A site's fields change only when an admin adds one.
 DATE_FIELDS_TTL_S = 600
 SEARCH_CHUNK = 500
@@ -205,12 +206,27 @@ class JiraPrefixes:
         self._clock = clock
         self._known: dict[tuple[str, str], tuple[float, bool]] = {}
         self._guard = threading.Lock()
-        # A fixed set of locks shared by hash: bounded, and never dropped while someone waits.
-        self._locks = [threading.Lock() for _ in range(PREFIX_LOCKS)]
+        # A lock per key being looked up, and how many threads hold or wait for it.
+        self._turns: dict[tuple[str, str], tuple[threading.Lock, int]] = {}
 
-    def lock(self, site: str, prefix: str) -> threading.Lock:
-        """One lookup per project key at a time: keys pasted together share its answer."""
-        return self._locks[hash((site, prefix)) % PREFIX_LOCKS]
+    @contextmanager
+    def turn(self, site: str, prefix: str) -> Iterator[None]:
+        """One lookup per project key and token at a time: keys pasted together share its
+        answer, and nobody waits for another site."""
+        key = (site, prefix)
+        with self._guard:
+            lock, users = self._turns.get(key, (threading.Lock(), 0))
+            self._turns[key] = lock, users + 1
+        try:
+            with lock:
+                yield
+        finally:
+            with self._guard:
+                lock, users = self._turns[key]
+                if users == 1:
+                    del self._turns[key]
+                else:
+                    self._turns[key] = lock, users - 1
 
     def get(self, site: str, prefix: str) -> bool | None:
         cached = self._known.get((site, prefix))
@@ -365,10 +381,11 @@ class JiraDcProvider:
         token = hashlib.sha256(creds.token.get_secret_value().encode()).hexdigest()[:16]
         return f"{creds.base_url} {token}"
 
+    @asks("ask")
     def has_prefix(self, prefix: str) -> bool | None:
         """Whether the token sees a project with this key; None when Jira could not be asked."""
         site = self._site()
-        with self._prefixes.lock(site, prefix):
+        with self._prefixes.turn(site, prefix):
             cached = self._prefixes.get(site, prefix)
             if cached is not None:
                 return cached
@@ -385,6 +402,7 @@ class JiraDcProvider:
     def key_for(self, identifier: str) -> str:
         return identifier
 
+    @asks("ask")
     def date_fields(self) -> list[DateField]:
         """The site's date fields this token sees; none when Jira does not list them, so tasks
         still load."""
@@ -394,6 +412,7 @@ class JiraDcProvider:
         """Epic Link and Parent Link where the site has them; Cloud keeps all in `parent`."""
         return [f for f in self._site_fields() if f.role in ("epic_link", "parent_link")]
 
+    @asks("ask")
     def short_fields(self) -> list[TrackerField]:
         """Fields a Gantt column may show, as the token sees them on the site (spec 061)."""
         return [
@@ -462,7 +481,7 @@ class JiraDcProvider:
         except AnswerTooBig as exc:
             raise JiraUnavailable("Jira sent too much at once.") from exc
         except httpx.TimeoutException as exc:
-            raise JiraUnreachable("Jira did not answer in time.") from exc
+            raise JiraUnreachable("Jira did not answer in time.", took_it(exc)) from exc
         except httpx.HTTPError as exc:
             raise JiraUnreachable("Jira is unreachable. Check the URL and your network.") from exc
         if response.status_code in (401, 403):
@@ -480,6 +499,7 @@ class JiraDcProvider:
             raise JiraUnavailable(f"Jira returned {response.status_code}")
         return creds.base_url, response
 
+    @asks("setup")
     def check(self) -> str:
         _, response = self._request("GET", "/rest/api/2/myself")
         if response.status_code != 200:
@@ -487,6 +507,7 @@ class JiraDcProvider:
         body = _json(response)
         return body.get("displayName") or body.get("name") or "unknown user"
 
+    @asks("ask")
     def resolve(self, key: str) -> Task:
         starts = self._starts()
         base_url, response = self._request(
@@ -526,6 +547,7 @@ class JiraDcProvider:
         issues = _json(response).get("issues", [])
         return base_url, issues if isinstance(issues, list) else []
 
+    @asks("ask")
     def search(self, jql: str, limit: int) -> SearchResult:
         starts = self._starts()
         base_url, response = self._request(
@@ -555,6 +577,7 @@ class JiraDcProvider:
             if not issues or len(out) >= min(limit, total if isinstance(total, int) else 0):
                 return base_url, out[:limit]
 
+    @asks("ask")
     def my_tasks(self, limit: int) -> MyTasks:
         """Two queries: where Jira sorts tasks without a due date differs from site to site."""
         starts = self._starts()
@@ -572,6 +595,7 @@ class JiraDcProvider:
             issues = dated + rest
         return nearest([_task(base_url, issue, starts) for issue in issues], limit)
 
+    @asks("ask")
     def link_types(self) -> list[tuple[str, str]]:
         """Each link type of the site twice, as (group id, Jira's words) per direction."""
         _, response = self._request("GET", "/rest/api/2/issueLinkType")
@@ -592,6 +616,7 @@ class JiraDcProvider:
                     out.append((f"link:{kind['id']}:{direction}", label))
         return out
 
+    @asks("ask")
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Sub-tasks and children of each key, one level down: `parent` everywhere, plus Epic
         Link and Parent Link where the site keeps them apart, plus links the admin counts as
@@ -697,6 +722,7 @@ class JiraDcProvider:
             if other in tasks
         ][:limit]
 
+    @asks("ask")
     def jql_vocabulary(self) -> JqlVocabulary:
         base_url = self._credentials().base_url
         cached = self._vocabulary
@@ -724,6 +750,7 @@ class JiraDcProvider:
         self._vocabulary = (base_url, time.monotonic() + VOCABULARY_TTL_S, vocabulary)
         return vocabulary
 
+    @asks("ask")
     def jql_values(self, field: str, prefix: str) -> list[JqlValue]:
         _, response = self._request(
             "GET",
@@ -739,6 +766,7 @@ class JiraDcProvider:
             if isinstance(item, dict) and item.get("value")
         ]
 
+    @asks("poll")
     def poll(self, keys: list[str]) -> list[Task]:
         found: dict[str, Task] = {}
         base_url = self._credentials().base_url

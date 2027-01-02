@@ -11,6 +11,8 @@ from typing import Any
 import httpcore
 import httpx
 
+from app.domain.places import places
+
 # A server answer bigger than this is refused rather than read into memory.
 MAX_BODY = 20 * 1024 * 1024
 # The client's timeout is per read, so a slow server would never meet it.
@@ -165,15 +167,26 @@ class PublicTransport(httpx.HTTPTransport):
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         require_https(request.url.scheme)
         # The body is read by the same thread, before it makes another request.
-        self._deadline.until = time.monotonic() + MAX_ANSWER_S
+        self._deadline.until = time.monotonic() + _time_left()
         return super().handle_request(request)
+
+
+def took_it(exc: httpx.TimeoutException) -> bool:
+    """Whether the server had accepted the connection: it hangs, and is not merely out of reach."""
+    return not isinstance(exc, httpx.ConnectTimeout | httpx.PoolTimeout)
+
+
+def _time_left() -> float:
+    """Seconds for one answer, within what is left of everything the thread asks."""
+    left = places.left()
+    return MAX_ANSWER_S if left is None else min(MAX_ANSWER_S, left)
 
 
 class _Timed(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, clock: Callable[[], float]) -> None:
         self._stream = stream
         self._clock = clock
-        self._until = clock() + MAX_ANSWER_S
+        self._until = clock() + _time_left()
 
     def __iter__(self) -> Iterator[bytes]:
         # Counted here and not on decoded bytes: a compressed stream can go on without any.
@@ -191,6 +204,8 @@ def read_whole(
 ) -> httpx.Response:
     """A streamed answer with its body read, within `MAX_BODY` unpacked bytes and `MAX_ANSWER_S`."""
     try:
+        if _time_left() <= 0:
+            raise httpx.ReadTimeout("the answers took too long")
         if len(response.headers.get_list("content-encoding", split_commas=True)) > 1:
             # Each layer multiplies what one chunk unpacks to, before its size is known.
             raise httpx.DecodingError("packed more than once")

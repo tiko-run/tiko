@@ -9,6 +9,7 @@ from app.adapters.tasks.jira_dc import (
     query_answer,
 )
 from app.domain.errors import InvalidJql, JiraUnavailable
+from app.domain.places import asks
 from app.domain.settings import JiraCredentials
 from app.domain.tasks import MAX_SEARCH, SearchResult
 
@@ -58,6 +59,7 @@ class JiraCloudProvider(JiraDcProvider):
                 break
         return base_url, out[:limit]
 
+    @asks("ask")
     def search(self, jql: str, limit: int) -> SearchResult:
         # search/jql answers an unknown field or value with an empty list; only parse names them.
         _, response = self._request(

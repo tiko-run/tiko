@@ -1,7 +1,8 @@
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -12,15 +13,21 @@ from app.domain.boards import task_refs
 from app.domain.errors import (
     DomainError,
     NotFound,
+    TrackerBusy,
     TrackerRateLimited,
     TrackerUnavailable,
     TrackerUnreachable,
 )
+from app.domain.places import places
 from app.domain.ports import BoardRepo, SnapshotRepo, TaskProvider
 from app.domain.tasks import Task, now_iso, split_ref, task_ref
 from app.domain.workspaces import current_workspace
 
 MAX_BACKOFF_S = 300
+# What a person's trackers last said is forgotten after this long without a poll.
+IDLE_S = 3600
+# A person's second tab waits this long for the poll of the first, then keeps its cards.
+PATIENCE_S = 2.0
 
 
 class SourceError(BaseModel):
@@ -43,6 +50,9 @@ class SourceStatus(BaseModel):
 
 @dataclass
 class _Source:
+    used: float = 0.0
+    # A thread is asking the tracker for this person now.
+    polling: bool = False
     fails: int = 0
     backoff_until: float = 0.0
     synced_at: str | None = None
@@ -54,9 +64,9 @@ def pause_after(exc: DomainError, fails: int, interval_s: int) -> int | None:
     at the normal pace."""
     # Only an overloaded tracker is spared; auth, config and network errors retry at the normal
     # pace, so a fixed token or a VPN coming back shows up on the next tick.
-    if not isinstance(exc, TrackerUnavailable | TrackerRateLimited) or isinstance(
-        exc, TrackerUnreachable
-    ):
+    if not isinstance(exc, TrackerUnavailable | TrackerRateLimited):
+        return None
+    if isinstance(exc, TrackerUnreachable) and not exc.hung:
         return None
     retry_after = exc.retry_after if isinstance(exc, TrackerRateLimited) else 0
     return min(MAX_BACKOFF_S, max(retry_after, interval_s * 2**fails))
@@ -68,27 +78,34 @@ def _key(source_id: str, owner: str) -> tuple[str | None, str, str]:
 
 
 class RefreshService:
-    """One batched poll per tracker per call; backoff is per tracker, person and workspace, and
+    """One batched poll per tracker per call, and one at a time per tracker, person and
+    workspace: nobody waits for anybody else's tracker. Backoff is kept by the same three and
     shared by the boards there."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._sources: dict[tuple[str | None, str, str], _Source] = {}
-        # Sync routes run on a threadpool; two tabs must not both pass the backoff check.
+        # Those with a second poll waiting for the first; a third one does not wait.
+        self._waiting: set[tuple[str | None, str, str]] = set()
+        # Guards the two above; never held while a tracker is asked.
         self._lock = threading.Lock()
+        self._polled = threading.Condition(self._lock)
 
     def reset(self, workspace: str | None) -> None:
         """Called when the workspace's settings change: a fixed URL or token deserves an
-        immediate try."""
+        immediate try. A poll still out with the old ones is left to write into an entry nobody
+        reads any more."""
         with self._lock:
-            for (where, _, _), source in self._sources.items():
-                if where == workspace:
-                    source.fails = 0
-                    source.backoff_until = 0.0
+            for key, source in self._sources.items():
+                if key[0] == workspace:
+                    error = source.error and source.error.model_copy(update={"retry_after": None})
+                    self._sources[key] = _Source(
+                        used=source.used, synced_at=source.synced_at, error=error
+                    )
+            self._polled.notify_all()
 
     def pause(self, source_id: str, owner: str) -> SourceError | None:
-        """Why the person's boards leave the tracker alone now, and for how long. Takes no lock:
-        the one of a poll is held while trackers are asked."""
+        """Why the person's boards leave the tracker alone now, and for how long."""
         source = self._sources.get(_key(source_id, owner))
         left = source.backoff_until - self._clock() if source else 0
         error = source.error if source else None
@@ -108,16 +125,21 @@ class RefreshService:
         tokens_before: dict[str, str | None] | None = None,
         tokens_now: Callable[[], dict[str, str | None]] = dict,
         max_age_s: float | None = None,
+        patience_s: float = PATIENCE_S,
     ) -> tuple[dict[str, Task], list[SourceStatus]]:
         """Polls each tracker of the board once with the providers of `owner`; each person's
         tracker errors and backoff are their own, since each uses their own token. A failing
         tracker leaves the others alone. Tasks come back by ref.
 
-        `tokens_before` stamps the tokens the providers were built with, `tokens_now` reads
-        them again: a tracker whose token changed meanwhile has its tasks dropped.
+        `tokens_before` stamps the tokens and the address the providers were built with,
+        `tokens_now` reads them again: a tracker where one changed meanwhile has its tasks
+        dropped.
 
         `max_age_s`: tasks cached more recently than this are not asked for again. A browser
-        tab paces itself; a caller of the API may not."""
+        tab paces itself; a caller of the API may not.
+
+        A tracker that is busy with the person's other poll for longer than `patience_s`, or
+        that there is no place to wait for, answers with what the person last got from it."""
         record = boards.get(board_id)
         if record is None:
             raise NotFound("board not found")
@@ -129,7 +151,11 @@ class RefreshService:
             keys = _stale(keys, snapshots, max_age_s)
         # The instance's own tracker is reported even while the board has none of its tasks.
         keys.setdefault(default_source, [])
-        return self.poll(keys, interval_s, snapshots, providers, owner, tokens_before, tokens_now)
+        tasks, statuses, skipped = self.poll(
+            keys, interval_s, snapshots, providers, owner, tokens_before, tokens_now, patience_s
+        )
+        kept = [task_ref(source, key) for source in skipped for key in keys[source]]
+        return {**(snapshots.get_many(kept) if kept else {}), **tasks}, statuses
 
     def fresh(
         self,
@@ -151,10 +177,51 @@ class RefreshService:
         stale = _stale(keys, snapshots, interval_s / 2)
         asked = {task_ref(source, key) for source, found in stale.items() for key in found}
         known = snapshots.get_many([ref for ref in refs if ref not in asked])
-        tasks, _ = self.poll(
+        tasks, *_ = self.poll(
             stale, interval_s, snapshots, providers, owner, tokens_before, tokens_now
         )
         return {**known, **tasks}
+
+    @contextmanager
+    def _turn(self, key: tuple[str | None, str, str], patience_s: float) -> Iterator[_Source]:
+        """The person's turn to ask the tracker; TrackerBusy when their other poll does not end
+        in time, or has somebody waiting already: one person's tabs must not take the places of
+        the whole workspace."""
+        if key in self._waiting:
+            raise TrackerBusy
+        # The place comes first, so the one who waits for a turn is counted too.
+        with places.take("poll"):
+            with self._lock:
+                if self._entry(key).polling:
+                    if key in self._waiting:
+                        raise TrackerBusy
+                    self._waiting.add(key)
+                    try:
+                        free = self._polled.wait_for(
+                            lambda: not self._entry(key).polling, patience_s
+                        )
+                    finally:
+                        self._waiting.discard(key)
+                    if not free:
+                        raise TrackerBusy
+                source = self._entry(key)
+                source.polling = True
+            try:
+                yield source
+            finally:
+                with self._lock:
+                    source.polling = False
+                    self._polled.notify_all()
+
+    def _entry(self, key: tuple[str | None, str, str]) -> _Source:
+        """Call it with the lock held."""
+        now = self._clock()
+        idle = [k for k, s in self._sources.items() if not s.polling and now - s.used > IDLE_S]
+        for gone in idle:
+            del self._sources[gone]
+        source = self._sources.setdefault(key, _Source())
+        source.used = now
+        return source
 
     def poll(
         self,
@@ -165,18 +232,36 @@ class RefreshService:
         owner: str = "",
         tokens_before: dict[str, str | None] | None = None,
         tokens_now: Callable[[], dict[str, str | None]] = dict,
-    ) -> tuple[dict[str, Task], list[SourceStatus]]:
+        patience_s: float = PATIENCE_S,
+    ) -> tuple[dict[str, Task], list[SourceStatus], set[str]]:
+        """Tasks by ref, how each tracker is doing, and the trackers that were not asked."""
         tasks: list[Task] = []
         statuses: list[SourceStatus] = []
-        with self._lock:
-            for source_id, source_keys in keys.items():
-                provider = providers.get(source_id)
-                if provider is None:
-                    tasks += _unknown(source_id, source_keys)
-                    continue
-                source = self._sources.setdefault(_key(source_id, owner), _Source())
-                if source_keys:
-                    tasks += self._poll(source, source_keys, interval_s, provider)
+        skipped: set[str] = set()
+        before = tokens_before or {}
+
+        def changed() -> set[str]:
+            now = tokens_now()
+            return {source for source, stamp in before.items() if now.get(source) != stamp}
+
+        for source_id, source_keys in keys.items():
+            provider = providers.get(source_id)
+            if provider is None:
+                tasks += _unknown(source_id, source_keys)
+                continue
+            key = _key(source_id, owner)
+            if source_keys:
+                try:
+                    with self._turn(key, patience_s) as source:
+                        # After the turn: a change from now on replaces the entry, one before
+                        # it shows here. Either way an old address pauses nobody.
+                        if source_id in changed():
+                            raise TrackerBusy
+                        tasks += self._poll(source, source_keys, interval_s, provider)
+                except TrackerBusy:
+                    skipped.add(source_id)
+            with self._lock:
+                source = self._entry(key)
                 statuses.append(
                     SourceStatus(
                         id=source_id,
@@ -187,12 +272,6 @@ class RefreshService:
                         note=provider.source_note,
                     )
                 )
-        before = tokens_before or {}
-
-        def changed() -> set[str]:
-            now = tokens_now()
-            return {source for source, stamp in before.items() if now.get(source) != stamp}
-
         # A token replaced or removed mid-poll cleared the cache; its tasks must not refill it.
         stale = changed()
         tasks = _kept([task for task in tasks if task.source not in stale], snapshots)
@@ -202,7 +281,7 @@ class RefreshService:
         for source in late:
             snapshots.forget(source)
         tasks = [task for task in tasks if task.source not in late]
-        return {task.ref: task for task in tasks}, statuses
+        return {task.ref: task for task in tasks}, statuses, skipped
 
     def _poll(
         self, source: _Source, keys: list[str], interval_s: int, provider: TaskProvider
@@ -210,16 +289,18 @@ class RefreshService:
         now = self._clock()
         if now < source.backoff_until:
             if source.error:
-                source.error.retry_after = math.ceil(source.backoff_until - now)
+                left = math.ceil(source.backoff_until - now)
+                source.error = source.error.model_copy(update={"retry_after": left})
             return []
         try:
             tasks = provider.poll(keys)
         except DomainError as exc:
-            source.error = SourceError(code=exc.code, message=exc.message)
-            if (wait := pause_after(exc, source.fails + 1, interval_s)) is not None:
+            wait = pause_after(exc, source.fails + 1, interval_s)
+            if wait is not None:
                 source.fails += 1
-                source.backoff_until = now + wait
-                source.error.retry_after = wait
+                # From the answer on: a tracker that hung for long is still left alone.
+                source.backoff_until = self._clock() + wait
+            source.error = SourceError(code=exc.code, message=exc.message, retry_after=wait)
             return []
         source.fails = 0
         source.error = None

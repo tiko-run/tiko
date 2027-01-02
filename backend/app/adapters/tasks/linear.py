@@ -9,6 +9,7 @@ from typing import NoReturn
 
 import httpx
 
+from app.adapters.network import took_it
 from app.adapters.tasks.readers import PersonalReaders
 from app.domain.errors import (
     DomainError,
@@ -22,6 +23,7 @@ from app.domain.errors import (
 )
 from app.domain.jql import JqlValue, JqlVocabulary
 from app.domain.linear_query import KEYWORDS, to_filter, vocabulary
+from app.domain.places import asks
 from app.domain.relations import CHILDREN, MAX_CALL, Related
 from app.domain.tasks import (
     LINEAR,
@@ -264,7 +266,7 @@ class LinearApi:
                 headers={"Authorization": self._key, "User-Agent": "tiko"},
             )
         except httpx.TimeoutException as exc:
-            raise TrackerUnreachable("Linear did not answer in time.") from exc
+            raise TrackerUnreachable("Linear did not answer in time.", took_it(exc)) from exc
         except httpx.TransportError as exc:
             raise TrackerUnreachable("Linear is unreachable. Check your network.") from exc
         try:
@@ -347,6 +349,7 @@ class LinearProvider:
             slugs = self._workspaces[0]
         return workspace in slugs
 
+    @asks("ask")
     def has_prefix(self, prefix: str) -> bool | None:
         """Whether one of the person's teams has this key; None when Linear could not be asked."""
         # Keys pasted together are resolved at once: one read of the teams serves them all.
@@ -380,11 +383,13 @@ class LinearProvider:
                 break
         return keys
 
+    @asks("ask")
     def key_for(self, identifier: str) -> str:
         if not self._slug or self._clock() - self._workspaces[1] > VIEWER_S:
             self._viewer()
         return f"{self._slug}/{identifier}"
 
+    @asks("setup")
     def check(self) -> str:
         data = self._viewer()
         return f"{data['viewer']['name']} in {data['organization']['name']}"
@@ -402,6 +407,7 @@ class LinearProvider:
         # A deleted issue waits in Linear's trash, still answered; for a card it is gone.
         return None if not isinstance(issue, dict) or issue.get("trashed") else issue
 
+    @asks("ask")
     def resolve(self, key: str) -> Task:
         workspace, _, identifier = key.partition("/")
         if not self._mine(workspace):
@@ -442,6 +448,7 @@ class LinearProvider:
                 self._moved.pop(identifier, None)
                 self._missing[identifier] = self._clock()
 
+    @asks("poll")
     def poll(self, keys: list[str]) -> list[Task]:
         now = self._clock()
         mine = {k for k in keys if self._mine(k.partition("/")[0])}
@@ -477,6 +484,7 @@ class LinearProvider:
             self._viewer()
         return self._slug
 
+    @asks("ask")
     def search(self, jql: str, limit: int) -> SearchResult:
         """Issues of a query or a saved view, newest change first; Linear gives no count."""
         # Asked only to check a query and count it: up to a page of matches.
@@ -506,6 +514,7 @@ class LinearProvider:
             tasks.append(_task(f"{slug}/{issue['identifier']}", issue))
         return SearchResult(tasks, None if more else len(nodes), more=more)
 
+    @asks("ask")
     def my_tasks(self, limit: int) -> MyTasks:
         mine = to_filter("assignee = currentUser() AND statusCategory != Done")
         nodes: list[dict] = []
@@ -526,6 +535,7 @@ class LinearProvider:
         # Sorted by due date: past a task without one, no other has one.
         return MyTasks(tasks, more, more and bool(tasks) and tasks[-1].due is not None)
 
+    @asks("ask")
     def related(self, keys: list[str], links: bool) -> list[Related]:
         """Sub-issues of each key, one level down (spec 059); links come in a later slice."""
         asked = {k.partition("/")[2]: k for k in keys if self._mine(k.partition("/")[0])}
@@ -574,6 +584,7 @@ class LinearProvider:
     def jql_vocabulary(self) -> JqlVocabulary:
         return vocabulary()
 
+    @asks("ask")
     def jql_values(self, field: str, prefix: str) -> list[JqlValue]:
         name = field.lower()
         name = {

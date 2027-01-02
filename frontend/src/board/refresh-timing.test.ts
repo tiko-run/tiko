@@ -26,6 +26,11 @@ test('polls at the interval unless a tracker asked to wait longer', () => {
   expect(nextDelayS(30, [failing('jira', 900)])).toBe(300)
 })
 
+test('asks again soon when the server had no thread left for a tracker', () => {
+  const error = { code: 'tracker_busy', message: 'slow', retry_after: 2 }
+  expect(nextDelayS(30, [{ ...failing('github'), error }])).toBe(2)
+})
+
 test('health is green, amber or red by how many trackers fail', () => {
   expect(syncHealth([ok('jira'), ok('linear')], null)).toBe('ok')
   expect(syncHealth([ok('jira'), failing('linear')], null)).toBe('partial')

@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -8,7 +9,13 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, Field, SecretStr, StringConstraints, field_validator
 
 from app.domain.caldav import CalDavAccount
-from app.domain.errors import JiraNotConfigured, SecretUnreadable, ValidationFailed
+from app.domain.errors import (
+    JiraNotConfigured,
+    SecretUnreadable,
+    TrackerBusy,
+    ValidationFailed,
+)
+from app.domain.places import places
 from app.domain.ports import CredentialRepo, SecretBox, SettingsRepo
 from app.domain.sources import credential_kinds, token_source
 from app.domain.tasks import CALDAV
@@ -35,6 +42,12 @@ def normalize_base_url(value: str) -> str:
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("expected an http(s) URL like https://jira.example.com")
     return url
+
+
+def kind_by_host(base_url: str) -> JiraKind:
+    """The likely kind of a site that was not asked, or did not say."""
+    host = (urlparse(base_url).hostname or "").lower()
+    return "cloud" if host.endswith(".atlassian.net") else "dc"
 
 
 def origin(url: str) -> tuple[str, str, int | None]:
@@ -164,6 +177,9 @@ class SettingsService:
         # Raises ValidationFailed for a Jira URL this instance does not connect to.
         self._check_address = check_address
         self._guessed: dict[str, tuple[JiraKind, float]] = {}
+        # Sites being asked now: a site that hangs holds one request, not each that needs its kind.
+        self._asked: set[str] = set()
+        self._asking = threading.Lock()
         self._repo = repo
         self._credentials = credentials
         self._box = box
@@ -212,7 +228,18 @@ class SettingsService:
         guessed = self._guessed.get(url)
         if guessed and guessed[1] > time.monotonic():
             return guessed[0]
-        kind, sure = self._find_kind(url)
+        with self._asking:
+            if url in self._asked:
+                return kind_by_host(url)
+            self._asked.add(url)
+        try:
+            with places.take("setup"):
+                kind, sure = self._find_kind(url)
+        except TrackerBusy:
+            return kind_by_host(url)
+        finally:
+            with self._asking:
+                self._asked.discard(url)
         if sure and url == stored_url:
             self._repo.set_many({"jira_kind": kind, "jira_kind_url": url})
         elif not sure:
@@ -357,12 +384,17 @@ class SettingsService:
         self._on_change()
 
     def token_stamps(self, user_id: str) -> dict[str, str | None]:
-        """The person's stored tokens by tracker, as stamps that change whenever a token does."""
+        """The person's stored tokens by tracker, as stamps that change whenever a token does,
+        or the address it is sent to."""
         # Encryption is salted, so even the same token entered again stores a new value.
-        return {
+        stamps = {
             kind: stored[0] if (stored := self._credentials.get(user_id, kind)) else None
             for kind in credential_kinds()
         }
+        # The others keep their address with the token or have only one.
+        if stamps.get("jira"):
+            stamps["jira"] = f"{stamps['jira']} {self.base_url()}"
+        return stamps
 
     def token_states(self, user_id: str) -> dict[str, TokenState]:
         """The state of every credential the person may store, by tracker."""
