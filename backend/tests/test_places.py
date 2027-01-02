@@ -483,18 +483,19 @@ def test_a_first_refresh_without_a_place_is_asked_again_soon(monkeypatch):
 
 
 def test_a_token_is_not_saved_by_a_guess_of_the_kind(monkeypatch):
-    """Cloud needs the e-mail too, and a guess by the name of the site would drop it."""
+    """Cloud needs the e-mail too, and a guess by the name of the site would not ask for it."""
     bench = JiraDcBench()
     settings = bench.app.state.settings
     with in_workspace(bench.app.state.boards._db.default_workspace):
         settings._repo.set_many({"jira_kind_url": ""})
-    body = {"token": "new", "source": "jira", "email": "ann@example.com"}
+    bench.disconnect(bench.ann)
+    body = {"token": "new", "source": "jira"}
     with no_place(monkeypatch):
         refused = bench.ann.put("/api/me/tracker", json=body)
     assert (refused.status_code, refused.json()["error"]["code"]) == (429, "tracker_busy")
     settings._find_kind = lambda _url: ("cloud", True)
-    assert bench.ann.put("/api/me/tracker", json=body).status_code == 200
-    assert bench.ann.get("/api/me/tracker").json()["email"] == "ann@example.com"
+    refused = bench.ann.put("/api/me/tracker", json=body)
+    assert (refused.status_code, "email" in refused.text) == (422, True)
 
 
 @pytest.mark.parametrize("source", ["github", "linear", "todoist"])
