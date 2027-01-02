@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError } from '@/api/client'
-import { confirmByMail, confirmByPassword, type CodeStep } from '@/api/sign-in'
+import { confirmByMail, confirmByPassword, type Step } from '@/api/sign-in'
 import { CodeForm, codeMessage } from '@/auth/CodeForm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,19 +20,21 @@ export function Problem({ error }: { error: Error | null }) {
   )
 }
 
-export function Sent({ step, onDone }: { step: CodeStep; onDone: () => void }) {
+export function Sent({ step, onDone }: { step: Step; onDone: () => void }) {
   return (
     <div className="flex max-w-80 flex-col gap-3">
       <p className="text-ui">
         Enter the code we sent to <span className="font-medium break-all">{step.email}</span>.
       </p>
-      <CodeForm step={step} onDone={onDone} />
+      <CodeForm step={step} onDone={() => onDone()} />
     </div>
   )
 }
 
+type Confirm = { email: string | null; hasPassword: boolean; onDone: () => void }
+
 /** Asked before a change of how the person signs in, when they signed in a while ago. */
-export function ConfirmIdentity({ email, onDone }: { email: string | null; onDone: () => void }) {
+export function ConfirmIdentity({ email, hasPassword, onDone }: Confirm) {
   const id = useId()
   const [password, setPassword] = useState('')
   const byPassword = useMutation({
@@ -45,6 +47,20 @@ export function ConfirmIdentity({ email, onDone }: { email: string | null; onDon
     event.preventDefault()
     byPassword.mutate()
   }
+  if (!hasPassword)
+    return (
+      <div className="flex max-w-80 flex-col gap-3">
+        <p className="text-ui">
+          Confirm it is you: we send a code to <span className="font-medium">{email}</span>.
+        </p>
+        <Problem error={byMail.error} />
+        <div>
+          <Button type="button" disabled={byMail.isPending} onClick={() => byMail.mutate()}>
+            Send the code
+          </Button>
+        </div>
+      </div>
+    )
   return (
     <form onSubmit={submit} className="flex max-w-80 flex-col gap-3">
       <div className="flex flex-col gap-1.5">

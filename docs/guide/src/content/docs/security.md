@@ -56,7 +56,7 @@ Where the person who runs tiko [set it up](../configuration/#google-apple-and-gi
 - **Another address there?** Sign in as usual and press **Add** next to the service in **Settings → Profile**.
 - **Remove** it in the same place. Your other ways to sign in stay, and you get a letter about the change.
 - **tiko knows you by the service's own account number**, so a changed address there changes nothing here. It reads the address and nothing else.
-- **A button does not make an account:** people still come by [invite](#invite-people).
+- **Somebody new needs an [invite](#invite-people).** The button works on the invite page too: it makes the account and joins the workspace at once, with no password to think up. The code by e-mail does the same.
 
 ## People
 

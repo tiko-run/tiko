@@ -63,6 +63,17 @@ https://tiko.example.com/api/auth/services/github/return
 
 tiko asks only for the e-mail address, and keeps no access to the account. With some of a service's keys missing it does not start, and the log says which. For Apple, register the domain of `TIKO_MAIL_FROM` for its private e-mail relay too, or letters to people who hide their address do not arrive.
 
+### Who signs in, and how
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `TIKO_PASSWORDS` | `off` leaves only codes by e-mail and the services above: the username and password form is gone. Needs a mail server | `on` |
+| `TIKO_ADMIN_EMAIL` | The first admin's address on a new server with `TIKO_PASSWORDS=off`; they sign in with a code sent there | unset |
+| `TIKO_SIGN_UP` | `invite`: a newcomer needs an invite link. `open`: anyone makes an account and gets a workspace of their own. Open sign-up needs an [extension](../extensions/) that lets people create workspaces, `https://` in `TIKO_URL`, a mail server, both pages below and `TIKO_PRIVATE_NETWORK=deny` | `invite` |
+| `TIKO_TERMS_URL`, `TIKO_PRIVACY_URL` | Your Terms and Privacy Policy, linked where people sign in | unset |
+
+Before turning passwords off on a server you already run, add your e-mail in **Settings → Profile**: without a server admin who has one, tiko does not start, and the log says so.
+
 ### Limits and the demo
 
 | Variable | Purpose | Default |
