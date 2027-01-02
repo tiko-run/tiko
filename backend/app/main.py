@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from typing import NoReturn
 from urllib.parse import urlsplit
 
 import anyio.to_thread
@@ -52,7 +53,7 @@ from app.api.sign_in import ways
 from app.api.workspace import WorkspaceAddress, WorkspaceScope
 from app.config import DEFAULT_DB_PATH, Settings, get_settings
 from app.domain import demo, usage
-from app.domain.accounts import Accounts
+from app.domain.accounts import Accounts, Limiter
 from app.domain.api_keys import ApiKeys
 from app.domain.boards import purge_trash
 from app.domain.copies import KEEP_DAYS
@@ -61,6 +62,7 @@ from app.domain.files import DEMO_QUOTA_MB, Files, clean_files
 from app.domain.invites import Invites
 from app.domain.members import Members
 from app.domain.my_tasks import MyTasksService
+from app.domain.newcomers import Newcomers
 from app.domain.ownership import Ownership
 from app.domain.places import THREADS, places
 from app.domain.planning import Planning
@@ -87,7 +89,7 @@ from app.domain.settings import (
     SettingsService,
     normalize_base_url,
 )
-from app.domain.sign_in import SignIn
+from app.domain.sign_in import SignIn, check_email
 from app.domain.stickers import Stickers
 from app.domain.tasks import GITHUB, LINEAR, TODOIST
 from app.domain.updates import OneClickUpdate, UpdateService
@@ -132,6 +134,15 @@ def _jira_client(
     return httpx.Client(
         verify=verify, timeout=httpx.Timeout(15.0, connect=5.0), transport=transport
     )
+
+
+NO_RULES = "TIKO_SIGN_UP=open needs an extension that lets people create workspaces"
+
+
+def _refuse(why: str) -> NoReturn:
+    """Ends the process with one line in the log."""
+    log.error("%s; tiko does not start", why)
+    raise SystemExit(1)
 
 
 def _services(settings: Settings, transport: httpx.BaseTransport | None) -> dict[str, Service]:
@@ -372,6 +383,8 @@ def create_app(
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
     # Before the database changes: a server that will not start must leave it as it was.
     found = extending.checked(extending.find() if extensions is None else extensions)
+    if settings.tiko_sign_up == "open" and not found:
+        _refuse(NO_RULES)
     db = storage.shared(settings.database_url)
     # Before anything reads or makes accounts: the first admin would be made anew.
     copy_sqlite.copy_once(db, settings.db_path)
@@ -434,6 +447,22 @@ def create_app(
             register_secret(settings.smtp.password.get_secret_value())
             mailer = SmtpMailer(settings.smtp, settings.tiko_mail_from)
     flows = storage.FlowRepo(db)
+    app.state.ownership = Ownership(users, app.state.live)
+    app.state.tracker_tests = Limiter(
+        "tracker-test", 10, 60.0, "Too many tests. Try again in a minute.", attempts
+    )
+    app.state.passwords = settings.tiko_passwords == "on"
+    app.state.legal = {
+        "terms_url": settings.tiko_terms_url,
+        "privacy_url": settings.tiko_privacy_url,
+    }
+    newcomers = Newcomers(
+        users,
+        storage.InviteRepo(db),
+        app.state.ownership,
+        attempts,
+        settings.tiko_sign_up == "open",
+    )
     app.state.site_url = settings.tiko_url
     app.state.services = _services(settings, service_transport)
     app.state.ways = ways
@@ -448,6 +477,7 @@ def create_app(
         mailer,
         urlsplit(settings.tiko_url).netloc,
         settings.tiko_mail_limit,
+        newcomers,
     )
     app.state.board_limit = settings.tiko_board_limit
     app.state.files = Files(
@@ -459,7 +489,19 @@ def create_app(
     app.state.invites = Invites(storage.InviteRepo(db), app.state.accounts, app.state.sessions)
     # The first admin and everything left from before accounts belong to the default workspace.
     with in_workspace(db.default_workspace):
-        created = bootstrap_admin(app.state.accounts, users, lambda: _password(settings))
+        by_mail = (
+            check_email(settings.tiko_admin_email)
+            if settings.tiko_passwords == "off" and settings.tiko_admin_email
+            else None
+        )
+        if settings.tiko_passwords == "off" and not by_mail and not users.count():
+            _refuse("TIKO_PASSWORDS=off needs TIKO_ADMIN_EMAIL for the first admin")
+        created = bootstrap_admin(app.state.accounts, users, lambda: _password(settings), by_mail)
+    if settings.tiko_passwords == "off" and not users.reachable_admin():
+        _refuse(
+            "TIKO_PASSWORDS=off: no server admin has an e-mail address, so none could sign in."
+            " Start with passwords, add one in Settings, Profile, and turn them off then"
+        )
     env_password = settings.tiko_password and settings.tiko_password.get_secret_value()
     if not created and env_password:
         log.info("TIKO_PASSWORD is not used once people exist; each signs in with their own")
@@ -475,7 +517,6 @@ def create_app(
         app.state.live,
     )
     rooms.locks = app.state.voting.running_elements
-    app.state.ownership = Ownership(users, app.state.live)
     app.state.memberships = Memberships(
         users,
         app.state.sessions,
@@ -683,6 +724,8 @@ def create_app(
     extension_jobs, app.state.ownership.rules, rooms_left.ask = extending.start(
         app, db, app.state.workspaces, found
     )
+    if settings.tiko_sign_up == "open" and app.state.ownership.rules is None:
+        _refuse(NO_RULES)
     app.mount("/api/v1", v1.create(app.state))
     app.state.mcp = mcp.mount(app)
 

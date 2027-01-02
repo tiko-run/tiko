@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button'
 import type { Said } from '@/lib/came-back'
 import { useService } from '@/auth/useService'
 
-type Props = { names: string[]; onBack: (said: Said) => void }
+type Props = { names: string[]; invite?: string; onBack: (said: Said) => void }
 
 /** One button for each service people sign in with on this server. */
-export function ServiceButtons({ names, onBack }: Props) {
-  const service = useService(startService, onBack)
+export function ServiceButtons({ names, invite, onBack }: Props) {
+  const service = useService((name) => startService(name, invite), onBack)
   return (
     <>
       {names.filter(isService).map((name) => (

@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable
 from typing import Annotated
 
@@ -68,6 +69,8 @@ def test_jira(body: TestIn, person: CurrentPerson, settings: Settings, request: 
     # Only an admin picks the address the server calls; anyone else tests the one that is set.
     if body.base_url is not None and person.role != "admin":
         raise Forbidden("Only an admin can do this.")
+    # Each test is a request to an address the person chose.
+    request.app.state.tracker_tests.spend(person.id, time.time())
     creds = settings.jira_credentials(person.id, body.base_url, body.token, body.email)
     check: Callable[[JiraCredentials], str] = request.app.state.check_jira
     return TestOut(ok=True, user=check(creds))

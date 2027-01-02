@@ -91,7 +91,7 @@ class KeyIn(BaseModel):
     scope: Scope = "read"
     boards: list[str] | None = Field(default=None, min_length=1, max_length=MAX_BOARDS)
     days: Literal[7, 30, 90, 365] = 90
-    password: str = Field(max_length=1024)
+    password: str = Field(default="", max_length=1024)
 
     @field_validator("name")
     @classmethod
@@ -147,7 +147,10 @@ class ApiKeys:
     def enabled(self) -> bool:
         return self._offered and self._enabled()
 
-    def create(self, person: Person, workspace: str, body: KeyIn) -> tuple[ApiKey, str]:
+    def create(
+        self, person: Person, workspace: str, body: KeyIn, trusted: bool = False
+    ) -> tuple[ApiKey, str]:
+        """`trusted`: they proved who they are another way, having no password."""
         if not self._offered or person.demo_expires_at:
             raise Forbidden("API keys are switched off here.")
         if not self._enabled():
@@ -155,7 +158,8 @@ class ApiKeys:
         if body.scope == "full" and not self.full_allowed():
             raise Forbidden("Your admin does not let keys change and remove everyone's work.")
         now = self._clock()
-        self._check_password(person, body.password, now.timestamp())
+        if not trusted:
+            self._check_password(person, body.password, now.timestamp())
         if self._repo.count_live(person.id, workspace, _iso(now)) >= MAX_LIVE:
             raise ValidationFailed(f"You have {MAX_LIVE} keys. Revoke one first.")
         token = PREFIX + "".join(secrets.choice(_ALPHABET) for _ in range(_LENGTH))

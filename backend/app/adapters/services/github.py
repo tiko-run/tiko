@@ -2,7 +2,7 @@ import httpx
 
 from app.adapters.services.oidc import asked, with_query
 from app.domain.errors import ServiceFailed
-from app.domain.services import Identity, challenge
+from app.domain.services import Identity, challenge, said_name
 
 API = "https://api.github.com"
 
@@ -63,4 +63,5 @@ class GitHub:
         # The one letters to the person go to, and only if GitHub checked it.
         main = (e for e in emails if isinstance(e, dict) and e.get("primary") and e.get("verified"))
         email = next((e.get("email") for e in main), None)
-        return Identity(str(person["id"]), email, email is not None)
+        name = said_name(person.get("name")) or said_name(person.get("login"))
+        return Identity(str(person["id"]), email, email is not None, name)

@@ -28,6 +28,7 @@ ISSUER = {"google": "https://accounts.google.com", "apple": "https://appleid.app
 class FakeServices:
     def __init__(self) -> None:
         self.subject, self.email, self.verified = "s-1", "ada@example.com", True
+        self.name: str | None = None
         # Changes what the signed token says or how it is signed.
         self.claims: dict = {}
         self.key, self.kid, self.alg = KEY, "k1", "RS256"
@@ -53,7 +54,13 @@ class FakeServices:
         if host == "api.github.com":
             assert request.headers["authorization"] == "Bearer gh-access-token"
             if path == "/user":
-                return httpx.Response(200, json={"id": 42, "email": "shown@example.com"})
+                shown = {
+                    "id": 42,
+                    "email": "shown@example.com",
+                    "login": "ada-l",
+                    "name": self.name,
+                }
+                return httpx.Response(200, json=shown)
             mails = [
                 {"email": "old@example.com", "primary": False, "verified": True},
                 {"email": self.email, "primary": True, "verified": self.verified},
@@ -89,6 +96,7 @@ class FakeServices:
             "nonce": asked["nonce"],
             "email": self.email,
             "email_verified": str(self.verified).lower() if name == "apple" else self.verified,
+            **({"name": self.name} if name == "google" and self.name else {}),
             **self.claims,
         }
         signed = jwt.encode(token, self.key, algorithm=self.alg, headers={"kid": self.kid})

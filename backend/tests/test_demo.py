@@ -19,7 +19,7 @@ from app.domain.errors import BoardLimit
 from app.domain.welcome import welcome_doc
 from app.domain.workspaces import in_workspace
 from app.main import create_app
-from tests.conftest import all_rows, run_sql, signed_in
+from tests.conftest import PLAIN_WAYS, all_rows, run_sql, signed_in
 from tests.jira_fake import FakeJira
 
 DAY = 24 * 3600
@@ -200,7 +200,7 @@ def test_one_request_makes_a_person_with_a_board_they_can_edit(app):
         "signed_in": False,
         "me": None,
         "demo": True,
-        "ways": {"password": True, "mail": False, "services": []},
+        "ways": PLAIN_WAYS,
     }
     client = visitor(app)
     person = me(client)

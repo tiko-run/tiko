@@ -1,3 +1,4 @@
+import { handle } from '@/lib/username'
 import {
   ChevronDown,
   Globe,
@@ -337,7 +338,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             <>
               <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
                 <span className="truncate font-medium">{me.name}</span>
-                {!demoUntil && (
+                {!demoUntil && handle(me.username) && (
                   <span className="text-muted-foreground truncate text-caption">{me.username}</span>
                 )}
               </DropdownMenuLabel>

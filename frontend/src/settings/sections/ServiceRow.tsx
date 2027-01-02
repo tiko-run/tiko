@@ -50,7 +50,11 @@ export function ServiceRow({ name, offered = true }: { name: string; offered?: b
         </Button>
       </Item>
       {confirm ? (
-        <ConfirmIdentity email={mine.data.email} onDone={act} />
+        <ConfirmIdentity
+          email={mine.data.email}
+          hasPassword={mine.data.has_password}
+          onDone={act}
+        />
       ) : (
         <Problem error={change.error} />
       )}

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Ways } from '@/api/auth'
 import { SignIn } from '@/auth/SignIn'
 import { comeBack, leaveFor } from '@/lib/came-back'
 import { ServiceRow } from '@/settings/sections/ServiceRow'
@@ -30,7 +31,14 @@ function show(node: React.ReactNode, replies: Record<string, () => Response>) {
   render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>)
   return fetchMock
 }
-const ways = { password: true, mail: true, services: ['google', 'apple', 'future'] }
+const ways: Ways = {
+  password: true,
+  mail: true,
+  services: ['google', 'apple', 'future'],
+  sign_up: 'invite',
+  terms_url: '',
+  privacy_url: '',
+}
 
 test('the way back leads to where the person left from, with what the server said', () => {
   window.history.replaceState(null, '', '/?invite=abc&flow=old')

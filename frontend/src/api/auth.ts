@@ -41,6 +41,13 @@ const waysSchema = z.object({
   password: z.boolean(),
   mail: z.boolean(),
   services: z.array(z.string()),
+  // Whether anyone may make an account, or only who was invited.
+  sign_up: z.enum(['invite', 'open']),
+  terms_url: z.string(),
+  privacy_url: z.string(),
+  // Set where this page was opened at another address than the server's own, which is the only one
+  // most of these work at.
+  url: z.string().optional(),
 })
 /** How people sign in on this server. */
 export type Ways = z.infer<typeof waysSchema>

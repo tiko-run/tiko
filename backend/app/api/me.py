@@ -7,7 +7,7 @@ from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
 from app.api import deps
 from app.api.auth import me
-from app.api.deps import AccountsDep, CurrentPerson, NotDemoVisitor
+from app.api.deps import AccountsDep, ByPassword, CurrentPerson, NotDemoVisitor
 from app.domain.api_keys import ApiKey, ApiKeys, KeyIn
 from app.domain.caldav import CalDavAccount, CalDavIn, CalDavSource, TaskList, normalize_address
 from app.domain.day import Day, DayChange, merge
@@ -49,7 +49,7 @@ def update_me(
     return me(request, accounts.update(person, body.name, body.username))
 
 
-@router.put("/password", status_code=204, dependencies=[NotDemoVisitor])
+@router.put("/password", status_code=204, dependencies=[NotDemoVisitor, ByPassword])
 def change_password(
     body: PasswordChange,
     request: Request,
@@ -420,8 +420,15 @@ def list_api_keys(person: CurrentPerson, keys: ApiKeysDep) -> ApiKeyList:
 
 
 @router.post("/api-keys", status_code=201, dependencies=[NotDemoVisitor])
-def create_api_key(body: KeyIn, person: CurrentPerson, keys: ApiKeysDep) -> ApiKeyMade:
-    key, token = keys.create(person, _workspace(), body)
+def create_api_key(
+    body: KeyIn, person: CurrentPerson, keys: ApiKeysDep, request: Request
+) -> ApiKeyMade:
+    # A key outlives the session, so it takes more than one: the password, or a recent sign-in of
+    # someone who has none.
+    trusted = not deps.has_password(request, person)
+    if trusted:
+        request.app.state.sign_in.need_fresh(request.state.session, time.time())
+    key, token = keys.create(person, _workspace(), body, trusted)
     return ApiKeyMade(key=key, token=token)
 
 

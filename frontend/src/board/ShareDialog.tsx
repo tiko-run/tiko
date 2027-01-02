@@ -1,3 +1,4 @@
+import { handle } from '@/lib/username'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Copy, Globe, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -68,7 +69,9 @@ function PersonName({ name, username }: { name: string; username: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <span className="truncate font-medium">{name}</span>
-      <span className="text-muted-foreground truncate text-caption">{username}</span>
+      {handle(username) && (
+        <span className="text-muted-foreground truncate text-caption">{username}</span>
+      )}
     </div>
   )
 }

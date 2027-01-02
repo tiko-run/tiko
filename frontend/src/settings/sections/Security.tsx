@@ -2,12 +2,13 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { daysLeft, listApiKeys } from '@/api/apiKeys'
-import { changePassword, getAuthStatus, signOutEverywhere, type Me } from '@/api/auth'
+import { changePassword, signOutEverywhere, type Me } from '@/api/auth'
 import { getMySignIn } from '@/api/sign-in'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toastError } from '@/lib/toast'
+import { useWays } from '@/lib/use-ways'
 import { EmailRow, MY_SIGN_IN } from '@/settings/sections/EmailRow'
 import { ServiceRow } from '@/settings/sections/ServiceRow'
 import { Fold, Group, Item } from '@/settings/sections/Section'
@@ -88,9 +89,9 @@ function PasswordForm({ username }: { username: string }) {
 export function SignIn({ me }: { me: Me }) {
   // A link to the password, from the commands for one, comes to it opened.
   const [changing, setChanging] = useState(useSettingsSection() === 'security')
-  const auth = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus })
+  const ways = useWays()
   const mine = useQuery({ queryKey: MY_SIGN_IN, queryFn: getMySignIn })
-  const offered = auth.data?.ways?.services ?? []
+  const offered = ways?.services ?? []
   // Also those added before the server stopped offering them, or nobody could remove them.
   const services = [...new Set([...offered, ...(mine.data?.services ?? []).map((s) => s.name)])]
   // A reload drops every cached board and task along with the session.
@@ -101,19 +102,21 @@ export function SignIn({ me }: { me: Me }) {
   })
   return (
     <Group title="Sign-in">
-      {auth.data?.ways?.mail && <EmailRow />}
+      {ways?.mail && <EmailRow />}
       {services.map((name) => (
         <ServiceRow key={name} name={name} offered={offered.includes(name)} />
       ))}
-      <Fold
-        title="Password"
-        hint="A new one signs out your other devices."
-        label="Change"
-        open={changing}
-        onOpen={setChanging}
-      >
-        <PasswordForm username={me.username} />
-      </Fold>
+      {ways?.password !== false && mine.data?.has_password !== false && (
+        <Fold
+          title="Password"
+          hint="A new one signs out your other devices."
+          label="Change"
+          open={changing}
+          onOpen={setChanging}
+        >
+          <PasswordForm username={me.username} />
+        </Fold>
+      )}
       <Item
         title="Sessions"
         hint="A sign-in lasts 30 days in each browser. Signing out everywhere includes this one and ends your API keys."

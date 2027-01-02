@@ -19,12 +19,15 @@ from app.domain.accounts import (
     Limiter,
     Person,
     address_key,
+    check_name,
 )
 from app.domain.errors import (
     AccountDisabled,
     ConfirmSignIn,
+    EmailTaken,
     IdentityTaken,
     InvalidCredentials,
+    InviteExpired,
     NotFound,
     ServiceFailed,
     ServiceRefused,
@@ -33,15 +36,17 @@ from app.domain.errors import (
     ValidationFailed,
     WrongCode,
 )
+from app.domain.newcomers import Newcomer, Newcomers
 from app.domain.ports import (
     Attempts,
     FlowRepo,
     IdentityRepo,
     KnownBrowsers,
     Mailer,
+    NewIdentity,
     UserRepo,
 )
-from app.domain.services import TITLES, MyIdentity, Service, ServiceName
+from app.domain.services import TITLES, MyIdentity, Service, ServiceName, said_name
 from app.domain.sessions import Sessions, iso, token_hash
 
 log = logging.getLogger(__name__)
@@ -82,6 +87,11 @@ class Flow(BaseModel):
     # Who came back, and whether the service checked the address.
     subject: str | None = None
     proven: bool = False
+    # Lets somebody new in; kept only if it worked when the wait began.
+    invite_hash: str | None = None
+    name: str | None = None
+    # The address is theirs, there is no account with it, and only a name is asked for.
+    confirmed: bool = False
 
 
 class Came(NamedTuple):
@@ -91,6 +101,8 @@ class Came(NamedTuple):
     session: str | None = None
     # A token for a browser that was not known for this person yet.
     browser: str | None = None
+    # Somebody new: the same wait goes on for their name.
+    asks_name: bool = False
 
 
 class Arrived(NamedTuple):
@@ -125,6 +137,7 @@ class SignIn:
         # The name in letters, like "tiko.example.com".
         site: str,
         mail_limit: int,
+        newcomers: Newcomers,
     ) -> None:
         self._users = users
         self._accounts = accounts
@@ -135,7 +148,7 @@ class SignIn:
         self._attempts = attempts
         self._mailer = mailer
         self._site = site
-        self._mail_limit = mail_limit
+        self._newcomers = newcomers
 
         def sent(scope: str, limit: int, window_s: float) -> Limiter:
             return Limiter(scope, limit, window_s, SENT_TOO_MANY, attempts)
@@ -147,6 +160,10 @@ class SignIn:
         self._sent_by_known = sent("mail-browser", 10, HOUR)
         self._sent_from = sent("mail-address", 20, HOUR)
         self._sent = sent("mail-server", mail_limit, DAY)
+        # The last fifth of a day's letters is for people who have an account: a flood of sign-ups
+        # must not close the door to them.
+        self._for_new = mail_limit * 4 // 5
+        self._sent_to_new = sent("mail-server", self._for_new, DAY)
         # Counted the same way as the letters, so an address without an account takes as long.
         self._not_sent = sent("mail-none", mail_limit, DAY)
         self._wrong_for = wrong("code", 20, DAY)
@@ -160,16 +177,30 @@ class SignIn:
         self._wrong_password = Limiter("confirm", 10, 15 * 60.0, attempts=attempts)
 
     @property
+    def open_to_all(self) -> bool:
+        return self._newcomers.open_to_all
+
+    @property
     def by_mail(self) -> bool:
         return self._mailer is not None
 
-    def start(self, email: str, holder: str, now: float, address: str, browser: str | None) -> Flow:
-        """Sends a code to an address that has an account. For any other the answer is the same
-        and nothing is sent: the server must not write to strangers, nor tell who is here."""
+    def start(
+        self,
+        email: str,
+        holder: str,
+        now: float,
+        address: str,
+        browser: str | None,
+        invite: str | None = None,
+    ) -> Flow:
+        """Sends a code to an address that has an account, or may get one. For any other the
+        answer is the same and nothing is sent: the server must not write to strangers, nor tell
+        who is here."""
         email = check_email(email)
         found = self._users.by_email(email)
         whose = found.id if found else None
-        return self._ask("sign_in", whose, email, holder, now, address, browser)
+        hashed = self._newcomers.invite(invite, now)
+        return self._ask("sign_in", whose, email, holder, now, address, browser, hashed)
 
     def confirm(self, person: Person, holder: str, now: float, address: str) -> Flow:
         email = self._users.email(person.id)
@@ -222,10 +253,13 @@ class SignIn:
             raise SignInExpired()
         right = hmac.compare_digest(tried.code_hash, _code_hash(flow.id, code.strip()))
         found = self._still_theirs(flow) if flow.purpose == "sign_in" else None
-        if not right or (flow.purpose == "sign_in" and found is None):
+        new = flow.purpose == "sign_in" and found is None and self._may_be_new(flow, now)
+        if not right or (flow.purpose == "sign_in" and found is None and not new):
             for limiter, key in limits:
                 limiter.fail(key, now)
             raise WrongCode(TRIES - tried.used)
+        if new:
+            return self._new(flow, now, address)
         if not self._flows.use(flow.id, iso(now)):
             raise SignInExpired()
         if flow.purpose == "sign_in":
@@ -266,6 +300,7 @@ class SignIn:
         address: str,
         person: Person | None = None,
         session: str | None = None,
+        invite: str | None = None,
     ) -> str:
         """Where to send the person to say yes to a service. With a person: to add the service to
         the ways they sign in."""
@@ -282,12 +317,22 @@ class SignIn:
             user_id=person.id if person else None,
             expires_at=iso(now + FLOW_TTL_S),
             service=service.name,
+            invite_hash=None if person else self._newcomers.invite(invite, now),
         )
         self._flows.add(flow, nonce, verifier)
         return service.address(flow.id, nonce, verifier)
 
-    def hear(self, service: Service, flow_id: str, code: str, holder: str, now: float) -> None:
-        """Asks the service who came back with this code; once for each wait."""
+    def hear(
+        self,
+        service: Service,
+        flow_id: str,
+        code: str,
+        holder: str,
+        now: float,
+        name: str | None = None,
+    ) -> None:
+        """Asks the service who came back with this code; once for each wait. `name` is what came
+        along with the code, for a service that sends it only there."""
         flow = self._at(service.name, flow_id, holder, now)
         asked = self._flows.answered(flow.id)
         if asked is None:
@@ -302,7 +347,8 @@ class SignIn:
             email = check_email(who.email) if who.email else None
         except ValidationFailed:
             email = None
-        self._flows.came(flow.id, who.subject, email, who.proven and email is not None)
+        proven = who.proven and email is not None
+        self._flows.came(flow.id, who.subject, email, proven, who.name or said_name(name))
 
     def arrive(
         self,
@@ -318,7 +364,7 @@ class SignIn:
         flow = self._at(service.name, flow_id, holder, now)
         if flow.subject is None:
             raise SignInExpired()
-        if flow.code_hash:
+        if flow.code_hash or flow.confirmed:
             # The page was loaded again: the code is on its way already.
             return Arrived(wait=flow.id)
         if flow.purpose == "add":
@@ -343,7 +389,15 @@ class SignIn:
             raise ServiceRefused("no_email")
         found = self._users.by_email(flow.email)
         if found is None and flow.proven:
-            raise ServiceRefused("no_account")
+            if not self._may_be_new(flow, now):
+                raise ServiceRefused("no_account")
+            try:
+                came = self._new(flow, now, address)
+            except TooManyAttempts as limit:
+                raise ServiceRefused("too_many") from limit
+            except InviteExpired as gone:
+                raise ServiceRefused("no_account") from gone
+            return Arrived(wait=flow.id) if came.asks_name else Arrived(came=came)
         # The address has an account: a letter to it says the two are one person, since a
         # service account may outlive the mailbox it was made with. An address the service did
         # not check goes the same way with no account too, or the answer would tell.
@@ -360,8 +414,52 @@ class SignIn:
         return Arrived(wait=flow.id)
 
     def waits(self, flow_id: str, holder: str, now: float) -> Flow:
-        """The wait for a code, for a page that was loaded again."""
-        return self._open(flow_id, holder, now)
+        """The wait for a code or a name, for a page that was loaded again."""
+        flow = self._flows.get(flow_id, token_hash(holder), iso(now))
+        if flow is None or not (flow.code_hash or flow.confirmed):
+            raise SignInExpired()
+        return flow
+
+    def name(self, flow_id: str, name: str, holder: str, now: float, address: str) -> Came:
+        """The last step of somebody new."""
+        flow = self.waits(flow_id, holder, now)
+        if not flow.confirmed:
+            raise SignInExpired()
+        return self._make(flow, check_name(name), now, address)
+
+    def _may_be_new(self, flow: Flow, now: float) -> bool:
+        """Nobody had the address when the wait began, nobody has it now, and they may come."""
+        return (
+            flow.user_id is None
+            and flow.email is not None
+            and self._users.by_email(flow.email) is None
+            and self._newcomers.welcome(flow.invite_hash, now)
+        )
+
+    def _new(self, flow: Flow, now: float, address: str) -> Came:
+        if flow.name:
+            return self._make(flow, flow.name, now, address)
+        if not self._flows.confirm(flow.id):
+            raise SignInExpired()
+        return Came(asks_name=True)
+
+    def _make(self, flow: Flow, name: str, now: float, address: str) -> Came:
+        assert flow.email is not None
+        # Of two requests at once, one makes the account.
+        if not self._used(flow, now):
+            raise SignInExpired()
+        identity = (
+            NewIdentity(flow.service, flow.subject, flow.email)
+            if flow.service and flow.subject
+            else None
+        )
+        who = Newcomer(name, flow.email, identity, flow.invite_hash)
+        try:
+            person = self._newcomers.make(who, now, address)
+        except (EmailTaken, IdentityTaken) as taken:
+            # Another wait of theirs made it a moment ago; signing in again finds it.
+            raise SignInExpired() from taken
+        return Came(*self._accounts.let_in(person, now, None))
 
     def services_of(self, person: Person) -> list[MyIdentity]:
         return self._identities.of(person.id)
@@ -423,6 +521,7 @@ class SignIn:
         now: float,
         address: str,
         browser: str | None,
+        invite_hash: str | None = None,
     ) -> Flow:
         self._allow(purpose, email, now, address, browser)
         flow_id = uuid.uuid4().hex
@@ -436,6 +535,7 @@ class SignIn:
             code_hash=code_hash,
             code_expires_at=iso(now + CODE_TTL_S),
             expires_at=iso(now + FLOW_TTL_S),
+            invite_hash=invite_hash,
         )
         self._flows.add(flow)
         self._send_code(flow, code, now)
@@ -469,11 +569,16 @@ class SignIn:
 
     def _send_code(self, flow: Flow, code: str, now: float) -> None:
         assert self._mailer is not None, "the routes are closed without a mail server"
+        new = False
         if flow.purpose == "sign_in" and self._still_theirs(flow) is None:
-            self._not_sent.fail("", now)
-            return
+            new = self._may_be_new(flow, now)
+            if not new:
+                self._not_sent.fail("", now)
+                return
         try:
-            self._sent.spend("", now)
+            if new and not self._for_new:
+                raise TooManyAttempts(SENT_TOO_MANY, int(DAY))
+            (self._sent_to_new if new else self._sent).spend("", now)
         except TooManyAttempts:
             # Others took the last letters since the check. Refused here, the answer would tell
             # that the address has an account.
@@ -486,7 +591,7 @@ class SignIn:
         else:
             what = f"to sign in to tiko at {self._site}"
             if flow.service:
-                what += f" and add {TITLES[flow.service]} to your account"
+                what += f" with {TITLES[flow.service]}"
         self._mailer.send(
             flow.email,
             f"{code} is your tiko code",

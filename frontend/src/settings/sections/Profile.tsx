@@ -1,9 +1,11 @@
+import { handle } from '@/lib/username'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { updateMe, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useWays } from '@/lib/use-ways'
 import { LeaveWorkspace } from '@/settings/sections/LeaveWorkspace'
 import { WorkspaceUsage } from '@/settings/sections/WorkspaceUsage'
 import { Item, Panel, SectionHeader } from '@/settings/sections/Section'
@@ -29,6 +31,9 @@ export function Profile({ me }: { me: Me }) {
     event.preventDefault()
     save.mutate()
   }
+  // Nobody signs in with one they did not choose, nor where there are no passwords.
+  const ways = useWays()
+  const typed = ways?.password !== false && handle(me.username) !== ''
   const changed = name.trim() !== me.name || username.trim() !== me.username
   return (
     <div className="flex flex-col gap-6">
@@ -45,24 +50,26 @@ export function Profile({ me }: { me: Me }) {
               required
             />
           </Item>
-          <Item
-            title="Username"
-            htmlFor="account-username"
-            hint="You sign in with it. Letters, digits, dot, dash and underscore."
-          >
-            <Input
-              id="account-username"
-              className="bg-card w-64"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              minLength={3}
-              maxLength={32}
-              required
-            />
-          </Item>
+          {typed && (
+            <Item
+              title="Username"
+              htmlFor="account-username"
+              hint="You sign in with it. Letters, digits, dot, dash and underscore."
+            >
+              <Input
+                id="account-username"
+                className="bg-card w-64"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                minLength={3}
+                maxLength={32}
+                required
+              />
+            </Item>
+          )}
         </Panel>
         {save.isError && <p className="text-destructive text-ui">{save.error.message}</p>}
         <Button type="submit" className="self-end" disabled={save.isPending || !changed}>

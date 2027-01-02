@@ -1,3 +1,4 @@
+import { handle } from '@/lib/username'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Ellipsis, UserPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -188,7 +189,7 @@ function PersonRow({
           {person.id === me.id && <span className="text-muted-foreground"> (you)</span>}
         </span>
         <span className="text-muted-foreground truncate text-caption">
-          {person.username} · {lastSeen(person)}
+          {[handle(person.username, person.email), lastSeen(person)].filter(Boolean).join(' · ')}
         </span>
       </div>
       {person.disabled && <Badge variant="outline">Disabled</Badge>}

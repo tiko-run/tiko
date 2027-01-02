@@ -134,11 +134,9 @@ function AcceptForm({
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-body">
-        {isInvite
-          ? `You are invited to ${info.workspace?.name ?? 'tiko'}${asRole(info)}. Pick how you sign in.`
-          : `Set a new password for ${info.username}.`}
-      </p>
+      {!isInvite && (
+        <p className="text-muted-foreground text-body">Set a new password for {info.username}.</p>
+      )}
       {isInvite && (
         <>
           <Field
@@ -202,6 +200,7 @@ function AcceptForm({
 export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   const queryClient = useQueryClient()
   const [signingIn, setSigningIn] = useState(signInGoesOn)
+  const [typing, setTyping] = useState(false)
   const info = useQuery({
     queryKey: ['invite', link.token],
     queryFn: () => openInvite(link.token),
@@ -218,17 +217,38 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   useEffect(() => {
     if (usedByMe) enter({ id: usedByMe })
   }, [usedByMe])
-  if (signingIn && !me) {
+  const signedIn = () => {
+    setSigningIn(false)
+    void queryClient.invalidateQueries({ queryKey: ['auth'] })
+    // Somebody new came in by the invite itself, which is used up by that.
+    void queryClient.invalidateQueries({ queryKey: ['invite'] })
+  }
+  const ways = auth.data?.ways
+  if (signingIn && !me) return <SignIn ways={ways} invite={link.token} onSignedIn={signedIn} />
+  if (info.isSuccess && info.data.kind === 'invite' && !auth.isPending && !me)
     return (
       <SignIn
-        ways={auth.data?.ways}
-        onSignedIn={() => {
-          setSigningIn(false)
-          void queryClient.invalidateQueries({ queryKey: ['auth'] })
-        }}
-      />
+        ways={ways}
+        invite={link.token}
+        onSignedIn={signedIn}
+        intro={
+          <p className="text-muted-foreground text-body">
+            You are invited to {info.data.workspace?.name ?? 'tiko'}
+            {asRole(info.data)}. Pick how you sign in.
+          </p>
+        }
+      >
+        {typing || !(ways?.mail || ways?.services.length) ? (
+          <AcceptForm token={link.token} info={info.data} onSignIn={() => setSigningIn(true)} />
+        ) : (
+          <p className="text-center text-ui">
+            <Button type="button" variant="link" size="inline" onClick={() => setTyping(true)}>
+              Use a username and password
+            </Button>
+          </p>
+        )}
+      </SignIn>
     )
-  }
   const invite = info.data?.kind === 'invite'
   return (
     <DoorCard>
@@ -246,7 +266,7 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
         </div>
       )}
       {info.isSuccess && invite && me && <JoinForm token={link.token} info={info.data} me={me} />}
-      {info.isSuccess && (!invite || (!auth.isPending && !me)) && (
+      {info.isSuccess && !invite && (
         <AcceptForm token={link.token} info={info.data} onSignIn={() => setSigningIn(true)} />
       )}
     </DoorCard>
