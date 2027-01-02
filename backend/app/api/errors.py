@@ -141,12 +141,15 @@ def error_body(code: str, message: str) -> dict:
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
-    async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
+    async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
         retry_after = getattr(exc, "retry_after", None)
         headers = {"retry-after": str(retry_after)} if retry_after else None
         body = error_body(exc.code, exc.message)
-        # What a client needs to act on the error, such as the trackers to choose from.
-        body["error"].update(getattr(exc, "details", {}))
+        body["error"].update(exc.details)
+        person = getattr(request.state, "person", None)
+        # A demo visitor is alone in their workspace: there is no admin to ask.
+        if person is not None and (person.role == "admin" or person.demo_expires_at):
+            body["error"].update(exc.for_admins)
         return JSONResponse(body, status_code=_status(exc), headers=headers)
 
     @app.exception_handler(RequestValidationError)

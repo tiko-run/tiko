@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { fetchJson } from '@/api/client'
+import { actionSchema, fetchJson } from '@/api/client'
 import { seenHere } from '@/lib/workspace'
 
 export const placeSchema = z.object({
@@ -115,6 +115,18 @@ const closingSchema = z.object({
   // Without the owner.
   people: z.number(),
 })
+
+const usageSchema = z.object({
+  usage: z.array(z.object({ kind: z.string(), used: z.number(), limit: z.number() })),
+  message: z.string().nullable(),
+  action: actionSchema.nullable(),
+})
+export type Use = z.infer<typeof usageSchema>['usage'][number]
+
+/** How full the open workspace is, by what it has a limit for. */
+export function readUsage() {
+  return fetchJson('/api/workspace/usage', usageSchema)
+}
 
 /** What deleting the open workspace would take away; its owner asks. */
 export function readClosing() {

@@ -5,6 +5,7 @@ import { updateMe, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LeaveWorkspace } from '@/settings/sections/LeaveWorkspace'
+import { WorkspaceUsage } from '@/settings/sections/WorkspaceUsage'
 import { Item, Panel, SectionHeader } from '@/settings/sections/Section'
 import { SignIn } from '@/settings/sections/Security'
 
@@ -69,6 +70,8 @@ export function Profile({ me }: { me: Me }) {
         </Button>
       </form>
       <SignIn me={me} />
+      {/* An admin finds it in People and access, which a member does not have. */}
+      {me.role === 'member' && me.workspace && <WorkspaceUsage />}
       <LeaveWorkspace me={me} />
     </div>
   )

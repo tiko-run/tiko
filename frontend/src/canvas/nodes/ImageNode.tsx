@@ -180,6 +180,13 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
               <RotateCcw aria-hidden />
               Retry
             </Button>
+            {upload.action && (
+              <Button asChild size="sm" variant="secondary" className="nodrag">
+                <a href={upload.action.url} target="_blank" rel="noopener noreferrer">
+                  {upload.action.label}
+                </a>
+              </Button>
+            )}
           </Note>
         )}
       </div>

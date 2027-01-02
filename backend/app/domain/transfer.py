@@ -423,11 +423,11 @@ def _add_pictures(
                     stored[old] = files.add(raw, bundle.manifest.files[old], person_id, board_id).id
                 except FileQuota as exc:
                     left = sum(len(bundle.files.get(f, b"")) for f in pending - stored.keys())
-                    raise FileQuota(
-                        f"The board's pictures need about {_mb(left)} MB more than this"
-                        " workspace has room for. Free some space, or ask an admin to raise"
-                        " the quota, then import again."
-                    ) from exc
+                    need = f"The board's pictures need about {_mb(left)} MB in all."
+                    exc.message = f"{need} {exc.message}"
+                    if said := exc.for_admins.get("message"):
+                        exc.for_admins["message"] = f"{need} {said}"
+                    raise
                 except (UnsupportedFile, FileTooLarge) as exc:
                     stored[old] = ""
                     refused[exc.message] += 1

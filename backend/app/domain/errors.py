@@ -6,6 +6,10 @@ class DomainError(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+        # What a client needs to act on the error, such as the trackers to choose from.
+        self.details: dict = {}
+        # Replaces or joins the rest for an admin of the workspace, who can do more about it.
+        self.for_admins: dict = {}
 
 
 class ValidationFailed(DomainError):

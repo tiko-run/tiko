@@ -68,6 +68,7 @@ from app.domain.planning import (
 )
 from app.domain.ports import Asked, Tried
 from app.domain.reminders import MyReminder, MyReminders, WaitingReminder, board_reminders
+from app.domain.room import Kind, Limit, Rooms
 from app.domain.services import MyIdentity
 from app.domain.sign_in import Flow
 from app.domain.stickers import PackSticker
@@ -704,7 +705,31 @@ def _doc(doc: BoardDoc) -> str:
 _ALIVE = "b.deleted_at IS NULL"
 
 
-class PgBoardRepo(_Repo):
+class _Limited(_Repo):
+    """Rows a workspace may have room for only so many of."""
+
+    def __init__(
+        self, db: Database, workspace: str | None = None, rooms: Rooms | None = None
+    ) -> None:
+        super().__init__(db, workspace)
+        self._rooms = rooms or Rooms()
+
+
+class PgRoomUse(_Repo):
+    def used(self) -> dict[Kind, int]:
+        with self._tx() as conn:
+            return {"boards": _boards_in(conn), "bytes": _bytes_in(conn)}
+
+
+def _boards_in(conn: psycopg.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) AS n FROM boards WHERE deleted_at IS NULL").fetchone()["n"]
+
+
+def _bytes_in(conn: psycopg.Connection) -> int:
+    return conn.execute("SELECT coalesce(sum(size), 0)::bigint AS n FROM files").fetchone()["n"]
+
+
+class PgBoardRepo(_Limited):
     def listing(
         self, user_id: str, board_id: str | None = None, others: bool = False
     ) -> list[BoardRow]:
@@ -741,22 +766,52 @@ class PgBoardRepo(_Repo):
     def create(
         self, name: str, doc: BoardDoc, owner_id: str, limit: int | None = None
     ) -> str | None:
+        room = self._rooms.limit(self._ws, "boards")
         with self._tx() as conn:
             if limit is not None:
                 _lock_key(conn, "owned", owner_id)
                 if self._owned(conn, owner_id) >= limit:
                     return None
+            self._lock_room(conn, room)
+            room.check(lambda: _boards_in(conn))
             return self._insert(conn, name, doc, owner_id)
+
+    def _lock_room(self, conn: psycopg.Connection, room: Limit) -> None:
+        """Before boards are counted, so two at once do not both take the last place, and before
+        the person's row changes, as every way in takes the two in this order. Not the lock of
+        the workspace's row, which saves of its boards would wait for."""
+        if room.most is not None:
+            _lock_key(conn, "room", self._ws, "boards")
 
     def create_welcome(self, user_id: str, name: str, doc: BoardDoc) -> str | None:
         with self._tx() as conn:
+            waits = conn.execute(
+                "SELECT 1 FROM users WHERE id = %s AND welcomed_at IS NULL", (user_id,)
+            ).fetchone()
+        if waits is None:
+            return None
+        try:
+            room = self._rooms.limit(self._ws, "boards")
+        except Exception:
+            # Home opens without it, and it comes another time.
+            log.exception("nobody said how many boards fit in a workspace")
+            return None
+        return self._welcome(user_id, name, doc, room)
+
+    def _welcome(self, user_id: str, name: str, doc: BoardDoc, room: Limit) -> str | None:
+        """In a full workspace there is none, now or later: it must not take the place somebody
+        frees for a board of their own."""
+        with self._tx() as conn:
+            self._lock_room(conn, room)
             claimed = conn.execute(
                 "UPDATE users SET welcomed_at = %s WHERE id = %s AND welcomed_at IS NULL",
                 (now_iso(), user_id),
             )
             if claimed.rowcount == 0:
                 return None
-            return None if self._owned(conn, user_id) else self._insert(conn, name, doc, user_id)
+            if self._owned(conn, user_id) or not room.fits(lambda: _boards_in(conn)):
+                return None
+            return self._insert(conn, name, doc, user_id)
 
     @staticmethod
     def _owned(conn: psycopg.Connection, user_id: str) -> int:
@@ -956,7 +1011,15 @@ class PgBoardRepo(_Repo):
         return [TrashRow(**row) for row in rows]
 
     def restore(self, board_id: str) -> bool:
+        room = self._rooms.limit(self._ws, "boards")
         with self._tx() as conn:
+            self._lock_room(conn, room)
+            waits = conn.execute(
+                "SELECT 1 FROM boards WHERE id = %s AND deleted_at IS NOT NULL", (board_id,)
+            ).fetchone()
+            if waits is None:
+                return False
+            room.check(lambda: _boards_in(conn))
             cursor = conn.execute(
                 "UPDATE boards SET deleted_at = NULL, deleted_by = NULL"
                 " WHERE id = %s AND deleted_at IS NOT NULL",
@@ -3251,26 +3314,23 @@ class PgMemberRepo(_Repo):
 _STORED = "SELECT id, width, height, color, moving FROM files WHERE sha256 = %s"
 
 
-class PgFileStore(_Repo):
+class PgFileStore(_Limited):
     def find(self, sha256: str) -> StoredFile | None:
         with self._tx() as conn:
             row = conn.execute(_STORED, (sha256,)).fetchone()
         return StoredFile(**row) if row else None
 
-    def add(
-        self, sha256: str, picture: Picture, size: int, uploaded_by: str, quota: int | None
-    ) -> StoredFile | None:
+    def add(self, sha256: str, picture: Picture, size: int, uploaded_by: str) -> StoredFile:
         file_id = uuid.uuid4().hex
+        room = self._rooms.limit(self._ws, "bytes")
         with self._tx() as conn:
-            if quota is not None:
+            if room.most is not None:
                 # Two uploads at once must not both fit into the same room.
                 _lock_workspace(conn, self._ws)
                 found = conn.execute(_STORED, (sha256,)).fetchone()
                 if found:
                     return StoredFile(**found)
-                used = conn.execute("SELECT coalesce(sum(size), 0) AS n FROM files").fetchone()["n"]
-                if used + size > quota:
-                    return None
+                room.check(lambda: _bytes_in(conn), size)
             row = conn.execute(
                 "INSERT INTO files (workspace_id, id, sha256, mime, width, height, color, moving,"
                 " size, uploaded_by, data, motion)"
@@ -3506,6 +3566,7 @@ InviteRepo = PgInviteRepo
 MemberRepo = PgMemberRepo
 Workspaces = PgWorkspaces
 FileStore = PgFileStore
+RoomUse = PgRoomUse
 UnusedFiles = PgUnusedFiles
 StickerPack = PgStickerPack
 

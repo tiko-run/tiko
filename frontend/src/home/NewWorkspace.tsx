@@ -1,8 +1,7 @@
 import { useMutation, type UseMutationResult } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
-import { z } from 'zod'
 import { createWorkspace, type Place } from '@/api/auth'
-import { ApiError } from '@/api/client'
+import { ApiError, errorAction } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,8 +14,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { switchWorkspace } from '@/lib/workspace'
-
-const actionSchema = z.object({ label: z.string(), url: z.string() })
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void }
 
@@ -69,7 +66,7 @@ function Body({ create, busy, onClose }: BodyProps) {
       ? create.error
       : null
   if (refused) {
-    const action = actionSchema.safeParse(refused.details.action).data
+    const action = errorAction(refused)
     return (
       <>
         <DialogHeader>

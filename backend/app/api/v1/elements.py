@@ -239,7 +239,9 @@ class Removed(BaseModel):
 
 
 @router.post(
-    "", status_code=201, responses=refuses("`board_limit`, the person holds as many as allowed")
+    "",
+    status_code=201,
+    responses=refuses("`board_limit`, the person or the workspace holds as many as allowed"),
 )
 def make_board(body: NewBoard, person: KeyPerson, key: Key, request: Request) -> Board:
     """A new empty board owned by the key's person. A retry after a lost answer may make a

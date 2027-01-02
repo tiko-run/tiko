@@ -31,6 +31,13 @@ export class ApiError extends Error {
   }
 }
 
+export const actionSchema = z.object({ label: z.string(), url: z.string() })
+
+/** The button the server offers next to a refusal, when there is one. */
+export function errorAction(error: unknown) {
+  return error instanceof ApiError ? actionSchema.safeParse(error.details.action).data : undefined
+}
+
 // The server had no thread left for the tracker and did not ask it, so asking again is safe.
 const BUSY_TRIES = 3
 

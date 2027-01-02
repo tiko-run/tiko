@@ -29,6 +29,7 @@ import { Confirm } from '@/settings/sections/Confirm'
 import { DeleteWorkspace } from '@/settings/sections/DeleteWorkspace'
 import { Permissions } from '@/settings/sections/Sharing'
 import { WorkspaceName } from '@/settings/sections/WorkspaceName'
+import { WorkspaceUsage } from '@/settings/sections/WorkspaceUsage'
 import { PanelList, SectionHeader } from '@/settings/sections/Section'
 import { formatDue } from '@/timers/time'
 
@@ -335,6 +336,7 @@ export function People({ me }: { me: Me }) {
         </>
       )}
       <WorkspaceName me={me} />
+      <WorkspaceUsage />
       <Permissions />
       {mine && <DeleteWorkspace me={me} />}
       <HandOverDialog person={heir} onOpenChange={(open) => !open && setHeir(null)} />

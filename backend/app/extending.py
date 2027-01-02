@@ -4,7 +4,7 @@ import asyncio
 import inspect
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from importlib.metadata import entry_points
 from typing import Any, NamedTuple, NoReturn
@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from app.adapters.storage.postgres import Database
 from app.domain.workspaces import WorkspaceLookup
-from app.extensions import CONTRACTS, Extension, Job, Place, Started, Who, WorkspaceRules
+from app.extensions import CONTRACTS, Extension, Job, Place, Room, Started, Who, WorkspaceRules
 
 log = logging.getLogger(__name__)
 
@@ -135,12 +135,14 @@ async def repeat(name: str, job: Job) -> None:
 
 def start(
     app: FastAPI, db: Database, lookup: WorkspaceLookup, found: Sequence[Found]
-) -> tuple[list[tuple[str, Job]], WorkspaceRules | None]:
-    """Adds the routes of each extension; returns its name with each of its jobs, and the rules
-    for workspaces if one brings them."""
+) -> tuple[list[tuple[str, Job]], WorkspaceRules | None, Callable[[str], Room] | None]:
+    """Adds the routes of each extension; returns its name with each of its jobs, and from the
+    one that brings them the rules for workspaces and how much fits in one."""
     jobs = []
     rules: WorkspaceRules | None = None
     ruled_by = ""
+    room: Callable[[str], Room] | None = None
+    room_by = ""
     for name, extension, version in found:
         try:
             db.allow_extensions()
@@ -155,6 +157,12 @@ def start(
                 if rules is not None:
                     raise RuntimeError(f"{ruled_by} already brings rules for workspaces")
                 rules, ruled_by = started.workspaces, name
+            if started.room is not None:
+                if _is_async(started.room):
+                    raise RuntimeError("room is async def; it runs in a thread and needs def")
+                if room is not None:
+                    raise RuntimeError(f"{room_by} already says how much fits in a workspace")
+                room, room_by = started.room, name
             if started.router is not None:
                 _check_routes(started.router)
                 app.include_router(started.router, prefix=f"/api/ext/{name}", tags=[name])
@@ -162,4 +170,4 @@ def start(
             _refuse(name, str(error) or repr(error), error)
         jobs += [(name, job) for job in started.jobs]
         log.info("extension %s %s started", name, version)
-    return jobs, rules
+    return jobs, rules, room

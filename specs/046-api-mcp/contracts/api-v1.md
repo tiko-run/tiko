@@ -37,7 +37,7 @@ Each slice fixes its part before its code. Names here are final for v1: a later 
 | 409 | `version_conflict` | Another call saved the board at the same time; send this one again |
 | 409 | `ambiguous_key` | A bare key two trackers know; the message lists how to write it |
 | 409 | `timer_limit` | The board holds too many reminders that have not gone off |
-| 409 | `board_limit` | The person's board limit is reached |
+| 409 | `board_limit` | The person's board limit is reached, or the workspace has no room for another board; then `kind`, `used` and `limit` say how full it is |
 | 400 | `jira_not_configured` | Jira search on a tiko that does not read Jira |
 | 422 | `invalid_request` | The body or query does not match the schema |
 | 422 | `validation_failed` | The batch would break a board rule; the message names it |

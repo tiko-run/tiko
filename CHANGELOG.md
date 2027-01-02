@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Run tiko on a public address without opening your own network to it: `TIKO_PRIVATE_NETWORK=deny` keeps Jira and CalDAV connections on the public internet. Without it nothing changes, and a Jira behind your firewall works as before. A demo instance denies by default. See [Configuration](https://docs.tiko.run/configuration/#limits-and-the-demo).
 - Get in when your password is not at hand: once whoever runs tiko connects a mail server, add your e-mail in Settings → Profile and sign in with a six-digit code sent to it. See [Sign in with a code](https://docs.tiko.run/security/#sign-in-with-a-code).
 - Sign in with the account you already have: **Google**, **Apple** or **GitHub**, one click after the first time. Whoever runs tiko turns each on with keys of their own, and you add or remove them in Settings → Profile. See [Sign in with Google, Apple or GitHub](https://docs.tiko.run/security/#sign-in-with-google-apple-or-github).
+- See how full your workspace is before a picture is refused: where the server sets a limit, Settings → People and access shows what is taken and what is left, and the refusal says the numbers too. See [Pictures](https://docs.tiko.run/data-and-upgrades/#pictures).
 
 ### Changed
 

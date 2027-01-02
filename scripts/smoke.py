@@ -112,6 +112,8 @@ call("PUT", f"{API}/api/settings", {"provider": "demo"})
 # Boards made here are deleted at the end, so a run leaves the user's list as it was.
 created: list[str] = []
 try:
+    status, room = call("GET", f"{API}/api/workspace/usage")
+    check(status == 200 and isinstance(room["usage"], list), "says how full the workspace is")
     status, board = call("POST", f"{API}/api/boards", {"name": "smoke"})
     created.append(board["id"])
     check(status == 201 and board["my_role"] == "owner", "create board as its owner")
