@@ -1,7 +1,7 @@
 import httpx
 
 from app.adapters.services.oidc import SigningKeys, asked, claims, email_of, with_query
-from app.domain.services import Identity, challenge
+from app.domain.services import Identity, challenge, said_name
 
 
 class Google:
@@ -21,7 +21,7 @@ class Google:
             client_id=self._id,
             redirect_uri=self._back,
             response_type="code",
-            scope="openid email",
+            scope="openid email profile",
             state=state,
             nonce=nonce,
             code_challenge=challenge(verifier),
@@ -46,4 +46,4 @@ class Google:
         )
         issuers = ["https://accounts.google.com", "accounts.google.com"]
         said = claims(body.get("id_token"), self._keys, self._id, issuers, nonce)
-        return Identity(said["sub"], *email_of(said))
+        return Identity(said["sub"], *email_of(said), said_name(said.get("name")))

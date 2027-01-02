@@ -19,6 +19,15 @@ from app.main import create_app
 from tests.jira_fake import FakeJira
 
 PASSWORD = "test-password"
+# How people sign in on a server with no settings for it.
+PLAIN_WAYS = {
+    "password": True,
+    "mail": False,
+    "services": [],
+    "sign_up": "invite",
+    "terms_url": "",
+    "privacy_url": "",
+}
 # A Postgres server to run the suite on, as a role that may create databases.
 PG_SERVER = os.environ.get("TIKO_TEST_DATABASE_URL")
 

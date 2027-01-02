@@ -282,6 +282,9 @@ def test_without_a_mail_server_nothing_is_offered():
         "password": True,
         "mail": False,
         "services": [],
+        "sign_up": "invite",
+        "terms_url": "",
+        "privacy_url": "",
     }
     assert ask(client).status_code == 404
     assert client.put("/api/me/sign-in/email", json={"email": ADA}).status_code == 404

@@ -23,6 +23,7 @@ class PersonView(BaseModel):
     id: str
     username: str
     name: str
+    email: str | None
     role: Literal["admin", "member"]
     owner: bool
     disabled: bool

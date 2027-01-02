@@ -27,7 +27,7 @@ from app.domain.errors import (
 )
 from app.domain.sessions import CACHE_S, SESSION_TTL_S, Sessions
 from app.main import create_app
-from tests.conftest import PASSWORD, run_sql_on, signed_in
+from tests.conftest import PASSWORD, PLAIN_WAYS, run_sql_on, signed_in
 
 pytestmark = pytest.mark.usefixtures("in_default")
 
@@ -185,7 +185,7 @@ def test_sign_in_sets_a_session_cookie(gated):
     assert gated.get("/api/auth/status").json() == {
         "signed_in": False,
         "me": None,
-        "ways": {"password": True, "mail": False, "services": []},
+        "ways": PLAIN_WAYS,
     }
     response = login(gated)
     assert response.status_code == 204

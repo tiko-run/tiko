@@ -84,6 +84,8 @@ class Person(BaseModel):
 class PersonRecord(Person):
     # Answers for the workspace; nobody does in a demo one.
     owner: bool = False
+    # For the workspace's admins, who may know a person by nothing else.
+    email: str | None = None
     last_sign_in_at: str | None
     created_at: str
 
@@ -101,6 +103,7 @@ class Account(BaseModel):
     id: str
     username: str
     name: str
+    email: str | None = None
     server_admin: bool
     disabled: bool
     # In at least one.

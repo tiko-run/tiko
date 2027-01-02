@@ -1,5 +1,6 @@
 """Signing in by e-mail or with a service, and the person's own ways to sign in."""
 
+import json
 import logging
 import re
 import secrets
@@ -39,9 +40,11 @@ def ways(request: Request) -> dict:
     sign_in: SignIn = request.app.state.sign_in
     home = _at_home(request)
     return {
-        "password": True,
+        "password": request.app.state.passwords,
         "mail": sign_in.by_mail and home,
         "services": list(request.app.state.services) if home else [],
+        "sign_up": "open" if sign_in.open_to_all else "invite",
+        **request.app.state.legal,
     }
 
 
@@ -89,12 +92,26 @@ def _said(flow: Flow) -> dict:
     # A service that did not check the address is not named: with it, the page would tell that
     # the address has an account.
     service = flow.service if flow.proven else None
-    return {"flow": flow.id, "step": "code", "email": flow.email, "service": service}
+    step = "name" if flow.confirmed else "code"
+    return {"flow": flow.id, "step": step, "email": flow.email, "service": service}
 
 
 class EmailIn(BaseModel):
     # Longer than an address may be, so the domain says what is wrong with it.
     email: str = Field(max_length=1000)
+
+
+class StartIn(BaseModel):
+    # Lets somebody new in, where not everyone may come.
+    invite: str | None = Field(default=None, max_length=200)
+
+
+class MailIn(EmailIn, StartIn):
+    pass
+
+
+class NameIn(BaseModel):
+    name: str = Field(max_length=200)
 
 
 class FlowIn(BaseModel):
@@ -106,7 +123,7 @@ class CodeIn(FlowIn):
 
 
 @router.post("/auth/mail")
-def start(body: EmailIn, request: Request, response: Response, sign_in: SignInDep) -> dict:
+def start(body: MailIn, request: Request, response: Response, sign_in: SignInDep) -> dict:
     holder = _holder(request)
     flow = sign_in.start(
         body.email,
@@ -114,6 +131,7 @@ def start(body: EmailIn, request: Request, response: Response, sign_in: SignInDe
         time.time(),
         deps.client_address(request),
         request.cookies.get(BROWSER_COOKIE),
+        body.invite,
     )
     return _step(request, response, flow, holder)
 
@@ -135,17 +153,28 @@ def again(body: FlowIn, request: Request, sign_in: SignInDep) -> Response:
 
 @router.post("/auth/mail/code", status_code=204)
 def enter(body: CodeIn, request: Request, sign_in: SignInDep) -> Response:
+    holder = _holder(request)
     came = sign_in.enter(
         body.flow,
         body.code,
-        _holder(request),
+        holder,
         time.time(),
         deps.client_address(request),
         request.cookies.get(BROWSER_COOKIE),
         getattr(request.state, "session", None),
     )
+    if came.asks_name:
+        return JSONResponse(_said(sign_in.waits(body.flow, holder, time.time())))
     if came.session is None:
         return Response(status_code=204)
+    return let_in(request, came.session, came.browser)
+
+
+@router.post("/auth/flow/{flow_id}/name", status_code=204)
+def give_name(flow_id: str, body: NameIn, request: Request, sign_in: SignInDep) -> Response:
+    address = deps.client_address(request)
+    came = sign_in.name(flow_id, body.name, _holder(request), time.time(), address)
+    assert came.session is not None
     return let_in(request, came.session, came.browser)
 
 
@@ -167,12 +196,16 @@ POSTED = "__Host-tiko_posted"
 
 
 def _leave(
-    request: Request, service: Service, person: Person | None = None, session: str | None = None
+    request: Request,
+    service: Service,
+    person: Person | None = None,
+    session: str | None = None,
+    invite: str | None = None,
 ) -> JSONResponse:
     holder = _holder(request)
     sign_in: SignIn = request.app.state.sign_in
     address = deps.client_address(request)
-    url = sign_in.leave(service, holder, time.time(), address, person, session)
+    url = sign_in.leave(service, holder, time.time(), address, person, session, invite)
     response = JSONResponse({"url": url})
     _hold(request, response, holder)
     if service.posts:
@@ -183,8 +216,8 @@ def _leave(
 
 
 @router.post("/auth/services/{name}/start")
-def to_service(service: ServiceDep, request: Request) -> JSONResponse:
-    return _leave(request, service)
+def to_service(service: ServiceDep, request: Request, body: StartIn | None = None) -> JSONResponse:
+    return _leave(request, service, invite=body.invite if body else None)
 
 
 @router.post("/me/sign-in/services/{name}", dependencies=[NotDemoVisitor])
@@ -227,7 +260,18 @@ def _hear(request: Request, service: Service, answer: Mapping[str, str], holder:
     if answer.get("error") or not answer.get("code"):
         raise ServiceFailed("the service answered with an error")
     sign_in: SignIn = request.app.state.sign_in
-    sign_in.hear(service, answer.get("state", ""), answer["code"], holder, time.time())
+    name = _posted_name(answer.get("user"))
+    sign_in.hear(service, answer.get("state", ""), answer["code"], holder, time.time(), name)
+
+
+def _posted_name(user: str | None) -> str | None:
+    """Apple sends the name beside the code, the first time only. Nobody signs it, so it is good
+    for a name and nothing else."""
+    try:
+        name = json.loads(user or "{}").get("name") or {}
+        return " ".join(str(name[part]) for part in ("firstName", "lastName") if name.get(part))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 async def _posted(request: Request) -> dict[str, str]:

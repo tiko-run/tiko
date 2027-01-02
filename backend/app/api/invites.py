@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from app.api.auth import signed_in
-from app.api.deps import CurrentPerson, InvitesDep, WorkspaceAdmin
+from app.api.deps import ByPassword, CurrentPerson, InvitesDep, WorkspaceAdmin
 from app.api.people import InviteLink, link
 from app.api.workspaces import WorkspaceEntry, WorkspacesDep, entry
 from app.domain.errors import InviteExpired
@@ -70,7 +70,7 @@ def open_invite(
     )
 
 
-@router.post("/{token}/accept", status_code=204)
+@router.post("/{token}/accept", status_code=204, dependencies=[ByPassword])
 def accept_invite(token: str, body: Acceptance, request: Request, invites: InvitesDep) -> Response:
     session = invites.accept(token, body.password, time.time(), body.username, body.name)
     return signed_in(request, session)

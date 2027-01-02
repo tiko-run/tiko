@@ -155,6 +155,16 @@ class Settings(BaseSettings):
     tiko_smtp_url: SecretStr | None = None
     # Who letters are from: "tiko <tiko@example.com>".
     tiko_mail_from: str = ""
+    # open: anyone makes an account and gets a workspace of their own. invite: only who was
+    # invited.
+    tiko_sign_up: Literal["invite", "open"] = "invite"
+    # off: people sign in with codes and services only. The first admin is then the owner of
+    # TIKO_ADMIN_EMAIL.
+    tiko_passwords: Literal["on", "off"] = "on"
+    tiko_admin_email: str = ""
+    # Shown where people make an account; needed for open sign-up.
+    tiko_terms_url: str = ""
+    tiko_privacy_url: str = ""
     # Codes the server sends a day, so a flood of them cannot use up the mail plan.
     tiko_mail_limit: int = Field(default=1000, ge=1)
 
@@ -256,6 +266,34 @@ class Settings(BaseSettings):
             raise ValueError("sign-in with a service needs TIKO_SMTP_URL too")
         if "apple" in self.services and not self.tiko_url.startswith("https://"):
             raise ValueError("sign-in with Apple needs https:// in TIKO_URL")
+        return self
+
+    @model_validator(mode="after")
+    def _sign_up_complete(self) -> Self:
+        for name in ("tiko_terms_url", "tiko_privacy_url"):
+            url = getattr(self, name)
+            if url and not (url.startswith("https://") and url.isprintable() and " " not in url):
+                raise ValueError(f"{name.upper()} is like https://example.com/page")
+        real_mail = isinstance(self.smtp, SmtpServer)
+        if self.tiko_passwords == "off" and not real_mail:
+            raise ValueError("TIKO_PASSWORDS=off needs a mail server in TIKO_SMTP_URL")
+        if self.tiko_admin_email and "@" not in self.tiko_admin_email.strip("@"):
+            raise ValueError("TIKO_ADMIN_EMAIL is an e-mail address")
+        if self.tiko_sign_up != "open":
+            return self
+        if self.tiko_demo:
+            raise ValueError("TIKO_SIGN_UP=open does not go with TIKO_DEMO yet")
+        needed = {
+            "https:// in TIKO_URL": self.tiko_url.startswith("https://"),
+            "a mail server in TIKO_SMTP_URL": real_mail,
+            "TIKO_TERMS_URL": self.tiko_terms_url,
+            "TIKO_PRIVACY_URL": self.tiko_privacy_url,
+            # Anyone may set the address of a tracker in a workspace of their own.
+            "TIKO_PRIVATE_NETWORK=deny": not self.jira_private,
+            "no TIKO_CALDAV_PRIVATE_NETWORK=allow": not self.caldav_private,
+        }
+        if missing := [what for what, there in needed.items() if not there]:
+            raise ValueError(f"TIKO_SIGN_UP=open needs {', '.join(missing)}")
         return self
 
     @model_validator(mode="after")

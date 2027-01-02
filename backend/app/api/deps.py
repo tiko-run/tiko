@@ -6,7 +6,7 @@ from fastapi import Depends, Request
 from app.domain.accounts import Accounts, Person
 from app.domain.api_keys import ApiKeys
 from app.domain.caldav import CalDavSource, NoCalDav
-from app.domain.errors import Forbidden, JiraNotConfigured, ValidationFailed
+from app.domain.errors import Forbidden, JiraNotConfigured, NotFound, ValidationFailed
 from app.domain.invites import Invites
 from app.domain.members import BoardRole, Members
 from app.domain.my_tasks import MyTasksService
@@ -225,6 +225,12 @@ def not_demo_visitor(request: Request) -> None:
         raise Forbidden("Sign up to do this.")
 
 
+def by_password(request: Request) -> None:
+    """The routes of passwords are not there on a server without them."""
+    if not request.app.state.passwords:
+        raise NotFound("not found")
+
+
 def not_on_demo(request: Request) -> None:
     if is_demo(request):
         raise Forbidden("This is switched off where anyone can sign up.")
@@ -277,3 +283,4 @@ CanView = Annotated[BoardRole, board_role("viewer")]
 CanEdit = Annotated[BoardRole, board_role("editor")]
 IsOwner = Annotated[BoardRole, board_role("owner")]
 NotDemoVisitor = Depends(not_demo_visitor)
+ByPassword = Depends(by_password)
