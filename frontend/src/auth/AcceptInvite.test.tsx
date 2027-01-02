@@ -51,6 +51,22 @@ test('reads the link from the address', () => {
   expect(readInviteLink()).toBeNull()
 })
 
+test('where one click is enough, there is nothing to fill in until the person asks', async () => {
+  const ways = {
+    password: true,
+    mail: true,
+    services: ['google'],
+    sign_up: 'invite' as const,
+    terms_url: '',
+    privacy_url: '',
+  }
+  show('invite', anInvite(), { ...signedOut, data: { ...signedOut.data!, ways } })
+  expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Password')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Use a username and password' }))
+  expect(screen.getByLabelText('Password')).toBeInTheDocument()
+})
+
 test('joins with a username, a name and a password', async () => {
   const fetchMock = show(
     'invite',

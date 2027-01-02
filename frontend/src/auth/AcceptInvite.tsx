@@ -200,6 +200,7 @@ function AcceptForm({
 export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
   const queryClient = useQueryClient()
   const [signingIn, setSigningIn] = useState(signInGoesOn)
+  const [typing, setTyping] = useState(false)
   const info = useQuery({
     queryKey: ['invite', link.token],
     queryFn: () => openInvite(link.token),
@@ -237,7 +238,15 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
           </p>
         }
       >
-        <AcceptForm token={link.token} info={info.data} onSignIn={() => setSigningIn(true)} />
+        {typing || !(ways?.mail || ways?.services.length) ? (
+          <AcceptForm token={link.token} info={info.data} onSignIn={() => setSigningIn(true)} />
+        ) : (
+          <p className="text-center text-ui">
+            <Button type="button" variant="link" size="inline" onClick={() => setTyping(true)}>
+              Use a username and password
+            </Button>
+          </p>
+        )}
       </SignIn>
     )
   const invite = info.data?.kind === 'invite'

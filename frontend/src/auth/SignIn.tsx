@@ -158,10 +158,23 @@ export function SignIn({ onSignedIn, demo = false, ways, invite, intro, children
         {foot}
       </DoorCard>
     )
+  const others = (mail || !!ways?.services.length) && (
+    <div className="flex flex-col gap-3">
+      {mail && (
+        <Button type="button" variant="outline" onClick={() => setByMail(true)}>
+          <Mail strokeWidth={1.75} />
+          Get a code by e-mail
+        </Button>
+      )}
+      {services}
+    </div>
+  )
   return (
     <DoorCard>
       {intro}
       {refusal}
+      {/* On an invite the ways with nothing to fill in come first. */}
+      {children && others}
       {children ?? (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
@@ -195,17 +208,7 @@ export function SignIn({ onSignedIn, demo = false, ways, invite, intro, children
           {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
         </form>
       )}
-      {(mail || !!ways?.services.length) && (
-        <div className="-mt-1 flex flex-col gap-3">
-          {mail && (
-            <Button type="button" variant="outline" onClick={() => setByMail(true)}>
-              <Mail strokeWidth={1.75} />
-              Get a code by e-mail
-            </Button>
-          )}
-          {services}
-        </div>
-      )}
+      {!children && others}
       {!demo && !children && (
         <p className="text-center text-ui">
           <Button asChild variant="link" size="inline">
